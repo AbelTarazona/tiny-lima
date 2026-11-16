@@ -7,7 +7,8 @@ Sale: tiles/h<rumbo>/<fila>_<col>.png + view.json por vista, tiles/motion/m<rumb
       out/full.png (la vista de rumbo 0 entera, a media escala) y out/preview_h<rumbo>.png (chica)
 
 Todo es procedural: cada edificio es un prisma con su planta real, la altura sale de
-OSM (height / building:levels) o se estima de forma deterministica a partir de su id.
+OSM (height / building:levels), si no de GEM-15 (data/gem15_heights.json, ver gem15.py)
+y si tampoco esta ahi se estima de forma deterministica a partir de su id.
 El relieve tambien: la meseta a z = 0, el acantilado de la Costa Verde (natural=cliff de OSM)
 y abajo la playa y el mar a z = LOW_Z.
 
@@ -222,6 +223,18 @@ CAR_COLORS = [(236, 236, 236), (236, 236, 236), (190, 194, 200), (190, 194, 200)
 CHURCH_ID = 245447349  # Iglesia Matriz Virgen Milagrosa
 
 
+def save(im, path, **kw):
+    """Image.save con reintentos: en Windows, si otro proceso (git, el indexador, el antivirus)
+    tiene el archivo abierto un instante, reescribirlo falla con Errno 22 y se perderia la vista."""
+    for i in range(6):
+        try:
+            return im.save(path, **kw)
+        except OSError:
+            if i == 5:
+                raise
+            time.sleep(0.5 * (i + 1))
+
+
 def shade(c, k):
     return tuple(max(0, min(255, int(v * k))) for v in c)
 
@@ -229,6 +242,13 @@ def shade(c, k):
 # ---- datos -------------------------------------------------------------------------------
 with open(SRC, encoding="utf-8") as f:
     ELEMENTS = json.load(f)["elements"]
+# alturas estimadas desde el aire con GEM-15 (las genera gem15.py); si el archivo no esta, se estiman
+GEM15_SRC = os.path.join(os.path.dirname(SRC), "gem15_heights.json")
+GEM15 = {}
+if os.path.exists(GEM15_SRC):
+    with open(GEM15_SRC, encoding="utf-8") as f:
+        GEM15 = json.load(f)["heights"]
+GEM15_USED = set()  # ids cuya altura salio de GEM-15
 
 
 def geom(e):
@@ -288,6 +308,10 @@ def building_height(e):
             return float(t["building:levels"]) * 3.0 + 1.0
     except ValueError:
         pass
+    g = GEM15.get(str(e["id"]))
+    if g is not None:
+        GEM15_USED.add(e["id"])
+        return max(4.0, g)  # bajo 4 m suele ser una casa de 1-2 pisos que el pixel de 15 m mezclo con la calle
     kind = t.get("building")
     r = rnd(e["id"], "h")
     if kind == "roof":
@@ -1222,7 +1246,7 @@ if ARGS.motion:
     name = f"m{HEADING}.webp"
     K = MOTION_K
     small = img.convert("RGB").resize((round(W * K), round(H * K)), Image.LANCZOS)
-    small.save(f"tiles/motion/{name}", quality=MOTION_Q, method=6)
+    save(small, f"tiles/motion/{name}", quality=MOTION_Q, method=6)
     affine = [K * S * (CO - SI), K * -S / 2 * (CO + SI), K * S * (-SI - CO), K * -S / 2 * (CO - SI),
               K * OX, K * OY]
     # version nitida: el dibujo base sin perdida (webp lossless pesa poco en pixel art), en cuadros
@@ -1234,8 +1258,8 @@ if ARGS.motion:
     for r in range(GRID):
         for c in range(GRID):
             tname = f"m{HEADING}_{r}_{c}.webp"
-            full.crop((c * tw, r * th, min((c + 1) * tw + 2, W), min((r + 1) * th + 2, H))).save(
-                f"tiles/motion/{tname}", lossless=True, quality=100, method=4)
+            save(full.crop((c * tw, r * th, min((c + 1) * tw + 2, W), min((r + 1) * th + 2, H))),
+                 f"tiles/motion/{tname}", lossless=True, quality=100, method=4)
             hi["tiles"].append({"row": r, "col": c, "file": tname})
     with open(f"tiles/motion/m{HEADING}.json", "w") as f:
         json.dump({"heading": HEADING, "file": name, "width": small.width, "height": small.height,
@@ -1245,8 +1269,8 @@ if ARGS.motion:
 os.makedirs("out", exist_ok=True)
 os.makedirs(VDIR, exist_ok=True)
 if HEADING == 0:
-    img.resize((W // 2, H // 2), Image.LANCZOS).save("out/full.png", optimize=True)
-img.resize((1600, round(1600 * H / W)), Image.LANCZOS).save(f"out/preview_h{HEADING}.png")
+    save(img.resize((W // 2, H // 2), Image.LANCZOS), "out/full.png", optimize=True)
+save(img.resize((1600, round(1600 * H / W)), Image.LANCZOS), f"out/preview_h{HEADING}.png")
 big = img.resize((W * UPSCALE, H * UPSCALE), Image.NEAREST)
 TW, TH = math.ceil(big.width / GRID), math.ceil(big.height / GRID)
 BLEED = 2
@@ -1262,8 +1286,8 @@ for r in range(GRID):
         name = f"{r}_{c}.png"
         # cada cuadro trae BLEED px extra a la derecha y abajo: al girar el visor los dibuja
         # deformados y ese borde de mas tapa la raya que aparece entre vecinos
-        big.crop((c * TW, r * TH, min((c + 1) * TW + BLEED, big.width),
-                  min((r + 1) * TH + BLEED, big.height))).save(f"{VDIR}/{name}", optimize=True)
+        save(big.crop((c * TW, r * TH, min((c + 1) * TW + BLEED, big.width),
+                      min((r + 1) * TH + BLEED, big.height))), f"{VDIR}/{name}", optimize=True)
         view["tiles"].append({"row": r, "col": c, "file": name})
 # donde cae el Parque Kennedy (el centro de su poligono en OSM), para que el visor abra ahi
 kx, ky = P(*KENNEDY_C)
@@ -1302,6 +1326,8 @@ if HEADING == 0:
         t = e["tags"]
         b = {"id": e["id"], "p": flat(pts[:-1]), "h": round(h, 1), "est": e["id"] in PSEUDO or not tagged_height(t),
              "t": {k: t[k] for k in KEEP if k in t}}
+        if e["id"] in GEM15_USED:
+            b["src"] = "gem15"
         if lvl == "L":
             b["z"] = LOW_Z
         if e["id"] == CHURCH_ID:

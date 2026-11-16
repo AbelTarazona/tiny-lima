@@ -1,5 +1,7 @@
 # Datos de OpenStreetMap
 
+El mapa sale de OpenStreetMap. Para las alturas de los edificios que OSM no trae se usó además **GEM-15** de Google (ver [GEM-15](#gem-15)).
+
 ## Zona
 
 ```
@@ -52,7 +54,8 @@ OSM está bajo **ODbL**. Si publicas el mapa, tienes que mostrar «© colaborado
 
 1. Si existe `height`, se usa el número (mínimo 3 m).
 2. Si existe `building:levels`, la altura es `pisos × 3 + 1`.
-3. Si no hay ninguna de las dos, se **estima** de forma determinista a partir del id. El mismo edificio siempre da la misma altura:
+3. Si el edificio está en `data/gem15_heights.json`, se usa esa altura (mínimo 4 m, lo de una casa de un piso). Sale de [GEM-15](https://developers.google.com/earth-engine/datasets/catalog/projects_climate-and-sustainability_assets_gem-15_v1), un modelo de elevación de Google con píxeles de 15 m. Ver [GEM-15](#gem-15) más abajo.
+4. Si no, se **estima** de forma determinista a partir del id. El mismo edificio siempre da la misma altura:
 
 | `building=` | Altura estimada |
 |---|---|
@@ -62,7 +65,24 @@ OSM está bajo **ODbL**. Si publicas el mapa, tienes que mostrar «© colaborado
 | `commercial`, `retail`, `office` | 2–7 pisos × 3.5 |
 | `yes` (genérico) | una mezcla típica de Miraflores: 2–15 pisos, con más peso en los bajos |
 
-Alrededor del **88 %** de los edificios de la zona no tiene altura en OSM, así que su altura es estimada. La tarjeta lo indica con «estimada». Si quieres mejorar el realismo, lo más útil es agregar `building:levels` en OSM.
+Alrededor del **88 %** de los edificios de la zona no tiene altura en OSM. Casi todos la toman de GEM-15 y la tarjeta lo indica con «estimada con GEM-15». Los pocos que no están en el archivo usan la tabla y la tarjeta dice «estimada». Si quieres mejorar el realismo, lo más útil sigue siendo agregar `building:levels` en OSM, porque gana sobre GEM-15.
+
+### GEM-15
+
+Se usó **GEM-15 v1** (celda `m20_m80/wm78sm13`, el 16 de noviembre de 2026) para 3035 de los 3471 edificios del mapa. `data/gem15_heights.json` guarda la fuente, el método y la fecha.
+
+`gem15.py` se corre una sola vez, y de nuevo cuando cambian los edificios de OSM o el recuadro `BBOX` (si el mapa se amplía, los edificios nuevos quedan fuera del archivo y vuelven a la tabla). Escribe `data/gem15_heights.json` con una altura por id de edificio:
+
+```bash
+pip install rasterio
+python gem15.py
+```
+
+Lee del archivo público de Google solo la ventana que cubre el mapa (unos 180 × 160 píxeles, sin cuenta ni clave). Toma el recuadro del mapa de `BBOX` en `render.py`. La altura es la superficie menos el terreno (`dsm − dtm`): el máximo en los píxeles cuyo centro cae dentro de la planta o, si la planta es tan chica que no contiene ninguno (~44 %), el valor interpolado en su centroide. Si el archivo no existe, `render.py` vuelve a la estimación de la tabla.
+
+Es una **estimación**, no una medición. Con los 420 edificios que sí tienen altura en OSM, GEM-15 se equivoca en promedio por ~8 m, sin sesgo, frente a ~13.5 m de la tabla. Falla más en las torres de más de 50 m, que quedan bajas, y en plantas chicas entre edificios altos, porque el píxel de 15 m mezcla la azotea con la calle. Al borde del acantilado se pasa al revés: el terreno del píxel incluye parte de la cara y los edificios salen ~7 m más altos. Aun así, ahí también se equivoca menos que la tabla, así que no se filtra.
+
+GEM-15 está bajo **CC-BY 4.0** y pide la atribución «This dataset is produced by Google». El visor la muestra abajo, junto a la de OSM.
 
 **Caso especial:** la iglesia (way `245447349`) usa una nave de 14 m y una torre de 42 m dibujadas a mano.
 
@@ -82,6 +102,7 @@ Alrededor del **88 %** de los edificios de la zona no tiene altura en OSM, así 
   "terrain": { "z": -55, "plateau": [x,y,...] },   // altura de la Costa Verde y contorno de la meseta
   "buildings": [
     { "id": 123, "p": [x,y,...], "h": 25.0, "est": true, "t": { "name": "...", ... },
+      "src": "gem15",  // solo si la altura salio de GEM-15 (est sigue en true)
       "z": -55,   // solo si esta abajo, en la Costa Verde
       // solo la iglesia:
       "x": [{ "p": [...], "z0": 0, "z1": 30 }, ..., { "p": [...], "z0": 35, "z1": 42, "apex": 1 }],

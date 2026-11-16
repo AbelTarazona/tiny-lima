@@ -6,6 +6,7 @@ Esto es lo que se usó para generar el mapa:
 
 - Python 3.11 (probado con 3.11.3).
 - Pillow 10.3, numpy 1.26 y scipy (para el terreno): `pip install pillow numpy scipy`.
+- Solo para `gem15.py`: rasterio (`pip install rasterio`).
 - Para ver el mapa, cualquier navegador moderno.
 
 ## Comandos
@@ -17,7 +18,8 @@ Esto es lo que se usó para generar el mapa:
 | `python render.py --heading 90` | genera solo una vista fija | ~23 s |
 | `python render.py --heading 15 --motion` | genera solo un cuadro de giro | ~21 s |
 | `python render.py` | genera solo la vista 0 y `scene.json`, **sin** actualizar el manifiesto | ~25 s |
-| `python render.py otra.json --all` | usa otro archivo de datos OSM | depende del área |
+| `python render.py otra.json --all` | usa otro archivo de datos OSM (busca `gem15_heights.json` en la misma carpeta) | depende del área |
+| `python gem15.py` | rehace `data/gem15_heights.json` con las alturas de GEM-15; después hay que correr `render.py --all` | ~10 s (baja ~1 MB) |
 
 Si regeneras sin `--all`, el `build` del manifiesto no cambia y el navegador puede seguir mostrando lo que tiene en caché. En ese caso recarga con Ctrl+F5 o corre `--all`.
 
@@ -32,6 +34,7 @@ En el app de Claude, `.claude/launch.json` tiene la configuración `tiny-lima` q
 | una vista fija (`tiles/h0`) | 4 a 5.5 MB (el visor solo baja los cuadros en pantalla) |
 | `tiles/scene.json` | ~770 KB |
 | `data/osm_miraflores.json` | ~2.6 MB |
+| `data/gem15_heights.json` | ~58 KB |
 | `data/osm_malecon_raw.json` | ~3.7 MB (descarga cruda, antes del recorte) |
 
 El usuario no baja todo esto: solo lo que ve. Al abrir baja los cuadros en pantalla y la escena (~2.5 MB), y cada giro de 45° con el zoom inicial suma ~3.3 MB.

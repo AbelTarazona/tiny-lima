@@ -2,7 +2,7 @@
 
 ## Limitaciones conocidas
 
-- **Alturas estimadas**: ~88 % de los edificios no tiene altura en OSM. Ver [datos-osm.md](datos-osm.md#alturas-de-los-edificios).
+- **Alturas estimadas**: ~88 % de los edificios no tiene altura en OSM. Ahora la toman de GEM-15, que se equivoca por ~8 m en promedio y deja bajas las torres de más de 50 m. Ver [datos-osm.md](datos-osm.md#gem-15).
 - **Buses en calles residenciales**: en algunas intersecciones un bus puede doblar hacia una calle residencial porque el grafo no restringe por tipo de vía al doblar.
 - **Polígono del Parque Kennedy**: en OSM incluye una franja de calle, así que al seleccionarlo se resalta un pedazo de pista.
 - **Prueba de giro completo**: después de agregar la capa viva no se volvió a comprobar que un giro de 360° termine con la imagen idéntica píxel a píxel.

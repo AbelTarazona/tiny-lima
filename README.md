@@ -4,7 +4,7 @@ Mapa isométrico en pixel art de Miraflores (Lima). Cubre desde el Parque Kenned
 
 Se puede girar en 8 vistas, tiene efecto maqueta (tilt-shift), y al hacer clic en edificios y parques muestra sus datos. Sobre las imágenes se mueven autos, buses, peatones y gatos.
 
-Está inspirado en [tinylasvegas.com](https://tinylasvegas.com), pero se hace con otro método. Allí una IA redibuja cada cuadro a partir del modelo 3D de Google. Aquí todo se **dibuja por código** a partir de datos de **OpenStreetMap**: no cuesta nada, sale igual cada vez que se genera y los cuadros calzan perfecto entre sí.
+Está inspirado en [tinylasvegas.com](https://tinylasvegas.com), pero se hace con otro método. Allí una IA redibuja cada cuadro a partir del modelo 3D de Google. Aquí todo se **dibuja por código** a partir de datos de **OpenStreetMap**. Las alturas de los edificios que OSM no trae se tomaron de **[GEM-15](https://developers.google.com/earth-engine/datasets/catalog/projects_climate-and-sustainability_assets_gem-15_v1)**, un modelo de elevación de Google (ver [docs/datos-osm.md](docs/datos-osm.md#gem-15)). No cuesta nada, sale igual cada vez que se genera y los cuadros calzan perfecto entre sí.
 
 ![Miraflores, del Parque Kennedy a la Costa Verde](out/full.png)
 
@@ -45,7 +45,7 @@ python render.py --all
 
 Este comando genera las 8 vistas, los 64 cuadros intermedios del giro, `tiles/scene.json` y el manifiesto. Tarda ~8 min con 5 procesos en paralelo. Si solo corres `python render.py`, se genera únicamente la vista 0 y el manifiesto **no** se actualiza.
 
-Si quieres bajar datos nuevos de OpenStreetMap, revisa [docs/datos-osm.md](docs/datos-osm.md).
+Las alturas de los edificios que no tienen altura en OSM salen de `data/gem15_heights.json`, que ya está incluido. Solo hace falta regenerarlo con `python gem15.py` (necesita `pip install rasterio`) si cambian los edificios o el recuadro del mapa. Si quieres bajar datos nuevos de OpenStreetMap, revisa [docs/datos-osm.md](docs/datos-osm.md).
 
 ## Estructura
 
@@ -53,14 +53,16 @@ Si quieres bajar datos nuevos de OpenStreetMap, revisa [docs/datos-osm.md](docs/
 tiny-lima/
 ├── index.html          visor completo (HTML + CSS + JS en un solo archivo, sin dependencias)
 ├── render.py           genera todas las imágenes y la escena a partir de OSM
+├── gem15.py            calcula una vez las alturas de GEM-15 (Google) por edificio
 ├── data/
-│   └── osm_miraflores.json  datos de OpenStreetMap ya recortados a la zona (Overpass)
+│   ├── osm_miraflores.json  datos de OpenStreetMap ya recortados a la zona (Overpass)
+│   └── gem15_heights.json   altura de GEM-15 por id de edificio (la escribe gem15.py)
 ├── tiles/              lo que genera render.py y lee el visor (~173 MB)
 │   ├── manifest.json      vistas, cuadros de giro, versión (build)
 │   ├── scene.json         edificios, parques, calles, senderos y árboles en metros
 │   ├── h0 … h315/         una carpeta por vista: 6×6 PNG + view.json
 │   └── motion/            cuadros de giro cada 5° (versión chica + versión nítida por zonas)
-├── out/                imágenes de revisión (mapa completo, comparaciones)
+├── out/                imágenes de revisión (mapa completo, comparaciones; out/gem15/ queda fuera del repo)
 ├── docs/               documentación para tener a mano
 └── .claude/launch.json configuración del servidor local para el app de Claude
 ```
@@ -80,3 +82,5 @@ tiny-lima/
 ## Créditos y licencia de los datos
 
 Los datos del mapa son © [colaboradores de OpenStreetMap](https://www.openstreetmap.org/copyright) y están bajo licencia ODbL. Si se publica el mapa, hay que mantener esa atribución; el visor ya la muestra abajo.
+
+Las alturas estimadas de los edificios salen de [GEM-15](https://developers.google.com/earth-engine/datasets/catalog/projects_climate-and-sustainability_assets_gem-15_v1) (CC-BY 4.0): «This dataset is produced by Google». El visor también muestra esa atribución.

@@ -49,7 +49,7 @@
   .toggle { padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line);
     background: var(--panel); color: var(--dim); font: inherit; cursor: pointer; }
   .toggle[aria-pressed="true"] { color: var(--ink); border-color: var(--neon); }
-  .credit { left: 16px; bottom: 12px; color: var(--dim); font-size: 11px; }
+  .credit { left: 16px; right: 72px; bottom: 12px; color: var(--dim); font-size: 11px; }  /* right: no pasar bajo los botones */
   .credit a { color: var(--dim); }
   .card { left: 16px; bottom: 40px; width: 300px; max-width: calc(100vw - 88px); padding: 12px 14px 12px;
     border-radius: 10px; background: var(--panel); border: 1px solid var(--line);
@@ -91,7 +91,7 @@
   <dl id="cardd"></dl>
   <a id="cardw" target="_blank" rel="noopener" hidden>Sitio web</a><a id="cardl" target="_blank" rel="noopener">Ver en OpenStreetMap</a>
 </div>
-<div class="ui credit">Datos © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></div>
+<div class="ui credit">Datos © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · alturas: <a href="https://developers.google.com/earth-engine/datasets/catalog/projects_climate-and-sustainability_assets_gem-15_v1" target="_blank" rel="noopener" title="GEM-15 v1, CC-BY 4.0">GEM-15</a> (This dataset is produced by Google)</div>
 <script>
 (async () => {
   const cv = document.getElementById("map");
@@ -1058,7 +1058,7 @@
       if (title === kind) kind = "";
       const lv = parseInt(t["building:levels"], 10);
       rows.push(["Pisos", lv > 0 ? String(lv) : `≈ ${Math.max(1, Math.round(b.h / 3))}`]);
-      rows.push(["Altura", `${fmtNum(Math.round(b.h))} m${b.est ? " (estimada)" : ""}`]);
+      rows.push(["Altura", `${fmtNum(Math.round(b.h))} m${b.src === "gem15" ? " (estimada con GEM-15)" : b.est ? " (estimada)" : ""}`]);
       const use = useOf(t);
       if (use) rows.push(["Uso", use]);
       if (t.stars) rows.push(["Estrellas", "★".repeat(Math.min(5, parseInt(t.stars, 10) || 0)) || t.stars]);
