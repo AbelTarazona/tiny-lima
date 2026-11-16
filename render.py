@@ -1272,6 +1272,54 @@ view["start_world"] = list(unrot(*KENNEDY_C))
 with open(f"{VDIR}/view.json", "w") as f:
     json.dump(view, f, indent=1)
 
+def sea_live():
+    """El mar para la capa viva del visor (olas que llegan a la orilla, brillos y surfistas).
+
+    tracks: [x, y, nx, ny, run] cada ~8 m de la orilla; (nx, ny) apunta mar adentro y run es cuanto se
+    puede avanzar por esa normal sin topar un muelle, un espigon ni el borde del mapa, ni pasar la linea
+    media con otra orilla (tope 90 m); es 0 en los costados de muelles y espigones, que no miran al mar abierto.
+    glint: puntos fijos de mar abierto (30 a 300 m de la orilla) donde destella el sol."""
+    def sea_d(x, y):
+        c, r = int(round(x - GX0)), int(round(GY1 - y))
+        if not (X0 <= x <= X1 and Y0 <= y <= Y1) or not (0 <= r < SEA_D.shape[0] and 0 <= c < SEA_D.shape[1]):
+            return -1.0
+        return float(SEA_D[r, c])
+
+    pts = [p for p in _resample(COAST, 8.0) if X0 - 1 <= p[0] <= X1 + 1 and Y0 - 1 <= p[1] <= Y1 + 1]
+    a = np.array(pts)
+    tan = np.roll(a, -2, 0) - np.roll(a, 2, 0)
+    tan[:2], tan[-2:] = a[2] - a[0], a[-1] - a[-3]
+    nrm = np.stack([tan[:, 1], -tan[:, 0]], 1)
+    for _ in range(3):  # normales suaves: las olas no se cruzan en las curvas cerradas
+        nrm[1:-1] = (nrm[:-2] + 2 * nrm[1:-1] + nrm[2:]) / 4
+    nrm /= np.maximum(np.hypot(nrm[:, 0], nrm[:, 1]), 1e-9)[:, None]
+    # el lado del mar es donde crece la distancia a la orilla
+    side = sum(sea_d(x + 25 * nx, y + 25 * ny) - sea_d(x - 25 * nx, y - 25 * ny) for (x, y), (nx, ny) in zip(a, nrm))
+    if side < 0:
+        nrm = -nrm
+    # el oleaje viene de mar abierto: los costados de muelles y espigones (normal a mas de 60 grados de la
+    # direccion media del mar) no tienen frente propio, o sus olas cruzarian la bahia a lo largo de la playa
+    mean = nrm.sum(0) / max(float(np.hypot(*nrm.sum(0))), 1e-9)
+    tracks = []
+    for (x, y), (nx, ny) in zip(a, nrm):
+        run = 0
+        for d in range(2, 91) if nx * mean[0] + ny * mean[1] >= 0.5 else ():  # lejos de un muelle la distancia a tierra crece como d; cerca de uno, no
+            sd = sea_d(x + d * nx, y + d * ny)
+            # se corta pasada la linea media con otra orilla (un espigon, el otro lado de la bahia): ahi
+            # manda la ola de esa orilla y los dos frentes no se cruzan
+            if sd < 0.75 * d - 1.0:
+                break
+            run = d
+        tracks += [round(x, 1), round(y, 1), round(float(nx), 3), round(float(ny), 3), run]
+    rng = np.random.default_rng(7)
+    glint = []
+    while len(glint) < 300:
+        x, y = rng.uniform(X0, X1), rng.uniform(Y0, Y1)
+        if 30 <= sea_d(x, y) <= 300:
+            glint += [round(x, 1), round(y, 1)]
+    return {"tracks": tracks, "glint": glint}
+
+
 if HEADING == 0:
     # la escena en metros del mundo (con rumbo 0 no hay giro): el visor la usa para saber que
     # edificio se clickeo, dibujar el resaltado y animar autos y gente encima de las imagenes
@@ -1391,6 +1439,7 @@ if HEADING == 0:
     for x, y, tid, lvl in trees:
         scene["trees"].append([round(x, 2), round(y, 2), round(2.4 + rnd(tid, "r") * 1.6, 2),
                                round(4.5 + rnd(tid, "h") * 3, 2), LZ[lvl]])
+    scene["terrain"]["sea"] = sea_live()
     with open("tiles/scene.json", "w", encoding="utf-8") as f:
         json.dump(scene, f, ensure_ascii=False, separators=(",", ":"))
 print(f"{len(buildings)} edificios, {len(trees)} arboles; mapa {big.width}x{big.height}, cuadros {TW}x{TH}")

@@ -7,7 +7,7 @@ Es un solo archivo sin dependencias ni compilación. Si quieres cambiar algo, ed
 | Canvas | Qué dibuja | Cuándo se redibuja |
 |---|---|---|
 | `#map` | las imágenes del mapa (vista fija o cuadro de giro) | solo cuando cambia algo (`dirty`): mover, zoom, giro, llega una imagen |
-| `#fx` | selección neón, autos, buses, peatones, gatos | en cada `requestAnimationFrame` mientras la animación está prendida |
+| `#fx` | olas y destellos del mar, selección neón, autos, buses, peatones, gatos, surfistas | en cada `requestAnimationFrame` mientras la animación está prendida |
 
 Encima de los canvas está el efecto **maqueta** (tilt-shift): franjas arriba y abajo con `backdrop-filter: blur` (1.5 px y 4 px) más `saturate(1.35) contrast(1.06)` sobre el canvas. Es solo CSS y se prende o apaga con `M`.
 
@@ -66,9 +66,11 @@ Todo se genera en el navegador a partir de `scene.json`:
 - **Peatones**: 110. El 70 % camina por los senderos de los parques y el resto por las veredas.
 - **Altura**: cada nodo del grafo tiene su `z` (0 en la meseta, −55 abajo, intermedia en las bajadas). Los autos y la gente la interpolan al avanzar, así que bajan por las pistas del acantilado y circulan por el Circuito de Playas. A lo que está abajo se le borra la silueta de la meseta para que el borde lo tape bien al girar.
 - **Gatos**: 10 en el Parque Kennedy (un guiño a los famosos gatos del parque). Pasean, se detienen y vuelven a andar.
-- **De lejos**: cuando un metro mide menos de `TINY_PPM = 0.9` px en pantalla (`ISO_S · unit`, o sea con casi todo el mapa a la vista), la capa viva usa un dibujo simple. Los autos y buses se dibujan como una caja sin sombra, las personas como dos rayitas (pantalón y polo) y los gatos como un punto de 1 px. La oclusión se prueba solo en el centro de cada uno, con el rayo contra los prismas y un óvalo por árbol, en vez de borrar siluetas en un lienzo aparte. A ese tamaño se ve igual y cuesta ~15 veces menos.
+- **Mar**: olas que llegan a la orilla y rompen en espuma, más destellos del sol mar adentro. Salen de `terrain.sea` en `scene.json` (ver [datos-osm.md](datos-osm.md#formato-de-scenejson)). Cada ~8 m de la orilla hay un «carril» con su normal hacia el mar. Por cada carril pasan 3 crestas a la vez, que tardan `SEA_PERIOD = 13` s en llegar desde 90 m (o menos, si un muelle o la otra orilla están más cerca). La fase cambia despacio a lo largo de la costa para que las olas no lleguen todas paralelas. La línea cambia de color al acercarse (mar de fondo, rompiente, espuma, espuma que se apaga) y se corta a tramos que cambian en cada ola. En una esquina de la costa la ola se corta en vez de doblarse sobre sí misma. Todo está en metros del mundo a `z = LOW_Z` y se proyecta con `P`, así que sigue la costa en las 8 vistas y en los cuadros del giro. Si la meseta, un edificio o un árbol tapa un punto, ese punto no se dibuja; se prueba con `hiddenTiny` y se guarda por rumbo. Los 150 destellos son puntos fijos que brillan un instante de vez en cuando.
+- **Surfistas**: 16, repartidos en las playas de la Costa Verde que OSM marca con `sport=surfing` (más Waikiki): Makaha, Waikiki, La Pampilla, Redondo y Punta Roquitas. Tienen tabla de color y traje oscuro. Esperan sentados en la tabla a 48–66 m de la orilla, mirando al mar y meciéndose. Cuando les pasa una ola por su sitio la toman (45 %) o la dejan pasar. Al correrla van de pie, de costado, con la cresta hacia la orilla y avanzando a lo largo de ella, con espuma y estela. Al final se echan en la tabla y reman mar adentro, con salpicaduras, hasta volver a su sitio. Se tapan con el mismo `moverBox` / `occluders` que los autos. Al hacer click se ve la ficha «Surfista» (playa, si espera, rema o corre la ola, y el largo de la tabla).
+- **De lejos**: cuando un metro mide menos de `TINY_PPM = 0.9` px en pantalla (`ISO_S · unit`, o sea con casi todo el mapa a la vista), la capa viva usa un dibujo simple. Los autos y buses se dibujan como una caja sin sombra, las personas como dos rayitas (pantalón y polo), los gatos como un punto de 1 px y los surfistas como la raya de la tabla (con una rayita encima si están sentados o de pie). Las olas se dibujan igual pero más tenues. La oclusión se prueba solo en el centro de cada uno, con el rayo contra los prismas y un óvalo por árbol, en vez de borrar siluetas en un lienzo aparte. A ese tamaño se ve igual y cuesta ~15 veces menos.
 
-Se prende y apaga con el botón **Animación** o con `A`. Si el sistema tiene `prefers-reduced-motion: reduce`, arranca **apagada**.
+Se prende y apaga con el botón **Animación** o con `A`. El reloj del mar (`seaT`) solo avanza con la animación prendida: apagada, las olas y los surfistas se quedan quietos. Si el sistema tiene `prefers-reduced-motion: reduce`, arranca **apagada**.
 
 ## Ganchos de prueba: `window.tinyLima`
 
@@ -82,7 +84,8 @@ Sirven para probar desde la consola o con automatización:
 | `at(t)`, `finish()` | saltar a la fracción `t` (0–1) del giro; terminarlo ya |
 | `wantHi()` | si con el zoom actual se piden las partes nítidas (y no el cuadro chico) |
 | `setAnim(on)`, `step(seg)` | prender o apagar la capa viva; avanzar la simulación `seg` segundos a mano |
-| `scene`, `cars`, `walkers`, `cats` | escena y agentes vivos |
+| `scene`, `cars`, `walkers`, `cats`, `surfers` | escena y agentes vivos (cada surfista tiene `state`: `wait`, `paddle` o `ride`) |
+| `seaT`, `sea()` | reloj del mar en segundos; los carriles de olas y los destellos ya preparados (`tr`, `glint`) |
 | `sel`, `pick(x, y)`, `select(s)` | selección actual; seleccionar lo que hay en el punto de pantalla (x, y) en px CSS (devuelve el nombre); seleccionar un resultado de pick |
 | `proj()` | proyector actual mundo → pantalla |
 | `tinyPpm` | umbral del dibujo de lejos en px por metro (0 = siempre el dibujo completo, para comparar) |
@@ -92,4 +95,5 @@ Sirven para probar desde la consola o con automatización:
 
 - Unos **100 fps** con la animación prendida (medido antes de ampliar el mapa; con el panel visible).
 - `paint` de la capa viva, con el mapa ampliado (157 autos, 110 personas y 10 gatos): **~1 ms** con el zoom inicial (p95 ~2 ms) y **~2 ms** con todo el mapa a la vista en `ZMIN` (p95 ~2–3.5 ms) gracias al dibujo de lejos. Sin ese dibujo (`tinyPpm = 0`), en `ZMIN` se mide 23–31 ms con el panel oculto (antes ~10 ms con el panel visible).
+- Con el mar vivo y los 16 surfistas, `paint` sube ~0.1–0.2 ms. Mediana de 3 tandas de 120 cuadros a 1024×768 con el panel oculto, antes → después: zoom inicial 1.1 → 1.3 ms (p95 ~2–2.4 ms), `ZMIN` 1.9 → 2.0 ms (p95 ~3.5 ms) y de cerca en la costa (z = 1) 0.8 → 0.9 ms. Lo que más cuesta es probar si un punto del mar se ve, y eso se guarda por rumbo.
 - `#map` no se redibuja si nada cambió, así que con el mapa quieto solo cuesta `#fx`.

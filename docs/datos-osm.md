@@ -79,7 +79,9 @@ Alrededor del **88 %** de los edificios de la zona no tiene altura en OSM, así 
   "S": 1.5, "SZ": 1.25,
   "sun": [sx, sy],
   "bbox": [x0, y0, x1, y1],
-  "terrain": { "z": -55, "plateau": [x,y,...] },   // altura de la Costa Verde y contorno de la meseta
+  "terrain": { "z": -55, "plateau": [x,y,...],     // altura de la Costa Verde y contorno de la meseta
+               "sea": { "tracks": [x, y, nx, ny, run, ...],  // la orilla cada ~8 m: normal mar adentro y cuánto avanzar por ella
+                        "glint": [x, y, ...] } },          // puntos de mar abierto donde destella el sol
   "buildings": [
     { "id": 123, "p": [x,y,...], "h": 25.0, "est": true, "t": { "name": "...", ... },
       "z": -55,   // solo si esta abajo, en la Costa Verde
@@ -95,4 +97,9 @@ Alrededor del **88 %** de los edificios de la zona no tiene altura en OSM, así 
 }
 ```
 
-La zona actual tiene 3471 edificios (19 abajo, en la Costa Verde), 34 parques, playas y muelles (10 abajo), 514 tramos de calle (27 abajo o bajando), 794 senderos y 1955 árboles (84 abajo). `scene.json` pesa ~770 KB.
+`terrain.sea` es para la capa viva del visor: las olas y los surfistas. Lo arma `sea_live()` en `render.py` a partir de la línea de costa:
+
+- `tracks`: van de 5 en 5 números. Es la costa remuestreada cada 8 m, con la normal suavizada hacia el mar (`nx`, `ny`). `run` es cuántos metros se puede avanzar por esa normal sin topar tierra, un muelle, un espigón ni el borde del mapa, con un tope de 90. También se corta pasada la línea media con otra orilla (la distancia al mar crece menos que `0.75·d`): ahí manda la ola de esa otra orilla y los frentes no se cruzan. `run` es 0 en los costados de muelles y espigones (normal a más de 60° de la dirección media del mar), que no tienen frente propio.
+- `glint`: 150 puntos al azar (semilla fija) entre 30 y 300 m de la orilla.
+
+La zona actual tiene 3471 edificios (19 abajo, en la Costa Verde), 34 parques, playas y muelles (10 abajo), 514 tramos de calle (27 abajo o bajando), 794 senderos y 1955 árboles (84 abajo). La costa tiene 381 puntos (105 con `run` 0). `scene.json` pesa ~800 KB.

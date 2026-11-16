@@ -8,7 +8,7 @@
 - **Prueba de giro completo**: después de agregar la capa viva no se volvió a comprobar que un giro de 360° termine con la imagen idéntica píxel a píxel.
 - **Terreno simplificado**: la Costa Verde es un solo nivel plano (`LOW_Z = −55 m`) y la cara del acantilado tiene un perfil fijo. En la realidad la altura del acantilado varía (≈ 50–75 m) y hay quebradas, como la de Armendáriz, que no se modelan.
 - **Bajadas**: la altura de las pistas que bajan se interpola sobre el grafo de calles. Donde OSM no une bien una bajada con la meseta o con el Circuito de Playas, el tramo puede quedar con una pendiente rara.
-- **Mar**: es un dibujo (degradado, olas y espuma calculadas con la distancia a la costa), no batimetría real. La esquina suroeste del mapa es casi todo mar.
+- **Mar**: es un dibujo (degradado, olas y espuma calculadas con la distancia a la costa), no batimetría real. Las olas animadas y los sitios de los surfistas tampoco siguen las rompientes reales: salen de la forma de la costa y de las playas con `sport=surfing` en OSM. La esquina suroeste del mapa es casi todo mar.
 - **Pestaña oculta**: los cuadros solo cuentan como listos cuando `img.decode()` termina. Con la pestaña o el panel oculto, el navegador puede dejar `decode()` pendiente hasta que se vuelva a ver, así que en pruebas automáticas con el panel oculto el mapa no avanza. Al volver a mostrarse sigue normal.
 - **Sin tests automáticos**: las pruebas se hicieron a mano con `window.tinyLima`.
 - **Sin git**: el proyecto todavía no tiene control de versiones.
