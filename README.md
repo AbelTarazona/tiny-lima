@@ -30,6 +30,7 @@ Luego abre http://127.0.0.1:8642. El visor necesita un servidor, porque abriendo
 | Cerrar la tarjeta | × o clic en lo mismo | `Esc` |
 | Animación (autos, gente, gatos) | Botón **Animación** | `A` |
 | Efecto maqueta | Botón **Maqueta** | `M` |
+| Día y noche (ciclo, día, noche, hora de Lima, deslizador de hora) | Botón con la hora (p. ej. **Día 15:00**) | `N` (cambia de modo) |
 
 ## Cómo regenerar el mapa
 

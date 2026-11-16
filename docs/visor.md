@@ -8,6 +8,9 @@ Es un solo archivo sin dependencias ni compilación. Si quieres cambiar algo, ed
 |---|---|---|
 | `#map` | las imágenes del mapa (vista fija o cuadro de giro) | solo cuando cambia algo (`dirty`): mover, zoom, giro, llega una imagen |
 | `#fx` | selección neón, autos, buses, peatones, gatos | en cada `requestAnimationFrame` mientras la animación está prendida |
+| `#tint` | un `div` de un solo color con `mix-blend-mode: multiply`: el tinte del día y la noche | al cambiar la hora (solo cambia su color CSS) |
+| `#glow` | ventanas encendidas y faroles (luz de noche fija) | solo al cambiar la vista o el paso de ventanas; en el resto se mueve con un `transform` CSS (ver [Día y noche](#día-y-noche)) |
+| `#beam` | faros, luces traseras, conos de luz de autos y buses, ventanas de los buses, y la selección encima | en cada cuadro, solo de noche |
 
 Encima de los canvas está el efecto **maqueta** (tilt-shift): franjas arriba y abajo con `backdrop-filter: blur` (1.5 px y 4 px) más `saturate(1.35) contrast(1.06)` sobre el canvas. Es solo CSS y se prende o apaga con `M`.
 
@@ -70,6 +73,29 @@ Todo se genera en el navegador a partir de `scene.json`:
 
 Se prende y apaga con el botón **Animación** o con `A`. Si el sistema tiene `prefers-reduced-motion: reduce`, arranca **apagada**.
 
+## Día y noche
+
+El botón de la hora (arriba, junto a **Maqueta**; muestra p. ej. «Día 15:00») abre un panel con cuatro modos y un deslizador:
+
+| Modo | Qué hace |
+|---|---|
+| **Ciclo** (`auto`) | el tiempo pasa solo: un día entero cada `DAY_SEC = 240` s. Arranca a las 15:00 |
+| **Día** / **Noche** | hora fija: 12:00 o 22:00 |
+| **Lima** | la hora real de Lima (UTC−5, sin horario de verano) |
+| Deslizador **Hora** | fija la hora a mano (pasos de 15 min); el modo pasa a `fija` |
+
+`N` pasa de un modo al siguiente (Ciclo → Día → Noche → Lima → Ciclo). Con la **Animación** apagada (o con `prefers-reduced-motion`) el ciclo no avanza: la hora se queda quieta.
+
+Cómo se dibuja, sin regenerar ni redibujar los cuadros del mapa:
+
+- **Tinte**: `lightAt(h)` interpola claves por hora (`TINT`, `LEVEL`, `WINF`): amanecer rosado 5:00–7:30, día sin tinte, atardecer cálido 16:30–18:30 y azul oscuro de 19:30 a 5:00. El color va a `#tint`, que multiplica todo lo de abajo. De día `#tint`, `#glow` y `#beam` quedan en `display: none`.
+- **Ventanas** (`prepWindows`): por edificio, puntos repartidos en las caras de su prisma (cada ~3.2 m de ancho y uno por piso de 3 m, sin la planta baja en los de 7 m o más), ordenados por un hash fijo. A cada hora se prende la fracción `win` de la lista (12–50 % según la hora), así que las mismas ventanas quedan prendidas y no parpadean. `win` va en pasos de 5 % para que el caché de `#glow` no se rehaga a cada rato.
+- **Faroles** (`prepNight`): cada 30 m a los dos lados de las calles y cada 22 m en los senderos de los parques (incluidos los del malecón), sin repetir en una grilla de 9 m y sin caer dentro de un edificio. Unos 2 900 en total; se calculan una vez la primera noche (~130 ms).
+- **Oclusión**: `#glow` se pinta como el mapa, de atrás hacia adelante. Primero lo de abajo (Costa Verde), luego se borra la silueta de la meseta (`PLAT`), después lo de arriba. Antes de cada edificio se borran su techo y sus caras visibles (`destination-out`), y de cerca también la copa de los árboles; así una luz detrás de un edificio queda tapada en las 8 vistas y en cada cuadro del giro (todo sale del proyector `P`). En `#beam` los faros y conos usan el mismo rayo que la capa viva de lejos (`hiddenTiny`), con el cono más corto si su punta queda tapada.
+- **Caché de `#glow`**: se pinta con un margen del 18 % alrededor de la pantalla. Al arrastrar o hacer zoom (escala entre 0.7 y 1.45) solo se mueve con un `transform` CSS, y se vuelve a pintar 250 ms después de que el zoom se detiene, al salir del margen, al cambiar el paso de ventanas o en cada cuadro de un giro. Si pintarlo costó más de 12 ms, durante el giro se oculta y aparece al llegar.
+- **De lejos** (`TINY_PPM`): las ventanas se dibujan como puntitos de 1 px, los faroles como un brillo chico (`FARL`) y los autos y buses con un solo punto de luz y sin cono; no se borran los árboles.
+- `snapshot()` incluye el tinte y las luces.
+
 ## Ganchos de prueba: `window.tinyLima`
 
 Sirven para probar desde la consola o con automatización:
@@ -87,9 +113,21 @@ Sirven para probar desde la consola o con automatización:
 | `proj()` | proyector actual mundo → pantalla |
 | `tinyPpm` | umbral del dibujo de lejos en px por metro (0 = siempre el dibujo completo, para comparar) |
 | `paint()`, `outlines(on)`, `snapshot()` | forzar redibujo; ver los contornos de todo; PNG (dataURL) del mapa con la capa viva |
+| `hour`, `setHour(h)` | hora actual (0–24); fijar la hora `h` y pintar (si el modo era `auto` sigue avanzando desde ahí, si no pasa a `fija`). `hour = h` hace lo mismo sin pintar |
+| `nightMode`, `setNight(m)` | modo de la hora: `auto`, `dia`, `noche`, `lima` o `fija`; cambiarlo y pintar |
+| `lightAt(h)` | la luz a la hora `h`: `{ tint: [r, g, b], level, win }` |
+| `night` | datos de la noche: `lamps` (faroles), `glowMs` (lo que costó el último pintado de `#glow`), `glowScale` |
 
 ## Rendimiento medido
 
 - Unos **100 fps** con la animación prendida (medido antes de ampliar el mapa; con el panel visible).
 - `paint` de la capa viva, con el mapa ampliado (157 autos, 110 personas y 10 gatos): **~1 ms** con el zoom inicial (p95 ~2 ms) y **~2 ms** con todo el mapa a la vista en `ZMIN` (p95 ~2–3.5 ms) gracias al dibujo de lejos. Sin ese dibujo (`tinyPpm = 0`), en `ZMIN` se mide 23–31 ms con el panel oculto (antes ~10 ms con el panel visible).
 - `#map` no se redibuja si nada cambió, así que con el mapa quieto solo cuesta `#fx`.
+- **Día y noche** (1024×768, `dpr` 1.25, 157 autos; mediana / p95 de `paint`):
+
+  | Zoom | Antes | De día | De noche (caché) | Atardecer 18:15 | De noche, repintando `#glow` |
+  |---|---|---|---|---|---|
+  | inicial (0.75) | 1.9 / 2.4 ms | 1.1 / 2.2 ms | 1.2 / 2.0 ms | 1.2 / 2.0 ms | 6.2 / 9.4 ms |
+  | `ZMIN` (0.15) | 1.9 / 3.0 ms | 2.0 / 3.3 ms | 2.7 / 9.8 ms | 3.7 / 4.2 ms | 30 / 93 ms |
+
+  De día no cuesta nada extra. De noche el caso común (caché) sube menos de 1 ms. Repintar `#glow` cuesta ~6 ms de cerca y ~21 ms de lejos (unas 5 600 luces), con algún pico mayor la primera vez en un zoom nuevo; solo pasa al soltar el zoom, al salir del margen, cuando cambia el paso de ventanas o durante un giro. `paint` no mide la composición de las tres capas nuevas, que hace el navegador.
