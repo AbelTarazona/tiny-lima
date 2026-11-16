@@ -11,7 +11,6 @@
 - **Mar**: es un dibujo (degradado, olas y espuma calculadas con la distancia a la costa), no batimetría real. Las olas animadas y los sitios de los surfistas tampoco siguen las rompientes reales: salen de la forma de la costa y de las playas con `sport=surfing` en OSM. La esquina suroeste del mapa es casi todo mar.
 - **Pestaña oculta**: los cuadros solo cuentan como listos cuando `img.decode()` termina. Con la pestaña o el panel oculto, el navegador puede dejar `decode()` pendiente hasta que se vuelva a ver, así que en pruebas automáticas con el panel oculto el mapa no avanza. Al volver a mostrarse sigue normal.
 - **Sin tests automáticos**: las pruebas se hicieron a mano con `window.tinyLima`.
-- **Sin git**: el proyecto todavía no tiene control de versiones.
 
 ## Ideas para seguir
 

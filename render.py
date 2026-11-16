@@ -2,6 +2,7 @@
 
 Uso:  python render.py [data/osm_miraflores.json] --all        (las 8 vistas + manifiesto)
       python render.py [data/osm_miraflores.json] --heading 90 (una sola vista)
+      python render.py --preview 384435929 [--heading 90]   (solo un recorte alrededor de ese way, en out/)
 Sale: tiles/h<rumbo>/<fila>_<col>.png + view.json por vista, tiles/motion/m<rumbo>.webp (giro cada 5°),
       tiles/manifest.json con todas,
       out/full.png (la vista de rumbo 0 entera, a media escala) y out/preview_h<rumbo>.png (chica)
@@ -32,7 +33,11 @@ ap.add_argument("src", nargs="?", default="data/osm_miraflores.json")
 ap.add_argument("--heading", type=int, default=0, help="rumbo en grados; al subirlo el mapa gira en sentido antihorario en pantalla")
 ap.add_argument("--all", action="store_true", help="renderiza las 8 vistas y el manifiesto comun")
 ap.add_argument("--motion", action="store_true", help="cuadro de giro: una sola imagen liviana, sin cuadros")
+ap.add_argument("--preview", type=int, metavar="ID", help="solo un recorte alrededor del way ID en out/; no toca tiles/")
+ap.add_argument("--radius", type=float, default=100, help="con --preview: medio ancho del recorte, en metros")
 ARGS = ap.parse_args()
+if ARGS.preview and (ARGS.all or ARGS.motion):
+    ap.error("--preview va solo, con --heading si hace falta")
 SRC = ARGS.src
 HEADINGS = list(range(0, 360, 45))
 MOTION_HEADINGS = [h for h in range(0, 360, 5) if h % 45]  # cuadros intermedios para girar fluido
@@ -41,7 +46,7 @@ if ARGS.all:
     # cada vista en su propio proceso, varias a la vez; luego los cuadros de giro cada 5 grados
     jobs = [(hd, []) for hd in HEADINGS] + [(hd, ["--motion"]) for hd in MOTION_HEADINGS]
     results, running = {}, []
-    PAR = max(2, min(5, (os.cpu_count() or 4) - 1))  # cada vista usa ~1.5 GB de memoria
+    PAR = max(2, min(8, (os.cpu_count() or 4) - 2))  # cada vista usa ~1.5 GB de memoria
     while jobs or running:
         while jobs and len(running) < PAR:
             hd, extra = jobs.pop(0)
@@ -631,6 +636,22 @@ for i in range(len(CHAIN) - 1):
 # ---- capa de suelo -----------------------------------------------------------------------
 # Hay dos suelos: la meseta (z = 0) y la franja baja de la Costa Verde (z = LOW_Z). Cada uno se
 # dibuja en su propia imagen con ZOFF puesto a su altura y luego se pega con su mascara.
+# ---- vista previa: el mismo dibujo pero en un lienzo chico alrededor de un edificio ------
+# Todo usa P() con OX/OY, asi que basta mover el origen; FX0/FY0 es donde cae el lienzo dentro
+# de la vista entera (el tramado del suelo se calcula con esos px para que salga igual).
+FX0 = FY0 = 0
+if ARGS.preview:
+    pe = next((e for e in ELEMENTS if e["id"] == ARGS.preview and e.get("geometry")), None)
+    if pe is None:
+        sys.exit(f"no encuentro el way {ARGS.preview} en {SRC}")
+    pcx, pcy = centroid(geom(pe))
+    pwx, pwy = centroid([to_w(q["lat"], q["lon"]) for q in pe["geometry"]])
+    psx, psy = iso(pcx, pcy, 0.0 if on_plateau(pwx, pwy) else LOW_Z)
+    half = ARGS.radius * S
+    FX0, FY0 = int(psx + OX - half), int(psy + OY - half - 120 * SZ)  # mas alto arriba: las torres suben
+    W, H = int(2 * half), int(2 * half + 120 * SZ)
+    OX, OY = OX - FX0, OY - FY0
+
 img = Image.new("RGB", (W, H), BG)
 gd = None  # el ImageDraw del suelo que se esta pintando
 
@@ -811,20 +832,46 @@ for _, _, color, ae, lvl in areas:
 trees = [(*rot(x, y), tid, lvl) for x, y, tid, lvl in trees_w]  # (x, y, id, nivel) ya girados
 
 
+def rgb_key(a):
+    """Cada pixel RGB como un solo entero (r<<16 | g<<8 | b): comparar contra un color es una sola operacion."""
+    return (a[..., 0].astype(np.int32) << 16) | (a[..., 1].astype(np.int32) << 8) | a[..., 2]
+
+
+def ckey(c):
+    return (c[0] << 16) | (c[1] << 8) | c[2]
+
+
 def texture(gimg, base, dark):
-    """Tramado estable segun la posicion, sin antialias; por franjas para no gastar memoria."""
+    """Tramado estable segun la posicion, sin antialias; por franjas para no gastar memoria.
+    El ruido es un entero 0..999 (ruido/1000 < 0.10 es lo mismo que ruido < 100) y las manchas
+    (sin/cos) solo se calculan en los pixeles del color que las usa."""
     g = np.array(gimg)
+    pal = ((GRASS, GRASS_DARK, GRASS_LIGHT, True), (base, dark, base, True),
+           (BEACH, BEACH_DARK, BEACH_LIGHT, False), (SCREE, shade(SCREE, 0.88), shade(SCREE, 1.1), False))
+    # los colores se buscan una vez por franja y no despues de cada pintada: vale si ningun color
+    # pintado es uno de los que se buscan despues (asi era el orden de antes)
+    for i, (_, dk, lt, _) in enumerate(pal):
+        assert all(c not in (dk, lt) for c, _, _, _ in pal[i + 1:]), "texture: un color pintado se busca despues"
+    xh = np.arange(FX0, FX0 + W, dtype=np.int64) * 73856093
     for r0 in range(0, H, 256):
-        yy, xx = np.mgrid[r0:min(H, r0 + 256), 0:W].astype(np.int64)
-        noise = ((xx * 73856093) ^ (yy * 19349663)) % 1000 / 1000.0
-        blob = (np.sin(xx * 0.09) + np.cos(yy * 0.13 + xx * 0.05)) * 0.5
-        sub = g[r0:r0 + 256]
-        for b, dk, lt, bl in ((GRASS, GRASS_DARK, GRASS_LIGHT, True), (base, dark, base, True),
-                              (BEACH, BEACH_DARK, BEACH_LIGHT, False), (SCREE, shade(SCREE, 0.88), shade(SCREE, 1.1), False)):
-            m = np.all(sub == b, axis=-1)
-            sub[m & ((noise < (0.10 if bl else 0.16)) | ((blob > 0.55) if bl else False))] = dk
+        r1 = min(H, r0 + 256)
+        noise = (xh[None, :] ^ (np.arange(FY0 + r0, FY0 + r1, dtype=np.int64) * 19349663)[:, None]) % 1000
+        sub = g[r0:r1]
+        key = rgb_key(sub)
+        for b, dk, lt, bl in pal:
+            m = key == ckey(b)
+            if not m.any():
+                continue
+            dark_m = m & (noise < (100 if bl else 160))
+            if bl:  # manchas: solo donde todavia no toco oscuro
+                ys, xs = np.nonzero(m & ~dark_m)
+                xx, yy = xs.astype(np.int64) + FX0, ys.astype(np.int64) + (FY0 + r0)
+                blob = (np.sin(xx * 0.09) + np.cos(yy * 0.13 + xx * 0.05)) * 0.5
+                k = blob > 0.55
+                dark_m[ys[k], xs[k]] = True
+            sub[dark_m] = dk
             if lt != b:
-                sub[m & (noise > (0.94 if bl else 0.88))] = lt
+                sub[m & (noise > (940 if bl else 880))] = lt
     return Image.fromarray(g)
 
 
@@ -909,7 +956,9 @@ def paint_ground(lvl):
                 thick_line([(mx - uy * 1.6, my + ux * 1.6), (mx + uy * 1.6, my - ux * 1.6)], 0.8, 255, d=zd, caps=False)
                 k += 1.6
     ga = np.array(gimg)
-    on_road = np.all(ga == ASPHALT, axis=-1) | np.all(ga == ASPHALT_LIGHT, axis=-1) | np.all(ga == MARK, axis=-1)
+    gk = rgb_key(ga)
+    on_road = (gk == ckey(ASPHALT)) | (gk == ckey(ASPHALT_LIGHT)) | (gk == ckey(MARK))
+    del gk
     ga[(np.array(zebra) > 0) & on_road] = MARK
     del zebra, on_road
     gimg = texture(Image.fromarray(ga), base, dark)
@@ -1240,6 +1289,12 @@ for _, kind, data in sorted(objects, key=lambda o: -o[0]):
 
 # ---- salida ------------------------------------------------------------------------------
 VDIR = f"tiles/h{HEADING}"
+if ARGS.preview:
+    os.makedirs("out", exist_ok=True)
+    name = f"out/preview_{ARGS.preview}_h{HEADING}.png"
+    save(img.resize((W * UPSCALE, H * UPSCALE), Image.NEAREST), name, compress_level=1)
+    print(f"{name} ({W * UPSCALE}x{H * UPSCALE}; en la vista entera empieza en {FX0 * UPSCALE},{FY0 * UPSCALE})")
+    sys.exit(0)
 if ARGS.motion:
     # cuadro intermedio para el giro: una imagen chica con perdida (alejado o mientras baja la nitida)
     os.makedirs("tiles/motion", exist_ok=True)
@@ -1259,7 +1314,7 @@ if ARGS.motion:
         for c in range(GRID):
             tname = f"m{HEADING}_{r}_{c}.webp"
             save(full.crop((c * tw, r * th, min((c + 1) * tw + 2, W), min((r + 1) * th + 2, H))),
-                 f"tiles/motion/{tname}", lossless=True, quality=100, method=4)
+                 f"tiles/motion/{tname}", lossless=True, quality=50, method=1)  # sin perdida igual; ~6x mas rapido que method=4 y pesa lo mismo
             hi["tiles"].append({"row": r, "col": c, "file": tname})
     with open(f"tiles/motion/m{HEADING}.json", "w") as f:
         json.dump({"heading": HEADING, "file": name, "width": small.width, "height": small.height,
@@ -1287,7 +1342,8 @@ for r in range(GRID):
         # cada cuadro trae BLEED px extra a la derecha y abajo: al girar el visor los dibuja
         # deformados y ese borde de mas tapa la raya que aparece entre vecinos
         save(big.crop((c * TW, r * TH, min((c + 1) * TW + BLEED, big.width),
-                      min((r + 1) * TH + BLEED, big.height))), f"{VDIR}/{name}", optimize=True)
+                      min((r + 1) * TH + BLEED, big.height))), f"{VDIR}/{name}",
+             compress_level=6)  # optimize=True tardaba 5x mas para ahorrar ~1 %
         view["tiles"].append({"row": r, "col": c, "file": name})
 # donde cae el Parque Kennedy (el centro de su poligono en OSM), para que el visor abra ahi
 kx, ky = P(*KENNEDY_C)

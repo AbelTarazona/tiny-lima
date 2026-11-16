@@ -44,7 +44,7 @@ pip install pillow numpy scipy
 python render.py --all
 ```
 
-Este comando genera las 8 vistas, los 64 cuadros intermedios del giro, `tiles/scene.json` y el manifiesto. Tarda ~8 min con 5 procesos en paralelo. Si solo corres `python render.py`, se genera únicamente la vista 0 y el manifiesto **no** se actualiza.
+Este comando genera las 8 vistas, los 64 cuadros intermedios del giro, `tiles/scene.json` y el manifiesto. Tarda ~3 min con 8 procesos en paralelo (un Ryzen 5 5600X). Si solo corres `python render.py`, se genera únicamente la vista 0 y el manifiesto **no** se actualiza.
 
 Las alturas de los edificios que no tienen altura en OSM salen de `data/gem15_heights.json`, que ya está incluido. Solo hace falta regenerarlo con `python gem15.py` (necesita `pip install rasterio`) si cambian los edificios o el recuadro del mapa. Si quieres bajar datos nuevos de OpenStreetMap, revisa [docs/datos-osm.md](docs/datos-osm.md).
 
