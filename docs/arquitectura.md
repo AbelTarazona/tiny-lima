@@ -1,0 +1,66 @@
+# Arquitectura
+
+```
+OpenStreetMap (Overpass API)
+        │  consulta por bbox (ver datos-osm.md)
+        ▼
+data/osm_miraflores.json       ← datos recortados: edificios, calles, parques, árboles, acantilado, costa, muelles
+        │
+        ▼
+render.py  (Python + Pillow + numpy + scipy, todo procedural)
+        │
+        ├─► tiles/h0 … h315/       8 vistas fijas, una cada 45°
+        │       0_0.png … 5_5.png  cuadrícula 6×6 en PNG sin pérdida; el visor pide solo los que se ven
+        │       view.json          tamaño, cuadros, affine mundo→imagen
+        │
+        ├─► tiles/motion/          64 cuadros intermedios, cada 5° (los que no son múltiplo de 45)
+        │       m{h}.webp          versión chica (escala 0.5, webp q75), solo con zoom bajo
+        │       m{h}_{r}_{c}.webp  versión nítida 6×6, sin pérdida; con zoom alto se piden solo las partes visibles
+        │       m{h}.json          metadatos del cuadro
+        │
+        ├─► tiles/manifest.json    lista de vistas y cuadros de giro, "start" y "build"
+        └─► tiles/scene.json       la escena en metros, para clic, resaltado y animación
+                │
+                ▼
+index.html  (visor: HTML + CSS + JS vanilla, Canvas 2D, sin dependencias)
+```
+
+## Qué hace cada parte
+
+### `render.py`
+
+- Lee el JSON de Overpass y pasa lat/lon a metros con una proyección local equirectangular (`LAT0`/`LON0` es el centro del bbox).
+- Arma el terreno: la meseta (z = 0) y la Costa Verde (z = −55) separadas por el acantilado, más el mar. Los detalles están en [proyeccion.md](proyeccion.md#dos-niveles-de-suelo-meseta-y-costa-verde).
+- Dibuja de atrás hacia adelante en isometría. Primero va todo lo de abajo: el canto de la maqueta, el suelo bajo con el mar, la cara del acantilado, las bajadas y lo que hay en la playa. Después pega el suelo de la meseta y encima sus árboles y edificios (fachadas con ventanas y techos). Para ordenar usa `cx + cy` en el marco ya rotado.
+- Para girar la cámara **rota el mundo**: con `--heading N` todas las coordenadas pasan por `rot()` antes de proyectarse.
+- Primero dibuja en pequeño (`S = 1.5` px por metro) y luego agranda ×2 con vecino más cercano (`UPSCALE`). Así sale el look de pixel art.
+- La iglesia del Parque Kennedy (OSM way `245447349`) se dibuja a mano: tiene nave y torre con chapitel.
+- El tráfico **no** se dibuja en las imágenes. Lo anima el visor encima.
+
+### `tiles/manifest.json`
+
+Ejemplo:
+
+```jsonc
+{"build": 1763..., "views": [ /* el view.json completo de cada vista */ ],
+ "motion": [ /* el m{h}.json de cada cuadro de giro */ ], "start": /* start_world de la vista 0 */}
+```
+
+`build` es un timestamp que el visor agrega a las URL como `?b=<build>`. Al regenerar, el navegador baja todo de nuevo en vez de usar lo que tiene en caché.
+
+### `tiles/scene.json`
+
+Es la escena «semántica» en metros: polígonos de edificios con su altura, parques, calles con su ancho y sentido, senderos y árboles. El visor la usa para saber qué hay bajo el cursor, dibujar el contorno neón y mover autos y peatones. El formato está en [datos-osm.md](datos-osm.md#formato-de-scenejson).
+
+### `index.html`
+
+Es un solo archivo con el HTML, el CSS y unas 1100 líneas de JS. Tiene dos canvas:
+
+- `#map`: las imágenes del mapa. Se redibuja solo cuando algo cambia (mover, hacer zoom o girar).
+- `#fx`: la capa viva (selección, autos, gente, gatos). Se redibuja en cada `requestAnimationFrame` mientras la animación está prendida.
+
+Los detalles están en [visor.md](visor.md).
+
+## Por qué no se usa un motor 3D
+
+El resultado final son imágenes pre-dibujadas, como en Tiny Las Vegas. Así el navegador solo pinta bitmaps: anda rápido en cualquier equipo y el estilo pixel art queda exacto. Lo interactivo (clic y animación) se calcula con la misma proyección sobre `scene.json`, sin necesidad de WebGL.

@@ -1,0 +1,23 @@
+# Pendientes e ideas
+
+## Limitaciones conocidas
+
+- **Alturas estimadas**: ~88 % de los edificios no tiene altura en OSM. Ver [datos-osm.md](datos-osm.md#alturas-de-los-edificios).
+- **Buses en calles residenciales**: en algunas intersecciones un bus puede doblar hacia una calle residencial porque el grafo no restringe por tipo de vía al doblar.
+- **Polígono del Parque Kennedy**: en OSM incluye una franja de calle, así que al seleccionarlo se resalta un pedazo de pista.
+- **Prueba de giro completo**: después de agregar la capa viva no se volvió a comprobar que un giro de 360° termine con la imagen idéntica píxel a píxel.
+- **Terreno simplificado**: la Costa Verde es un solo nivel plano (`LOW_Z = −55 m`) y la cara del acantilado tiene un perfil fijo. En la realidad la altura del acantilado varía (≈ 50–75 m) y hay quebradas, como la de Armendáriz, que no se modelan.
+- **Bajadas**: la altura de las pistas que bajan se interpola sobre el grafo de calles. Donde OSM no une bien una bajada con la meseta o con el Circuito de Playas, el tramo puede quedar con una pendiente rara.
+- **Mar**: es un dibujo (degradado, olas y espuma calculadas con la distancia a la costa), no batimetría real. La esquina suroeste del mapa es casi todo mar.
+- **Pestaña oculta**: los cuadros solo cuentan como listos cuando `img.decode()` termina. Con la pestaña o el panel oculto, el navegador puede dejar `decode()` pendiente hasta que se vuelva a ver, así que en pruebas automáticas con el panel oculto el mapa no avanza. Al volver a mostrarse sigue normal.
+- **Sin tests automáticos**: las pruebas se hicieron a mano con `window.tinyLima`.
+- **Sin git**: el proyecto todavía no tiene control de versiones.
+
+## Ideas para seguir
+
+- Seguir ampliando la zona (Larcomar y el malecón hacia Barranco, la Av. Pardo hacia San Isidro). Para eso hay que cambiar el `BBOX`, bajar OSM con margen, agregar los ways del acantilado a `CLIFF_IDS` y quizás subir `GRID`. El tiempo y la memoria del render crecen con el área del mapa.
+- Hacer a mano los edificios icónicos (como la iglesia) o refinarlos con IA en imagen a imagen.
+- Agregar un ciclo de día y noche, con ventanas encendidas en la capa viva.
+- Agregar un buscador de lugares por nombre que use `scene.json`.
+- Hacer el semáforo y el tráfico más realistas (detenerse en las esquinas).
+- Publicarlo en un hosting estático (ver [operacion.md](operacion.md#publicar)).

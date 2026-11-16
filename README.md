@@ -1,0 +1,82 @@
+# Tiny Lima
+
+Mapa isométrico en pixel art de Miraflores (Lima). Cubre desde el Parque Kennedy hasta el malecón y baja por el acantilado a la Costa Verde, con sus playas, los muelles y el mar. Son unos 2.2 km × 2 km.
+
+Se puede girar en 8 vistas, tiene efecto maqueta (tilt-shift), y al hacer clic en edificios y parques muestra sus datos. Sobre las imágenes se mueven autos, buses, peatones y gatos.
+
+Está inspirado en [tinylasvegas.com](https://tinylasvegas.com), pero se hace con otro método. Allí una IA redibuja cada cuadro a partir del modelo 3D de Google. Aquí todo se **dibuja por código** a partir de datos de **OpenStreetMap**: no cuesta nada, sale igual cada vez que se genera y los cuadros calzan perfecto entre sí.
+
+![Miraflores, del Parque Kennedy a la Costa Verde](out/full.png)
+
+## Cómo verlo
+
+Hace falta Python 3.11 o más reciente. Desde la carpeta del proyecto:
+
+```bash
+python -m http.server 8642 --bind 127.0.0.1
+```
+
+Luego abre http://127.0.0.1:8642. El visor necesita un servidor, porque abriendo `index.html` directamente el navegador bloquea la carga de las imágenes y los JSON.
+
+### Controles
+
+| Acción | Mouse / pantalla táctil | Teclado |
+|---|---|---|
+| Mover el mapa | Arrastrar | — |
+| Zoom | Rueda, pellizco, botones + y − | `+` / `-` |
+| Girar 45° | Botones ⟲ ⟳ | `Q` / `E` |
+| Volver al parque | Botón ⌂ | — |
+| Seleccionar edificio o parque | Clic | — |
+| Cerrar la tarjeta | × o clic en lo mismo | `Esc` |
+| Animación (autos, gente, gatos) | Botón **Animación** | `A` |
+| Efecto maqueta | Botón **Maqueta** | `M` |
+
+## Cómo regenerar el mapa
+
+Hacen falta Pillow, numpy y scipy:
+
+```bash
+pip install pillow numpy scipy
+```
+
+```bash
+python render.py --all
+```
+
+Este comando genera las 8 vistas, los 64 cuadros intermedios del giro, `tiles/scene.json` y el manifiesto. Tarda ~8 min con 5 procesos en paralelo. Si solo corres `python render.py`, se genera únicamente la vista 0 y el manifiesto **no** se actualiza.
+
+Si quieres bajar datos nuevos de OpenStreetMap, revisa [docs/datos-osm.md](docs/datos-osm.md).
+
+## Estructura
+
+```
+tiny-lima/
+├── index.html          visor completo (HTML + CSS + JS en un solo archivo, sin dependencias)
+├── render.py           genera todas las imágenes y la escena a partir de OSM
+├── data/
+│   └── osm_miraflores.json  datos de OpenStreetMap ya recortados a la zona (Overpass)
+├── tiles/              lo que genera render.py y lee el visor (~173 MB)
+│   ├── manifest.json      vistas, cuadros de giro, versión (build)
+│   ├── scene.json         edificios, parques, calles, senderos y árboles en metros
+│   ├── h0 … h315/         una carpeta por vista: 6×6 PNG + view.json
+│   └── motion/            cuadros de giro cada 5° (versión chica + versión nítida por zonas)
+├── out/                imágenes de revisión (mapa completo, comparaciones)
+├── docs/               documentación para tener a mano
+└── .claude/launch.json configuración del servidor local para el app de Claude
+```
+
+## Documentación
+
+| Documento | Para qué sirve |
+|---|---|
+| [docs/arquitectura.md](docs/arquitectura.md) | Cómo encajan `render.py`, `tiles/` y el visor |
+| [docs/proyeccion.md](docs/proyeccion.md) | Fórmulas de la isometría, el giro, la profundidad, los rayos de clic y los dos niveles de suelo (meseta y Costa Verde) |
+| [docs/visor.md](docs/visor.md) | Cómo funcionan la carga, el giro, la selección, la animación y los ganchos de prueba |
+| [docs/datos-osm.md](docs/datos-osm.md) | Consulta a Overpass, etiquetas que se usan, alturas estimadas, formato de `scene.json` |
+| [docs/operacion.md](docs/operacion.md) | Comandos, tiempos, pesos y problemas conocidos al trabajar en el proyecto |
+| [docs/decisiones.md](docs/decisiones.md) | Por qué se eligió este método, qué hace Tiny Las Vegas y cuánto costaría con IA |
+| [docs/pendientes.md](docs/pendientes.md) | Limitaciones actuales e ideas para seguir |
+
+## Créditos y licencia de los datos
+
+Los datos del mapa son © [colaboradores de OpenStreetMap](https://www.openstreetmap.org/copyright) y están bajo licencia ODbL. Si se publica el mapa, hay que mantener esa atribución; el visor ya la muestra abajo.

@@ -1,0 +1,1396 @@
+"""Tiny Lima: dibuja Miraflores como pixel art isometrico a partir de OpenStreetMap.
+
+Uso:  python render.py [data/osm_miraflores.json] --all        (las 8 vistas + manifiesto)
+      python render.py [data/osm_miraflores.json] --heading 90 (una sola vista)
+Sale: tiles/h<rumbo>/<fila>_<col>.png + view.json por vista, tiles/motion/m<rumbo>.webp (giro cada 5°),
+      tiles/manifest.json con todas,
+      out/full.png (la vista de rumbo 0 entera, a media escala) y out/preview_h<rumbo>.png (chica)
+
+Todo es procedural: cada edificio es un prisma con su planta real, la altura sale de
+OSM (height / building:levels) o se estima de forma deterministica a partir de su id.
+El relieve tambien: la meseta a z = 0, el acantilado de la Costa Verde (natural=cliff de OSM)
+y abajo la playa y el mar a z = LOW_Z.
+
+Rotar la camara = rotar el mundo: to_m devuelve coordenadas ya giradas, asi todo lo demas
+(orden de dibujo, paredes visibles) sigue funcionando igual en el marco de la camara.
+"""
+import argparse
+import hashlib
+import json
+import math
+import os
+import subprocess
+import sys
+import time
+
+import numpy as np
+from PIL import Image, ImageDraw
+
+ap = argparse.ArgumentParser()
+ap.add_argument("src", nargs="?", default="data/osm_miraflores.json")
+ap.add_argument("--heading", type=int, default=0, help="rumbo en grados; al subirlo el mapa gira en sentido antihorario en pantalla")
+ap.add_argument("--all", action="store_true", help="renderiza las 8 vistas y el manifiesto comun")
+ap.add_argument("--motion", action="store_true", help="cuadro de giro: una sola imagen liviana, sin cuadros")
+ARGS = ap.parse_args()
+SRC = ARGS.src
+HEADINGS = list(range(0, 360, 45))
+MOTION_HEADINGS = [h for h in range(0, 360, 5) if h % 45]  # cuadros intermedios para girar fluido
+
+if ARGS.all:
+    # cada vista en su propio proceso, varias a la vez; luego los cuadros de giro cada 5 grados
+    jobs = [(hd, []) for hd in HEADINGS] + [(hd, ["--motion"]) for hd in MOTION_HEADINGS]
+    results, running = {}, []
+    PAR = max(2, min(5, (os.cpu_count() or 4) - 1))  # cada vista usa ~1.5 GB de memoria
+    while jobs or running:
+        while jobs and len(running) < PAR:
+            hd, extra = jobs.pop(0)
+            running.append((hd, extra, subprocess.Popen([sys.executable, __file__, SRC, "--heading", str(hd), *extra],
+                                                        stdout=subprocess.PIPE, text=True)))
+        hd, extra, p = running.pop(0)
+        out, _ = p.communicate()
+        if p.returncode:
+            sys.exit(f"fallo la vista {hd}")
+        if not extra:
+            print(f"rumbo {hd:3d}: {out.strip()}")
+        results[(hd, bool(extra))] = out.strip().split(";")[0]
+    print(f"{len(MOTION_HEADINGS)} cuadros de giro")
+    if len(set(results.values())) != 1:
+        sys.exit("las vistas no tienen los mismos objetos: " + repr(results))
+    views = []
+    for hd in HEADINGS:
+        with open(f"tiles/h{hd}/view.json") as f:
+            views.append(json.load(f))
+    for v in views:  # el mismo punto del mundo debe caer donde cada vista dice
+        a, b, c, d_, e_, f_ = v["affine"]
+        wx, wy = views[0]["start_world"]
+        px, py = a * wx + c * wy + e_, b * wx + d_ * wy + f_
+        assert math.hypot(px - v["start"][0], py - v["start"][1]) < 3, (v["heading"], px, py, v["start"])
+    for name in os.listdir("tiles"):  # cuadros sueltos de la version sin rotacion
+        if name.endswith(".png"):
+            os.remove(os.path.join("tiles", name))
+    motion = []
+    for hd in MOTION_HEADINGS:
+        with open(f"tiles/motion/m{hd}.json") as f:
+            motion.append(json.load(f))
+    with open("tiles/manifest.json", "w") as f:
+        json.dump({"build": int(time.time()), "views": views, "motion": motion,
+                   "start": views[0]["start_world"]}, f, indent=1)
+    print(f"{len(views)} vistas listas")
+    sys.exit(0)
+
+# ---- area y proyeccion -------------------------------------------------------------------
+BBOX = (-12.1345, -77.0450, -12.1165, -77.0245)  # sur, oeste, norte, este: de Kennedy hasta el mar
+LAT0 = (BBOX[0] + BBOX[2]) / 2
+LON0 = (BBOX[1] + BBOX[3]) / 2
+MX = 111320 * math.cos(math.radians(LAT0))  # metros por grado de longitud
+MY = 110574                                  # metros por grado de latitud
+
+S = 1.5      # px por metro en el dibujo base (antes de agrandar)
+SZ = 1.25    # px por metro de altura
+UPSCALE = 2  # cada pixel del dibujo base se ve como 2x2: el look de pixel art
+GRID = 6     # 6x6 cuadros
+MOTION_Q = 75  # calidad webp de los cuadros de giro
+MOTION_K = 0.5  # escala de los cuadros de giro respecto al dibujo base
+
+# relieve: la Costa Verde esta unos 55 m mas abajo que Miraflores
+LOW_Z = -55.0     # altura de la playa y el mar
+SLOPE_W = 22.0    # ancho en planta de la cara del acantilado
+BASE_Z = LOW_Z - 11  # fondo de la maqueta
+PROF_S = [0.0, 0.06, 0.2, 0.45, 1.0]   # perfil del acantilado: fraccion del ancho...
+PROF_Z = [0.0, 0.3, 0.65, 0.88, 1.0]   # ...y fraccion de la caida (casi vertical arriba, talud abajo)
+CLIFF_IDS = [396108935, 1037768403, 170301918, 396108933, 396109499, 394438697]  # natural=cliff, de NO a SE
+COAST_ID = 298011453  # natural=coastline: el mar queda a su derecha
+
+HEADING = ARGS.heading % 360
+CO, SI = math.cos(math.radians(HEADING)), math.sin(math.radians(HEADING))
+if HEADING == 0:
+    CO, SI = 1.0, 0.0  # exacto: la vista 0 sale identica a la de antes
+
+
+def to_w(lat, lon):
+    """Metros del mundo, sin girar: +x este, +y norte."""
+    return (lon - LON0) * MX, (lat - LAT0) * MY
+
+
+def rot(x, y):
+    return CO * x - SI * y, SI * x + CO * y
+
+
+def unrot(x, y):
+    return CO * x + SI * y, -SI * x + CO * y
+
+
+def to_m(lat, lon):
+    return rot(*to_w(lat, lon))
+
+
+# Con rumbo 0 la camara esta al suroeste mirando al noreste (el mar de Lima queda al frente):
+# +X va arriba a la derecha, +Y arriba a la izquierda.
+def iso(x, y, z=0.0):
+    return (x - y) * S, -(x + y) * S / 2 - z * SZ
+
+
+X0, Y0 = to_w(BBOX[0], BBOX[1])
+X1, Y1 = to_w(BBOX[2], BBOX[3])
+GEO = [rot(X0, Y0), rot(X1, Y0), rot(X1, Y1), rot(X0, Y1)]  # las 4 esquinas, antihorario
+CORNERS = [iso(*p) for p in GEO]
+PAD_TOP = 140
+minx = min(p[0] for p in CORNERS)
+maxx = max(p[0] for p in CORNERS)
+miny = min(p[1] for p in CORNERS) - PAD_TOP
+maxy = max(iso(*p, BASE_Z)[1] for p in GEO) + 4  # el canto baja hasta el fondo de la maqueta
+W = int(math.ceil(maxx - minx)) + 8
+H = int(math.ceil(maxy - miny))
+OX, OY = -minx + 4, -miny
+
+
+ZOFF = 0.0  # altura del suelo que se esta dibujando: 0 en la meseta, LOW_Z abajo
+
+
+def P(x, y, z=0.0):
+    sx, sy = iso(x, y, z + ZOFF)
+    return (round(sx + OX), round(sy + OY))
+
+
+def inside(x, y, margin=0.0):
+    x, y = unrot(x, y)
+    return X0 - margin <= x <= X1 + margin and Y0 - margin <= y <= Y1 + margin
+
+
+def rnd(key, salt=""):
+    """Numero 0..1 estable por objeto: el mismo edificio sale igual en cada corrida."""
+    h = hashlib.md5(f"{key}{salt}".encode()).digest()
+    return int.from_bytes(h[:4], "little") / 2**32
+
+
+# ---- paleta ------------------------------------------------------------------------------
+BG = (14, 13, 19)
+GROUND = (196, 186, 168)        # vereda / concreto limeño
+GROUND_DARK = (180, 170, 152)
+ASPHALT = (74, 74, 86)
+ASPHALT_LIGHT = (92, 92, 104)
+MARK = (232, 226, 200)
+FOOT = (214, 205, 186)
+PLAZA = (206, 194, 170)
+CYCLE = (176, 92, 80)
+GRASS = (104, 156, 76)
+GRASS_DARK = (84, 134, 64)
+GRASS_LIGHT = (128, 176, 90)
+PITCH = (70, 140, 92)
+PARKING = (128, 126, 132)
+WATER = (78, 150, 196)
+SLAB_L = (120, 98, 78)
+SLAB_R = (96, 78, 62)
+LOW_GROUND = (184, 172, 150)    # Circuito de Playas: tierra y concreto
+BEACH = (168, 160, 150)         # las playas de Miraflores son de canto rodado gris
+BEACH_DARK = (146, 138, 130)
+BEACH_LIGHT = (196, 190, 180)
+SCREE = (150, 140, 128)
+PIER = (150, 112, 80)
+CLIFF_ROCK = (170, 152, 124)
+CLIFF_SCREE = (158, 146, 128)
+CLIFF_VEG = (96, 128, 72)
+SEA_SHALLOW = (82, 150, 160)
+SEA_DEEP = (44, 96, 128)
+SEA_FOAM = (236, 240, 236)
+SEA_FOAM2 = (176, 210, 210)
+SEA_SPARK = (214, 236, 240)
+SEA_CUT = (40, 84, 118)
+WALL = (170, 166, 160)
+RAIL = (238, 234, 224)
+SHADOW_K = 0.72
+
+FACADES = [
+    (238, 232, 218),  # blanco hueso
+    (232, 220, 190),  # crema
+    (226, 202, 150),  # amarillo ocre, el de las casonas
+    (214, 176, 134),  # arena tostada
+    (198, 136, 106),  # terracota
+    (178, 192, 200),  # gris azulado
+    (228, 228, 224),  # blanco frio
+    (170, 172, 176),  # concreto
+    (206, 188, 162),  # beige
+    (196, 206, 182),  # verde agua palido
+]
+GLASS = (110, 150, 176)
+ROOFS = [(170, 164, 156), (186, 180, 170), (156, 150, 146), (176, 128, 104), (150, 144, 140)]
+WIN_DAY = (60, 78, 96)
+SHOPFRONT = (72, 96, 112)
+AWNINGS = [(196, 64, 58), (44, 108, 140), (58, 128, 88), (214, 158, 58), (120, 70, 120)]
+CAR_COLORS = [(236, 236, 236), (236, 236, 236), (190, 194, 200), (190, 194, 200), (70, 72, 80),
+              (40, 42, 48), (176, 48, 44), (44, 82, 150), (226, 186, 52), (226, 186, 52), (120, 130, 90)]
+CHURCH_ID = 245447349  # Iglesia Matriz Virgen Milagrosa
+
+
+def shade(c, k):
+    return tuple(max(0, min(255, int(v * k))) for v in c)
+
+
+# ---- datos -------------------------------------------------------------------------------
+with open(SRC, encoding="utf-8") as f:
+    ELEMENTS = json.load(f)["elements"]
+
+
+def geom(e):
+    return [to_m(p["lat"], p["lon"]) for p in e.get("geometry", [])]
+
+
+def closed(pts):
+    return len(pts) >= 4 and pts[0] == pts[-1]
+
+
+def signed_area(pts):
+    a = 0.0
+    for (x1, y1), (x2, y2) in zip(pts, pts[1:]):
+        a += x1 * y2 - x2 * y1
+    return a / 2
+
+
+def centroid(pts):
+    xs = [p[0] for p in pts[:-1]] or [p[0] for p in pts]
+    ys = [p[1] for p in pts[:-1]] or [p[1] for p in pts]
+    return sum(xs) / len(xs), sum(ys) / len(ys)
+
+
+kennedy = next((geom(e) for e in ELEMENTS if e.get("tags", {}).get("name") == "Parque John F. Kennedy"), None)
+KENNEDY_C = centroid(kennedy) if kennedy else to_m(-12.1219, -77.0302)
+CHURCH_NAVE_H, CHURCH_TOWER_H = 14.0, 42.0
+
+
+def box_pts(cx, cy, ux, uy, l, w):
+    """Planta rectangular antihoraria centrada en (cx, cy), largo l a lo largo de (ux, uy)."""
+    vx, vy = -uy, ux
+    return [(cx + sx * ux * l / 2 + sy * vx * w / 2, cy + sx * uy * l / 2 + sy * vy * w / 2)
+            for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+
+
+def church_tower(pts):
+    """Centro y orientacion del campanario: en la esquina mas cercana al Parque Kennedy."""
+    cx, cy = centroid(pts)
+    kx, ky = KENNEDY_C
+    vx, vy = min(pts[:-1], key=lambda p: math.hypot(p[0] - kx, p[1] - ky))
+    ux, uy = cx - vx, cy - vy
+    n = math.hypot(ux, uy)
+    tx, ty = vx + ux / n * 4.5, vy + uy / n * 4.5  # metido hacia la nave
+    (ax, ay), (bx, by) = max(zip(pts, pts[1:]), key=lambda s: math.hypot(s[1][0] - s[0][0], s[1][1] - s[0][1]))
+    L = math.hypot(bx - ax, by - ay)
+    return tx, ty, (bx - ax) / L, (by - ay) / L, vx, vy
+
+
+def building_height(e):
+    if e["id"] == CHURCH_ID:
+        return CHURCH_NAVE_H
+    t = e["tags"]
+    try:
+        if "height" in t:
+            return max(3.0, float(t["height"].split()[0].replace(",", ".")))
+        if "building:levels" in t:
+            return float(t["building:levels"]) * 3.0 + 1.0
+    except ValueError:
+        pass
+    kind = t.get("building")
+    r = rnd(e["id"], "h")
+    if kind == "roof":
+        return 3.5
+    if kind in ("house", "church"):
+        return 7 + r * 6
+    if kind in ("apartments", "hotel", "residential"):
+        return 3.0 * (6 + int(r * 10)) + 1
+    if kind in ("commercial", "retail", "office"):
+        return 3.5 * (2 + int(r * 6))
+    # "yes": mezcla tipica de Miraflores: casas, edificios medianos y alguna torre
+    floors = [2, 2, 3, 3, 4, 5, 6, 7, 8, 10, 12, 15][int(r * 12)]
+    return floors * 3.0 + 1
+
+
+ROAD_W = {
+    "motorway": 16, "motorway_link": 7, "trunk": 14, "primary": 13, "primary_link": 7,
+    "secondary": 11, "secondary_link": 6, "tertiary": 9, "busway": 7,
+    "residential": 7, "unclassified": 6, "service": 4.5, "living_street": 5,
+}
+PATH_W = {"footway": 2.2, "pedestrian": 5, "cycleway": 2, "steps": 2, "path": 1.8, "corridor": 1.5}
+
+# ---- relieve: la meseta de Miraflores, el acantilado de la Costa Verde y el mar -----------
+# Todo en metros del mundo sin girar (como to_w); se gira recien al dibujar. Asi el relieve
+# sale identico en las 8 vistas.
+WAYS = {e["id"]: e for e in ELEMENTS if e["type"] == "way"}
+
+
+def wpts(e):
+    return [to_w(p["lat"], p["lon"]) for p in e.get("geometry", [])]
+
+
+def inb(x, y, m=0.0):
+    return X0 - m <= x <= X1 + m and Y0 - m <= y <= Y1 + m
+
+
+def pip(x, y, pts):
+    """Punto dentro del poligono (ray casting); pts puede venir cerrado o no."""
+    c = False
+    for (x1, y1), (x2, y2) in zip(pts, pts[1:] + pts[:1]):
+        if (y1 > y) != (y2 > y) and x < (x2 - x1) * (y - y1) / (y2 - y1) + x1:
+            c = not c
+    return c
+
+
+GEO_W = [(X0, Y0), (X1, Y0), (X1, Y1), (X0, Y1)]  # las esquinas en el mundo, antihorario
+
+
+def _resample(pts, step):
+    out = [pts[0]]
+    for p in pts[1:]:
+        if math.hypot(p[0] - out[-1][0], p[1] - out[-1][1]) > 0.01:
+            out.append(p)
+    a = np.array(out)
+    s = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(a, axis=0).T))])
+    t = np.append(np.arange(0, s[-1], step), s[-1])
+    return list(zip(np.interp(t, s, a[:, 0]), np.interp(t, s, a[:, 1])))
+
+
+def _cliff_chain():
+    """El borde del acantilado (natural=cliff de OSM), unido en una sola linea de noroeste a sureste."""
+    out = []
+    for i in CLIFF_IDS:
+        pts = wpts(WAYS[i])
+        if (pts[-1][0] - pts[0][0]) - (pts[-1][1] - pts[0][1]) < 0:
+            pts = pts[::-1]
+        out += pts
+    return _resample(out, 6.0)
+
+
+CHAIN = _cliff_chain()
+NORMALS = []  # hacia el mar
+for i in range(len(CHAIN)):
+    (ax, ay), (bx, by) = CHAIN[max(0, i - 3)], CHAIN[min(len(CHAIN) - 1, i + 3)]
+    n = math.hypot(bx - ax, by - ay) or 1.0
+    NORMALS.append(((by - ay) / n, -(bx - ax) / n))
+COAST = wpts(WAYS[COAST_ID])
+if (COAST[-1][0] - COAST[0][0]) - (COAST[-1][1] - COAST[0][1]) < 0:
+    COAST = COAST[::-1]
+_F = 3000.0
+PLAT_FULL = CHAIN + [(X1 + _F, CHAIN[-1][1]), (X1 + _F, Y1 + _F), (CHAIN[0][0], Y1 + _F)]
+LOW_FULL = CHAIN + [(CHAIN[-1][0], Y0 - _F), (X0 - _F, Y0 - _F), (X0 - _F, CHAIN[0][1])]
+SEA_FULL = COAST + [(COAST[-1][0], Y0 - _F), (X0 - _F, Y0 - _F), (X0 - _F, COAST[0][1])]
+
+
+def _cut(a, b, axis, lim):
+    t = (lim - a[axis]) / (b[axis] - a[axis])
+    return tuple(av + (bv - av) * t for av, bv in zip(a, b))
+
+
+def clip_poly(poly):
+    """Recorta un poligono (tuplas de 2 o 3 valores; z se interpola) al rectangulo del mapa."""
+    for axis, lim, keep_hi in ((0, X0, True), (0, X1, False), (1, Y0, True), (1, Y1, False)):
+        out = []
+        for i in range(len(poly)):
+            a, b = poly[i - 1], poly[i]
+            ina = a[axis] >= lim if keep_hi else a[axis] <= lim
+            inb_ = b[axis] >= lim if keep_hi else b[axis] <= lim
+            if inb_:
+                if not ina:
+                    out.append(_cut(a, b, axis, lim))
+                out.append(b)
+            elif ina:
+                out.append(_cut(a, b, axis, lim))
+        poly = out
+        if not poly:
+            break
+    return poly
+
+
+def clip_line(pts):
+    """Recorta una linea (tuplas de 2 o 3 valores) al rectangulo del mapa: lista de tramos."""
+    runs, cur = [], []
+    for a, b in zip(pts, pts[1:]):
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        t0, t1, ok = 0.0, 1.0, True
+        for p, q in ((-dx, a[0] - X0), (dx, X1 - a[0]), (-dy, a[1] - Y0), (dy, Y1 - a[1])):
+            if p == 0:
+                if q < 0:
+                    ok = False
+                    break
+            elif p < 0:
+                t0 = max(t0, q / p)
+            else:
+                t1 = min(t1, q / p)
+        if not ok or t0 > t1:
+            if len(cur) >= 2:
+                runs.append(cur)
+            cur = []
+            continue
+        pa = tuple(av + (bv - av) * t0 for av, bv in zip(a, b))
+        pb = tuple(av + (bv - av) * t1 for av, bv in zip(a, b))
+        if t0 > 0 or not cur:
+            if len(cur) >= 2:
+                runs.append(cur)
+            cur = [pa]
+        cur.append(pb)
+        if t1 < 1:
+            runs.append(cur)
+            cur = []
+    if len(cur) >= 2:
+        runs.append(cur)
+    return runs
+
+
+PLAT = clip_poly(PLAT_FULL)
+LOWPOLY = clip_poly(LOW_FULL)
+SEA = clip_poly(SEA_FULL)
+_PX, _PY = np.array([p[0] for p in PLAT_FULL]), np.array([p[1] for p in PLAT_FULL])
+_PX2, _PY2 = np.roll(_PX, -1), np.roll(_PY, -1)
+
+
+def on_plateau(x, y):
+    """Punto del mundo (sin girar) arriba, en la meseta. Acepta numeros o arreglos."""
+    xs, ys = np.asarray(x, float)[..., None], np.asarray(y, float)[..., None]
+    cond = (_PY > ys) != (_PY2 > ys)
+    dy = np.where(_PY2 == _PY, 1.0, _PY2 - _PY)
+    c = np.sum(cond & (xs < (_PX2 - _PX) * (ys - _PY) / dy + _PX), axis=-1) % 2 == 1
+    return bool(c) if c.ndim == 0 else c
+
+
+_CA, _CB = np.array(CHAIN[:-1]), np.array(CHAIN[1:])
+_AB = _CB - _CA
+_L2 = np.maximum((_AB ** 2).sum(-1), 1e-9)
+
+
+def chain_dist(x, y):
+    """Distancia (m) al borde del acantilado."""
+    p = np.stack([np.asarray(x, float), np.asarray(y, float)], -1)[..., None, :]
+    t = np.clip(((p - _CA) * _AB).sum(-1) / _L2, 0, 1)
+    q = _CA + t[..., None] * _AB
+    return np.sqrt(((p - q) ** 2).sum(-1)).min(-1)
+
+
+def terrain_z(x, y):
+    """Altura del suelo: 0 en la meseta; bajando por el acantilado hasta LOW_Z en la Costa Verde."""
+    d = chain_dist(x, y)
+    z = np.where(on_plateau(x, y), 0.0, LOW_Z * np.interp(np.minimum(1.0, d / SLOPE_W), PROF_S, PROF_Z))
+    return float(z) if np.ndim(z) == 0 else z
+
+
+# el mar como raster de 1 m: distancia a la orilla, para el color, las olas y la espuma
+from scipy.ndimage import distance_transform_edt  # noqa: E402
+
+GX0, GY1 = X0 - 30, Y1 + 30
+_sea = Image.new("L", (int(X1 - X0 + 60) + 1, int(Y1 - Y0 + 60) + 1), 0)
+_sd = ImageDraw.Draw(_sea)
+_sd.polygon([(x - GX0, GY1 - y) for x, y in SEA_FULL], fill=255)
+for e in ELEMENTS:  # los muelles (y la Rosa Nautica encima) son tierra
+    if e["type"] == "way" and e.get("tags", {}).get("man_made") in ("pier", "breakwater", "groyne"):
+        pts = [(x - GX0, GY1 - y) for x, y in wpts(e)]
+        if len(pts) >= 4 and pts[0] == pts[-1]:
+            _sd.polygon(pts, fill=0)
+        elif len(pts) >= 2:
+            _sd.line(pts, fill=0, width=3)
+SEA_M = np.array(_sea) > 0
+SEA_D = distance_transform_edt(SEA_M).astype(np.float32)
+del _sea, _sd
+
+
+# altura de cada nodo de las calles: arriba 0, abajo LOW_Z, y las bajadas (Bajada Balta, escaleras)
+# repartidas entre sus extremos fijos como una pendiente pareja (interpolacion armonica por largo)
+def _solve_way_z():
+    ways = [e for e in ELEMENTS if e["type"] == "way" and "highway" in e.get("tags", {})
+            and len(e.get("geometry", [])) >= 2]
+    info = {}
+    for e in ways:
+        pts = wpts(e)
+        up = np.atleast_1d(on_plateau([p[0] for p in pts], [p[1] for p in pts]))
+        info[e["id"]] = (pts, up)
+    key = lambda p: (round(p[0], 1), round(p[1], 1))  # noqa: E731
+    ramp = {e["id"] for e in ways if "incline" in e["tags"] or (info[e["id"]][1].any() and not info[e["id"]][1].all())}
+    fixed = {}
+    for e in ways:
+        if e["id"] in ramp:
+            continue
+        pts, up = info[e["id"]]
+        z = 0.0 if up.all() else LOW_Z
+        for p in pts:
+            fixed[key(p)] = z
+    for e in ways:
+        pts, up = info[e["id"]]
+        if e["id"] not in ramp or "incline" in e["tags"]:
+            continue
+        dd = chain_dist([p[0] for p in pts], [p[1] for p in pts])
+        for p, u, dist in zip(pts, up, np.atleast_1d(dd)):
+            k = key(p)
+            if k not in fixed:
+                if u:
+                    fixed[k] = 0.0
+                elif dist >= SLOPE_W:
+                    fixed[k] = LOW_Z
+    adj, pos = {}, {}
+    for i in ramp:
+        pts = info[i][0]
+        for a, b in zip(pts, pts[1:]):
+            ka, kb = key(a), key(b)
+            if ka == kb:
+                continue
+            w = 1.0 / max(0.5, math.hypot(b[0] - a[0], b[1] - a[1]))
+            adj.setdefault(ka, []).append((kb, w))
+            adj.setdefault(kb, []).append((ka, w))
+            pos[ka], pos[kb] = a, b
+    free = [k for k in adj if k not in fixed]
+    seen = set()
+    for k in free:  # grupos de nodos sueltos sin ningun extremo fijo: siguen el terreno
+        if k in seen:
+            continue
+        comp, stack, anchored = [], [k], False
+        seen.add(k)
+        while stack:
+            c = stack.pop()
+            comp.append(c)
+            for nb, _ in adj[c]:
+                if nb in fixed:
+                    anchored = True
+                elif nb not in seen:
+                    seen.add(nb)
+                    stack.append(nb)
+        if not anchored:
+            for c in comp:
+                fixed[c] = terrain_z(*pos[c])
+    free = [k for k in adj if k not in fixed]
+    zval = dict(fixed)
+    if free:
+        idx = {k: i for i, k in enumerate(free)}
+        A = np.zeros((len(free), len(free)))
+        b = np.zeros(len(free))
+        for k, i in idx.items():
+            for nb, w in adj[k]:
+                A[i, i] += w
+                if nb in idx:
+                    A[i, idx[nb]] -= w
+                else:
+                    b[i] += w * fixed[nb]
+        for k, z in zip(free, np.linalg.solve(A, b)):
+            zval[k] = float(z)
+    way_z, way_lvl = {}, {}
+    for e in ways:
+        pts, up = info[e["id"]]
+        zs = [zval.get(key(p), 0.0 if u else LOW_Z) for p, u in zip(pts, up)]
+        way_z[e["id"]] = zs
+        way_lvl[e["id"]] = "U" if all(z > -0.3 for z in zs) else "L" if all(z < LOW_Z + 0.3 for z in zs) else "R"
+    return way_z, way_lvl
+
+
+WAY_Z, WAY_LVL = _solve_way_z()
+
+# los tramos en pendiente (rampas) se dibujan como objetos, con sus muros de contencion
+RAMP_SEGS = []  # (ancho, puntos (x, y, z) del mundo, tipo)
+for e in ELEMENTS:
+    t = e.get("tags", {})
+    hw = t.get("highway")
+    if e["type"] != "way" or WAY_LVL.get(e["id"]) != "R" or t.get("area") == "yes":
+        continue
+    w = ROAD_W.get(hw) or PATH_W.get(hw)
+    if not w:
+        continue
+    for run in clip_line([(x, y, z) for (x, y), z in zip(wpts(e), WAY_Z[e["id"]])]):
+        RAMP_SEGS.append((w, run, hw))
+
+# la cara del acantilado: franjas a lo largo del borde, bajando por el perfil hacia el mar
+CLIFF_QUADS = []  # (cuadrilatero (x, y, z) del mundo, fila desde arriba, indice, normal)
+for i in range(len(CHAIN) - 1):
+    (ax, ay), (bx, by) = CHAIN[i], CHAIN[i + 1]
+    if not (inb(ax, ay, SLOPE_W + 10) or inb(bx, by, SLOPE_W + 10)):
+        continue
+    (nax, nay), (nbx, nby) = NORMALS[i], NORMALS[i + 1]
+    for k in range(len(PROF_S) - 1):
+        s0, s1 = PROF_S[k] * SLOPE_W, PROF_S[k + 1] * SLOPE_W
+        z0, z1 = LOW_Z * PROF_Z[k], LOW_Z * PROF_Z[k + 1]
+        q = clip_poly([(ax + nax * s0, ay + nay * s0, z0), (bx + nbx * s0, by + nby * s0, z0),
+                       (bx + nbx * s1, by + nby * s1, z1), (ax + nax * s1, ay + nay * s1, z1)])
+        if len(q) >= 3:
+            CLIFF_QUADS.append((q, k, i, ((nax + nbx) / 2, (nay + nby) / 2)))
+
+# ---- capa de suelo -----------------------------------------------------------------------
+# Hay dos suelos: la meseta (z = 0) y la franja baja de la Costa Verde (z = LOW_Z). Cada uno se
+# dibuja en su propia imagen con ZOFF puesto a su altura y luego se pega con su mascara.
+img = Image.new("RGB", (W, H), BG)
+gd = None  # el ImageDraw del suelo que se esta pintando
+
+
+def poly_ground(pts, color, d=None, z=0.0):
+    d = gd if d is None else d
+    if len(pts) >= 3:
+        d.polygon([P(x, y, z) for x, y in pts], fill=color)
+
+
+def thick_line(pts, width, color, d=None, caps=True):
+    d = gd if d is None else d
+    hw = width / 2
+    for (x1, y1), (x2, y2) in zip(pts, pts[1:]):
+        dx, dy = x2 - x1, y2 - y1
+        n = math.hypot(dx, dy)
+        if n == 0:
+            continue
+        nx, ny = -dy / n * hw, dx / n * hw
+        d.polygon([P(x1 + nx, y1 + ny), P(x2 + nx, y2 + ny), P(x2 - nx, y2 - ny), P(x1 - nx, y1 - ny)], fill=color)
+    if caps:
+        for x, y in pts:
+            d.polygon([P(x + hw * math.cos(a), y + hw * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 12, endpoint=False)], fill=color)
+
+
+def dashed(pts, color, dash=4.0, gap=4.0, d=None):
+    d = gd if d is None else d
+    on, left = True, dash
+    for (x1, y1), (x2, y2) in zip(pts, pts[1:]):
+        seg = math.hypot(x2 - x1, y2 - y1)
+        pos = 0.0
+        while pos < seg:
+            step = min(left, seg - pos)
+            if on:
+                a, b = pos / seg, (pos + step) / seg
+                d.line([P(x1 + (x2 - x1) * a, y1 + (y2 - y1) * a), P(x1 + (x2 - x1) * b, y1 + (y2 - y1) * b)], fill=color, width=1)
+            pos += step
+            left -= step
+            if left <= 0:
+                on = not on
+                left = dash if on else gap
+
+
+def level_of(x, y):
+    """'U' si el punto (ya girado) esta sobre la meseta, 'L' si esta abajo, en la Costa Verde."""
+    return "U" if on_plateau(*unrot(x, y)) else "L"
+
+
+areas = []
+for e in ELEMENTS:
+    t = e.get("tags", {})
+    pts = geom(e)
+    if e["type"] != "way" or not closed(pts) or "building" in t:
+        continue
+    lu, le, am, hw, nat = t.get("landuse"), t.get("leisure"), t.get("amenity"), t.get("highway"), t.get("natural")
+    if lu in ("grass", "recreation_ground", "village_green") or le in ("park", "garden"):
+        prio, color = 1, GRASS
+    elif le == "pitch":
+        prio, color = 3, PITCH
+    elif am == "parking" and (t.get("level", "0").startswith("-") or t.get("layer", "0").startswith("-")
+                              or t.get("parking") == "underground"):
+        continue  # estacionamiento subterraneo (el del Kennedy): no se ve desde arriba
+    elif am == "parking" or lu == "garages":
+        prio, color = 0, PARKING
+    elif hw == "pedestrian" or t.get("area") == "yes" and hw:
+        prio, color = 2, PLAZA
+    elif am == "fountain" or le == "swimming_pool":
+        prio, color = 4, WATER
+    elif nat in ("beach", "sand"):
+        prio, color = 0, BEACH
+    elif nat in ("scree", "bare_rock", "shingle"):
+        prio, color = 0, SCREE
+    elif t.get("man_made") == "pier":
+        prio, color = 5, PIER
+    else:
+        continue
+    areas.append((prio, pts, color, e, level_of(*centroid(pts))))
+pier_lines = [geom(e) for e in ELEMENTS if e["type"] == "way" and e.get("tags", {}).get("man_made") == "pier"
+              and not closed(geom(e))]
+
+roads = []  # (ancho, puntos girados, tipo, nivel, id)
+for e in ELEMENTS:
+    t = e.get("tags", {})
+    hw = t.get("highway")
+    if e["type"] != "way" or not hw or (t.get("area") == "yes"):
+        continue
+    pts = geom(e)
+    if len(pts) < 2:
+        continue
+    lvl = WAY_LVL.get(e["id"], "U")
+    if hw in ROAD_W:
+        roads.append((ROAD_W[hw], pts, hw, lvl, e["id"]))
+    elif hw in PATH_W:
+        roads.append((PATH_W[hw] * 0.5, pts, hw, lvl, e["id"]))  # dibujadas primero, bajo las pistas
+
+# trafico: ya no se dibuja en la imagen; el visor lo anima encima (ver scene.json)
+LANE_ROADS = {"motorway", "trunk", "primary", "secondary", "tertiary", "residential", "unclassified",
+              "living_street", "primary_link", "secondary_link", "tertiary_link", "motorway_link", "busway"}
+
+# sombras: el sol de Lima esta al norte; las sombras caen al sur-sureste
+SUN = rot(0.35, -0.55)  # metros de sombra por metro de altura (en el mundo: hacia el sureste)
+_sl = math.hypot(*SUN)
+LIGHT = (-SUN[0] / _sl, -SUN[1] / _sl)  # hacia el sol, en el marco de la camara
+
+
+def sunlit(nx, ny):
+    """0..1: cuanto mira una pared hacia el sol (las del noroeste claras, las del sur en sombra)."""
+    n = math.hypot(nx, ny) or 1.0
+    return min(1.0, max(0.0, (nx * LIGHT[0] + ny * LIGHT[1]) / n / 0.45))
+
+
+def face(nx, ny):
+    """0..1 para sombrear una pared: sobre todo el sol, y un poco el lado de la camara para que
+    las dos caras visibles nunca salgan del mismo tono (en rumbo 0: izquierda 1, derecha 0)."""
+    return 0.6 * sunlit(nx, ny) + 0.4 * (1.0 if nx < ny else 0.0)
+
+
+sd = None  # el ImageDraw de la capa de sombras del suelo que se esta pintando
+
+
+def cast(pts, h):
+    """Proyecta en la capa de sombras un prisma de planta cerrada pts y altura h."""
+    dx, dy = SUN[0] * h, SUN[1] * h
+    sd.polygon([P(x + dx, y + dy) for x, y in pts], fill=255)
+    for (x1, y1), (x2, y2) in zip(pts, pts[1:]):
+        sd.polygon([P(x1, y1), P(x2, y2), P(x2 + dx, y2 + dy), P(x1 + dx, y1 + dy)], fill=255)
+
+
+buildings = []  # (elemento, planta, altura sobre su base, cx, cy, nivel)
+PSEUDO = set()  # restaurantes de la playa mapeados sin "building" (la Rosa Nautica): se dibujan como edificio
+for e in ELEMENTS:
+    t = e.get("tags", {})
+    if e["type"] != "way":
+        continue
+    pseudo = "building" not in t and t.get("amenity") in ("restaurant", "cafe")
+    if "building" not in t and not pseudo:
+        continue
+    pts = geom(e)
+    if not closed(pts):
+        continue
+    cx, cy = centroid(pts)
+    wx, wy = centroid([to_w(q["lat"], q["lon"]) for q in e["geometry"]])  # sin girar: igual en todas las vistas
+    if not inb(wx, wy):
+        continue
+    lvl = "U" if on_plateau(wx, wy) else "L"
+    if pseudo:
+        if lvl != "L":
+            continue
+        PSEUDO.add(e["id"])
+        e = dict(e, tags=dict(t, building="restaurant"))
+    if signed_area(pts) < 0:
+        pts = pts[::-1]  # antihorario: la normal exterior de (dx, dy) es (dy, -dx)
+    h = 8.0 if pseudo else building_height(e)
+    buildings.append((e, pts, h, cx, cy, lvl))
+
+# los filtros se hacen en el mundo sin girar: asi el redondeo del giro no cambia que arboles entran
+trees_w = []  # (x, y, id, nivel) sin girar
+for e in ELEMENTS:
+    if e["type"] == "node" and e.get("tags", {}).get("natural") == "tree":
+        x, y = to_w(e["lat"], e["lon"])
+        if inb(x, y):
+            trees_w.append((x, y, e["id"], "U" if on_plateau(x, y) else "L"))
+# los parques sin arboles mapeados reciben algunos, en lugares estables
+# (se eligen en el mundo sin girar, para que sean los mismos arboles en todas las vistas)
+for _, _, color, ae, lvl in areas:
+    if color != GRASS:
+        continue
+    pts = [to_w(p["lat"], p["lon"]) for p in ae["geometry"]]
+    xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+    area = abs(signed_area(pts))
+    for i in range(int(area / 140)):
+        x = min(xs) + rnd(f"{xs[0]}{i}", "tx") * (max(xs) - min(xs))
+        y = min(ys) + rnd(f"{ys[0]}{i}", "ty") * (max(ys) - min(ys))
+        if not pip(x, y, pts) or on_plateau(x, y) != (lvl == "U"):
+            continue
+        if inb(x, y) and all(math.hypot(x - tx, y - ty) > 4 for tx, ty, _, _ in trees_w[-40:]):
+            trees_w.append((x, y, f"p{i}{xs[0]}", lvl))
+trees = [(*rot(x, y), tid, lvl) for x, y, tid, lvl in trees_w]  # (x, y, id, nivel) ya girados
+
+
+def texture(gimg, base, dark):
+    """Tramado estable segun la posicion, sin antialias; por franjas para no gastar memoria."""
+    g = np.array(gimg)
+    for r0 in range(0, H, 256):
+        yy, xx = np.mgrid[r0:min(H, r0 + 256), 0:W].astype(np.int64)
+        noise = ((xx * 73856093) ^ (yy * 19349663)) % 1000 / 1000.0
+        blob = (np.sin(xx * 0.09) + np.cos(yy * 0.13 + xx * 0.05)) * 0.5
+        sub = g[r0:r0 + 256]
+        for b, dk, lt, bl in ((GRASS, GRASS_DARK, GRASS_LIGHT, True), (base, dark, base, True),
+                              (BEACH, BEACH_DARK, BEACH_LIGHT, False), (SCREE, shade(SCREE, 0.88), shade(SCREE, 1.1), False)):
+            m = np.all(sub == b, axis=-1)
+            sub[m & ((noise < (0.10 if bl else 0.16)) | ((blob > 0.55) if bl else False))] = dk
+            if lt != b:
+                sub[m & (noise > (0.94 if bl else 0.88))] = lt
+    return Image.fromarray(g)
+
+
+def paint_sea(gimg):
+    """El mar: color por distancia a la orilla (campo SEA_D en metros del mundo), espuma en la
+    orilla, olas paralelas a la costa y algunos brillos. Todo anclado al mundo: gira con el mapa."""
+    m = Image.new("L", (W, H), 0)
+    ImageDraw.Draw(m).polygon([P(*rot(x, y)) for x, y in SEA], fill=255)
+    ys, xs = np.nonzero(np.array(m))
+    if not len(xs):
+        return gimg
+    a = (xs - OX).astype(np.float32) / S                             # x - y
+    b = -2 * ((ys - OY).astype(np.float32) + ZOFF * SZ) / S         # x + y
+    xr, yr = (a + b) / 2, (b - a) / 2
+    xw, yw = CO * xr + SI * yr, -SI * xr + CO * yr
+    gi = np.clip((xw - GX0).astype(np.int64), 0, SEA_D.shape[1] - 1)
+    gj = np.clip((GY1 - yw).astype(np.int64), 0, SEA_D.shape[0] - 1)
+    dd = SEA_D[gj, gi]
+    t = np.clip(dd / 260.0, 0, 1)[:, None]
+    col = np.array(SEA_SHALLOW, np.float32) * (1 - t) + np.array(SEA_DEEP, np.float32) * t
+    wave = (dd + 5 * np.sin(xw * 0.011 + yw * 0.017) + 3 * np.sin(xw * 0.031 - yw * 0.023)) % 26
+    col[(wave < np.where(dd < 60, 2.2, 1.2)) & (dd < 220)] *= 1.14
+    ix, iy = np.round(xw * 1.3).astype(np.int64), np.round(yw * 1.3).astype(np.int64)
+    hsh = ((ix * 73856093) ^ (iy * 19349663)) % 1000 / 1000.0
+    col[(hsh > 0.996) & (dd > 8)] = SEA_SPARK
+    col[(dd < 5) & (hsh > 0.5)] = SEA_FOAM2
+    col[dd < 2.2] = SEA_FOAM
+    g = np.array(gimg)
+    g[ys, xs] = np.clip(col, 0, 255).astype(np.uint8)
+    return Image.fromarray(g)
+
+
+def paint_ground(lvl):
+    """Pinta el suelo de un nivel ('U' meseta, 'L' Costa Verde) con sus calles, texturas y sombras."""
+    global gd, sd, ZOFF
+    ZOFF = 0.0 if lvl == "U" else LOW_Z
+    base, dark = (GROUND, GROUND_DARK) if lvl == "U" else (LOW_GROUND, shade(LOW_GROUND, 0.92))
+    gimg = Image.new("RGB", (W, H), base)
+    gd = ImageDraw.Draw(gimg)
+    mine = [a for a in areas if a[4] == lvl]
+    for _, pts, color, _, _ in sorted(mine, key=lambda a: a[0]):
+        if color != PIER:
+            poly_ground(pts, color)
+    if lvl == "L":
+        gimg = paint_sea(gimg)
+        gd = ImageDraw.Draw(gimg)
+        for _, pts, color, _, _ in mine:
+            if color == PIER:
+                poly_ground(pts, PIER)
+        for pts in pier_lines:
+            thick_line(pts, 3.0, PIER)
+    # las bajadas ('R') tambien se pintan planas en la meseta: la mascara de la meseta recorta lo que baja
+    rds = sorted([r for r in roads if r[3] == lvl or (lvl == "U" and r[3] == "R")], key=lambda r: r[0])
+    # primero sendas, luego calles de menor a mayor; los bordes (cuneta) antes que el asfalto
+    for w, pts, hw, _, _ in rds:
+        if hw in PATH_W:
+            thick_line(pts, PATH_W[hw], CYCLE if hw == "cycleway" else FOOT)
+    for w, pts, hw, _, _ in rds:
+        if hw in ROAD_W:
+            thick_line(pts, w + 1.6, GROUND_DARK if lvl == "U" else dark)
+    for w, pts, hw, _, _ in rds:
+        if hw in ROAD_W:
+            thick_line(pts, w, ASPHALT if w >= 6 else ASPHALT_LIGHT)
+    for w, pts, hw, _, _ in rds:
+        if hw in ROAD_W and w >= 9:
+            dashed(pts, MARK)
+    # cruces peatonales en cebra: rayas cada 1.6 m, pintadas solo donde hay pista
+    zebra = Image.new("L", (W, H), 0)
+    zd = ImageDraw.Draw(zebra)
+    for e in ELEMENTS:
+        if e["type"] != "way" or e.get("tags", {}).get("footway") != "crossing" or WAY_LVL.get(e["id"]) != lvl:
+            continue
+        pts = geom(e)
+        for (x1, y1), (x2, y2) in zip(pts, pts[1:]):
+            L = math.hypot(x2 - x1, y2 - y1)
+            if L == 0:
+                continue
+            ux, uy = (x2 - x1) / L, (y2 - y1) / L
+            k = 0.5
+            while k < L:
+                mx, my = x1 + ux * k, y1 + uy * k
+                thick_line([(mx - uy * 1.6, my + ux * 1.6), (mx + uy * 1.6, my - ux * 1.6)], 0.8, 255, d=zd, caps=False)
+                k += 1.6
+    ga = np.array(gimg)
+    on_road = np.all(ga == ASPHALT, axis=-1) | np.all(ga == ASPHALT_LIGHT, axis=-1) | np.all(ga == MARK, axis=-1)
+    ga[(np.array(zebra) > 0) & on_road] = MARK
+    del zebra, on_road
+    gimg = texture(Image.fromarray(ga), base, dark)
+    del ga
+    shadow = Image.new("L", (W, H), 0)
+    sd = ImageDraw.Draw(shadow)
+    for e, pts, h, cx, cy, bl in buildings:
+        if bl != lvl:
+            continue
+        cast(pts, h)
+        if e["id"] == CHURCH_ID:
+            tx, ty, ddx, ddy, _, _ = church_tower(pts)
+            tp = box_pts(tx, ty, ddx, ddy, 6, 6)
+            cast(tp + tp[:1], CHURCH_TOWER_H - 4)
+    for x, y, tid, tl in trees:
+        if tl != lvl:
+            continue
+        r = 2.5 + rnd(tid, "r") * 1.5
+        sd.polygon([P(x + SUN[0] * 6 + r * math.cos(a), y + SUN[1] * 6 + r * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 10, endpoint=False)], fill=255)
+    g = np.array(gimg)
+    m = np.array(shadow) > 0
+    g[m] = (g[m].astype(np.float32) * SHADOW_K).astype(np.uint8)
+    ZOFF = 0.0
+    return Image.fromarray(g)
+
+
+def is_sea(x, y):
+    """Punto del mundo (sin girar) en el mar."""
+    i, j = int(x - GX0), int(GY1 - y)
+    return 0 <= j < SEA_M.shape[0] and 0 <= i < SEA_M.shape[1] and bool(SEA_M[j, i])
+
+
+def slab_sides():
+    """El canto de la maqueta en los lados que miran a la camara: sigue el relieve (meseta, acantilado,
+    playa) hasta BASE_Z, con estratos de tierra y el corte del mar."""
+    d = ImageDraw.Draw(img)
+    for (x1w, y1w), (x2w, y2w) in zip(GEO_W, GEO_W[1:] + GEO_W[:1]):
+        (x1, y1), (x2, y2) = rot(x1w, y1w), rot(x2w, y2w)
+        if (y2 - y1) + -(x2 - x1) >= -1e-9:  # el canto solo se ve en los lados que miran a la camara
+            continue
+        col = SLAB_L if (y2 - y1) < -(x2 - x1) else SLAB_R
+        n = max(2, int(math.hypot(x2w - x1w, y2w - y1w) / 4))
+        samp = [(x1w + (x2w - x1w) * i / n, y1w + (y2w - y1w) * i / n) for i in range(n + 1)]
+        zs = [terrain_z(x, y) for x, y in samp]
+        sp = [rot(x, y) for x, y in samp]
+        d.polygon([P(x, y, z) for (x, y), z in zip(sp, zs)] + [P(*sp[-1], BASE_Z), P(*sp[0], BASE_Z)], fill=col)
+        for j, zl in enumerate(np.arange(BASE_Z + 2.4, 0, 3.2)):
+            c = shade(col, 0.86 if j % 2 else 0.93)
+            for i in range(n):
+                if zs[i] > zl + 0.4 and zs[i + 1] > zl + 0.4:
+                    d.line([P(*sp[i], zl), P(*sp[i + 1], zl)], fill=c)
+        for i in range(n):
+            if is_sea(*samp[i]) and is_sea(*samp[i + 1]):
+                d.polygon([P(*sp[i], LOW_Z), P(*sp[i + 1], LOW_Z), P(*sp[i + 1], LOW_Z - 7), P(*sp[i], LOW_Z - 7)], fill=SEA_CUT)
+                d.line([P(*sp[i], LOW_Z), P(*sp[i + 1], LOW_Z)], fill=SEA_FOAM2)
+
+
+slab_sides()
+ground_L = paint_ground("L")
+ground_U = paint_ground("U")
+mask_L = Image.new("L", (W, H), 0)
+ImageDraw.Draw(mask_L).polygon([P(*rot(x, y), LOW_Z) for x, y in LOWPOLY], fill=255)
+mask_U = Image.new("L", (W, H), 0)
+ImageDraw.Draw(mask_U).polygon([P(*rot(x, y)) for x, y in PLAT], fill=255)
+img.paste(ground_L, (0, 0), mask_L)
+del ground_L, mask_L
+
+
+# ---- edificios y arboles, de atras hacia adelante ---------------------------------------
+d = ImageDraw.Draw(img)
+
+
+def draw_tree(x, y, tid):
+    r = 2.4 + rnd(tid, "r") * 1.6
+    h = 4.5 + rnd(tid, "h") * 3
+    base = P(x, y)
+    top = P(x, y, h)
+    d.line([base, (top[0], top[1] + 2)], fill=(92, 64, 44), width=1)
+    rx, ry = r * S, r * S * 0.85
+    cx, cy = top
+    green = [GRASS_DARK, (74, 120, 60), (96, 150, 70), (66, 112, 70)][int(rnd(tid, "c") * 4)]
+    # copa en tres tonos: base oscura, cuerpo y un par de matas iluminadas arriba a la izquierda
+    d.ellipse([cx - rx, cy - ry, cx + rx, cy + ry], fill=shade(green, 0.78), outline=shade(green, 0.6))
+    d.ellipse([cx - rx * 0.9, cy - ry * 1.0, cx + rx * 0.8, cy + ry * 0.55], fill=green)
+    d.ellipse([cx - rx * 0.7, cy - ry * 0.9, cx - rx * 0.05, cy - ry * 0.2], fill=shade(green, 1.22))
+    if r > 3:
+        d.ellipse([cx + rx * 0.05, cy - ry * 0.75, cx + rx * 0.5, cy - ry * 0.3], fill=shade(green, 1.12))
+
+
+def draw_church(e, pts):
+    """Iglesia Virgen Milagrosa: nave crema con techo de teja y su campanario frente al parque."""
+    nave_h = CHURCH_NAVE_H
+    cream, tile, white = (236, 222, 180), (178, 98, 70), (246, 240, 222)
+    cx, cy = centroid(pts)
+    tx, ty, dx, dy, vx, vy = church_tower(pts)
+
+    def tower():
+        # la torre esta dentro de la planta de la nave: basta dibujarla desde el techo hacia arriba
+        draw_prism(box_pts(tx, ty, dx, dy, 6, 6), nave_h, 30, white, top=shade(white, 0.9))
+        for x1, y1, x2, y2, nx, ny, WL in visible_walls(box_pts(tx, ty, dx, dy, 6, 6)):
+            d.line([P(x1, y1, nave_h), P(x2, y2, nave_h)], fill=shade(white, 0.6), width=1)
+            for zz in (17, 22.5):  # ventanitas y la cornisa de cada cuerpo
+                mx, my = (x1 + x2) / 2, (y1 + y2) / 2
+                d.line([P(mx, my, zz), P(mx, my, zz + 1.8)], fill=WIN_DAY, width=1)
+            d.line([P(x1, y1, 26), P(x2, y2, 26)], fill=shade(white, 0.8), width=1)
+        draw_prism(box_pts(tx, ty, dx, dy, 4.6, 4.6), 30, 35, white)  # campanario
+        for x1, y1, x2, y2, nx, ny, WL in visible_walls(box_pts(tx, ty, dx, dy, 4.6, 4.6)):
+            mx, my = (x1 + x2) / 2, (y1 + y2) / 2
+            d.polygon([P(mx - (x2 - x1) * 0.18, my - (y2 - y1) * 0.18, 31), P(mx + (x2 - x1) * 0.18, my + (y2 - y1) * 0.18, 31),
+                       P(mx + (x2 - x1) * 0.18, my + (y2 - y1) * 0.18, 34), P(mx - (x2 - x1) * 0.18, my - (y2 - y1) * 0.18, 34)],
+                      fill=(54, 46, 44))  # vano de las campanas
+        # chapitel de cuatro caras y la cruz
+        base = box_pts(tx, ty, dx, dy, 4.8, 4.8)
+        apex = P(tx, ty, CHURCH_TOWER_H)
+        faces = sorted(zip(base, base[1:] + base[:1]), key=lambda s: -(s[0][0] + s[1][0] + s[0][1] + s[1][1]))
+        for (x1, y1), (x2, y2) in faces:
+            nx, ny = y2 - y1, -(x2 - x1)
+            k = 0.72 + 0.23 * face(nx, ny)
+            d.polygon([P(x1, y1, 35), P(x2, y2, 35), apex], fill=shade(tile, k))
+        d.line([apex, (apex[0], apex[1] - 5)], fill=(60, 56, 52), width=1)
+        d.line([(apex[0] - 1, apex[1] - 4), (apex[0] + 1, apex[1] - 4)], fill=(60, 56, 52), width=1)
+
+    draw_building(e, pts, nave_h, facade=cream, roof=tile, plain=True)
+    # ventanales altos de la nave
+    for x1, y1, x2, y2, nx, ny, WL in visible_walls(pts):
+        for i in range(int(WL / 5)):
+            t = (i + 0.5) / int(WL / 5)
+            wx, wy = x1 + (x2 - x1) * t, y1 + (y2 - y1) * t
+            d.line([P(wx, wy, 4), P(wx, wy, 10)], fill=shade(WIN_DAY, 0.75 + 0.15 * face(nx, ny)), width=1)
+    tower()
+
+
+def visible_walls(pts):
+    """Paredes de un poligono antihorario que miran a la camara, de atras hacia adelante."""
+    walls = []
+    for (x1, y1), (x2, y2) in zip(pts, pts[1:] + pts[:1]):
+        dx, dy = x2 - x1, y2 - y1
+        L = math.hypot(dx, dy)
+        if L < 0.3:
+            continue
+        nx, ny = dy / L, -dx / L
+        if nx + ny >= 0:
+            continue
+        walls.append(((x1 + x2) + (y1 + y2), x1, y1, x2, y2, nx, ny, L))
+    walls.sort(key=lambda w: -w[0])
+    return [w[1:] for w in walls]
+
+
+def draw_prism(pts, z0, z1, color, top=None, edge=True):
+    """Un prisma (planta antihoraria, sin repetir el primer punto) de z0 a z1."""
+    for x1, y1, x2, y2, nx, ny, L in visible_walls(pts):
+        col = shade(color, 0.74 + 0.18 * face(nx, ny))
+        d.polygon([P(x1, y1, z0), P(x2, y2, z0), P(x2, y2, z1), P(x1, y1, z1)], fill=col)
+    d.polygon([P(x, y, z1) for x, y in pts], fill=top or color, outline=shade(color, 0.66) if edge else None)
+
+
+def draw_box(x, y, s, z, h, color):
+    """Una caja cuadrada pequena (tanque de agua, caseta) sobre una azotea, alineada con el mundo."""
+    draw_prism(box_pts(x, y, CO, SI, s, s), z, z + h, color)
+
+
+def draw_building(e, pts, h, z0=0.0, facade=None, roof=None, plain=False):
+    key = e["id"]
+    kind = e["tags"].get("building")
+    tall = h > 30
+    if facade is None:
+        facade = GLASS if tall and rnd(key, "g") < 0.35 else FACADES[int(rnd(key, "f") * len(FACADES))]
+    if roof is None:
+        roof = ROOFS[int(rnd(key, "r") * len(ROOFS))] if h < 12 else shade(facade, 0.86)
+    floor_h = 3.0
+    # primer piso con tiendas: lo comercial siempre, lo demas a veces (Larco, Diagonal...)
+    shops = not plain and h >= 6 and facade != GLASS and (
+        kind in ("commercial", "retail") or (kind == "yes" and rnd(key, "s") < 0.45))
+    awning = AWNINGS[int(rnd(key, "a") * len(AWNINGS))]
+    ledges = not plain and facade != GLASS and h >= 12 and rnd(key, "l") < 0.6
+    for x1, y1, x2, y2, nx, ny, L in visible_walls(pts):
+        # luz del noroeste: las caras al oeste mas claras, las al sur en sombra
+        sun = face(nx, ny)
+        k = 0.78 + 0.22 * sun
+        col = shade(facade, k)
+        quad = [P(x1, y1, z0), P(x2, y2, z0), P(x2, y2, h), P(x1, y1, h)]
+        d.polygon(quad, fill=col)
+        floors = int((h - z0 - 1) / floor_h)
+        first = 0
+        if shops and L > 3:
+            first = 1
+            d.polygon([P(x1, y1, z0), P(x2, y2, z0), P(x2, y2, z0 + 2.6), P(x1, y1, z0 + 2.6)], fill=shade(SHOPFRONT, k))
+            d.line([P(x1, y1, z0 + 2.9), P(x2, y2, z0 + 2.9)], fill=shade(awning, k), width=2)
+        else:  # zocalo: la base un poco mas oscura asienta el edificio en el suelo
+            d.polygon([P(x1, y1, z0), P(x2, y2, z0), P(x2, y2, z0 + 0.8), P(x1, y1, z0 + 0.8)], fill=shade(col, 0.86))
+        if plain:
+            floors = 0
+        # ventanas: una fila por piso, una cada ~3 m
+        win = shade(WIN_DAY if facade != GLASS else (70, 100, 124), 0.85 + 0.15 * sun)
+        lit = shade(win, 1.6)
+        n = int(L / 3.2)
+        if ledges:  # losas/balcones corridos: las rayas horizontales tipicas de los edificios miraflorinos
+            for f_ in range(max(first, 1), floors + 1):
+                d.line([P(x1, y1, z0 + f_ * floor_h), P(x2, y2, z0 + f_ * floor_h)], fill=shade(col, 1.1), width=1)
+        if n >= 1 and floors >= 1 and h > 4:
+            for f_ in range(first, floors):
+                z = z0 + f_ * floor_h + 1.4
+                for i in range(n):
+                    t = (i + 0.5) / n
+                    wx, wy = x1 + (x2 - x1) * t, y1 + (y2 - y1) * t
+                    p0 = P(wx, wy, z)
+                    p1 = P(wx, wy, z + 1.2)
+                    c = lit if rnd(f"{key}{f_}{i}", "w") < 0.08 else win
+                    d.line([p0, p1], fill=c, width=1)
+                    p0b = P(wx + (x2 - x1) / L * 0.7, wy + (y2 - y1) / L * 0.7, z)
+                    p1b = P(wx + (x2 - x1) / L * 0.7, wy + (y2 - y1) / L * 0.7, z + 1.2)
+                    d.line([p0b, p1b], fill=c, width=1)
+        if facade == GLASS:  # bandas de losa en las torres de vidrio
+            for f_ in range(1, floors + 1, 1):
+                d.line([P(x1, y1, f_ * floor_h), P(x2, y2, f_ * floor_h)], fill=shade(col, 1.12), width=1)
+        d.line([quad[0], quad[3]], fill=shade(col, 0.72), width=1)  # arista
+        d.line([quad[3], quad[2]], fill=shade(col, 1.14), width=1)  # canto superior que agarra la luz
+        if z0 == 0:
+            d.line([quad[0], quad[1]], fill=shade(col, 0.55), width=1)  # contacto con el suelo
+    # azotea con parapeto: relleno un poco mas oscuro y borde claro
+    d.polygon([P(x, y, h) for x, y in pts], fill=shade(roof, 0.92), outline=shade(roof, 1.12))
+    if plain:
+        return
+    # casas a medio construir con los fierros esperando el siguiente piso: muy limeño
+    if h < 14 and kind == "yes" and rnd(key, "fi") < 0.22:
+        for x, y in pts[:-1][:6]:
+            d.line([P(x, y, h), P(x, y, h + 1.6)], fill=(96, 84, 76), width=1)
+    # parapeto y tanques de agua: el skyline de azoteas limeñas
+    if h >= 9 and abs(signed_area(pts)) > 60:
+        cx, cy = centroid(pts)
+        for j in range(1 + int(rnd(key, "n") * 2)):
+            ox, oy = rot((rnd(key, f"x{j}") - 0.5) * 6, (rnd(key, f"y{j}") - 0.5) * 6)
+            if j == 0:
+                draw_box(cx + ox, cy + oy, 3, h, 3.2, (226, 222, 214))  # caseta de escalera
+            else:
+                draw_box(cx + ox, cy + oy, 1.8, h, 1.8, (60, 64, 70))  # tanque negro
+
+
+def draw_cliff(q, k, i, nrm):
+    """Un trozo de la cara del acantilado: roca arriba, talud de piedras abajo, con matas verdes."""
+    pts = [P(*rot(x, y), z) for x, y, z in q]
+    if sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(pts, pts[1:] + pts[:1])) <= 0:
+        return  # mira hacia el otro lado
+    nx, ny = rot(*nrm)
+    base = CLIFF_ROCK if k < 2 else CLIFF_SCREE
+    col = shade(base, (0.7 + 0.32 * face(nx, ny)) * (0.94 + 0.12 * rnd(i, f"c{k}")))
+    d.polygon(pts, fill=col)
+    if k < 2 and len(pts) == 4:  # estratos del conglomerado
+        d.line([((pts[0][0] + pts[3][0]) / 2, (pts[0][1] + pts[3][1]) / 2),
+                ((pts[1][0] + pts[2][0]) / 2, (pts[1][1] + pts[2][1]) / 2)], fill=shade(col, 0.86))
+    if k >= 1 and rnd(i, f"v{k}") < 0.35:
+        cx = sum(p[0] for p in pts) / len(pts) + (rnd(i, f"vx{k}") - 0.5) * 4
+        cy = sum(p[1] for p in pts) / len(pts)
+        r = 1.5 + rnd(i, f"vr{k}") * 2.5
+        green = shade(CLIFF_VEG, 0.85 + 0.3 * rnd(i, f"vg{k}"))
+        d.ellipse([cx - r, cy - r * 0.7, cx + r, cy + r * 0.7], fill=green)
+
+
+def draw_ramp(a, b, w, hw):
+    """Un tramo de una bajada: la pista en pendiente y, donde va por encima del suelo, su muro."""
+    (xa, ya, za), (xb, yb, zb) = a, b
+    L = math.hypot(xb - xa, yb - ya)
+    if L < 0.05:
+        return
+    ux, uy = (xb - xa) / L, (yb - ya) / L
+    ext = min(w / 4, 1.0)  # un poco de solape para que no queden rendijas en las curvas
+    xa, ya, xb, yb = xa - ux * ext, ya - uy * ext, xb + ux * ext, yb + uy * ext
+    px, py = -uy * w / 2, ux * w / 2
+    la, lb, rb, ra = (xa + px, ya + py), (xb + px, yb + py), (xb - px, yb - py), (xa - px, ya - py)
+    for p1, p2, (nx, ny) in ((la, lb, (px, py)), (rb, ra, (-px, -py))):
+        nx, ny = rot(nx, ny)
+        if nx + ny >= 0:
+            continue
+        z1, z2 = (za, zb) if p1 is la else (zb, za)
+        t1, t2 = terrain_z(*p1), terrain_z(*p2)
+        if z1 > t1 + 0.3 or z2 > t2 + 0.3:
+            d.polygon([P(*rot(*p1), z1), P(*rot(*p2), z2), P(*rot(*p2), min(z2, t2)), P(*rot(*p1), min(z1, t1))],
+                      fill=shade(WALL, 0.72 + 0.22 * face(nx, ny)))
+    deck = ASPHALT if hw in ROAD_W else (CYCLE if hw == "cycleway" else FOOT)
+    d.polygon([P(*rot(*la), za), P(*rot(*lb), zb), P(*rot(*rb), zb), P(*rot(*ra), za)], fill=deck)
+
+
+def rdepth(x, y):
+    """Profundidad en el marco de la camara de un punto del mundo (mas grande = mas lejos)."""
+    rx, ry = rot(x, y)
+    return rx + ry
+
+
+# 1) abajo: la cara del acantilado, las bajadas y lo que hay en la Costa Verde, de atras hacia adelante
+low = []
+for q, k, i, nrm in CLIFF_QUADS:
+    low.append((rdepth(sum(p[0] for p in q) / len(q), sum(p[1] for p in q) / len(q)), "c", (q, k, i, nrm)))
+for w, run, hw in RAMP_SEGS:
+    for a, b in zip(run, run[1:]):
+        low.append((rdepth((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) - 8, "r", (a, b, w, hw)))
+low += [(cx + cy, "b", (e, pts, h)) for e, pts, h, cx, cy, lvl in buildings if lvl == "L"]
+low += [(x + y, "t", (x, y, tid)) for x, y, tid, lvl in trees if lvl == "L"]
+for _, kind, data in sorted(low, key=lambda o: -o[0]):
+    if kind == "c":
+        draw_cliff(*data)
+    elif kind == "r":
+        draw_ramp(*data)
+    else:
+        ZOFF = LOW_Z
+        draw_building(*data) if kind == "b" else draw_tree(*data)
+        ZOFF = 0.0
+
+# 2) arriba: el suelo de la meseta tapa todo lo de abajo que quede detras del borde
+img.paste(ground_U, (0, 0), mask_U)
+del ground_U, mask_U
+d = ImageDraw.Draw(img)
+for (x1, y1), (x2, y2) in zip(CHAIN, CHAIN[1:]):  # la baranda del malecon
+    if inb(x1, y1) and inb(x2, y2):
+        a, b = rot(x1, y1), rot(x2, y2)
+        d.line([P(*a, 0.0), P(*b, 0.0)], fill=shade(RAIL, 0.8))
+        d.line([P(*a, 1.0), P(*b, 1.0)], fill=RAIL)
+
+objects = [(cx + cy, "b", (e, pts, h)) for e, pts, h, cx, cy, lvl in buildings if lvl == "U"]
+objects += [(x + y, "t", (x, y, tid)) for x, y, tid, lvl in trees if lvl == "U"]
+for _, kind, data in sorted(objects, key=lambda o: -o[0]):
+    if kind == "b":
+        if data[0]["id"] == CHURCH_ID:
+            draw_church(data[0], data[1])
+        else:
+            draw_building(*data)
+    else:
+        draw_tree(*data)
+
+# ---- salida ------------------------------------------------------------------------------
+VDIR = f"tiles/h{HEADING}"
+if ARGS.motion:
+    # cuadro intermedio para el giro: una imagen chica con perdida (alejado o mientras baja la nitida)
+    os.makedirs("tiles/motion", exist_ok=True)
+    name = f"m{HEADING}.webp"
+    K = MOTION_K
+    small = img.convert("RGB").resize((round(W * K), round(H * K)), Image.LANCZOS)
+    small.save(f"tiles/motion/{name}", quality=MOTION_Q, method=6)
+    affine = [K * S * (CO - SI), K * -S / 2 * (CO + SI), K * S * (-SI - CO), K * -S / 2 * (CO - SI),
+              K * OX, K * OY]
+    # version nitida: el dibujo base sin perdida (webp lossless pesa poco en pixel art), en cuadros
+    # para que el visor baje solo los que se ven cuando esta acercado
+    full = img.convert("RGB")
+    tw, th = math.ceil(W / GRID), math.ceil(H / GRID)
+    hi = {"affine": [S * (CO - SI), -S / 2 * (CO + SI), S * (-SI - CO), -S / 2 * (CO - SI), OX, OY],
+          "width": W, "height": H, "tile_w": tw, "tile_h": th, "tiles": []}
+    for r in range(GRID):
+        for c in range(GRID):
+            tname = f"m{HEADING}_{r}_{c}.webp"
+            full.crop((c * tw, r * th, min((c + 1) * tw + 2, W), min((r + 1) * th + 2, H))).save(
+                f"tiles/motion/{tname}", lossless=True, quality=100, method=4)
+            hi["tiles"].append({"row": r, "col": c, "file": tname})
+    with open(f"tiles/motion/m{HEADING}.json", "w") as f:
+        json.dump({"heading": HEADING, "file": name, "width": small.width, "height": small.height,
+                   "affine": affine, "hi": hi}, f)
+    print(f"{len(buildings)} edificios, {len(trees)} arboles; giro {small.width}x{small.height}")
+    sys.exit(0)
+os.makedirs("out", exist_ok=True)
+os.makedirs(VDIR, exist_ok=True)
+if HEADING == 0:
+    img.resize((W // 2, H // 2), Image.LANCZOS).save("out/full.png", optimize=True)
+img.resize((1600, round(1600 * H / W)), Image.LANCZOS).save(f"out/preview_h{HEADING}.png")
+big = img.resize((W * UPSCALE, H * UPSCALE), Image.NEAREST)
+TW, TH = math.ceil(big.width / GRID), math.ceil(big.height / GRID)
+BLEED = 2
+U = UPSCALE
+# de metros del mundo (sin girar, z=0) a px de esta vista: px = a*x + c*y + e, py = b*x + d*y + f
+affine = [U * S * (CO - SI), U * -S / 2 * (CO + SI),
+          U * S * (-SI - CO), U * -S / 2 * (CO - SI),
+          U * OX, U * OY]
+view = {"heading": HEADING, "dir": f"h{HEADING}", "grid": GRID, "tile_w": TW, "tile_h": TH,
+        "width": big.width, "height": big.height, "bbox": BBOX, "affine": affine, "bleed": BLEED, "tiles": []}
+for r in range(GRID):
+    for c in range(GRID):
+        name = f"{r}_{c}.png"
+        # cada cuadro trae BLEED px extra a la derecha y abajo: al girar el visor los dibuja
+        # deformados y ese borde de mas tapa la raya que aparece entre vecinos
+        big.crop((c * TW, r * TH, min((c + 1) * TW + BLEED, big.width),
+                  min((r + 1) * TH + BLEED, big.height))).save(f"{VDIR}/{name}", optimize=True)
+        view["tiles"].append({"row": r, "col": c, "file": name})
+# donde cae el Parque Kennedy (el centro de su poligono en OSM), para que el visor abra ahi
+kx, ky = P(*KENNEDY_C)
+view["start"] = [kx * U, ky * U]
+view["start_world"] = list(unrot(*KENNEDY_C))
+with open(f"{VDIR}/view.json", "w") as f:
+    json.dump(view, f, indent=1)
+
+if HEADING == 0:
+    # la escena en metros del mundo (con rumbo 0 no hay giro): el visor la usa para saber que
+    # edificio se clickeo, dibujar el resaltado y animar autos y gente encima de las imagenes
+    def flat(pts):
+        return [round(v, 2) for p in pts for v in p]
+
+    KEEP = ("name", "addr:street", "addr:housenumber", "building", "building:levels", "height", "amenity",
+            "shop", "tourism", "office", "cuisine", "brand", "website", "opening_hours", "stars", "leisure",
+            "natural", "man_made", "sport", "surface")
+
+    def tagged_height(t):
+        try:
+            if "height" in t:
+                float(t["height"].split()[0].replace(",", "."))
+                return True
+            if "building:levels" in t:
+                float(t["building:levels"])
+                return True
+        except ValueError:
+            pass
+        return False
+
+    scene = {"S": S, "SZ": SZ, "sun": list(SUN), "bbox": [X0, Y0, X1, Y1],
+             "terrain": {"z": LOW_Z, "plateau": flat(PLAT)},
+             "buildings": [], "parks": [], "roads": [], "walks": [], "trees": []}
+    LZ = {"U": 0.0, "L": LOW_Z}
+    for e, pts, h, cx, cy, lvl in buildings:
+        t = e["tags"]
+        b = {"id": e["id"], "p": flat(pts[:-1]), "h": round(h, 1), "est": e["id"] in PSEUDO or not tagged_height(t),
+             "t": {k: t[k] for k in KEEP if k in t}}
+        if lvl == "L":
+            b["z"] = LOW_Z
+        if e["id"] == CHURCH_ID:
+            tx, ty, ddx, ddy, _, _ = church_tower(pts)
+            b["h"] = CHURCH_TOWER_H
+            b["est"] = True
+            b["x"] = [{"p": flat(box_pts(tx, ty, ddx, ddy, 6, 6)), "z0": 0, "z1": 30},
+                      {"p": flat(box_pts(tx, ty, ddx, ddy, 4.8, 4.8)), "z0": 30, "z1": 35},
+                      {"p": flat(box_pts(tx, ty, ddx, ddy, 4.8, 4.8)), "z0": 35, "z1": CHURCH_TOWER_H, "apex": 1}]
+            b["nave"] = CHURCH_NAVE_H
+        scene["buildings"].append(b)
+    def pier_name(ae, pts):
+        # los muelles no tienen nombre en OSM: se nombran por el local que tienen encima
+        # (comparten algun vertice) o, si no hay ninguno, por su material
+        vs = set(pts)
+        for e, bp, *_ in buildings:
+            t = e["tags"]
+            if t.get("name") and vs & set(bp):
+                n = t.get("name:es") or t["name"]
+                for art, de in (("La ", "de la "), ("Las ", "de las "), ("Los ", "de los "), ("El ", "del ")):
+                    if n.startswith(art):
+                        return "Muelle " + de + n[len(art):]
+                return "Muelle de " + n
+        return "Muelle de madera" if ae["tags"].get("surface") == "wood" else "Muelle"
+
+    def line_band(pts, hw):
+        # contorno de una linea con ancho 2*hw (como thick_line): lado izquierdo de ida, derecho de vuelta,
+        # alargado hw en las puntas
+        left, right = [], []
+        last = len(pts) - 1
+        for i, (x, y) in enumerate(pts):
+            (ax, ay), (bx, by) = pts[max(i - 1, 0)], pts[min(i + 1, last)]
+            dx, dy = bx - ax, by - ay
+            n = math.hypot(dx, dy) or 1.0
+            ux, uy = dx / n * hw, dy / n * hw
+            s = -1 if i == 0 else 1 if i == last else 0
+            left.append((x - uy + s * ux, y + ux + s * uy))
+            right.append((x + uy + s * ux, y - ux + s * uy))
+        return left + right[::-1] + [left[0]]
+
+    walkable = []  # pasto y plazas: donde la gente pasea
+    for _, pts, color, ae, lvl in areas:
+        if color in (GRASS, PLAZA, BEACH):
+            walkable.append(pts)
+        name = ae.get("tags", {}).get("name")
+        if not name and color == PIER:
+            name = pier_name(ae, pts)
+        if name and color in (GRASS, PLAZA, PITCH, WATER, BEACH, PIER):
+            pk = {"id": ae["id"], "name": name, "p": flat(pts[:-1]),
+                  "t": {k: ae["tags"][k] for k in KEEP if k in ae["tags"]}}
+            if lvl == "L":
+                pk["z"] = LOW_Z
+            scene["parks"].append(pk)
+    for ae in ELEMENTS:  # muelles que en OSM son una linea: la misma franja de 3 m que dibuja thick_line
+        t = ae.get("tags", {})
+        if ae["type"] != "way" or t.get("man_made") != "pier" or closed(geom(ae)) or len(geom(ae)) < 2:
+            continue
+        band = line_band(geom(ae), 1.5)
+        pk = {"id": ae["id"], "name": t.get("name") or pier_name(ae, geom(ae)), "p": flat(band[:-1]),
+              "t": {k: t[k] for k in KEEP if k in t}}
+        if level_of(*centroid(band)) == "L":
+            pk["z"] = LOW_Z
+        scene["parks"].append(pk)
+    for e in ELEMENTS:
+        t = e.get("tags", {})
+        hw = t.get("highway")
+        if e["type"] != "way" or not hw or t.get("area") == "yes":
+            continue
+        pts = geom(e)
+        if len(pts) < 2 or e["id"] not in WAY_Z:
+            continue
+        # solo lo que cae dentro del mapa, con la altura de cada punto (las bajadas van en pendiente)
+        for run in clip_line([(x, y, z) for (x, y), z in zip(pts, WAY_Z[e["id"]])]):
+            p2 = [(x, y) for x, y, _ in run]
+            item = {"p": flat(p2)}
+            if any(abs(z) > 0.01 for _, _, z in run):
+                item["z"] = [round(z, 1) for _, _, z in run]
+            if hw in LANE_ROADS:
+                ow = t.get("oneway")
+                ow = -1 if ow == "-1" else 1 if ow in ("yes", "1", "true") or hw.startswith("motorway") \
+                    or t.get("junction") in ("roundabout", "circular") else 0
+                item.update({"w": ROAD_W.get(hw, 6), "hw": hw, "ow": ow, "n": t.get("name", "")})
+                scene["roads"].append(item)
+            elif hw in PATH_W and hw not in ("cycleway", "corridor"):
+                item["pk"] = any(pip(x, y, a) for x, y in p2 for a in walkable)
+                scene["walks"].append(item)
+    for x, y, tid, lvl in trees:
+        scene["trees"].append([round(x, 2), round(y, 2), round(2.4 + rnd(tid, "r") * 1.6, 2),
+                               round(4.5 + rnd(tid, "h") * 3, 2), LZ[lvl]])
+    with open("tiles/scene.json", "w", encoding="utf-8") as f:
+        json.dump(scene, f, ensure_ascii=False, separators=(",", ":"))
+print(f"{len(buildings)} edificios, {len(trees)} arboles; mapa {big.width}x{big.height}, cuadros {TW}x{TH}")
