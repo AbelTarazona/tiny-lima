@@ -1614,23 +1614,31 @@
   }
   // ventanas como en render.py: una cada ~3.2 m por cara, un piso cada 3 m, sin la planta baja si hay pisos.
   // Cada una tiene un umbral fijo: con mas noche se prenden las de umbral mas bajo, siempre las mismas
+  // Ademas del cuerpo base, las partes con "w" (la torre de una ficha) tambien llevan ventanas; sus caras
+  // siguen numeradas despues de las del cuerpo (pr.wo es el primer numero de cada prisma)
   function prepWindows(b, i) {
-    const pr = b.prisms[0], p = pr.p, n = p.length / 2, h = pr.z1 - pr.z0;
-    if (pr.apex || h <= 4) return;
-    const floors = Math.floor((h - 1) / 3), f0 = h >= 7 ? 1 : 0, edges = [], list = [];
-    for (let e = 0; e < n; e++) {
-      const j = (e + 1) % n, x0 = p[2 * e], y0 = p[2 * e + 1], dx = p[2 * j] - x0, dy = p[2 * j + 1] - y0;
-      const L = Math.hypot(dx, dy) || 1, nw = Math.floor(L / 3.2);
-      edges.push(x0, y0, dx / L, dy / L, pr.ccw ? dy : -dy, pr.ccw ? -dx : dx);
-      for (let k = 0; k < nw; k++) for (let f = f0; f < floors; f++)
-        list.push([hash(i * 131 + e, k * 977 + f), e, (k + 0.5) * L / nw, pr.z0 + f * 3 + 1]);
-    }
+    const edges = [], list = [];
+    let ne = 0;
+    b.prisms.forEach((pr, q) => {
+      const p = pr.p, n = p.length / 2, h = pr.z1 - pr.z0;
+      if ((q && !pr.w) || pr.apex || h <= 4) return;
+      const floors = Math.floor((h - 1) / 3), f0 = !q && h >= 7 ? 1 : 0;
+      pr.wo = ne;
+      for (let e = 0; e < n; e++) {
+        const j = (e + 1) % n, x0 = p[2 * e], y0 = p[2 * e + 1], dx = p[2 * j] - x0, dy = p[2 * j + 1] - y0;
+        const L = Math.hypot(dx, dy) || 1, nw = Math.floor(L / 3.2);
+        edges.push(x0, y0, dx / L, dy / L, pr.ccw ? dy : -dy, pr.ccw ? -dx : dx);
+        for (let k = 0; k < nw; k++) for (let f = f0; f < floors; f++)
+          list.push([hash(i * 131 + ne + e, k * 977 + f), ne + e, (k + 0.5) * L / nw, pr.z0 + f * 3 + 1]);
+      }
+      ne += n;
+    });
     if (!list.length) return;
     list.sort((u, v) => u[0] - v[0]);
     const arr = new Float32Array(list.length * 3);
     list.forEach((w, k) => { arr[3 * k] = w[1]; arr[3 * k + 1] = w[2]; arr[3 * k + 2] = w[3]; });
     const r = hash(i, 7);
-    b.win = { edges, list: arr, n: list.length, face: new Uint8Array(n),
+    b.win = { edges, list: arr, n: list.length, face: new Uint8Array(ne),
               col: r < .68 ? "rgb(255,204,120)" : r < .9 ? "rgb(214,228,255)" : "rgb(255,168,92)" };
   }
   // faroles: a lo largo de las calles, a cada lado y alternados (~30 m), y por los senderos de los parques y
@@ -1744,7 +1752,7 @@
         for (let i = 0; i < n; i++) {
           const j = (i + 1) % n, dx = p[2 * j] - p[2 * i], dy = p[2 * j + 1] - p[2 * i + 1];
           const f = P.facing(pr.ccw ? dy : -dy, pr.ccw ? -dx : dx);
-          if (q === 0 && w) w.face[i] = f;
+          if (w && pr.wo !== undefined) w.face[pr.wo + i] = f;
           if (!f && !pr.apex) continue;
           xs.push(X(p[2 * i], p[2 * i + 1], pr.z0), X(p[2 * j], p[2 * j + 1], pr.z0));
           ys.push(Y(p[2 * i], p[2 * i + 1], pr.z0), Y(p[2 * j], p[2 * j + 1], pr.z0));

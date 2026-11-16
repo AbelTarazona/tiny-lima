@@ -302,6 +302,81 @@ def church_tower(pts):
     return tx, ty, (bx - ax) / L, (by - ay) / L, vx, vy
 
 
+# ---- edificios iconicos hechos a mano ("fichas") -----------------------------------------
+# Cada ficha tiene un cuerpo base (la planta entera, de 0 a "base"), la altura total "top" y sus
+# partes: prismas ya girados {p: planta antihoraria sin repetir el primer punto, z0, z1, apex?, w?}
+# ("apex": termina en punta, "w": el visor le pone ventanas de noche). Las partes se arman desde el
+# centro de la planta con ejes y offsets que pasan por rot(), asi que son las mismas en todas las vistas.
+MARRIOTT_ID, ROSA_ID = 28993400, 384435929
+MARRIOTT_U = (0.522, -0.853)  # eje largo de la medialuna, sin girar: va de noroeste a sureste
+MARRIOTT_PODIUM, MARRIOTT_ROOF, MARRIOTT_TOP = 14.0, 89.5, 92.0
+ROSA_EAVE, ROSA_ROOF = 8.5, 12.0  # alero y techo plano de la mansarda
+ROSA_PAVILION, ROSA_TURRET = (-10.0, 10.0), (5.0, -8.0)  # centros, en metros desde el centro sin girar
+
+
+def clip_half(poly, ox, oy, ax, ay, lo):
+    """Sutherland-Hodgman: la parte del poligono abierto poly donde (p - o)·a >= lo."""
+    out = []
+    for i, (x2, y2) in enumerate(poly):
+        x1, y1 = poly[i - 1]
+        s1 = (x1 - ox) * ax + (y1 - oy) * ay - lo
+        s2 = (x2 - ox) * ax + (y2 - oy) * ay - lo
+        if (s1 >= 0) != (s2 >= 0):
+            t = s1 / (s1 - s2)
+            out.append((x1 + (x2 - x1) * t, y1 + (y2 - y1) * t))
+        if s2 >= 0:
+            out.append((x2, y2))
+    return out
+
+
+def clip_band(pts, u, lo, hi):
+    """La franja lo <= s <= hi de una planta cerrada, con s medido a lo largo de u (sin girar) desde su
+    centro. Girar no cambia los productos punto, asi que la franja es la misma en todas las vistas."""
+    cx, cy = centroid(pts)
+    ax, ay = rot(*u)
+    return clip_half(clip_half(pts[:-1], cx, cy, ax, ay, lo), cx, cy, -ax, -ay, -hi)
+
+
+def ngon(cx, cy, r, n, a0=0.0):
+    """Poligono regular antihorario de n lados alrededor de (cx, cy), girado con el mundo."""
+    return [(cx + ox, cy + oy) for ox, oy in
+            (rot(r * math.cos(a0 + 2 * math.pi * i / n), r * math.sin(a0 + 2 * math.pi * i / n)) for i in range(n))]
+
+
+def at_local(pts, lx, ly):
+    """Un punto dado en metros desde el centro de la planta (sin girar), en coordenadas giradas."""
+    cx, cy = centroid(pts)
+    ox, oy = rot(lx, ly)
+    return cx + ox, cy + oy
+
+
+def marriott_tower(pts):
+    return clip_band(pts, MARRIOTT_U, -38, 22)  # la torre de vidrio; el resto de la medialuna es el podio
+
+
+def marriott_parts(pts):
+    t = marriott_tower(pts)
+    tx, ty = centroid(t + t[:1])
+    ux, uy = rot(*MARRIOTT_U)
+    return [{"p": t, "z0": MARRIOTT_PODIUM, "z1": MARRIOTT_ROOF, "w": 1},
+            {"p": box_pts(tx, ty, ux, uy, 22, 7), "z0": MARRIOTT_ROOF, "z1": MARRIOTT_TOP}]  # cuarto de maquinas
+
+
+def rosa_parts(pts):
+    px, py = at_local(pts, *ROSA_PAVILION)
+    tx, ty = at_local(pts, *ROSA_TURRET)
+    return [{"p": ngon(px, py, 4.0, 12), "z0": ROSA_EAVE, "z1": 12.5},  # el pabellon redondo
+            {"p": ngon(px, py, 4.6, 12), "z0": 12.5, "z1": 16.5, "apex": 1},
+            {"p": ngon(tx, ty, 2.2, 8, math.pi / 8), "z0": ROSA_ROOF, "z1": 14.0},  # el torreon octogonal
+            {"p": ngon(tx, ty, 2.6, 8, math.pi / 8), "z0": 14.0, "z1": 17.5, "apex": 1}]
+
+
+LANDMARKS = {
+    MARRIOTT_ID: {"base": MARRIOTT_PODIUM, "top": MARRIOTT_TOP, "parts": marriott_parts},
+    ROSA_ID: {"base": ROSA_ROOF, "top": 17.5, "parts": rosa_parts},
+}
+
+
 def building_height(e):
     if e["id"] == CHURCH_ID:
         return CHURCH_NAVE_H
@@ -772,12 +847,28 @@ def face(nx, ny):
 sd = None  # el ImageDraw de la capa de sombras del suelo que se esta pintando
 
 
-def cast(pts, h):
-    """Proyecta en la capa de sombras un prisma de planta cerrada pts y altura h."""
+def cast(pts, h, z0=0.0):
+    """Proyecta en la capa de sombras un prisma de planta cerrada pts que va de z0 a h."""
     dx, dy = SUN[0] * h, SUN[1] * h
+    ex, ey = SUN[0] * z0, SUN[1] * z0
     sd.polygon([P(x + dx, y + dy) for x, y in pts], fill=255)
+    if z0:
+        sd.polygon([P(x + ex, y + ey) for x, y in pts], fill=255)
     for (x1, y1), (x2, y2) in zip(pts, pts[1:]):
-        sd.polygon([P(x1, y1), P(x2, y2), P(x2 + dx, y2 + dy), P(x1 + dx, y1 + dy)], fill=255)
+        sd.polygon([P(x1 + ex, y1 + ey), P(x2 + ex, y2 + ey), P(x2 + dx, y2 + dy), P(x1 + dx, y1 + dy)], fill=255)
+
+
+def cast_part(q):
+    """Sombra de una parte de una ficha: un prisma flotando de z0 a z1, o una punta (apex)."""
+    pts = q["p"] + q["p"][:1]
+    if not q.get("apex"):
+        return cast(pts, q["z1"], q["z0"])
+    ex, ey = SUN[0] * q["z0"], SUN[1] * q["z0"]
+    cx, cy = centroid(pts)
+    ax, ay = cx + SUN[0] * q["z1"], cy + SUN[1] * q["z1"]
+    sd.polygon([P(x + ex, y + ey) for x, y in pts], fill=255)
+    for (x1, y1), (x2, y2) in zip(pts, pts[1:]):
+        sd.polygon([P(x1 + ex, y1 + ey), P(x2 + ex, y2 + ey), P(ax, ay)], fill=255)
 
 
 buildings = []  # (elemento, planta, altura sobre su base, cx, cy, nivel)
@@ -804,7 +895,7 @@ for e in ELEMENTS:
         e = dict(e, tags=dict(t, building="restaurant"))
     if signed_area(pts) < 0:
         pts = pts[::-1]  # antihorario: la normal exterior de (dx, dy) es (dy, -dx)
-    h = 8.0 if pseudo else building_height(e)
+    h = LANDMARKS[e["id"]]["base"] if e["id"] in LANDMARKS else 8.0 if pseudo else building_height(e)
     buildings.append((e, pts, h, cx, cy, lvl))
 
 # los filtros se hacen en el mundo sin girar: asi el redondeo del giro no cambia que arboles entran
@@ -969,6 +1060,8 @@ def paint_ground(lvl):
         if bl != lvl:
             continue
         cast(pts, h)
+        for q in LANDMARKS[e["id"]]["parts"](pts) if e["id"] in LANDMARKS else ():
+            cast_part(q)
         if e["id"] == CHURCH_ID:
             tx, ty, ddx, ddy, _, _ = church_tower(pts)
             tp = box_pts(tx, ty, ddx, ddy, 6, 6)
@@ -1197,6 +1290,143 @@ def draw_building(e, pts, h, z0=0.0, facade=None, roof=None, plain=False):
                 draw_box(cx + ox, cy + oy, 1.8, h, 1.8, (60, 64, 70))  # tanque negro
 
 
+def quad(x1, y1, x2, y2, za, zb, color):
+    d.polygon([P(x1, y1, za), P(x2, y2, za), P(x2, y2, zb), P(x1, y1, zb)], fill=color)
+
+
+def along(x1, y1, x2, y2, L, step):
+    """Puntos repartidos cada ~step metros sobre una pared (sin las puntas)."""
+    n = int(L / step)
+    return [(x1 + (x2 - x1) * (i + 0.5) / n, y1 + (y2 - y1) * (i + 0.5) / n) for i in range(n)]
+
+
+def draw_spire(pts, z0, z1, color):
+    """Techo en punta sobre una planta (cono o chapitel): todas las caras de atras hacia adelante."""
+    cx, cy = centroid(pts + pts[:1])
+    apex = P(cx, cy, z1)
+    faces = sorted(zip(pts, pts[1:] + pts[:1]), key=lambda s: -(s[0][0] + s[1][0] + s[0][1] + s[1][1]))
+    for (x1, y1), (x2, y2) in faces:
+        nx, ny = y2 - y1, -(x2 - x1)
+        d.polygon([P(x1, y1, z0), P(x2, y2, z0), apex], fill=shade(color, 0.7 + 0.32 * face(nx, ny)))
+    d.line([apex, (apex[0], apex[1] - 3)], fill=(60, 60, 64), width=1)  # remate
+
+
+def draw_marriott(e, pts, h):
+    """JW Marriott: podio de vidrio claro con fajas blancas y la torre de vidrio verde azulado en
+    medialuna, con una faja clara cada tres pisos (Arquitectonica, ~25 pisos, 92 m)."""
+    pod, white, teal, top = (150, 178, 192), (236, 240, 240), (115, 168, 176), (196, 202, 204)
+    zp = MARRIOTT_PODIUM
+    walls = visible_walls(pts[:-1])
+    door = max(walls, key=lambda w: w[6]) if walls else None  # la entrada, en la pared mas larga
+    for w in walls:
+        x1, y1, x2, y2, nx, ny, L = w
+        sun = face(nx, ny)
+        k = 0.78 + 0.22 * sun
+        quad(x1, y1, x2, y2, 0, zp, shade(pod, k))
+        for wx, wy in along(x1, y1, x2, y2, L, 2.6):  # parantes del vidrio
+            d.line([P(wx, wy, 0.6), P(wx, wy, 4)], fill=shade(pod, k * 0.86), width=1)
+            d.line([P(wx, wy, 5.6), P(wx, wy, 12.6)], fill=shade(pod, k * 0.86), width=1)
+        for za, zb in ((4, 5.6), (12.6, zp)):  # las fajas blancas del casino
+            quad(x1, y1, x2, y2, za, zb, shade(white, 0.86 + 0.14 * sun))
+        if w is door and L > 10:
+            ax, ay = x1 + (x2 - x1) * 0.35, y1 + (y2 - y1) * 0.35
+            bx, by = x1 + (x2 - x1) * 0.65, y1 + (y2 - y1) * 0.65
+            quad(ax, ay, bx, by, 0, 3.2, shade((54, 66, 78), k))
+        d.line([P(x1, y1, 0), P(x1, y1, zp)], fill=shade(pod, k * 0.74), width=1)
+        d.line([P(x1, y1, 0), P(x2, y2, 0)], fill=shade(pod, 0.5), width=1)
+    d.polygon([P(x, y, zp) for x, y in pts], fill=top, outline=shade(top, 1.1))
+    # las torres de enfriamiento sobre el podio, al sureste; de la torre, solo las que quedan delante
+    tower = marriott_tower(pts)
+    tip = clip_band(pts, MARRIOTT_U, 18, 22)
+    ex, ey = centroid(tip + tip[:1])  # el extremo sureste de la torre
+    cooling = []
+    for s in (28, 33, 38, 43):
+        b = clip_band(pts, MARRIOTT_U, s - 1, s + 1)
+        if len(b) >= 3:
+            cooling.append(centroid(b + b[:1]))
+    cooling.sort(key=lambda c: -(c[0] + c[1]))
+
+    def coolers(front):
+        for x, y in cooling:
+            if (x + y < ex + ey) == front:
+                draw_prism(ngon(x, y, 1.6, 10), zp, zp + 3, (214, 216, 216), top=(96, 102, 108))
+                d.ellipse([*(v - 1 for v in P(x, y, zp + 3)), *(v + 1 for v in P(x, y, zp + 3))], fill=(70, 74, 80))
+
+    coolers(False)
+    for x1, y1, x2, y2, nx, ny, L in visible_walls(tower):
+        sun = face(nx, ny)
+        col = shade(teal, 0.72 + 0.28 * sun)
+        quad(x1, y1, x2, y2, zp, MARRIOTT_ROOF, col)
+        for wx, wy in along(x1, y1, x2, y2, L, 3.2):  # juntas del muro cortina
+            d.line([P(wx, wy, zp), P(wx, wy, MARRIOTT_ROOF - 3)], fill=shade(col, 0.9), width=1)
+        z = zp + 3.1 * 3
+        while z < MARRIOTT_ROOF - 4:  # una faja gris clara cada tres pisos
+            quad(x1, y1, x2, y2, z, z + 0.9, shade((214, 222, 222), 0.82 + 0.18 * sun))
+            z += 3.1 * 3
+        quad(x1, y1, x2, y2, MARRIOTT_ROOF - 3, MARRIOTT_ROOF, shade(white, 0.84 + 0.16 * sun))  # coronamiento
+        d.line([P(x1, y1, zp), P(x1, y1, MARRIOTT_ROOF)], fill=shade(col, 0.8), width=1)
+    d.polygon([P(x, y, MARRIOTT_ROOF) for x, y in tower], fill=top, outline=shade(white, 1.0))
+    mech = marriott_parts(pts)[1]
+    draw_prism(mech["p"], mech["z0"], mech["z1"], (190, 194, 196))
+    coolers(True)
+
+
+def draw_rosa(e, pts, h):
+    """La Rosa Nautica: casona victoriana blanca de dos pisos sobre pilotes, con techos de mansarda
+    azules, un pabellon redondo de techo conico y un torreon octogonal."""
+    white, blue, pile, win = (246, 244, 238), (66, 120, 200), (74, 60, 50), (64, 80, 102)
+    zb, ze, zr = 1.6, ROSA_EAVE, ROSA_ROOF
+    ring = pts[:-1]
+    for x1, y1, x2, y2, nx, ny, L in visible_walls(ring):
+        sun = face(nx, ny)
+        k = 0.8 + 0.2 * sun
+        quad(x1, y1, x2, y2, 0, zb, shade(pile, 0.8 + 0.2 * sun))  # pilotes sobre el agua
+        for px, py in along(x1, y1, x2, y2, L, 1.6):
+            d.line([P(px, py, 0), P(px, py, zb)], fill=shade(pile, 0.55), width=1)
+        quad(x1, y1, x2, y2, zb, ze, shade(white, k))
+        for wx, wy in along(x1, y1, x2, y2, L, 2.4):  # ventanales altos en los dos pisos
+            for z in (2.3, 5.7):
+                d.line([P(wx, wy, z), P(wx, wy, z + 2.0)], fill=shade(win, 0.85 + 0.15 * sun), width=1)
+        d.line([P(x1, y1, 5.2), P(x2, y2, 5.2)], fill=shade(white, k * 0.72), width=1)  # baranda del balcon
+        d.line([P(x1, y1, zb), P(x2, y2, zb)], fill=shade(white, k * 0.6), width=1)
+        d.line([P(x1, y1, zb), P(x1, y1, ze)], fill=shade(white, k * 0.8), width=1)
+    # mansarda: del alero sube hacia adentro hasta el techo plano; todas las caras de atras hacia adelante
+    cx, cy = centroid(pts)
+    inner = [(cx + (x - cx) * 0.6, cy + (y - cy) * 0.6) for x, y in ring]
+    sides = sorted(range(len(ring)), key=lambda i: -(ring[i][0] + ring[i - 1][0] + ring[i][1] + ring[i - 1][1]))
+    for i in sides:
+        (x1, y1), (x2, y2) = ring[i - 1], ring[i]
+        nx, ny = y2 - y1, -(x2 - x1)
+        if math.hypot(nx, ny) < 0.3:
+            continue
+        d.polygon([P(x1, y1, ze), P(x2, y2, ze), P(*inner[i], zr), P(*inner[i - 1], zr)],
+                  fill=shade(blue, 0.7 + 0.32 * face(nx, ny)))
+    d.polygon([P(x, y, zr) for x, y in inner], fill=(206, 210, 214), outline=shade(blue, 0.85))
+    d.polygon([P(x, y, ze) for x, y in ring], outline=shade(white, 0.95))  # el alero
+    # el pabellon y el torreon, el de mas atras primero
+    parts = rosa_parts(pts)
+    for body, spire in sorted([(parts[0], parts[1]), (parts[2], parts[3])],
+                              key=lambda bs: -sum(x + y for x, y in bs[0]["p"]) / len(bs[0]["p"])):
+        for x1, y1, x2, y2, nx, ny, L in visible_walls(body["p"]):
+            sun = face(nx, ny)
+            quad(x1, y1, x2, y2, body["z0"], body["z1"], shade(white, 0.8 + 0.2 * sun))
+            mx, my = (x1 + x2) / 2, (y1 + y2) / 2
+            d.line([P(mx, my, body["z0"] + 0.5), P(mx, my, body["z1"] - 0.5)], fill=shade(win, 0.9), width=1)
+        draw_spire(spire["p"], spire["z0"], spire["z1"], blue)
+
+
+LANDMARK_DRAW = {MARRIOTT_ID: draw_marriott, ROSA_ID: draw_rosa}
+
+
+def draw_any(e, pts, h):
+    if e["id"] == CHURCH_ID:
+        draw_church(e, pts)
+    elif e["id"] in LANDMARK_DRAW:
+        LANDMARK_DRAW[e["id"]](e, pts, h)
+    else:
+        draw_building(e, pts, h)
+
+
 def draw_cliff(q, k, i, nrm):
     """Un trozo de la cara del acantilado: roca arriba, talud de piedras abajo, con matas verdes."""
     pts = [P(*rot(x, y), z) for x, y, z in q]
@@ -1263,7 +1493,7 @@ for _, kind, data in sorted(low, key=lambda o: -o[0]):
         draw_ramp(*data)
     else:
         ZOFF = LOW_Z
-        draw_building(*data) if kind == "b" else draw_tree(*data)
+        draw_any(*data) if kind == "b" else draw_tree(*data)
         ZOFF = 0.0
 
 # 2) arriba: el suelo de la meseta tapa todo lo de abajo que quede detras del borde
@@ -1280,10 +1510,7 @@ objects = [(cx + cy, "b", (e, pts, h)) for e, pts, h, cx, cy, lvl in buildings i
 objects += [(x + y, "t", (x, y, tid)) for x, y, tid, lvl in trees if lvl == "U"]
 for _, kind, data in sorted(objects, key=lambda o: -o[0]):
     if kind == "b":
-        if data[0]["id"] == CHURCH_ID:
-            draw_church(data[0], data[1])
-        else:
-            draw_building(*data)
+        draw_any(*data)
     else:
         draw_tree(*data)
 
@@ -1442,6 +1669,10 @@ if HEADING == 0:
                       {"p": flat(box_pts(tx, ty, ddx, ddy, 4.8, 4.8)), "z0": 30, "z1": 35},
                       {"p": flat(box_pts(tx, ty, ddx, ddy, 4.8, 4.8)), "z0": 35, "z1": CHURCH_TOWER_H, "apex": 1}]
             b["nave"] = CHURCH_NAVE_H
+        if e["id"] in LANDMARKS:
+            lm = LANDMARKS[e["id"]]
+            b["h"], b["nave"] = lm["top"], lm["base"]
+            b["x"] = [dict(q, p=flat(q["p"])) for q in lm["parts"](pts)]
         scene["buildings"].append(b)
     def pier_name(ae, pts):
         # los muelles no tienen nombre en OSM: se nombran por el local que tienen encima

@@ -34,7 +34,9 @@ index.html  (visor: HTML + CSS + JS vanilla, Canvas 2D, sin dependencias)
 - Dibuja de atrás hacia adelante en isometría. Primero va todo lo de abajo: el canto de la maqueta, el suelo bajo con el mar, la cara del acantilado, las bajadas y lo que hay en la playa. Después pega el suelo de la meseta y encima sus árboles y edificios (fachadas con ventanas y techos). Para ordenar usa `cx + cy` en el marco ya rotado.
 - Para girar la cámara **rota el mundo**: con `--heading N` todas las coordenadas pasan por `rot()` antes de proyectarse.
 - Primero dibuja en pequeño (`S = 1.5` px por metro) y luego agranda ×2 con vecino más cercano (`UPSCALE`). Así sale el look de pixel art.
-- La iglesia del Parque Kennedy (OSM way `245447349`) se dibuja a mano: tiene nave y torre con chapitel.
+- Algunos edificios conocidos se dibujan a mano:
+  - La iglesia del Parque Kennedy (OSM way `245447349`): nave y torre con chapitel.
+  - El JW Marriott (way `28993400`) y la Rosa Náutica (way `384435929`): sus fichas están en `LANDMARKS` (altura del cuerpo, altura total y partes) y su dibujo en `LANDMARK_DRAW`. Ver [datos-osm.md](datos-osm.md#casos-especiales).
 - El tráfico **no** se dibuja en las imágenes. Lo anima el visor encima.
 
 ### `tiles/manifest.json`

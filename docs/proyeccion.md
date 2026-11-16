@@ -62,7 +62,7 @@ dir = (−(C + S),  S − C)      y sube 1.2 m por cada unidad de t
 El 1.2 sale de la relación `S/SZ`. Para saber qué hay bajo el cursor:
 
 1. Se toman los candidatos de la **grilla espacial** (celdas de 24 m, `CELL = 24`) que cruza el rayo.
-2. Para cada edificio, `rayPrism` intersecta el rayo con su prisma, que es el polígono extruido de `z` a `z + h` (z = 0 en la meseta, `LOW_Z` abajo). La iglesia usa sus partes (`x`).
+2. Para cada edificio, `rayPrism` intersecta el rayo con su prisma, que es el polígono extruido de `z` a `z + h` (z = 0 en la meseta, `LOW_Z` abajo). Los edificios dibujados a mano (la iglesia y los de `LANDMARKS`) usan además sus partes (`x`).
 3. Gana el impacto más cercano a la cámara. Si no hay ninguno, se prueba con parques (polígonos al nivel del suelo).
 
 ## Oclusión del resaltado

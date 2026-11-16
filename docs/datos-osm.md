@@ -84,7 +84,17 @@ Es una **estimación**, no una medición. Con los 420 edificios que sí tienen a
 
 GEM-15 está bajo **CC-BY 4.0** y pide la atribución «This dataset is produced by Google». El visor la muestra abajo, junto a la de OSM.
 
-**Caso especial:** la iglesia (way `245447349`) usa una nave de 14 m y una torre de 42 m dibujadas a mano.
+### Casos especiales
+
+Estos edificios no usan la altura estimada. Se dibujan a mano con medidas sacadas de fotos y fichas públicas:
+
+| Edificio | Way | Forma |
+|---|---|---|
+| Iglesia Matriz Virgen Milagrosa | `245447349` | nave de 14 m y torre de 42 m con chapitel |
+| JW Marriott Hotel Lima | `28993400` | podio de 14 m en toda la planta; torre de vidrio de 14 a 89.5 m en una franja de la planta (`clip_band`), y una caja de máquinas hasta 92 m |
+| Rosa Náutica | `384435929` | sobre pilotes en el mar (Costa Verde, z = −55); paredes blancas de 8.5 m, techo mansarda azul hasta 12 m, un pabellón con techo cónico (16.5 m) y una torrecita con chapitel (17.5 m) |
+
+Las fichas de los dos últimos están en `LANDMARKS`, en `render.py`. Para agregar otro se escribe su ficha (`base`, `top` y una función `parts` que devuelve los prismas) y su función de dibujo en `LANDMARK_DRAW`.
 
 ## Etiquetas que se conservan en `scene.json`
 
@@ -106,8 +116,9 @@ GEM-15 está bajo **CC-BY 4.0** y pide la atribución «This dataset is produced
     { "id": 123, "p": [x,y,...], "h": 25.0, "est": true, "t": { "name": "...", ... },
       "src": "gem15",  // solo si la altura salio de GEM-15 (est sigue en true)
       "z": -55,   // solo si esta abajo, en la Costa Verde
-      // solo la iglesia:
+      // solo los dibujados a mano (iglesia, Marriott, Rosa Náutica):
       "x": [{ "p": [...], "z0": 0, "z1": 30 }, ..., { "p": [...], "z0": 35, "z1": 42, "apex": 1 }],
+      // w: 1 si la parte lleva ventanas de noche (la torre del Marriott)
       "nave": 14 }
   ],
   "parks":  [{ "id": 1, "name": "Parque Kennedy", "p": [...], "t": {...}, "z": -55 }],  // parques, playas y muelles; z solo abajo

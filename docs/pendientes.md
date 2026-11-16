@@ -15,7 +15,7 @@
 ## Ideas para seguir
 
 - Seguir ampliando la zona (Larcomar y el malecón hacia Barranco, la Av. Pardo hacia San Isidro). Para eso hay que cambiar el `BBOX`, bajar OSM con margen, agregar los ways del acantilado a `CLIFF_IDS` y quizás subir `GRID`. El tiempo y la memoria del render crecen con el área del mapa.
-- Hacer a mano los edificios icónicos (como la iglesia) o refinarlos con IA en imagen a imagen.
+- Seguir haciendo a mano los edificios icónicos. Ya están la iglesia, el JW Marriott y la Rosa Náutica (ver [datos-osm.md](datos-osm.md#casos-especiales)). Siguen, por ejemplo, el AC Hotel Lima, el Hilton y las torres altas del malecón (algunas sin nombre en OSM), y el Larcomar si se amplía la zona.
 - Agregar un buscador de lugares por nombre que use `scene.json`.
 - Hacer el semáforo y el tráfico más realistas (detenerse en las esquinas).
 - Publicarlo en un hosting estático (ver [operacion.md](operacion.md#publicar)).
