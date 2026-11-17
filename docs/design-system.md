@@ -92,6 +92,7 @@ El estado activo nunca depende solo del color: cambia también el fondo, y el bo
 - **Grupo de botones** (`.grp`, `.grp.v` en vertical): un solo marco con separadores `--line`. Se usa para acciones opuestas (girar a un lado y al otro, acercar y alejar) y para los modos de la hora. Lleva `role="group"` y `aria-label`.
 - **Panel** (`.panel`): fondo, borde, radio `--r` y sombra. Base del letrero, la ficha, el panel de la hora y el aviso.
 - **Ficha** (`.card`): etiqueta, título, lista de datos y enlaces. El botón de cerrar es de 44 px. Hasta 600 px de ancho ocupa todo el ancho y las herramientas suben encima de ella.
+- **Arranque** (`.arranque`): pantalla completa que se ve al abrir, mientras llega el mapa. Símbolo de 72 px (60 px hasta 600 px de ancho), nombre a 34 px (30 px) en peso 800, lema en `--dim` y una barra de 112 × 3 px en `--line` con un tramo `--accent` que va y viene. Fondo: degradado radial de `--panel-solid` (`#0b1730`) al centro a `--bg` en los bordes, para que al desvanecerse empalme con el negro del mapa. Es igual de día y de noche, porque sale antes de que el mapa tenga hora. Va en HTML y CSS en línea, sin imágenes, y con la fuente del sistema si Figtree no está instalada. Lleva `role="status"`; la barra, `role="img"` con el nombre «Cargando el mapa».
 - **Aviso** (`.aviso`): al centro y con borde `--sun` cuando no hay mapa; abajo al centro, con borde normal, cuando solo faltan algunas imágenes (`.leve`). Siempre con el botón **Reintentar**.
 - **Etiqueta** (`.tag`): 11 px en `--f-mono`, mayúsculas, color `--sun` (o `--dim` en el subtítulo del letrero).
 - **Tecla** (`kbd`): para los atajos en la ayuda.
@@ -119,6 +120,7 @@ Hasta 600 px de ancho los botones de arriba quedan solo con icono (la hora conse
 - **Foco visible** en todo lo interactivo, con un color (`--sun`) que no se usa para ningún otro estado.
 - **Área táctil**: 44 × 44 px como mínimo en todos los botones, incluido cerrar; el deslizador de la hora tiene 44 px de alto.
 - **Teclado**: mover, girar, acercar, la hora y todos los botones tienen atajo o se alcanzan con `Tab`. Elegir un edificio sigue siendo solo con puntero (limitación conocida); la lista está en [visor.md](visor.md#interfaz-y-controles) y en la ayuda del propio visor (`?`).
-- **Movimiento**: con `prefers-reduced-motion: reduce` la animación del mapa arranca apagada y la interfaz no usa transiciones.
+- **Movimiento**: con `prefers-reduced-motion: reduce` la animación del mapa arranca apagada y la interfaz no usa transiciones: la pantalla de arranque se quita de golpe y su barra queda quieta. Sin esa preferencia, el arranque se desvanece en 420 ms (160 ms si el mapa ya estaba en caché).
+- **Gestos**: girar con dos dedos tiene siempre alternativa de un solo toque (botones de giro) y de teclado (`Q` / `E`).
 - **Nombres**: cada botón de icono tiene `aria-label`; los iconos llevan `aria-hidden`. El botón de la hora anuncia «Hora del mapa: Día 15:00».
 - **Zoom del navegador y muesca**: los márgenes usan `env(safe-area-inset-*)`.

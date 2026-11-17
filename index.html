@@ -131,6 +131,21 @@
   .aviso code { font-family: var(--f-mono); color: var(--ink); background: var(--hover); padding: 1px 5px; border-radius: 4px; }
   .aviso .btn { margin-left: var(--s2); box-shadow: none; vertical-align: middle; }
 
+  /* arranque: la marca tapa el lienzo todavia vacio y se funde cuando la primera vista esta completa.
+     Va en linea y sin imagenes ni fuentes externas, asi se ve desde el primer pintado. */
+  .arranque { position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; gap: 14px; padding: 24px; text-align: center;
+    background: radial-gradient(ellipse at 50% 46%, #0b1730, var(--bg) 72%) var(--bg); transition: opacity .42s ease-out; }
+  .arranque.pronto { transition-duration: .16s; }
+  .arranque.fuera { opacity: 0; pointer-events: none; }
+  .arranque > svg { width: 72px; height: 72px; }
+  .arranque .wm { font-size: 34px; }
+  .arranque p { margin: 0; color: var(--dim); font-size: var(--fs-m); }
+  .arranque .barra { width: 112px; height: 3px; margin-top: 10px; border-radius: 2px; background: var(--line); overflow: hidden; }
+  .arranque .barra::after { content: ""; display: block; width: 40%; height: 100%; border-radius: 2px; background: var(--accent);
+    animation: arranque 1.1s ease-in-out infinite alternate; }
+  @keyframes arranque { from { transform: translateX(0); } to { transform: translateX(150%); } }
+
   /* ayuda: atajos y creditos */
   .ayuda { width: min(460px, calc(100vw - 24px)); max-height: calc(100vh - 24px); padding: 16px 18px; overflow: auto;
     background: var(--panel-solid); color: var(--ink); border: 1px solid var(--border); border-radius: var(--r);
@@ -160,13 +175,23 @@
     body.ficha .tools { bottom: calc(var(--eb) + 56px + var(--cardh, 170px));
       max-height: calc(100dvh - var(--et) - var(--eb) - var(--tap) - 72px - var(--cardh, 170px)); }
     body.ficha .aviso.leve { bottom: calc(var(--eb) + 56px + var(--cardh, 170px)); }
-    .ayuda th:nth-child(2), .ayuda td:nth-child(2) { display: none; }
+    .arranque > svg { width: 60px; height: 60px; }
+    .arranque .wm { font-size: 30px; }
   }
+  /* la ayuda angosta deja dos columnas: sin teclado en pantallas tactiles, sin la del mouse en las demas */
+  @media (max-width: 600px) and (hover: hover) { .ayuda th:nth-child(2), .ayuda td:nth-child(2) { display: none; } }
+  @media (max-width: 600px) and (hover: none) { .ayuda th:nth-child(3), .ayuda td:nth-child(3) { display: none; } }
   @media (max-width: 350px) { .wm svg { display: none; } .wm { font-size: 17px; } .sign { padding: 9px 8px; } #hora { padding: 0 6px; } }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
 </style>
 </head>
 <body class="maqueta">
+<div class="arranque" id="arranque" role="status">
+  <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3l12 6-12 6L4 9z" fill="#8fd3fa"/><path d="M4 9l12 6v14L4 23z" fill="#58b9f0"/><path d="M28 9l-12 6v14l12-6z" fill="#2a7fb8"/></svg>
+  <div class="wm" aria-hidden="true"><span>Tiny <i>Lima</i></span></div>
+  <p>Lima en miniatura, dibujada por código.</p>
+  <div class="barra" role="img" aria-label="Cargando el mapa"></div>
+</div>
 <canvas id="map"></canvas>
 <canvas id="fx" aria-hidden="true"></canvas>
 <div id="tint" aria-hidden="true" style="display:none"></div>
@@ -221,7 +246,7 @@
     <tr><th>Para</th><th>Mouse o dedo</th><th>Teclado</th></tr>
     <tr><td>Mover el mapa</td><td>Arrastrar</td><td><kbd>←</kbd> <kbd>↑</kbd> <kbd>→</kbd> <kbd>↓</kbd></td></tr>
     <tr><td>Acercar y alejar</td><td>Rueda o pellizco</td><td><kbd>+</kbd> <kbd>−</kbd></td></tr>
-    <tr><td>Girar 45°</td><td>Botones de giro</td><td><kbd>Q</kbd> <kbd>E</kbd></td></tr>
+    <tr><td>Girar 45°</td><td>Botones de giro, o girar dos dedos sobre el mapa</td><td><kbd>Q</kbd> <kbd>E</kbd></td></tr>
     <tr><td>Norte arriba</td><td>Brújula</td><td></td></tr>
     <tr><td>Volver al Parque Kennedy</td><td>Botón de la casa</td><td><kbd>H</kbd> <kbd>0</kbd></td></tr>
     <tr><td>Ver los datos de un lugar</td><td>Clic en un edificio o parque</td><td><kbd>Esc</kbd> cierra</td></tr>
@@ -247,7 +272,22 @@
   const LOCAL = EN_CASA && !new URLSearchParams(location.search).has("publicado");
   // aviso en pantalla cuando algo no carga (en vez de quedar en negro sin decir nada)
   const avisoEl = document.getElementById("aviso");
+  // pantalla de arranque: se va cuando la primera vista esta completa (frame) o si hay un aviso grave.
+  // Sin tiempo minimo: con cache dura lo que tarde el primer cuadro y se funde mas rapido.
+  const arranque = document.getElementById("arranque");
+  let arranqueOn = !!arranque;
+  function quitarArranque(ya) {
+    if (!arranqueOn) return;
+    arranqueOn = false;
+    // con movimiento reducido no hay transicion (ni transitionend): se quita de una vez
+    if (ya || matchMedia("(prefers-reduced-motion: reduce)").matches) { arranque.remove(); return; }
+    const pronto = performance.now() < 700;
+    arranque.classList.toggle("pronto", pronto);
+    arranque.classList.add("fuera");  // desde aqui ya no recibe toques
+    setTimeout(() => arranque.remove(), pronto ? 220 : 520);
+  }
   function aviso(html, leve) {
+    if (!leve) quitarArranque(true);  // el aviso grave va al centro: no puede quedar tapado
     avisoEl.innerHTML = html + ' <button type="button" class="btn">Reintentar</button>';
     avisoEl.querySelector("button").onclick = () => location.reload();
     avisoEl.classList.toggle("leve", !!leve);
@@ -397,12 +437,14 @@
   const ZMIN = 0.15, ZMAX = 4, DUR = 520, WAIT = 400, FADE = 180;
   let hAim = 0;      // rumbo al que se va, sin envolver (puede pasar de 360)
   let anim = null;   // { h0, h1, t0, dur, born, arc }
+  let free = null;   // rumbo que llevan dos dedos mientras giran el mapa (null si no hay gesto de giro)
   let dpr = 1;
 
   const ease = t => t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
   const smooth = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
   const progress = now => anim.t0 === null ? 0 : Math.min(1, (now - anim.t0) / anim.dur);
-  const heading = (now = performance.now()) => anim ? anim.h0 + (anim.h1 - anim.h0) * ease(progress(now)) : hAim;
+  const heading = (now = performance.now()) => free !== null ? free
+    : anim ? anim.h0 + (anim.h1 - anim.h0) * ease(progress(now)) : hAim;
   const angDist = (a, b) => Math.abs(((a - b) % 360 + 540) % 360 - 180);
   // el cuadro listo mas cercano al rumbo: a lo mas 2.5 grados de distancia, casi no se nota la deformacion
   function nearest(h) {
@@ -503,9 +545,10 @@
     if (anim && anim.t0 === null && (anim.arc.every(f => wantHi() ? hiReady(f, f.heading) : f.readyAt) ||
                                      now - anim.born > WAIT)) anim.t0 = now;
     // si no hay ningun cuadro completo cerca (se giro justo tras arrastrar), la vista fija mas cercana con lo que tenga
-    let h = heading(now), base = anim && (nearest(h) || views[((Math.round(h / STEP) % N) + N) % N]);
+    let h = heading(now), base = (anim || free !== null) && (nearest(h) || views[((Math.round(h / STEP) % N) + N) % N]);
     if (anim && progress(now) >= 1 && base === cur) anim = null;  // llego: termina en la vista quieta
-    if (!anim) drawSteady(ctx, cur);
+    if (free !== null) { freeFrames(h); drawFrame(ctx, base, h); }  // dos dedos girando: el cuadro mas cercano, al rumbo exacto
+    else if (!anim) drawSteady(ctx, cur);
     else {
       drawFrame(ctx, base, h);
       // si la vista final llego tarde, aparece fundida sobre el ultimo cuadro de giro
@@ -525,6 +568,7 @@
     }
     setNeedle(h);
     if (!anim) idleSoon();
+    if (arranqueOn && !anim && viewReady(cur)) quitarArranque();  // ya hay mapa que mostrar
   }
 
   // ======== capa viva: seleccion, autos, buses, gente y gatos encima del mapa ========
@@ -1596,6 +1640,7 @@
     const now = performance.now();
     const moving = anim && anim.t0 !== null;
     const h0 = heading(now);
+    if (free !== null) { free = null; twist = null; }  // un boton o tecla en pleno gesto: manda el boton
     hAim += step * STEP;
     vi = (vi + step + N) % N;
     cur = views[vi];
@@ -1606,6 +1651,51 @@
     const dur = DUR * Math.min(2, Math.max(0.5, Math.abs(hAim - h0) / STEP));
     // si ya iba girando sigue sin pausa; si estaba quieto espera a tener los cuadros del tramo
     anim = { h0, h1: hAim, t0: moving ? now : null, dur, born: now, arc };
+    lastArc = arc;
+    redraw();
+  }
+
+  // ---- giro con dos dedos: el mapa sigue a los dedos y al soltar se acomoda en una vista ----
+  // Solo hay vistas cada 45 grados, pero los cuadros de giro (cada 5) deformados al rumbo exacto dejan
+  // seguir el gesto de forma continua. Mientras dura se piden los cuadros vecinos al rumbo y se sueltan
+  // los que quedaron lejos, para que una vuelta entera no los deje todos en memoria.
+  const snapTo = h => {  // a que vista se va al soltar: la siguiente si ya se paso un tercio del camino
+    const r = (h - twist.base) / STEP;
+    return twist.base / STEP + Math.sign(r) * Math.floor(Math.abs(r) + 2 / 3);
+  };
+  function freeFrames(h) {
+    const hi = wantHi();
+    for (const f of motion.values()) {
+      const d = angDist(f.heading, h);
+      if (d <= 7.5) { if (hi) loadHi(f, h); else load(f); }
+      else if (d > 20) {
+        if (f.imgs) { f.imgs.forEach(drop); f.imgs = null; f.readyAt = 0; }
+        if (f.hi.imgs.length) { f.hi.imgs.forEach(drop); f.hi.imgs = []; f.hi.got.clear(); }
+      }
+    }
+    if (twist) load(views[((snapTo(h) % N) + N) % N]);  // la vista donde caeria, para que este al soltar
+  }
+  // gira al rumbo nh dejando quieto el punto del suelo que esta bajo (sx, sy), el centro de los dos dedos
+  function turnAt(nh, sx, sy) {
+    const ox = sx - innerWidth / 2, oy = sy - innerHeight / 2;
+    const [x0, y0] = screenToWorld(ox, oy);
+    free = nh;
+    const [x1, y1] = screenToWorld(ox, oy);
+    view.wx += x0 - x1; view.wy += y0 - y1;
+    redraw();
+  }
+  // al soltar: sigue hasta la vista elegida con la misma animacion de los botones, sin esperar
+  function settleTwist() {
+    const now = performance.now(), h0 = free, k = snapTo(h0);
+    free = null;
+    hAim = k * STEP;
+    vi = ((k % N) + N) % N;
+    cur = views[vi];
+    load(cur);
+    const arc = arcFrames(h0, hAim);
+    for (const f of arc) { if (wantHi()) loadHi(f, f.heading); else load(f); }
+    const dur = DUR * Math.min(2, Math.max(0.5, Math.abs(hAim - h0) / STEP));
+    anim = { h0, h1: hAim, t0: now, dur, born: now, arc };
     lastArc = arc;
     redraw();
   }
@@ -1669,10 +1759,19 @@
   }
 
   const pointers = new Map();
+  // giro con dos dedos: { rot, on, base }. Empieza como pellizco; pasa a girar cuando la linea entre los
+  // dedos ya giro TWIST_MIN grados en pantalla (con los dedos muy juntos el angulo salta y no cuenta).
+  let twist = null;
+  const TWIST_MIN = 10, TWIST_SEP = 48;
+  const wrap = d => ((d % 360) + 540) % 360 - 180;
+  const Li0 = invL(L0);
   let pinch = 0;
   let press = null;  // un clic es soltar sin haber arrastrado ni pellizcado
+  // angulo en el suelo de la linea entre dos dedos: lo que cambia es justo lo que cambia el rumbo
+  // (en pantalla no, porque la vista isometrica aplasta el suelo)
+  const groundAng = (a, b) => { const [x, y] = app(Li0, b.x - a.x, b.y - a.y); return Math.atan2(y, x) / rad; };
   cv.addEventListener("pointerdown", e => {
-    cv.setPointerCapture(e.pointerId);
+    try { cv.setPointerCapture(e.pointerId); } catch (err) { /* puntero que ya no existe: se sigue sin captura */ }
     press = pointers.size ? null : { x: e.clientX, y: e.clientY };
     cv.style.cursor = ""; hoverOn = false;
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -1685,9 +1784,30 @@
     if (pointers.size === 2) {
       const [a, b] = [...pointers.values()];
       const before = Math.hypot(a.x - b.x, a.y - b.y);
+      const s0 = Math.atan2(b.y - a.y, b.x - a.x) / rad, g0 = groundAng(a, b);
+      const mx0 = (a.x + b.x) / 2, my0 = (a.y + b.y) / 2;
       p.x = e.clientX; p.y = e.clientY;
       const after = Math.hypot(a.x - b.x, a.y - b.y);
-      if (pinch) zoomAt(after / before, (a.x + b.x) / 2, (a.y + b.y) / 2);
+      const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+      if (pinch) {
+        // el suelo va pegado al centro de los dos dedos: si un dedo hace de pivote, el mapa no se le escapa
+        const [dx, dy] = screenToWorld(mx - mx0, my - my0);
+        view.wx -= dx; view.wy -= dy;
+        zoomAt(after / before, mx, my);
+        if (!twist) twist = { rot: 0, on: false, base: 0 };
+        if (twist.on) turnAt(free + wrap(groundAng(a, b) - g0), mx, my);
+        else if (Math.min(before, after) >= TWIST_SEP) {
+          twist.rot += wrap(Math.atan2(b.y - a.y, b.x - a.x) / rad - s0);
+          if (Math.abs(twist.rot) >= TWIST_MIN) {  // ya es un giro: arranca desde el rumbo que se ve, sin salto
+            const h = heading();
+            anim = null;
+            free = h;
+            twist.on = true;
+            twist.base = Math.round(h / STEP) * STEP;
+            redraw();
+          }
+        }
+      }
       pinch = 1;
       return;
     }
@@ -1696,7 +1816,11 @@
     p.x = e.clientX; p.y = e.clientY;
     redraw();
   });
-  const up = e => { pointers.delete(e.pointerId); pinch = 0; if (!pointers.size) { cv.classList.remove("drag"); idleSoon(); } };
+  const up = e => {
+    pointers.delete(e.pointerId); pinch = 0;
+    if (pointers.size < 2) { if (twist && twist.on && free !== null) settleTwist(); twist = null; }
+    if (!pointers.size) { cv.classList.remove("drag"); idleSoon(); }
+  };
   cv.addEventListener("pointerup", e => {
     const click = press && pointers.size === 1;
     press = null;
@@ -1762,7 +1886,7 @@
   // para pruebas: pintar el giro en un instante dado sin depender de requestAnimationFrame
   window.tinyLima = {
     views, frames, view, rotate, wantHi, tidy,
-    get anim() { return anim; },
+    get anim() { return anim; }, get free() { return free; }, get heading() { return heading(); },
     at(t) { if (anim) { anim.t0 = performance.now() - t * anim.dur; paint(); } },
     finish() {
       if (anim) { anim.t0 = -1e9; if (cur.readyAt) cur.readyAt = -1e9; paint(); }
@@ -2087,7 +2211,7 @@
     let t = gk && gk.W === fx.width && gk.H === fx.height && gk.win === L.win ? similar(gk, P) : null;
     if (!t) {
       // girando, solo si redibujar es barato; si no, se apaga hasta que termine el giro
-      if (anim && gk && gk.cost > 12) { glow.style.visibility = "hidden"; gk.win = -1; return; }
+      if ((anim || free !== null) && gk && gk.cost > 12) { glow.style.visibility = "hidden"; gk.win = -1; return; }
       renderGlow(P, L.win);
       t = [1, -gk.M, -gk.M];
     }
