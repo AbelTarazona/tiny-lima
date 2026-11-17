@@ -79,6 +79,16 @@
   .horas .toggle { padding: 6px 10px; }
   .horas label { display: flex; align-items: center; gap: 8px; color: var(--dim); font-size: 12px; }
   .horas input { flex: 1; min-width: 0; accent-color: var(--neon); }
+
+  /* aviso cuando las imagenes no cargan: al centro si no hay mapa, abajo si es parcial (.leve) */
+  .aviso { left: 50%; top: 50%; transform: translate(-50%, -50%); width: max-content; max-width: calc(100vw - 32px);
+    padding: 12px 16px; border-radius: 10px; background: var(--panel); border: 1px solid var(--neon); text-align: center; }
+  .aviso[hidden] { display: none; }
+  .aviso.leve { top: auto; bottom: 56px; border-color: var(--line); font-size: 13px; max-width: calc(100vw - 120px); }
+  .aviso a { color: var(--neon); }
+  .aviso code { color: var(--ink); background: rgba(255, 255, 255, .08); padding: 1px 5px; border-radius: 4px; }
+  .aviso button { margin-left: 8px; padding: 4px 10px; border-radius: 8px; border: 1px solid var(--line);
+    background: transparent; color: var(--ink); font: inherit; cursor: pointer; }
 </style>
 </head>
 <body class="maqueta">
@@ -119,6 +129,7 @@
   <dl id="cardd"></dl>
   <a id="cardw" target="_blank" rel="noopener" hidden>Sitio web</a><a id="cardl" target="_blank" rel="noopener">Ver en OpenStreetMap</a>
 </div>
+<div class="ui aviso" id="aviso" role="alert" hidden></div>
 <div class="ui credit">Datos © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · alturas: <a href="https://developers.google.com/earth-engine/datasets/catalog/projects_climate-and-sustainability_assets_gem-15_v1" target="_blank" rel="noopener" title="GEM-15 v1, CC-BY 4.0">GEM-15</a> (This dataset is produced by Google)</div>
 <script>
 (async () => {
@@ -131,15 +142,65 @@
   // De donde salen las imagenes. En local, de la carpeta tiles/ recien generada. Publicado, de la base
   // que publish.py dejo en publish.json (un bucket, una carpeta por build). Con ?publicado se prueba
   // esa base desde local. Si no hay publish.json, se sigue leyendo tiles/.
-  const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && !new URLSearchParams(location.search).has("publicado");
-  let BASE = "tiles/";
-  if (!LOCAL) try {
-    const p = await (await fetch("publish.json", { cache: "no-store" })).json();
-    if (typeof p.base === "string" && /^https:\/\//.test(p.base)) BASE = p.base;
-  } catch (e) { /* sin publish.json */ }
+  const EN_CASA = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+  const LOCAL = EN_CASA && !new URLSearchParams(location.search).has("publicado");
+  // aviso en pantalla cuando algo no carga (en vez de quedar en negro sin decir nada)
+  const avisoEl = document.getElementById("aviso");
+  function aviso(html, leve) {
+    avisoEl.innerHTML = html + ' <button type="button">Reintentar</button>';
+    avisoEl.querySelector("button").onclick = () => location.reload();
+    avisoEl.classList.toggle("leve", !!leve);
+    avisoEl.hidden = false;
+  }
+  // JSON con limite de tiempo y sin aceptar un 404 o un 429 como si fuera el archivo
+  async function getJSON(url, opt = {}, ms = 0) {
+    if (ms && AbortSignal.timeout) opt = { ...opt, signal: AbortSignal.timeout(ms) };
+    const r = await fetch(url, opt);
+    if (!r.ok) throw Object.assign(new Error(`${r.status} en ${url}`), { status: r.status });
+    return r.json();
+  }
+  let BASE = "tiles/", m = null, pub = null;
+  // publish.json: un 404 es "no hay copia publicada"; cualquier otro fallo se reintenta una vez
+  for (let i = 0; !LOCAL && i < 2; i++) try {
+    const p = await getJSON("publish.json", { cache: "no-store" }, 15000);
+    if (typeof p.base === "string" && /^https:\/\//.test(p.base)) pub = p.base;
+    break;
+  } catch (e) { if (e.status === 404) break; console.error("publish.json", e); }
+  // La base se decide una sola vez, aqui, para no mezclar builds. La carpeta de un build publicado no
+  // cambia nunca, asi que su manifiesto se deja en el cache del navegador; el de tiles/ se pide siempre.
+  // Si la base publicada no responde (dos intentos), se cae a tiles/ si existe; si no, se avisa.
+  for (let i = 0; pub && !m && i < 2; i++) {
+    try { m = await getJSON(pub + "manifest.json", {}, 15000); BASE = pub; }
+    catch (e) { console.error("base publicada", e); }
+  }
+  if (!m) try { m = await getJSON("tiles/manifest.json", { cache: "no-store" }, 15000); }
+  catch (e) { console.error("tiles/", e); }
+  if (!m) {
+    aviso(pub || !EN_CASA ? "No se pudieron cargar las imágenes del mapa. Puede ser un problema pasajero del servidor de imágenes."
+      : 'No hay imágenes en <code>tiles/</code>. Genera el mapa con <code>python render.py --all</code> o abre <a href="?publicado">la copia publicada</a>.');
+    return;
+  }
+  if (pub && BASE !== pub) aviso("La copia publicada no respondió: se muestra la carpeta <code>tiles/</code> local.", true);
   // desde otro origen las imagenes se piden con CORS, para que el canvas se pueda seguir leyendo
   const newImg = () => { const i = new Image(); if (BASE !== "tiles/") i.crossOrigin = "anonymous"; return i; };
-  const m = await (await fetch(BASE + "manifest.json", { cache: "no-store" })).json();
+  // Imagen con reintentos: un corte de red o un 429 del bucket no deja un hueco para siempre. `listo` se
+  // llama cuando se resuelve el primer intento, haya cargado o no (asi un giro no se queda esperando), y
+  // otra vez si un reintento la trae. Lo que se dibuja ya revisa que la imagen este completa.
+  const RETRY = [800, 2500, 6000];
+  function getImg(url, listo) {
+    const img = newImg();
+    let n = 0;
+    const go = () => {
+      img.src = url;
+      img.decode().then(listo, () => {
+        if (!n) listo();
+        if (n < RETRY.length) setTimeout(go, RETRY[n++] * (0.75 + Math.random() / 2));
+        else { console.error("no cargo", url); aviso("Algunas imágenes del mapa no cargaron.", true); }
+      });
+    };
+    go();
+    return img;
+  }
   const views = m.views, N = views.length, STEP = 360 / N;
   // cuadros de giro: una imagen chica cada 5 grados entre vista y vista
   // (chica y con perdida para alejado; nitida y por zonas para acercado)
@@ -152,11 +213,9 @@
   function load(v) {
     if (!v.motion) return loadView(v);
     if (v.imgs) return;
-    v.imgs = [{ row: 0, col: 0, file: v.file, img: newImg() }];
-    v.imgs[0].img.src = `${BASE}motion/${v.file}?b=${m.build}`;
     // se decodifica antes de usarla, asi el primer cuadro en que aparece no se traba
     const ready = () => { v.readyAt = performance.now(); redraw(); };
-    Promise.all(v.imgs.map(t => t.img.decode())).then(ready, ready);
+    v.imgs = [{ row: 0, col: 0, file: v.file, img: getImg(`${BASE}motion/${v.file}?b=${m.build}`, ready) }];
   }
 
   // version nitida de un cuadro de giro: baja solo las zonas que caen en pantalla con rumbo h
@@ -165,10 +224,8 @@
     for (const t of visibleTiles(lv, h)) {
       if (lv.got.has(t.file)) continue;
       lv.got.add(t.file);
-      const img = newImg(), e = { ...t, img, ready: false };
-      img.src = `${BASE}motion/${t.file}?b=${m.build}`;
-      const ok = () => { e.ready = true; redraw(); };
-      img.decode().then(ok, ok);
+      const e = { ...t, ready: false };
+      e.img = getImg(`${BASE}motion/${t.file}?b=${m.build}`, () => { e.ready = true; redraw(); });
       lv.imgs.push(e);
     }
   }
@@ -189,11 +246,10 @@
       if (v.got.has(t.file)) continue;
       v.got.add(t.file);
       added = true;
-      const img = newImg(), e = { ...t, img, ready: false };
-      img.src = `${BASE}${v.dir}/${t.file}?b=${m.build}`;
+      const e = { ...t, ready: false };
       // se decodifica antes de usarla, asi el primer cuadro en que aparece no se traba
       const ok = () => { e.ready = true; if (!v.readyAt && viewReady(v)) v.readyAt = performance.now(); redraw(); };
-      img.decode().then(ok, ok);
+      e.img = getImg(`${BASE}${v.dir}/${t.file}?b=${m.build}`, ok);
       v.imgs.push(e);
     }
     if (added && !viewReady(v)) v.readyAt = 0;
@@ -1954,7 +2010,9 @@
   resize();  // primero el tamano: load(cur) pide solo los cuadros que caen en pantalla
   load(cur);
   // la escena (edificios, calles, senderos) llega despues del primer cuadro: no retrasa el mapa
-  fetch(`${BASE}scene.json?b=${m.build}`).then(r => r.json()).then(setupScene).catch(e => console.error("escena", e));
+  const sceneUrl = `${BASE}scene.json?b=${m.build}`;
+  getJSON(sceneUrl).catch(() => new Promise(r => setTimeout(r, 2000)).then(() => getJSON(sceneUrl))).then(setupScene)
+    .catch(e => { console.error("escena", e); aviso("No se cargaron los datos de edificios y calles: el mapa se ve, pero sin autos ni fichas.", true); });
 })();
 </script>
 </body>

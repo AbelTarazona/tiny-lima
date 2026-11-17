@@ -70,7 +70,14 @@ Cada vez que cambie el mapa:
 | probar la copia del bucket | abrir `http://127.0.0.1:8642/?publicado` |
 | publicar | commit y push de `publish.json` |
 
-Cada build va a su carpeta, así que el sitio publicado no cambia hasta que se sube el `publish.json` nuevo, y volver atrás es restaurar el anterior. Si la subida se corta, se vuelve a correr y sigue donde quedó. `python publish.py --prune` borra del bucket los builds viejos y deja los dos últimos.
+Cada build va a su carpeta, así que el sitio publicado no cambia hasta que se sube el `publish.json` nuevo, y volver atrás es restaurar el anterior. Si la subida se corta, se vuelve a correr y sigue donde quedó.
+
+`publish.py` compara cada archivo con el del bucket por tamaño y contenido (MD5), y tiene dos seguros:
+
+- **No pisa un build ya publicado.** Si `tiles/` se regeneró sin `--all`, el `build` es el mismo y los archivos cambiados caerían en una carpeta que los navegadores guardan un año como inmutable: los visitantes verían una mezcla. El script lo dice y no sube nada; lo normal es correr `python render.py --all`, y `--force` queda para cuando de verdad se quiera pisar.
+- **Lee la dirección pública antes de escribir `publish.json`**: `manifest.json` tiene que responder, con CORS y con el build correcto (si la caché no es la esperada solo avisa). Si no, la subida queda hecha pero `publish.json` no se toca. `--dry-run` hace la misma comprobación (solo lee) cuando el build ya está completo en el bucket, y dice a qué base apunta hoy `publish.json`.
+
+Si la base publicada no responde, el visor reintenta y, si hay una carpeta `tiles/` junto a `index.html`, la usa; si no, muestra un aviso con **Reintentar** (ver [visor.md](visor.md#cuando-algo-no-carga)). `python publish.py --prune` borra del bucket los builds viejos y deja los dos últimos.
 
 ## Git
 
