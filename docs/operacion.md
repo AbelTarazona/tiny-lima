@@ -75,7 +75,7 @@ Cada build va a su carpeta, así que el sitio publicado no cambia hasta que se s
 ## Git
 
 - `tiles/` ya **no** está en el repositorio (está en `.gitignore`): las imágenes viven en el bucket de R2 y en git solo va `publish.json`, que dice qué build mostrar. En un clon nuevo no hay `tiles/`: para ver el mapa en local hay que correr `python render.py --all`, o abrir `http://127.0.0.1:8642/?publicado` para leer la copia del bucket.
-- El historial todavía guarda los `tiles/` de los commits anteriores (~800 MB en `.git`). Eso solo se quita reescribiendo el historial.
+- El historial se reescribió el 2026-11-17 para quitar `tiles/` de todos los commits (`git filter-repo --path tiles/ --invert-paths`): `.git` pasó de ~841 MB a ~100 MB y los hashes de los commits cambiaron. Lo que queda son sobre todo las imágenes viejas de `out/` (~71 MB) y de `social/` (~27 MB). Un clon anterior a esa fecha hay que volver a clonarlo, no hacerle `pull`.
 - Ampliar la zona agranda `tiles/` casi en proporción al área: al estirar el mapa al norte hasta la Huaca Pucllana (+45 % de área) pasó de ~158 MB a ~235 MB (con las vistas en PNG; ahora son ~202 MB). Eso ahora ocupa espacio en el bucket, no en `.git`.
 - `out/` y `__pycache__/` están en `.gitignore` porque se regeneran. De `out/` solo se versionan `full.png` (lo usa el README) y `crop_kennedy.png` (lo usan los scripts de `social/`, que también leen `out/preview_h0.png`: sale de `python render.py`).
 - **Nunca** subas claves de API. Si alguna vez se usa una clave de Google, va solo en `.env`.
