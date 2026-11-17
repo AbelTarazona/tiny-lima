@@ -103,6 +103,12 @@ MOTION_K = 0.5  # escala de los cuadros de giro respecto al dibujo base
 # relieve: la Costa Verde esta unos 55 m mas abajo que Miraflores
 LOW_Z = -55.0     # altura de la playa y el mar
 SLOPE_W = 22.0    # ancho en planta de la cara del acantilado
+QUEBRADA_ZONE = 15.0  # m desde el eje de la pista de una quebrada: las sendas mas cerca bajan con ella
+QUEBRADA_BERM = 2.5   # m de fondo plano (vereda) a cada lado de la pista de la quebrada
+QUEBRADA_SLOPE = 1.0  # talud de la quebrada: metros que sube por cada metro que se aleja del fondo
+QUEBRADA_WALL = 3.0   # ...y junto a lo que se queda arriba (edificios, calles) hace de muro, mas empinado
+QUEBRADA_GAP = 7.0    # medio ancho de los huecos entre cosas de arriba que no se tallan
+QUEBRADA_MARGIN = 70  # m alrededor de la pista que cubre la grilla de la quebrada
 BASE_Z = LOW_Z - 11  # fondo de la maqueta
 PROF_S = [0.0, 0.06, 0.2, 0.45, 1.0]   # perfil del acantilado: fraccion del ancho...
 PROF_Z = [0.0, 0.3, 0.65, 0.88, 1.0]   # ...y fraccion de la caida (casi vertical arriba, talud abajo)
@@ -658,10 +664,29 @@ def chain_dist(x, y):
     return np.sqrt(((p - q) ** 2).sum(-1)).min(-1)
 
 
+QB = None  # la quebrada: (x0, y1, campo de alturas en grilla de 1 m); se arma mas abajo
+
+
+def quebrada_z(x, y):
+    """Altura del suelo dentro de la quebrada (0 fuera de ella), bilineal sobre su grilla."""
+    if QB is None:
+        return 0.0 if np.ndim(x) == 0 else np.zeros(np.shape(x))
+    x0, y1, f = QB
+    fx, fy = np.asarray(x, float) - x0, y1 - np.asarray(y, float)
+    ok = (fx >= 0) & (fx <= f.shape[1] - 1) & (fy >= 0) & (fy <= f.shape[0] - 1)
+    i = np.clip(np.floor(fx).astype(int), 0, f.shape[1] - 2)
+    j = np.clip(np.floor(fy).astype(int), 0, f.shape[0] - 2)
+    u, v = np.clip(fx - i, 0, 1), np.clip(fy - j, 0, 1)
+    z = (f[j, i] * (1 - u) + f[j, i + 1] * u) * (1 - v) + (f[j + 1, i] * (1 - u) + f[j + 1, i + 1] * u) * v
+    z = np.where(ok, z, 0.0)
+    return float(z) if np.ndim(z) == 0 else z
+
+
 def terrain_z(x, y):
-    """Altura del suelo: 0 en la meseta; bajando por el acantilado hasta LOW_Z en la Costa Verde."""
+    """Altura del suelo: 0 en la meseta (menos en la quebrada); bajando por el acantilado hasta LOW_Z."""
     d = chain_dist(x, y)
-    z = np.where(on_plateau(x, y), 0.0, LOW_Z * np.interp(np.minimum(1.0, d / SLOPE_W), PROF_S, PROF_Z))
+    zt = quebrada_z(x, y)
+    z = np.where(on_plateau(x, y), zt, zt + (LOW_Z - zt) * np.interp(np.minimum(1.0, d / SLOPE_W), PROF_S, PROF_Z))
     return float(z) if np.ndim(z) == 0 else z
 
 
@@ -696,6 +721,72 @@ def _solve_way_z():
         info[e["id"]] = (pts, up)
     key = lambda p: (round(p[0], 1), round(p[1], 1))  # noqa: E731
     ramp = {e["id"] for e in ways if "incline" in e["tags"] or (info[e["id"]][1].any() and not info[e["id"]][1].all())}
+    # quebradas: pistas con cutting=yes, unidas entre si, que salen de la meseta por el acantilado (la
+    # Bajada Balta). Van por el fondo de un tajo, asi que bajan desde su cabecera aunque esten dentro
+    # de la meseta. La Via Expresa tambien es cutting, pero no llega al acantilado y se queda como esta.
+    cut = [e for e in ways if e["tags"].get("cutting") == "yes" and e["tags"]["highway"] in ROAD_W]
+    owner = {}
+    for e in cut:
+        for p in info[e["id"]][0]:
+            owner.setdefault(key(p), []).append(e["id"])
+    trench, seen = set(), set()
+    for e in cut:
+        if e["id"] in seen:
+            continue
+        comp, stack = [], [e["id"]]
+        seen.add(e["id"])
+        while stack:
+            c = stack.pop()
+            comp.append(c)
+            for p in info[c][0]:
+                for o in owner[key(p)]:
+                    if o not in seen:
+                        seen.add(o)
+                        stack.append(o)
+        if any(not info[c][1].all() for c in comp):
+            trench |= set(comp)
+    owner = {k: v for k, v in owner.items() if v[0] in trench}  # solo los nodos de la quebrada
+    for e in ways:  # los enlaces entre sus dos calzadas (retornos) van por el fondo aunque no digan cutting
+        pts = info[e["id"]][0]
+        if e["id"] not in trench and e["tags"]["highway"] in ROAD_W and key(pts[0]) in owner and key(pts[-1]) in owner:
+            trench.add(e["id"])
+            for p in pts:
+                owner.setdefault(key(p), []).append(e["id"])
+    ramp |= trench
+    tline = [info[i][0] for i in sorted(trench)]
+    hw_of = {e["id"]: ROAD_W[e["tags"]["highway"]] / 2 + QUEBRADA_BERM for e in ways if e["id"] in trench}
+    tW = np.array([hw_of[i] for i in sorted(trench) for _ in info[i][0][:-1]])  # medio ancho del fondo, por tramo
+    tA = np.array([a for pts in tline for a in pts[:-1]]).reshape(-1, 2)
+    tB = np.array([b for pts in tline for b in pts[1:]]).reshape(-1, 2)
+
+    def near_trench(p):
+        """Distancia al eje de la quebrada, y el tramo y la fraccion donde cae el punto mas cercano."""
+        if not len(tA):
+            return 1e9, 0, 0.0
+        ab = tB - tA
+        t = np.clip(((np.array(p) - tA) * ab).sum(-1) / np.maximum((ab ** 2).sum(-1), 1e-9), 0, 1)
+        dd = np.hypot(*(tA + t[:, None] * ab - np.array(p)).T)
+        i = int(dd.argmin())
+        return float(dd[i]), i, float(t[i])
+
+    # las sendas pegadas a esa pista (su vereda, las escaleras que llegan a ella) bajan con ella
+    zone = {}  # nodo de senda a menos de QUEBRADA_ZONE del eje -> (tramo, fraccion, distancia)
+    for e in ways:
+        if e["id"] in trench or e["tags"]["highway"] not in PATH_W:
+            continue
+        pts = info[e["id"]][0]
+        # un puente apoya arriba, salvo el que nace y muere pegado a la pista (una pasarela del fondo)
+        if "bridge" in e["tags"] and max(near_trench(pts[0])[0], near_trench(pts[-1])[0]) >= QUEBRADA_ZONE:
+            continue
+        hit = False
+        for p in pts:
+            dist, i, t = near_trench(p)
+            if dist < QUEBRADA_ZONE and key(p) not in owner:
+                zone[key(p)] = (i, t, dist)
+                hit = True
+            hit = hit or key(p) in owner
+        if hit:
+            ramp.add(e["id"])
     fixed = {}
     for e in ways:
         if e["id"] in ramp:
@@ -704,14 +795,22 @@ def _solve_way_z():
         z = 0.0 if up.all() else LOW_Z
         for p in pts:
             fixed[key(p)] = z
+    for k in fixed:  # un nodo de calle normal manda sobre la zona (un puente que apoya cerca del eje)
+        zone.pop(k, None)
+    for e in ways:  # la cabecera: donde la pista de la quebrada se une a otra pista sobre la meseta, esta arriba
+        if e["id"] in trench or e["tags"]["highway"] not in ROAD_W:
+            continue
+        for p, u in zip(*info[e["id"]]):
+            if u and key(p) in owner:
+                fixed[key(p)] = 0.0
     for e in ways:
         pts, up = info[e["id"]]
-        if e["id"] not in ramp or "incline" in e["tags"]:
+        if e["id"] not in ramp or "incline" in e["tags"] or e["id"] in trench:
             continue
         dd = chain_dist([p[0] for p in pts], [p[1] for p in pts])
         for p, u, dist in zip(pts, up, np.atleast_1d(dd)):
             k = key(p)
-            if k not in fixed:
+            if k not in fixed and k not in zone and k not in owner:
                 if u:
                     fixed[k] = 0.0
                 elif dist >= SLOPE_W:
@@ -727,50 +826,334 @@ def _solve_way_z():
             adj.setdefault(ka, []).append((kb, w))
             adj.setdefault(kb, []).append((ka, w))
             pos[ka], pos[kb] = a, b
-    free = [k for k in adj if k not in fixed]
-    seen = set()
-    for k in free:  # grupos de nodos sueltos sin ningun extremo fijo: siguen el terreno
-        if k in seen:
-            continue
-        comp, stack, anchored = [], [k], False
-        seen.add(k)
-        while stack:
-            c = stack.pop()
-            comp.append(c)
-            for nb, _ in adj[c]:
-                if nb in fixed:
-                    anchored = True
-                elif nb not in seen:
-                    seen.add(nb)
-                    stack.append(nb)
-        if not anchored:
-            for c in comp:
-                fixed[c] = terrain_z(*pos[c])
-    free = [k for k in adj if k not in fixed]
-    zval = dict(fixed)
-    if free:
-        idx = {k: i for i, k in enumerate(free)}
-        A = np.zeros((len(free), len(free)))
-        b = np.zeros(len(free))
-        for k, i in idx.items():
-            for nb, w in adj[k]:
-                A[i, i] += w
-                if nb in idx:
-                    A[i, idx[nb]] -= w
-                else:
-                    b[i] += w * fixed[nb]
-        for k, z in zip(free, np.linalg.solve(A, b)):
-            zval[k] = float(z)
+    if trench:  # la pista de la quebrada baja parejo: su altura va con el camino andado desde la cabecera
+        import heapq
+        g = {}
+        for e in ways:
+            if e["id"] in ramp and e["tags"]["highway"] in ROAD_W:
+                pts = info[e["id"]][0]
+                for a, b in zip(pts, pts[1:]):
+                    seg = float(np.hypot(a[0] - b[0], a[1] - b[1]))
+                    g.setdefault(key(a), []).append((key(b), seg))
+                    g.setdefault(key(b), []).append((key(a), seg))
+
+        def reach(src):
+            dist = {k: 0.0 for k in src}
+            heap = [(0.0, k) for k in src]
+            while heap:
+                d, k = heapq.heappop(heap)
+                if d > dist[k]:
+                    continue
+                for nb, seg in g.get(k, ()):
+                    if d + seg < dist.get(nb, 1e18):
+                        dist[nb] = d + seg
+                        heapq.heappush(heap, (d + seg, nb))
+            return dist
+
+        d0 = reach([k for k in owner if fixed.get(k) == 0.0])
+        dl = reach([k for k in g if fixed.get(k) == LOW_Z])
+        for k in owner:
+            if k not in fixed and k in d0 and k in dl:
+                fixed[k] = LOW_Z * d0[k] / max(d0[k] + dl[k], 1e-6)
+
+    def solve():
+        free = [k for k in adj if k not in fixed]
+        seen = set()
+        for k in free:  # grupos de nodos sueltos sin ningun extremo fijo: siguen el terreno
+            if k in seen:
+                continue
+            comp, stack, anchored = [], [k], False
+            seen.add(k)
+            while stack:
+                c = stack.pop()
+                comp.append(c)
+                for nb, _ in adj[c]:
+                    if nb in fixed:
+                        anchored = True
+                    elif nb not in seen:
+                        seen.add(nb)
+                        stack.append(nb)
+            if not anchored:
+                for c in comp:
+                    fixed[c] = terrain_z(*pos[c])
+        free = [k for k in adj if k not in fixed]
+        zval = dict(fixed)
+        if free:
+            idx = {k: i for i, k in enumerate(free)}
+            A = np.zeros((len(free), len(free)))
+            b = np.zeros(len(free))
+            for k, i in idx.items():
+                for nb, w in adj[k]:
+                    A[i, i] += w
+                    if nb in idx:
+                        A[i, idx[nb]] -= w
+                    else:
+                        b[i] += w * fixed[nb]
+            for k, z in zip(free, np.linalg.solve(A, b)):
+                zval[k] = float(z)
+        return zval
+
+    zval = solve()
+    if zone:  # segunda pasada: las sendas de la quebrada toman la altura de la pista que tienen al lado
+        zA = np.array([zval[key(a)] for pts in tline for a in pts[:-1]])
+        zB = np.array([zval[key(b)] for pts in tline for b in pts[1:]])
+        for k, (i, t, dist) in zone.items():  # el fondo es plano hasta tW y de ahi sube el talud
+            fixed[k] = min(0.0, float(zA[i] + (zB[i] - zA[i]) * t) + QUEBRADA_SLOPE * max(0.0, dist - tW[i]))
+        zval = solve()
     way_z, way_lvl = {}, {}
     for e in ways:
         pts, up = info[e["id"]]
         zs = [zval.get(key(p), 0.0 if u else LOW_Z) for p, u in zip(pts, up)]
         way_z[e["id"]] = zs
         way_lvl[e["id"]] = "U" if all(z > -0.3 for z in zs) else "L" if all(z < LOW_Z + 0.3 for z in zs) else "R"
-    return way_z, way_lvl
+    return way_z, way_lvl, trench
 
 
-WAY_Z, WAY_LVL = _solve_way_z()
+WAY_Z, WAY_LVL, QUEBRADA_WAYS = _solve_way_z()
+
+
+# ---- la quebrada: el tajo por donde la Bajada Balta baja al mar, y los puentes que la cruzan ----
+# Campo de alturas en una grilla de 1 m alrededor de la pista: plano en el fondo (la pista y su vereda),
+# sube con un talud parejo y vuelve a 0 antes de tocar lo que se queda arriba (edificios, canchas y las
+# demas calles). GEM-15 confirma el tajo pero su pixel de 15 m no alcanza para darle forma.
+def _chunked(fn, x, y, n=4000):
+    return np.concatenate([np.atleast_1d(fn(x[k:k + n], y[k:k + n])) for k in range(0, len(x), n)]) if len(x) else np.zeros(0)
+
+
+def _seg_dist(px, py, pts):
+    """Distancia de un punto a una linea quebrada."""
+    best = 1e9
+    for (ax, ay), (bx, by) in zip(pts, pts[1:]):
+        dx, dy = bx - ax, by - ay
+        t = max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / max(dx * dx + dy * dy, 1e-9)))
+        best = min(best, math.hypot(px - ax - t * dx, py - ay - t * dy))
+    return best
+
+
+def _quebrada_field():
+    lines = [(wpts(WAYS[i]), WAY_Z[i], ROAD_W[WAYS[i]["tags"]["highway"]] / 2) for i in sorted(QUEBRADA_WAYS)]
+    if not lines:
+        return None
+    xs = [q[0] for pts, _, _ in lines for q in pts]
+    ys = [q[1] for pts, _, _ in lines for q in pts]
+    m = QUEBRADA_MARGIN
+    x0, x1, y0, y1 = math.floor(min(xs)) - m, math.ceil(max(xs)) + m, math.floor(min(ys)) - m, math.ceil(max(ys)) + m
+    nx, ny = int(x1 - x0) + 1, int(y1 - y0) + 1
+    zras = np.full((ny, nx), np.nan, np.float32)
+    wras = np.zeros((ny, nx), np.float32)
+    for pts, zs, hw in lines:  # el eje de la pista, con su altura y su medio ancho
+        for a, za, b, zb in zip(pts, zs, pts[1:], zs[1:]):
+            n = max(1, int(math.hypot(b[0] - a[0], b[1] - a[1]) / 0.5))
+            for k in range(n + 1):
+                t = k / n
+                j, i = int(round(y1 - (a[1] + (b[1] - a[1]) * t))), int(round(a[0] + (b[0] - a[0]) * t - x0))
+                zras[j, i], wras[j, i] = za + (zb - za) * t, hw
+    d, (jj, ii) = distance_transform_edt(np.isnan(zras), return_indices=True)
+    zr, hw = zras[jj, ii], wras[jj, ii]
+    fw = hw + QUEBRADA_BERM
+    ob = Image.new("L", (nx, ny), 0)  # lo que se queda arriba
+    od = ImageDraw.Draw(ob)
+    for e in ELEMENTS + RELS:
+        t = e.get("tags", {})
+        if len(e.get("geometry", [])) < 2:
+            continue
+        pts = wpts(e)
+        px = [(x - x0, y1 - y) for x, y in pts]
+        if "building" in t or t.get("leisure") in ("pitch", "swimming_pool"):
+            if len(pts) >= 4 and on_plateau(sum(q[0] for q in pts) / len(pts), sum(q[1] for q in pts) / len(pts)):
+                od.polygon(px, fill=255)
+        elif (e["type"] == "way" and "highway" in t and WAY_LVL.get(e["id"]) == "U" and t.get("area") != "yes"
+              and t.get("bridge", "no") == "no" and "tunnel" not in t):
+            w = ROAD_W.get(t["highway"]) or PATH_W.get(t["highway"])
+            if w:
+                od.line(px, fill=255, width=max(1, int(round(w))))
+    dob = distance_transform_edt(np.array(ob) == 0)
+    # los huecos angostos entre cosas que se quedan arriba (entre dos canchas, entre un edificio y su calle)
+    # tampoco bajan: se cierran antes de medir la distancia
+    dob = distance_transform_edt(distance_transform_edt(dob <= QUEBRADA_GAP) <= QUEBRADA_GAP)
+    f = np.maximum(zr + QUEBRADA_SLOPE * np.maximum(0, d - fw), -QUEBRADA_WALL * np.maximum(0, dob - 1.0))
+    f = np.minimum(0.0, np.where(d <= fw, zr, f))
+    for e in ELEMENTS:  # las sendas que bajan por el talud no quedan enterradas: se les abre paso
+        t = e.get("tags", {})
+        if e["type"] != "way" or t.get("highway") not in PATH_W or WAY_LVL.get(e["id"]) != "R":
+            continue
+        pts, zs = wpts(e), WAY_Z[e["id"]]
+        for a, za, b, zb in zip(pts, zs, pts[1:], zs[1:]):
+            n = max(1, int(math.hypot(b[0] - a[0], b[1] - a[1]) / 0.5))
+            for k in range(n + 1):
+                t2 = k / n
+                x, y, z = a[0] + (b[0] - a[0]) * t2, a[1] + (b[1] - a[1]) * t2, za + (zb - za) * t2
+                j, i = int(round(y1 - y)), int(round(x - x0))
+                if 1 <= j < ny - 1 and 1 <= i < nx - 1 and z < -0.2 and on_plateau(x, y):
+                    f[j - 1:j + 2, i - 1:i + 2] = np.minimum(f[j - 1:j + 2, i - 1:i + 2], z)
+    return x0, y1, f.astype(np.float32), d, hw, fw
+
+
+_qf = _quebrada_field()
+QB = _qf[:3] if _qf else None
+
+# los puentes: ways con bridge que cruzan por encima de la quebrada (los de la Via Expresa siguen como
+# estaban, porque ahi el suelo no baja). De cada uno, el tramo que queda en el aire.
+BRIDGES = []  # {"id", "hw", "w" (ancho de la calzada), "pts" (tramo, en el mundo), "road"}
+if QB:
+    for e in ELEMENTS:
+        t = e.get("tags", {})
+        hw = t.get("highway")
+        if (e["type"] != "way" or t.get("bridge", "no") == "no" or WAY_LVL.get(e["id"]) != "U"
+                or t.get("area") == "yes" or not (hw in ROAD_W or hw in PATH_W)):
+            continue
+        samp = []
+        pts = wpts(e)
+        for a, b in zip(pts, pts[1:]):
+            n = max(1, int(math.hypot(b[0] - a[0], b[1] - a[1]) / 0.5))
+            samp += [(a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n) for k in range(n)]
+        samp.append(pts[-1])
+        zq = quebrada_z(np.array([q[0] for q in samp]), np.array([q[1] for q in samp]))
+        k = 0
+        while k < len(samp):
+            if zq[k] >= -1.0:
+                k += 1
+                continue
+            k2 = k
+            while k2 + 1 < len(samp) and zq[k2 + 1] < -1.0:
+                k2 += 1
+            if zq[k:k2 + 1].min() < -2.0:
+                a, b = max(0, k - 5), min(len(samp) - 1, k2 + 5)  # 2.5 m de apoyo en cada orilla
+                BRIDGES.append({"id": e["id"], "hw": hw, "w": ROAD_W.get(hw) or max(PATH_W[hw], 2.5),
+                                "pts": samp[a:b + 1:4] + ([samp[b]] if (b - a) % 4 else []), "road": hw in ROAD_W})
+            k = k2 + 1
+
+
+def _quebrada_cells():
+    """Las celdas abiertas de la meseta (donde el suelo baja) con su color, y el contorno del hueco."""
+    x0, y1, f, d, hw, fw = _qf
+    ny, nx = f.shape
+    cmin = np.minimum(np.minimum(f[:-1, :-1], f[1:, :-1]), np.minimum(f[:-1, 1:], f[1:, 1:]))
+    jj, ii = np.nonzero(cmin < -0.4)
+    cx, cy = x0 + ii + 0.5, y1 - jj - 0.5
+    keep = _chunked(on_plateau, cx, cy) | (_chunked(chain_dist, cx, cy) < 1.5)
+    jj, ii, cx, cy = jj[keep], ii[keep], cx[keep], cy[keep]
+    opened = np.zeros((ny - 1, nx - 1), bool)
+    opened[jj, ii] = True
+    # color: pista, cuneta y vereda en el fondo; pasto en las terrazas; talud verde con roca; muro si es muy empinado
+    z00, z01, z10, z11 = f[jj, ii], f[jj, ii + 1], f[jj + 1, ii], f[jj + 1, ii + 1]
+    if len(jj):  # en la boca, las esquinas que ya caen fuera de la meseta siguen la cara del acantilado
+        bx, by = x0 + ii.astype(float), y1 - jj.astype(float)
+        z00 = np.minimum(z00, _chunked(terrain_z, bx, by))
+        z01 = np.minimum(z01, _chunked(terrain_z, bx + 1, by))
+        z10 = np.minimum(z10, _chunked(terrain_z, bx, by - 1))
+        z11 = np.minimum(z11, _chunked(terrain_z, bx + 1, by - 1))
+    gx, gy = (z01 + z11 - z00 - z10) / 2, (z00 + z01 - z10 - z11) / 2
+    g = np.hypot(gx, gy)
+    dc = (d[jj, ii] + d[jj, ii + 1] + d[jj + 1, ii] + d[jj + 1, ii + 1]) / 4
+    hwc, fwc = hw[jj, ii], fw[jj, ii]
+    lam = (0.35 * gx - 0.55 * gy + 1) / np.sqrt(gx * gx + gy * gy + 1)  # luz desde el noroeste, como las sombras
+    sf = np.clip(0.42 + 0.66 * lam, 0.72, 1.14)
+    rs = np.random.RandomState(7)
+    h3, h2 = rs.rand(ny // 3 + 2, nx // 3 + 2), rs.rand(ny // 2 + 2, nx // 2 + 2)
+    deck = Image.new("L", (nx, ny), 0)
+    dd = ImageDraw.Draw(deck)
+    for b in BRIDGES:
+        dd.line([(x - x0, y1 - y) for x, y in b["pts"]], fill=255, width=int(round(b["w"] + 1.4)))
+    deck = np.array(deck) > 0
+    zc = (z00 + z01 + z10 + z11) / 4
+    sj = np.clip(np.round(y1 - (cy + (-0.55) * zc)).astype(int), 0, ny - 1)  # de donde viene la sombra: p + SUN * z
+    si = np.clip(np.round(cx + 0.35 * zc - x0).astype(int), 0, nx - 1)
+    dark = deck[sj, si]
+    cells = []
+    for n in range(len(jj)):
+        j, i = int(jj[n]), int(ii[n])
+        if dc[n] < hwc[n] - 0.3:
+            col = ASPHALT
+        elif dc[n] < hwc[n] + 0.6:
+            col = GROUND_DARK
+        elif dc[n] <= fwc[n] + 0.3:
+            col = GROUND
+        elif g[n] > 1.6:
+            col = shade(WALL, sf[n] * 0.92)
+        elif g[n] < 0.25:
+            col = GRASS_DARK
+        elif h3[j // 3, i // 3] < 0.2:
+            col = shade(CLIFF_ROCK, sf[n])
+        else:
+            col = shade(CLIFF_VEG, sf[n] * (0.92 + 0.16 * h2[j // 2, i // 2]))
+        if dark[n]:
+            col = shade(col, SHADOW_K)
+        x, y = x0 + i, y1 - j
+        cells.append(((x + 0.5, y - 0.5), [(x, y - 1, float(z10[n])), (x + 1, y - 1, float(z11[n])),
+                                           (x + 1, y, float(z01[n])), (x, y, float(z00[n]))], col, float(gx[n]), float(gy[n])))
+    # contorno: los lados entre una celda abierta y una cerrada, con la abierta a la izquierda
+    nxt = {}
+    pad = np.pad(opened, 1)
+    for j, i in zip(jj.tolist(), ii.tolist()):
+        if not pad[j + 2, i + 1]:
+            nxt.setdefault((i, j + 1), []).append((i + 1, j + 1))
+        if not pad[j + 1, i + 2]:
+            nxt.setdefault((i + 1, j + 1), []).append((i + 1, j))
+        if not pad[j, i + 1]:
+            nxt.setdefault((i + 1, j), []).append((i, j))
+        if not pad[j + 1, i]:
+            nxt.setdefault((i, j), []).append((i, j + 1))
+    loops = []
+    while nxt:
+        start = next(iter(nxt))
+        loop, cur = [start], start
+        while True:
+            ends = nxt[cur]
+            e2 = ends.pop()
+            if not ends:
+                del nxt[cur]
+            if e2 == start:
+                break
+            loop.append(e2)
+            cur = e2
+        slim = [q for k, q in enumerate(loop)  # sin los puntos intermedios de los tramos rectos
+                if (q[0] - loop[k - 1][0]) * (loop[(k + 1) % len(loop)][1] - q[1])
+                != (q[1] - loop[k - 1][1]) * (loop[(k + 1) % len(loop)][0] - q[0])]
+        loops.append([(x0 + i, y1 - j) for i, j in slim])
+    return cells, loops
+
+
+QCELLS, QLOOPS = _quebrada_cells() if QB else ([], [])
+BRIDGE_T = 2.5  # canto del tablero de un puente (m), para que se lea a esta escala
+
+
+def bridge_half(b):
+    """Medio ancho del tablero: la calzada y un borde."""
+    return b["w"] / 2 + (0.7 if b["road"] else 0.0)
+
+
+def under_bridge(x, y, z=0.0, skip=None):
+    """Si a un punto (a la altura z) le cae encima la sombra de un tablero; con z = 0, si esta en el."""
+    x, y = x + 0.35 * z, y - 0.55 * z
+    return any(b is not skip and _seg_dist(x, y, b["pts"]) <= bridge_half(b) for b in BRIDGES)
+
+
+def _bridge_piers():
+    """Pilares bajo los puentes de pista: uno cada ~22 m donde el suelo queda bien abajo."""
+    out = []
+    for b in BRIDGES:
+        if not b["road"]:
+            continue
+        run = 11.0
+        for a, c in zip(b["pts"], b["pts"][1:]):
+            L = math.hypot(c[0] - a[0], c[1] - a[1])
+            while run <= L:
+                x, y = a[0] + (c[0] - a[0]) * run / L, a[1] + (c[1] - a[1]) * run / L
+                g = quebrada_z(x, y)
+                near_road = min(_seg_dist(x, y, wpts(WAYS[i])) for i in QUEBRADA_WAYS)
+                if g < -6 and near_road > 8:  # no en medio de la pista de abajo
+                    out.append((x, y, g))
+                run += 22.0
+            run -= L
+    return out
+
+
+PIERS = _bridge_piers()
+if QB:
+    print(f"quebrada: {len(QUEBRADA_WAYS)} ways, {len(QCELLS)} m2 abiertos, fondo hasta {QB[2].min():.0f} m; "
+          f"puentes sobre ella: {sorted({b['id'] for b in BRIDGES})}")
+del _qf
 
 # los tramos en pendiente (rampas) se dibujan como objetos, con sus muros de contencion
 RAMP_SEGS = []  # (ancho, puntos (x, y, z) del mundo, tipo)
@@ -794,9 +1177,11 @@ for i in range(len(CHAIN) - 1):
     (nax, nay), (nbx, nby) = NORMALS[i], NORMALS[i + 1]
     for k in range(len(PROF_S) - 1):
         s0, s1 = PROF_S[k] * SLOPE_W, PROF_S[k + 1] * SLOPE_W
-        z0, z1 = LOW_Z * PROF_Z[k], LOW_Z * PROF_Z[k + 1]
-        q = clip_poly([(ax + nax * s0, ay + nay * s0, z0), (bx + nbx * s0, by + nby * s0, z0),
-                       (bx + nbx * s1, by + nby * s1, z1), (ax + nax * s1, ay + nay * s1, z1)])
+        za, zb = quebrada_z(ax, ay), quebrada_z(bx, by)  # en la boca de la quebrada el borde ya esta bajo
+        q = clip_poly([(ax + nax * s0, ay + nay * s0, za + (LOW_Z - za) * PROF_Z[k]),
+                       (bx + nbx * s0, by + nby * s0, zb + (LOW_Z - zb) * PROF_Z[k]),
+                       (bx + nbx * s1, by + nby * s1, zb + (LOW_Z - zb) * PROF_Z[k + 1]),
+                       (ax + nax * s1, ay + nay * s1, za + (LOW_Z - za) * PROF_Z[k + 1])])
         if len(q) >= 3:
             CLIFF_QUADS.append((q, k, i, ((nax + nbx) / 2, (nay + nby) / 2)))
 
@@ -1171,6 +1556,11 @@ if _he:
     trees_w = [tr for tr in trees_w if not pip(tr[0], tr[1], HUACA_BASE_W)]
 else:
     HUACA_BASE_W = None
+TREE_Z = {}  # arboles de la meseta que quedaron dentro de la quebrada -> altura de su suelo
+for x, y, tid, lvl in trees_w:
+    if lvl == "U" and quebrada_z(x, y) < -0.4:
+        TREE_Z[tid] = quebrada_z(x, y)
+trees_w = [tr for tr in trees_w if tr[2] not in TREE_Z or not under_bridge(tr[0], tr[1])]
 trees = [(*rot(x, y), tid, lvl) for x, y, tid, lvl in trees_w]  # (x, y, id, nivel) ya girados
 
 
@@ -1369,7 +1759,32 @@ ground_U = paint_ground("U")
 mask_L = Image.new("L", (W, H), 0)
 ImageDraw.Draw(mask_L).polygon([P(*rot(x, y), LOW_Z) for x, y in LOWPOLY], fill=255)
 mask_U = Image.new("L", (W, H), 0)
-ImageDraw.Draw(mask_U).polygon([P(*rot(x, y)) for x, y in PLAT], fill=255)
+_md = ImageDraw.Draw(mask_U)
+_md.polygon([P(*rot(x, y)) for x, y in PLAT], fill=255)
+for _, q, _, _, _ in QCELLS:  # la quebrada queda abierta: por ahi se ve el fondo
+    _md.polygon([P(*rot(x, y)) for x, y, _ in q], fill=0)
+
+
+def bridge_quads(b):
+    """Los tramos del tablero como cuadrilateros del mundo: (izq a, izq b, der b, der a)."""
+    hw = bridge_half(b)
+    out = []
+    for (xa, ya), (xb, yb) in zip(b["pts"], b["pts"][1:]):
+        L = math.hypot(xb - xa, yb - ya)
+        if L < 0.05:
+            continue
+        px, py = -(yb - ya) / L * hw, (xb - xa) / L * hw
+        out.append(((xa + px, ya + py), (xb + px, yb + py), (xb - px, yb - py), (xa - px, ya - py)))
+    return out
+
+
+for _b in BRIDGES:  # ...menos donde pasa un puente: ahi sigue el suelo de arriba, que es su tablero
+    for _q in bridge_quads(_b):
+        _md.polygon([P(*rot(x, y)) for x, y in _q], fill=255)
+    _r = bridge_half(_b) * S
+    for x, y in _b["pts"][1:-1]:
+        _cx, _cy = P(*rot(x, y))
+        _md.ellipse([_cx - _r, _cy - _r / 2, _cx + _r, _cy + _r / 2], fill=255)
 img.paste(ground_L, (0, 0), mask_L)
 del ground_L, mask_L
 
@@ -1758,7 +2173,7 @@ def draw_cliff(q, k, i, nrm):
         d.ellipse([cx - r, cy - r * 0.7, cx + r, cy + r * 0.7], fill=green)
 
 
-def draw_ramp(a, b, w, hw):
+def draw_ramp(a, b, w, hw, dark=False):
     """Un tramo de una bajada: la pista en pendiente y, donde va por encima del suelo, su muro."""
     (xa, ya, za), (xb, yb, zb) = a, b
     L = math.hypot(xb - xa, yb - ya)
@@ -1779,6 +2194,8 @@ def draw_ramp(a, b, w, hw):
             d.polygon([P(*rot(*p1), z1), P(*rot(*p2), z2), P(*rot(*p2), min(z2, t2)), P(*rot(*p1), min(z1, t1))],
                       fill=shade(WALL, 0.72 + 0.22 * face(nx, ny)))
     deck = ASPHALT if hw in ROAD_W else (CYCLE if hw == "cycleway" else FOOT)
+    if dark:  # bajo la sombra de un puente
+        deck = shade(deck, SHADOW_K)
     d.polygon([P(*rot(*la), za), P(*rot(*lb), zb), P(*rot(*rb), zb), P(*rot(*ra), za)], fill=deck)
 
 
@@ -1788,37 +2205,92 @@ def rdepth(x, y):
     return rx + ry
 
 
+def draw_qcell(q, col):
+    """Una celda del suelo de la quebrada (solo si mira a la camara)."""
+    pts = [P(*rot(x, y), z) for x, y, z in q]
+    if sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(pts, pts[1:] + pts[:1])) < 0:
+        d.polygon(pts, fill=col)
+
+
+def draw_pier(x, y, g):
+    rx, ry = rot(x, y)
+    draw_box(rx, ry, 2.4, g, -BRIDGE_T - g, shade(WALL, 0.9))
+
+
+def draw_bridges():
+    """Lo que hace puente a un puente: el canto del tablero hacia la camara y las barandas."""
+    faces = []
+    for b in BRIDGES:
+        for la, lb, rb, ra in bridge_quads(b):
+            for p1, p2 in ((la, lb), (rb, ra)):
+                nx, ny = rot(p2[1] - p1[1], p1[0] - p2[0]) if p1 is la else rot(p1[1] - p2[1], p2[0] - p1[0])
+                mx, my = (p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2
+                free = not under_bridge(mx + (p1[0] - (la if p1 is rb else ra)[0]) * 0.08,
+                                        my + (p1[1] - (la if p1 is rb else ra)[1]) * 0.08, skip=b)
+                faces.append((rdepth(mx, my), p1, p2, nx, ny, free, b))
+    for _, p1, p2, nx, ny, free, b in sorted(faces, key=lambda f: -f[0]):
+        a, c = rot(*p1), rot(*p2)
+        if nx + ny < 0 and free and quebrada_z((p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2) < -1.0:
+            d.polygon([P(*a, 0.0), P(*c, 0.0), P(*c, -BRIDGE_T), P(*a, -BRIDGE_T)],
+                      fill=shade(WALL, 0.62 + 0.26 * face(nx, ny)))
+    for _, p1, p2, nx, ny, free, b in sorted(faces, key=lambda f: -f[0]):
+        if free:
+            a, c = rot(*p1), rot(*p2)
+            d.line([P(*a, 0.0), P(*c, 0.0)], fill=shade(RAIL, 0.8))
+            d.line([P(*a, 1.0), P(*c, 1.0)], fill=RAIL)
+
+
 # 1) abajo: la cara del acantilado, las bajadas y lo que hay en la Costa Verde, de atras hacia adelante
 low = []
+for (cx, cy), q, col, _, _ in QCELLS:
+    low.append((rdepth(cx, cy), "q", (q, col)))
+for x, y, g in PIERS:
+    low.append((rdepth(x, y), "p", (x, y, g)))
 for q, k, i, nrm in CLIFF_QUADS:
     low.append((rdepth(sum(p[0] for p in q) / len(q), sum(p[1] for p in q) / len(q)), "c", (q, k, i, nrm)))
 for w, run, hw in RAMP_SEGS:
     for a, b in zip(run, run[1:]):
-        low.append((rdepth((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) - 8, "r", (a, b, w, hw)))
+        n = max(1, int(math.ceil(math.hypot(b[0] - a[0], b[1] - a[1]) / 4.0)))  # en trozos cortos: se ordenan mejor
+        for k in range(n):
+            a2 = tuple(a[j] + (b[j] - a[j]) * k / n for j in range(3))
+            b2 = tuple(a[j] + (b[j] - a[j]) * (k + 1) / n for j in range(3))
+            mx, my, mz = (a2[0] + b2[0]) / 2, (a2[1] + b2[1]) / 2, (a2[2] + b2[2]) / 2
+            dark = mz < -1.0 and under_bridge(mx, my, mz)
+            low.append((rdepth(mx, my) - 8, "r", (a2, b2, w, hw, dark)))
 low += [(cx + cy, "b", (e, pts, h)) for e, pts, h, cx, cy, lvl in buildings if lvl == "L"]
-low += [(x + y, "t", (x, y, tid)) for x, y, tid, lvl in trees if lvl == "L"]
+low += [(x + y, "t", (x, y, tid, TREE_Z.get(tid, LOW_Z))) for x, y, tid, lvl in trees if lvl == "L" or tid in TREE_Z]
 for _, kind, data in sorted(low, key=lambda o: -o[0]):
     if kind == "c":
         draw_cliff(*data)
     elif kind == "r":
         draw_ramp(*data)
-    else:
+    elif kind == "q":
+        draw_qcell(*data)
+    elif kind == "p":
+        draw_pier(*data)
+    elif kind == "b":
         ZOFF = LOW_Z
-        draw_any(*data) if kind == "b" else draw_tree(*data)
+        draw_any(*data)
+        ZOFF = 0.0
+    else:
+        ZOFF = data[3]
+        draw_tree(*data[:3])
         ZOFF = 0.0
 
 # 2) arriba: el suelo de la meseta tapa todo lo de abajo que quede detras del borde
 img.paste(ground_U, (0, 0), mask_U)
 del ground_U, mask_U
 d = ImageDraw.Draw(img)
-for (x1, y1), (x2, y2) in zip(CHAIN, CHAIN[1:]):  # la baranda del malecon
-    if inb(x1, y1) and inb(x2, y2):
+for (x1, y1), (x2, y2) in zip(CHAIN, CHAIN[1:]):  # la baranda del malecon (no cruza la boca de la quebrada)
+    if inb(x1, y1) and inb(x2, y2) and min(quebrada_z(x1, y1), quebrada_z(x2, y2)) > -1.0:
         a, b = rot(x1, y1), rot(x2, y2)
         d.line([P(*a, 0.0), P(*b, 0.0)], fill=shade(RAIL, 0.8))
         d.line([P(*a, 1.0), P(*b, 1.0)], fill=RAIL)
 
+draw_bridges()
+
 objects = [(cx + cy, "b", (e, pts, h)) for e, pts, h, cx, cy, lvl in buildings if lvl == "U"]
-objects += [(x + y, "t", (x, y, tid)) for x, y, tid, lvl in trees if lvl == "U"]
+objects += [(x + y, "t", (x, y, tid)) for x, y, tid, lvl in trees if lvl == "U" and tid not in TREE_Z]
 for _, kind, data in sorted(objects, key=lambda o: -o[0]):
     if kind == "b":
         draw_any(*data)
@@ -1949,6 +2421,24 @@ if HEADING == 0:
     def flat(pts):
         return [round(v, 2) for p in pts for v in p]
 
+    def quebrada_live():
+        """La quebrada para el visor. holes: contornos de donde la meseta esta abierta (los de afuera
+        giran al reves que plateau; las islas que quedan arriba adentro, igual que plateau); decks: los
+        tableros de los puentes que la cruzan, que siguen siendo meseta (cuadrilateros, igual que plateau)."""
+        if not QLOOPS:
+            return {}
+        sa = lambda q: signed_area(list(q) + [q[0]])  # noqa: E731
+        ps = sa(PLAT) > 0
+        loops = [lp for lp in QLOOPS if len(lp) >= 3]
+        big = max(loops, key=lambda lp: abs(sa(lp)))
+        if (sa(big) > 0) == ps:  # el contorno de afuera tiene que girar al reves que la meseta
+            loops = [lp[::-1] for lp in loops]
+        decks = []
+        for b in BRIDGES:
+            for q in bridge_quads(b):
+                decks.append(flat(q if (sa(q) > 0) == ps else q[::-1]))
+        return {"holes": [flat(lp) for lp in loops], "decks": decks}
+
     KEEP = ("name", "addr:street", "addr:housenumber", "building", "building:levels", "height", "amenity",
             "shop", "tourism", "office", "cuisine", "brand", "website", "opening_hours", "stars", "leisure",
             "natural", "man_made", "sport", "surface")
@@ -1966,7 +2456,7 @@ if HEADING == 0:
         return False
 
     scene = {"S": S, "SZ": SZ, "sun": list(SUN), "bbox": [X0, Y0, X1, Y1],
-             "terrain": {"z": LOW_Z, "plateau": flat(PLAT)},
+             "terrain": {"z": LOW_Z, "plateau": flat(PLAT), **quebrada_live()},
              "buildings": [], "parks": [], "roads": [], "walks": [], "trees": []}
     LZ = {"U": 0.0, "L": LOW_Z}
     for e, pts, h, cx, cy, lvl in buildings:
@@ -2082,7 +2572,7 @@ if HEADING == 0:
                 scene["walks"].append(item)
     for x, y, tid, lvl in trees:
         scene["trees"].append([round(x, 2), round(y, 2), round(2.4 + rnd(tid, "r") * 1.6, 2),
-                               round(4.5 + rnd(tid, "h") * 3, 2), LZ[lvl]])
+                               round(4.5 + rnd(tid, "h") * 3, 2), round(TREE_Z.get(tid, LZ[lvl]), 1)])
     scene["terrain"]["sea"] = sea_live()
     with open("tiles/scene.json", "w", encoding="utf-8") as f:
         json.dump(scene, f, ensure_ascii=False, separators=(",", ":"))
