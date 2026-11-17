@@ -435,10 +435,15 @@
   // estado: el punto del suelo (metros) que queda al centro de la pantalla, la escala y el rumbo
   const view = { wx: m.start[0], wy: m.start[1], z: 0.75 };
   const ZMIN = 0.15, ZMAX = 4, DUR = 520, WAIT = 400, FADE = 180;
+  // un cuadro deformado mas de MAXW grados ya se ve estirado (los edificios se inclinan): el giro no avanza
+  // a donde no hay un cuadro listo asi de cerca. Si tras SKIP ms siguen sin llegar y la vista final ya esta,
+  // se funde directo a ella (red lenta: el giro no tarda mas que antes); a los STUCK ms sigue como sea
+  const MAXW = 5, SKIP = 250, STUCK = 8000;
   let hAim = 0;      // rumbo al que se va, sin envolver (puede pasar de 360)
   let anim = null;   // { h0, h1, t0, dur, born, arc }
   let free = null;   // rumbo que llevan dos dedos mientras giran el mapa (null si no hay gesto de giro)
   let dpr = 1;
+  let drawnOff = 0;  // a cuantos grados del rumbo quedo el cuadro del ultimo pintado (0 con la vista quieta)
 
   const ease = t => t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
   const smooth = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
@@ -455,6 +460,24 @@
       if (d < bd) { bd = d; best = f; }
     }
     return best;
+  }
+  // a cuantos grados del rumbo h queda el cuadro listo mas cercano
+  const off = h => { const f = nearest(h); return f ? angDist(f.heading, h) : Infinity; };
+  // el cuadro que se dibuja con rumbo h. Si no hay ninguno completo a menos de MAXW (se giro justo tras
+  // arrastrar), el mas cercano que tenga algo que mostrar: mejor un hueco en el borde que un cuadro estirado
+  const some = f => (f.imgs || []).concat(f.motion ? f.hi.imgs : [])
+    .some(e => e.ready !== false && e.img.complete && e.img.naturalWidth);
+  let good = null;   // el ultimo cuadro que se dibujo a menos de MAXW del rumbo (o la vista quieta)
+  function pickBase(h) {
+    let best = nearest(h), bd = best ? angDist(best.heading, h) : Infinity;
+    // si al rumbo en que se espera ya no hay cuadro completo (otra zona en pantalla, o la vista se quedo
+    // a medias), sigue el que se estaba viendo: con el reloj detenido esta igual de cerca que antes
+    if (bd > MAXW && good && some(good) && angDist(good.heading, h) <= MAXW) return good;
+    if (bd > MAXW) for (const f of frames) {
+      const d = angDist(f.heading, h);
+      if (d < bd && some(f)) { bd = d; best = f; }
+    }
+    return best || views[((Math.round(h / STEP) % N) + N) % N];
   }
   // los cuadros de giro que hay entre dos rumbos
   function arcFrames(h0, h1) {
@@ -494,7 +517,7 @@
         const d = angDist(f.heading, v.heading);
         if (d < bd && frameOk(f, v.heading)) { bd = d; fb = f; }
       }
-      if (fb) { drawWarped(g, fb, v.heading); drawWarped(g, fb.hi, v.heading); }
+      if (fb && bd <= MAXW) { drawWarped(g, fb, v.heading); drawWarped(g, fb.hi, v.heading); }
     }
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.imageSmoothingEnabled = view.z < 0.5;
@@ -544,19 +567,39 @@
     // el giro arranca cuando sus cuadros ya estan (o tras una espera corta, para no colgarse)
     if (anim && anim.t0 === null && (anim.arc.every(f => wantHi() ? hiReady(f, f.heading) : f.readyAt) ||
                                      now - anim.born > WAIT)) anim.t0 = now;
-    // si no hay ningun cuadro completo cerca (se giro justo tras arrastrar), la vista fija mas cercana con lo que tenga
-    let h = heading(now), base = (anim || free !== null) && (nearest(h) || views[((Math.round(h / STEP) % N) + N) % N]);
+    if (free !== null && twist) twistTo();  // dos dedos: el rumbo avanza hacia el de los dedos si ya hay cuadro
+    // el giro no pasa a un rumbo sin cuadro listo cerca: se queda en el ultimo bueno hasta que llegue
+    // (antes seguia con un cuadro lejano deformado, y los edificios se veian estirados en diagonal)
+    if (anim && anim.t0 !== null) {
+      if (anim.cut) anim.t0 = now - anim.el;
+      // si ya espero y paso el tiempo que tomaba el giro entero, no lo alarga: la vista final, fundida
+      else if (anim.held && now - anim.born > WAIT + anim.dur && viewReady(cur)) { anim.cut = now; anim.t0 = now - anim.el; }
+      else if (off(heading(now)) <= MAXW) anim.stuck = 0;
+      else {
+        anim.stuck = anim.stuck || now;
+        anim.held = true;
+        if (now - anim.stuck < STUCK) anim.t0 = now - (anim.el || 0);
+        if (now - anim.stuck > SKIP && viewReady(cur)) anim.cut = now;
+      }
+      anim.el = now - anim.t0;
+    }
+    let h = heading(now), base = (anim || free !== null) && pickBase(h);
+    // los cuadros vecinos al rumbo, con las zonas que se ven a este rumbo (pudo cambiar el zoom o moverse el mapa)
+    if (anim) for (const f of anim.arc) if (angDist(f.heading, h) <= 7.5) { if (wantHi()) loadHi(f, h); else load(f); }
     if (anim && progress(now) >= 1 && base === cur) anim = null;  // llego: termina en la vista quieta
+    drawnOff = base ? angDist(base.heading, h) : 0;
+    good = !base ? cur : drawnOff <= MAXW ? base : good;
     if (free !== null) { freeFrames(h); drawFrame(ctx, base, h); }  // dos dedos girando: el cuadro mas cercano, al rumbo exacto
     else if (!anim) drawSteady(ctx, cur);
     else {
       drawFrame(ctx, base, h);
-      // si la vista final llego tarde, aparece fundida sobre el ultimo cuadro de giro
-      if (progress(now) >= 1 && cur.readyAt) {
-        const a = smooth(0, FADE, now - Math.max(cur.readyAt, anim.t0 + anim.dur));
+      // si la vista final llego tarde, aparece fundida sobre el ultimo cuadro de giro; y si los cuadros
+      // de giro no llegaron (anim.cut), sobre el cuadro en que se quedo esperando
+      if (anim.cut || (progress(now) >= 1 && cur.readyAt)) {
+        const a = smooth(0, FADE, now - (anim.cut || Math.max(cur.readyAt, anim.t0 + anim.dur)));
         lctx.setTransform(1, 0, 0, 1, 0, 0);
         lctx.clearRect(0, 0, layer.width, layer.height);
-        drawWarped(lctx, cur, h);
+        if (anim.cut) drawSteady(lctx, cur); else drawWarped(lctx, cur, h);
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.globalAlpha = a;
         ctx.drawImage(layer, 0, 0);
@@ -1646,6 +1689,7 @@
     cur = views[vi];
     load(cur);
     const arc = arcFrames(h0, hAim);
+    if (hAim < h0) arc.reverse();  // se piden en el orden en que se van a ver
     // con zoom alto bastan las zonas nitidas en pantalla; el cuadro chico completo solo con zoom bajo
     for (const f of arc) { if (wantHi()) loadHi(f, f.heading); else load(f); }
     const dur = DUR * Math.min(2, Math.max(0.5, Math.abs(hAim - h0) / STEP));
@@ -1664,16 +1708,29 @@
     return twist.base / STEP + Math.sign(r) * Math.floor(Math.abs(r) + 2 / 3);
   };
   function freeFrames(h) {
-    const hi = wantHi();
+    // se piden los cuadros cerca del rumbo que se ve, cerca del de los dedos y hasta 45 grados entre los dos
+    const hi = wantHi(), want = twist ? twist.want : h, s = want - h;
     for (const f of motion.values()) {
-      const d = angDist(f.heading, h);
-      if (d <= 7.5) { if (hi) loadHi(f, h); else load(f); }
-      else if (d > 20) {
+      const d = wrap(f.heading - h), dw = angDist(f.heading, want);
+      if (Math.abs(d) <= 7.5 || dw <= 7.5 || (d * s > 0 && Math.abs(d) <= Math.min(Math.abs(s), STEP))) {
+        if (hi) loadHi(f, h); else load(f);
+      } else if (Math.abs(d) > 20 && dw > 20) {
         if (f.imgs) { f.imgs.forEach(drop); f.imgs = null; f.readyAt = 0; }
         if (f.hi.imgs.length) { f.hi.imgs.forEach(drop); f.hi.imgs = []; f.hi.got.clear(); }
       }
     }
-    if (twist) load(views[((snapTo(h) % N) + N) % N]);  // la vista donde caeria, para que este al soltar
+    if (twist) load(views[((snapTo(want) % N) + N) % N]);  // la vista donde caeria, para que este al soltar
+  }
+  // el rumbo que se ve (free) sigue al de los dedos (twist.want) solo hasta donde hay un cuadro listo a menos
+  // de MAXW; si los cuadros aun no llegan el mapa espera y alcanza a los dedos cuando llegan, sin estirarse
+  function twistTo() {
+    let h = free;
+    while (h !== twist.want) {
+      const left = twist.want - h, n = Math.abs(left) <= 2.5 ? twist.want : h + 2.5 * Math.sign(left);
+      if (off(n) > MAXW) break;
+      h = n;
+    }
+    if (h !== free) turnAt(h, twist.px, twist.py);
   }
   // gira al rumbo nh dejando quieto el punto del suelo que esta bajo (sx, sy), el centro de los dos dedos
   function turnAt(nh, sx, sy) {
@@ -1686,13 +1743,14 @@
   }
   // al soltar: sigue hasta la vista elegida con la misma animacion de los botones, sin esperar
   function settleTwist() {
-    const now = performance.now(), h0 = free, k = snapTo(h0);
+    const now = performance.now(), h0 = free, k = snapTo(twist.want);  // h0: el rumbo que se ve; la vista, por los dedos
     free = null;
     hAim = k * STEP;
     vi = ((k % N) + N) % N;
     cur = views[vi];
     load(cur);
     const arc = arcFrames(h0, hAim);
+    if (hAim < h0) arc.reverse();
     for (const f of arc) { if (wantHi()) loadHi(f, f.heading); else load(f); }
     const dur = DUR * Math.min(2, Math.max(0.5, Math.abs(hAim - h0) / STEP));
     anim = { h0, h1: hAim, t0: now, dur, born: now, arc };
@@ -1795,13 +1853,14 @@
         view.wx -= dx; view.wy -= dy;
         zoomAt(after / before, mx, my);
         if (!twist) twist = { rot: 0, on: false, base: 0 };
-        if (twist.on) turnAt(free + wrap(groundAng(a, b) - g0), mx, my);
+        if (twist.on) { twist.want += wrap(groundAng(a, b) - g0); twist.px = mx; twist.py = my; twistTo(); redraw(); }
         else if (Math.min(before, after) >= TWIST_SEP) {
           twist.rot += wrap(Math.atan2(b.y - a.y, b.x - a.x) / rad - s0);
           if (Math.abs(twist.rot) >= TWIST_MIN) {  // ya es un giro: arranca desde el rumbo que se ve, sin salto
             const h = heading();
             anim = null;
-            free = h;
+            free = twist.want = h;
+            twist.px = mx; twist.py = my;
             twist.on = true;
             twist.base = Math.round(h / STEP) * STEP;
             redraw();
@@ -1887,6 +1946,7 @@
   window.tinyLima = {
     views, frames, view, rotate, wantHi, tidy,
     get anim() { return anim; }, get free() { return free; }, get heading() { return heading(); },
+    get drawnOff() { return drawnOff; },
     at(t) { if (anim) { anim.t0 = performance.now() - t * anim.dur; paint(); } },
     finish() {
       if (anim) { anim.t0 = -1e9; if (cur.readyAt) cur.readyAt = -1e9; paint(); }

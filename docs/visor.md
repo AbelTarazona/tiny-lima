@@ -60,6 +60,9 @@ Girar 45° pasa por los 8 cuadros intermedios (cada 5°), así que no se nota un
 | `DUR` | 520 ms | duración de la animación de giro |
 | `WAIT` | 400 ms | espera máxima a que carguen los cuadros del arco antes de arrancar el giro igual |
 | `FADE` | 180 ms | fundido de la vista final si llega tarde, sobre el último cuadro de giro |
+| `MAXW` | 5° | lo más que se deforma un cuadro de giro; más que eso y los edificios se ven inclinados y estirados |
+| `SKIP` | 250 ms | si el giro lleva este tiempo detenido esperando cuadros y la vista final ya está, se salta a ella con un fundido |
+| `STUCK` | 8 s | si el giro lleva este tiempo detenido, sigue igual aunque falten cuadros |
 | `ZMIN` / `ZMAX` | 0.15 / 4 | límites de zoom |
 
 - El giro no arranca de inmediato: espera a que carguen los cuadros del arco, hasta `WAIT` ms como máximo, para no saltarse cuadros. Desde el segundo giro el arco ya suele estar adelantado y arranca en el acto.
@@ -67,6 +70,30 @@ Girar 45° pasa por los 8 cuadros intermedios (cada 5°), así que no se nota un
 - Se pide **una** de las dos versiones de cada cuadro de giro. Si con el zoom actual el cuadro chico se vería estirado más de 1.5× (`wantHi()`), se piden solo las partes nítidas `m{h}_{r}_{c}.webp` que están en pantalla y el `m{h}.webp` chico no se baja. Si no, se baja solo el chico. Con el mapa ampliado, `wantHi()` ya es verdadero con el zoom inicial (depende del `dpr`).
 - Un cuadro de giro cuenta como listo (`frameOk`) si tiene su versión chica o si llegaron todas sus partes nítidas en pantalla. Si se tiene algo de la otra versión (por ejemplo, la chica de un giro anterior con zoom bajo), se usa de relleno.
 - Al llegar se muestra la vista fija, ampliada ×2 sin suavizar (`scale` en `view.json`). Si esa vista todavía no estaba cargada, aparece con un fundido de `FADE` ms.
+
+### Cuando los cuadros no llegan a tiempo
+
+Antes, si un cuadro del arco no había llegado al pasar su ángulo, el reloj del giro seguía igual y se dibujaba el cuadro listo más cercano deformado lo que hiciera falta: hasta 45° en un giro con botón y hasta 134° con dos dedos. Era lo que se veía como un edificio «pegado en diagonal, como alargado» que luego se acomodaba. Pasaba con red lenta, con varios giros seguidos (el tercero llega antes que sus cuadros) y en giros rápidos con dos dedos. Ahora:
+
+- **Nunca se deforma más de `MAXW`** (`pickBase()`). Si el cuadro más cercano listo está más lejos, se sigue dibujando el último que estaba bien (`good`), y si no hay ninguno, la vista fija con lo que tenga.
+- **El giro se detiene** mientras no haya un cuadro a menos de `MAXW` del rumbo: el reloj (`anim.t0`) se corre para que la animación no avance. Si a los `SKIP` ms sigue detenido y la vista final ya está, se funde directo a ella; si el giro ya se detuvo alguna vez y se pasó de `WAIT + DUR`, también. A los `STUCK` ms sigue igual, para no quedar trabado si algo no carga nunca.
+- **Los cuadros se piden en el orden del recorrido.** Antes el arco se pedía siempre de menor a mayor ángulo, así que en un giro a la derecha el primer cuadro que hacía falta era el último en llegar.
+- El cuadro de fondo con que `drawSteady` tapa los huecos de la vista también tiene el tope de `MAXW`.
+
+Con red lenta el giro puede tardar un poco más (medido con 1.5 s por imagen: ~1.72 s en vez de ~1.54 s en escritorio; a 375 px, dos giros seguidos sin nada adelantado, 1.75 s), a cambio de no mostrar nada deformado. El peor caso es peor que antes: si no llegan ni los cuadros ni la vista final, el mapa se queda quieto en la vista de partida hasta `STUCK` (8 s) y recién ahí sigue deformado; antes terminaba en ~0.9 s, deformado. No se volvió a medir la memoria retenida tras un gesto largo de dos dedos (la búsqueda adelantada de `freeFrames` pasó de 20° a 45°).
+
+Medido con cada imagen retrasada 300 ms (salvo donde dice otra cosa), contando la deformación máxima de lo dibujado y el tiempo con más de 5°:
+
+| Caso | Antes | Ahora |
+|---|---|---|
+| Un giro con botón | 3.7° | ≤ 5°, 0 ms |
+| Tres giros seguidos cada 450 ms | 90°, ~1.8 s deformado (~1.3 s a 375 px) | ≤ 5°, 0 ms |
+| Dos dedos, 60° en 0.5 s | 49° (50° a 375 px), ~0.46 s | ≤ 5°, 0 ms |
+| Dos dedos, 200° en 1.5 s | 81° (134° a 375 px), ~1.2 s (~1.7 s) | ≤ 5°, 0 ms |
+| Un giro con red lenta (1.5 s por imagen) | 45°, ~0.5 a 0.95 s | ≤ 5°, 0 ms |
+| Sin retraso, o con lo vecino ya adelantado | ≤ 5° | ≤ 5° |
+
+Probado en el navegador de escritorio y en la emulación de 375 × 812 con toque (`dpr` 2), con eventos de puntero sintéticos y un reloj de prueba porque el panel del navegador estaba oculto; sin errores de consola. **No se probó en un teléfono real.**
 
 Medido en una ventana de 1024×768 con el zoom inicial (`dpr` 1.25 al abrir y 1 en el giro; en ambos casos son 30 partes nítidas):
 
@@ -89,10 +116,11 @@ En pantallas táctiles, girar dos dedos sobre el mapa lo gira. El mapa sigue a l
 | `TWIST_MIN` | 10° | cuánto tiene que girar la línea entre los dedos, acumulado desde que se apoyó el segundo, para que empiece el giro. Antes de eso el gesto solo acerca, aleja y mueve |
 | `TWIST_SEP` | 48 px | con los dedos más juntos que esto el ángulo no se cuenta: ahí un temblor de pocos píxeles ya son varios grados |
 
-- Mientras dura el gesto el rumbo va en `free` (`null` el resto del tiempo) y `heading()` lo devuelve. `frame()` dibuja entonces con `drawFrame`, y `freeFrames(h)` pide los cuadros de giro a menos de 7.5° del rumbo, suelta los que quedaron a más de 20° y adelanta la vista en la que caería si se soltara ahora.
+- Mientras dura el gesto el rumbo va en `free` (`null` el resto del tiempo) y `heading()` lo devuelve. `frame()` dibuja entonces con `drawFrame`, y `freeFrames(h)` pide los cuadros de giro a menos de 7.5° del rumbo dibujado y del de los dedos (`twist.want`), y los que hay entre los dos (hasta 45° desde el rumbo dibujado; antes eran 20°); suelta los que quedaron a más de 20° de ambos y adelanta la vista en la que caería si se soltara ahora.
+- **El mapa sigue a los dedos solo hasta donde hay cuadros** (`twistTo()`): `free` avanza hacia `twist.want` de a 2.5° mientras haya un cuadro listo a menos de `MAXW`, y si los dedos van más rápido que la red, se queda atrás y alcanza cuando llegan. Antes `free` iba siempre con los dedos y se dibujaba un cuadro deformado hasta 134°.
 - El ángulo se mide **en el suelo**, no en la pantalla: `groundAng()` pasa el vector entre los dedos por la inversa de la proyección. Por la vista isométrica, 45° de rumbo no son 45° de dedos en la pantalla (depende de hacia dónde apunten). Así el punto del mapa que está bajo cada dedo se queda bajo ese dedo, y `turnAt()` corrige `view.wx, wy` para que el giro sea alrededor del centro de los dos dedos.
 - El zoom por pellizco sigue activo durante el giro. Además, ahora el mapa se mueve con el centro de los dos dedos (antes dos dedos solo hacían zoom), que es lo que deja girar con un dedo quieto y el otro dando la vuelta.
-- **Al soltar** (`settleTwist()`): va a la vista más cercana, pero basta pasar un tercio del camino (15°) desde la vista de partida para seguir a la siguiente (`snapTo()`); con menos, vuelve. La animación dura `DUR` en proporción a lo que falta, entre la mitad y el doble.
+- **Al soltar** (`settleTwist()`): elige la vista según el ángulo de los dedos (`twist.want`), no el dibujado, y anima desde donde quedó el dibujo. Va a la vista más cercana, pero basta pasar un tercio del camino (15°) desde la vista de partida para seguir a la siguiente (`snapTo()`); con menos, vuelve. La animación dura `DUR` en proporción a lo que falta, entre la mitad y el doble.
 - Si en medio del gesto se usa un botón o tecla de giro, gana el botón. `pointercancel` termina el gesto igual que soltar.
 - Con mouse o lápiz no cambia nada: hacen falta dos punteros a la vez.
 
@@ -133,7 +161,7 @@ Medido en 1024 × 768, `dpr` 1.25 (canvas de 1280 px), zoom inicial. La memoria 
 
 El costo: quien gira y luego se queda en esa vista baja un giro que no usa (~2 a 3 MB), y cada arrastre posterior ~1 MB. Quien sigue girando baja lo mismo que antes, solo que antes de pedirlo. Adelantar también a quien nunca giró costaría ~5.2 MB más al abrir (50 partes nítidas), por eso no se hace.
 
-Si se gira justo después de arrastrar y todavía no hay ningún cuadro completo cerca del rumbo, se dibuja la vista fija más cercana con lo que tenga (antes eso era un error en `drawFrame`).
+Si se gira justo después de arrastrar y todavía no hay ningún cuadro completo cerca del rumbo, el giro espera (ver [Cuando los cuadros no llegan a tiempo](#cuando-los-cuadros-no-llegan-a-tiempo)) mostrando la vista de partida con lo que tenga, en vez de un cuadro lejano deformado.
 
 ## Selección
 
@@ -230,6 +258,7 @@ Sirven para probar desde la consola o con automatización:
 | `rotate(dir)` | girar 45° (como Q/E) |
 | `anim` | el giro en curso (`null` si está quieto) |
 | `heading`, `free` | rumbo que se está dibujando, en grados; rumbo libre mientras dura un giro con dos dedos (`null` si no hay) |
+| `drawnOff` | cuántos grados se deformó el último cuadro dibujado (0 si fue la vista fija); durante un giro no debería pasar de `MAXW` |
 | `at(t)`, `finish()` | saltar a la fracción `t` (0–1) del giro; terminarlo ya |
 | `wantHi()` | si con el zoom actual se piden las partes nítidas (y no el cuadro chico) |
 | `tidy()` | soltar lo que ya no hace falta y adelantar los giros vecinos ahora, sin esperar los 400 ms de reposo |
