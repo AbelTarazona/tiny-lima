@@ -97,6 +97,42 @@ Estos edificios no usan la altura estimada. Se dibujan a mano con medidas sacada
 
 Las fichas de los tres últimos están en `LANDMARKS`, en `render.py`. Para agregar otro se escribe su ficha (`base`, `top` y una función `parts` que devuelve los prismas) y su función de dibujo en `LANDMARK_DRAW`.
 
+## Aspecto: color, material y base
+
+`draw_building()` en `render.py` usa lo que OSM diga del aspecto antes de sortear. Los dibujados a mano (Marriott, Rosa Náutica, Huaca, iglesia) no cambian.
+
+| Etiqueta | Qué hace | Edificios del mapa |
+|---|---|---:|
+| `building:colour` | Color de la fachada (nombre CSS o `#hex`). Se lleva al rango de la paleta: ni blanco puro ni casi negro. En fachadas oscuras las ventanas van claras | 36 |
+| `roof:colour` | Color de la azotea, igual | 39 |
+| `building:material` | `glass` da fachada de vidrio. Cualquier otro valor evita el vidrio que se sortea en 35 % de los de más de 30 m | 37 (3 de vidrio) |
+| `min_height` | El edificio empieza en el aire a esa altura (marquesinas, pisos sobre un pasaje). Solo si también trae `height` y la base queda al menos 1 m bajo el techo; con altura estimada se ignora. La sombra y el prisma de `scene.json` (`"b"`) siguen esa base | 12 |
+
+En total 40 edificios tienen alguna de las tres primeras. Sin etiqueta, el color sale por sorteo fijo a partir del id, como antes: al agregar esto cambió el 0.1 % de los píxeles de la vista 0 y ningún dato de `scene.json` salvo la base. `roof:shape` todavía no se usa (casi todo es plano). Un color que no se entiende se ignora y cae al sorteo.
+
+## Partes de edificio
+
+OSM describe algunos edificios por partes (`building:part`): podio y torre, volúmenes de distinta altura. No vienen en la descarga principal; están en `data/osm_parts.json`, que `render.py` lee si existe (junto al archivo de datos). Se bajó el 17 de noviembre de 2026 con el `BBOX` del mapa:
+
+```bash
+B='-12.1345,-77.0450,-12.1080,-77.0245'
+Q="[out:json][timeout:120];(way[\"building:part\"]($B);relation[\"building\"]($B);relation[\"type\"=\"building\"]($B););out geom tags;"
+curl -sS -A "tiny-lima-prototype" --data-urlencode "data=$Q" https://overpass-api.de/api/interpreter -o data/osm_parts.json
+```
+
+Trae 39 partes. Cada una se cuelga del edificio que contiene su centro (`_load_parts()`):
+
+- Altura: `height`, o `building:levels × 3 + 1`; la base es `min_height` o `building:min_level × 3`. Si `height` no supera a `min_height` se toma como grosor. Una parte sin altura usa la de su edificio (o la de sus hermanas, si la del edificio es estimada).
+- Color y material: los de la parte; lo que no diga lo hereda de su edificio.
+- Si las partes que llegan al suelo cubren el 80 % de la huella o más, el contorno no se dibuja: el edificio es solo sus partes. Si cubren menos, se dibuja el cuerpo de siempre y encima solo las partes que sobresalen.
+- Las partes de los dibujados a mano (6 del Marriott, 3 de la Rosa Náutica, 1 de la iglesia) y 1 cuyo edificio no está en el mapa se ignoran, y 3 quedan dentro del cuerpo de su edificio.
+
+Quedan 25 partes dibujadas en 8 edificios, entre ellos una torre de 50 m sobre su podio frente al parque Kennedy y los volúmenes de Larcomar. En `scene.json` van en `"x"`, igual que las de los dibujados a mano, y la tarjeta muestra la altura de la parte más alta.
+
+El archivo trae también 23 edificios mapeados como relación (multipolígonos con patio, por ejemplo el Club Social Miraflores o el Expocentro) que **todavía no se dibujan**: la consulta los bajó sin su geometría. Hoy faltan en el mapa: ningún edificio dibujado cubre siquiera la mitad del recuadro de alguno de ellos.
+
+`osm_parts.json` hay que volver a bajarlo cada vez que cambie `BBOX` o se bajen datos nuevos de OSM: la consulta lleva el recuadro escrito.
+
 ## Etiquetas que se conservan en `scene.json`
 
 `name`, `addr:street`, `addr:housenumber`, `building`, `building:levels`, `height`, `amenity`, `shop`, `tourism`, `office`, `cuisine`, `brand`, `website`, `opening_hours`, `stars`, `leisure`, `natural`, `man_made`, `sport`, `surface`. La lista está en `KEEP`, en `render.py`.
@@ -117,7 +153,8 @@ Las fichas de los tres últimos están en `LANDMARKS`, en `render.py`. Para agre
     { "id": 123, "p": [x,y,...], "h": 25.0, "est": true, "t": { "name": "...", ... },
       "src": "gem15",  // solo si la altura salio de GEM-15 (est sigue en true)
       "z": -55,   // solo si esta abajo, en la Costa Verde
-      // solo los dibujados a mano (iglesia, Marriott, Rosa Náutica, Huaca):
+      "b": 14,    // solo si empieza en el aire (min_height de OSM): altura de la base
+      // solo los dibujados a mano (iglesia, Marriott, Rosa Náutica, Huaca) y los que OSM describe por partes:
       "x": [{ "p": [...], "z0": 0, "z1": 30 }, ..., { "p": [...], "z0": 35, "z1": 42, "apex": 1 }],
       // w: 1 si la parte lleva ventanas de noche (la torre del Marriott)
       "nave": 14 }

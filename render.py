@@ -26,7 +26,7 @@ import sys
 import time
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image, ImageColor, ImageDraw
 
 ap = argparse.ArgumentParser()
 ap.add_argument("src", nargs="?", default="data/osm_miraflores.json")
@@ -434,6 +434,29 @@ LANDMARKS = {
     ROSA_ID: {"base": ROSA_ROOF, "top": 17.5, "parts": rosa_parts},
     HUACA_ID: {"base": 0.0, "top": HUACA_TOP, "parts": huaca_parts},
 }
+
+
+def osm_colour(v):
+    """Un color de OSM (nombre CSS o #hex) llevado al rango de la paleta: ni blanco puro (el canto claro
+    se quemaria) ni casi negro (las ventanas desaparecerian). None si no se entiende."""
+    try:
+        c = ImageColor.getrgb(v.strip())[:3]
+    except (ValueError, AttributeError):
+        return None
+    return tuple(int(40 + x * 200 / 255) for x in c)
+
+
+def base_z(e, h):
+    """Altura a la que empieza un edificio: el min_height de OSM, solo si la altura tambien viene de OSM
+    (con una altura estimada no se sabe si la base quedaria por encima del techo)."""
+    t = e["tags"]
+    if e["id"] == CHURCH_ID or e["id"] in LANDMARKS or "height" not in t:
+        return 0.0
+    try:
+        z = float(t.get("min_height", "0").split()[0].replace(",", "."))
+    except (ValueError, IndexError):
+        return 0.0
+    return z if 0 < z <= h - 1 else 0.0
 
 
 def building_height(e):
@@ -964,6 +987,100 @@ for e in ELEMENTS:
     h = LANDMARKS[e["id"]]["base"] if e["id"] in LANDMARKS else 8.0 if pseudo else building_height(e)
     buildings.append((e, pts, h, cx, cy, lvl))
 
+
+
+# ---- partes de edificio ------------------------------------------------------------------
+# OSM describe algunos edificios por partes (building:part): podio y torre, volumenes de distinta altura.
+# Vienen en un archivo aparte (ver docs/datos-osm.md). Cada parte se cuelga del edificio que la contiene.
+PARTS_SRC = os.path.join(os.path.dirname(SRC), "osm_parts.json")
+PARTS = {}  # id del edificio -> [{"e", "p" (planta antihoraria, sin repetir el primero), "z0", "z1"}]
+PARTS_ONLY = set()  # edificios cuyas partes cubren casi toda la huella: el contorno no se dibuja
+
+
+def _num(t, k):
+    try:
+        return float(t[k].split()[0].replace(",", "."))
+    except (KeyError, ValueError, IndexError):
+        return None
+
+
+def _load_parts():
+    if not os.path.exists(PARTS_SRC):
+        return
+    with open(PARTS_SRC, encoding="utf-8") as f:
+        els = [e for e in json.load(f)["elements"] if e["type"] == "way" and "building:part" in e.get("tags", {})]
+    hand = set(LANDMARKS) | {CHURCH_ID}  # los dibujados a mano ya tienen su silueta
+    world = [(i, wpts(b[0]), abs(signed_area(b[1]))) for i, b in enumerate(buildings) if b[0]["id"] not in hand | PSEUDO]
+    covered = {}
+    for pe in els:
+        pts = geom(pe)
+        if not closed(pts):
+            continue
+        a = abs(signed_area(pts))
+        wx, wy = centroid(wpts(pe))
+        inside_of = sorted((ar, i) for i, w, ar in world if pip(wx, wy, w))
+        if not inside_of:
+            continue  # su edificio no esta en el mapa (o es uno dibujado a mano)
+        # el mas chico que la contiene; si la parte es bastante mas grande que el, el siguiente
+        i = next((i for ar, i in inside_of if ar >= 0.8 * a), inside_of[-1][1])
+        e, bp, h = buildings[i][:3]
+        t = pe["tags"]
+        z0 = _num(t, "min_height")
+        if z0 is None:
+            z0 = (_num(t, "building:min_level") or 0.0) * 3.0
+        top = _num(t, "height")
+        if top is not None and top <= z0:  # hay quien pone en height el grosor y no la cota del techo
+            top += z0
+        if top is None and _num(t, "building:levels"):
+            top = z0 + _num(t, "building:levels") * 3.0 + 1.0
+        own = top is not None
+        if top is None:
+            top = h  # sin altura propia: la del edificio (se ajusta abajo si esa es estimada)
+        if top - z0 < 1:
+            continue
+        if signed_area(pts) < 0:
+            pts = pts[::-1]
+        # lo que la parte no dice lo hereda de su edificio
+        tags = dict({k: v for k, v in e["tags"].items() if k in ("building", "building:colour", "building:material", "roof:colour")}, **t)
+        PARTS.setdefault(e["id"], []).append({"e": dict(pe, tags=tags), "p": pts[:-1], "z0": z0, "z1": top, "own": own})
+        covered[i] = covered.get(i, 0.0) + (a if z0 < 1 else 0.0)
+    for i, a in covered.items():
+        e, bp, h, cx, cy, lvl = buildings[i]
+        known = [q["z1"] for q in PARTS[e["id"]] if q["own"]]
+        if known and not ("height" in e["tags"] or "building:levels" in e["tags"]):
+            for q in PARTS[e["id"]]:  # parte sin altura en un edificio de altura estimada: como sus hermanas
+                if not q["own"]:
+                    q["z1"] = max(q["z0"] + 3.0, min(q["z1"], max(known)))
+        if a >= 0.8 * abs(signed_area(bp)):
+            PARTS_ONLY.add(e["id"])
+            if all(q["own"] for q in PARTS[e["id"]]):
+                GEM15_USED.discard(e["id"])  # la altura ya no sale de GEM-15 sino de las partes
+            buildings[i] = (e, bp, 0.0, cx, cy, lvl)
+        else:  # el contorno se dibuja: sobran las partes que quedarian dentro de el
+            PARTS[e["id"]] = [q for q in PARTS[e["id"]] if q["z1"] > h + 0.5]
+            if not PARTS[e["id"]]:
+                del PARTS[e["id"]]
+    for qs in PARTS.values():  # de atras hacia adelante; una parte en el aire va despues de la que tiene debajo
+        def depth(q, qs=qs):
+            cx, cy = centroid(q["p"] + q["p"][:1])
+            d0 = cx + cy
+            if q["z0"] >= 1:
+                under = [centroid(o["p"] + o["p"][:1]) for o in qs if o is not q and o["z1"] <= q["z0"] + 0.5 and pip(cx, cy, o["p"])]
+                d0 = max([d0] + [x + y + 0.01 for x, y in under])
+            return d0, q["z0"]
+        qs.sort(key=depth)
+
+
+_load_parts()
+
+
+def parts_of(e, pts):
+    """Las partes extra de un edificio para sombras y scene.json: las de una ficha a mano o las de OSM."""
+    if e["id"] in LANDMARKS:
+        return LANDMARKS[e["id"]]["parts"](pts)
+    return [{"p": q["p"], "z0": q["z0"], "z1": q["z1"], "w": 1} for q in PARTS.get(e["id"], ())]
+
+
 # los filtros se hacen en el mundo sin girar: asi el redondeo del giro no cambia que arboles entran
 trees_w = []  # (x, y, id, nivel) sin girar
 for e in ELEMENTS:
@@ -1136,8 +1253,8 @@ def paint_ground(lvl):
         if bl != lvl:
             continue
         if h:  # la Huaca no tiene cuerpo base (h 0): con h 0 se pintaria todo el sitio de sombra
-            cast(pts, h)
-        for q in LANDMARKS[e["id"]]["parts"](pts) if e["id"] in LANDMARKS else ():
+            cast(pts, h, base_z(e, h))
+        for q in parts_of(e, pts):
             cast_part(q)
         if e["id"] == CHURCH_ID:
             tx, ty, ddx, ddy, _, _ = church_tower(pts)
@@ -1292,18 +1409,25 @@ def draw_box(x, y, s, z, h, color):
 
 def draw_building(e, pts, h, z0=0.0, facade=None, roof=None, plain=False):
     key = e["id"]
-    kind = e["tags"].get("building")
+    t = e["tags"]
+    kind = t.get("building")
     tall = h > 30
-    if facade is None:
-        facade = GLASS if tall and rnd(key, "g") < 0.35 else FACADES[int(rnd(key, "f") * len(FACADES))]
+    glass = False
+    if facade is None:  # lo que diga OSM manda; si no dice nada, sale de la paleta por sorteo
+        mat = t.get("building:material")
+        facade = osm_colour(t.get("building:colour"))
+        glass = mat == "glass" or (mat is None and facade is None and tall and rnd(key, "g") < 0.35)
+        if facade is None:
+            facade = GLASS if glass else FACADES[int(rnd(key, "f") * len(FACADES))]
     if roof is None:
-        roof = ROOFS[int(rnd(key, "r") * len(ROOFS))] if h < 12 else shade(facade, 0.86)
+        roof = osm_colour(t.get("roof:colour")) or (ROOFS[int(rnd(key, "r") * len(ROOFS))] if h - z0 < 12 else shade(facade, 0.86))
+    dark = sum(facade) < 300  # fachada oscura: las ventanas van claras para que se vean
     floor_h = 3.0
     # primer piso con tiendas: lo comercial siempre, lo demas a veces (Larco, Diagonal...)
-    shops = not plain and h >= 6 and facade != GLASS and (
+    shops = not plain and h >= 6 and not z0 and not glass and (
         kind in ("commercial", "retail") or (kind == "yes" and rnd(key, "s") < 0.45))
     awning = AWNINGS[int(rnd(key, "a") * len(AWNINGS))]
-    ledges = not plain and facade != GLASS and h >= 12 and rnd(key, "l") < 0.6
+    ledges = not plain and not glass and h - z0 >= 12 and rnd(key, "l") < 0.6
     for x1, y1, x2, y2, nx, ny, L in visible_walls(pts):
         # luz del noroeste: las caras al oeste mas claras, las al sur en sombra
         sun = face(nx, ny)
@@ -1317,18 +1441,18 @@ def draw_building(e, pts, h, z0=0.0, facade=None, roof=None, plain=False):
             first = 1
             d.polygon([P(x1, y1, z0), P(x2, y2, z0), P(x2, y2, z0 + 2.6), P(x1, y1, z0 + 2.6)], fill=shade(SHOPFRONT, k))
             d.line([P(x1, y1, z0 + 2.9), P(x2, y2, z0 + 2.9)], fill=shade(awning, k), width=2)
-        else:  # zocalo: la base un poco mas oscura asienta el edificio en el suelo
+        elif not z0:  # zocalo: la base un poco mas oscura asienta el edificio en el suelo
             d.polygon([P(x1, y1, z0), P(x2, y2, z0), P(x2, y2, z0 + 0.8), P(x1, y1, z0 + 0.8)], fill=shade(col, 0.86))
         if plain:
             floors = 0
         # ventanas: una fila por piso, una cada ~3 m
-        win = shade(WIN_DAY if facade != GLASS else (70, 100, 124), 0.85 + 0.15 * sun)
+        win = shade((150, 168, 184) if dark else (70, 100, 124) if glass else WIN_DAY, 0.85 + 0.15 * sun)
         lit = shade(win, 1.6)
         n = int(L / 3.2)
         if ledges:  # losas/balcones corridos: las rayas horizontales tipicas de los edificios miraflorinos
             for f_ in range(max(first, 1), floors + 1):
                 d.line([P(x1, y1, z0 + f_ * floor_h), P(x2, y2, z0 + f_ * floor_h)], fill=shade(col, 1.1), width=1)
-        if n >= 1 and floors >= 1 and h > 4:
+        if n >= 1 and floors >= 1 and h - z0 > 4:
             for f_ in range(first, floors):
                 z = z0 + f_ * floor_h + 1.4
                 for i in range(n):
@@ -1341,9 +1465,9 @@ def draw_building(e, pts, h, z0=0.0, facade=None, roof=None, plain=False):
                     p0b = P(wx + (x2 - x1) / L * 0.7, wy + (y2 - y1) / L * 0.7, z)
                     p1b = P(wx + (x2 - x1) / L * 0.7, wy + (y2 - y1) / L * 0.7, z + 1.2)
                     d.line([p0b, p1b], fill=c, width=1)
-        if facade == GLASS:  # bandas de losa en las torres de vidrio
+        if glass:  # bandas de losa en las torres de vidrio
             for f_ in range(1, floors + 1, 1):
-                d.line([P(x1, y1, f_ * floor_h), P(x2, y2, f_ * floor_h)], fill=shade(col, 1.12), width=1)
+                d.line([P(x1, y1, z0 + f_ * floor_h), P(x2, y2, z0 + f_ * floor_h)], fill=shade(col, 1.12), width=1)
         d.line([quad[0], quad[3]], fill=shade(col, 0.72), width=1)  # arista
         d.line([quad[3], quad[2]], fill=shade(col, 1.14), width=1)  # canto superior que agarra la luz
         if z0 == 0:
@@ -1353,11 +1477,11 @@ def draw_building(e, pts, h, z0=0.0, facade=None, roof=None, plain=False):
     if plain:
         return
     # casas a medio construir con los fierros esperando el siguiente piso: muy limeño
-    if h < 14 and kind == "yes" and rnd(key, "fi") < 0.22:
+    if h < 14 and not z0 and kind == "yes" and rnd(key, "fi") < 0.22:
         for x, y in pts[:-1][:6]:
             d.line([P(x, y, h), P(x, y, h + 1.6)], fill=(96, 84, 76), width=1)
     # parapeto y tanques de agua: el skyline de azoteas limeñas
-    if h >= 9 and abs(signed_area(pts)) > 60:
+    if h - z0 >= 9 and abs(signed_area(pts)) > 60:
         cx, cy = centroid(pts)
         for j in range(1 + int(rnd(key, "n") * 2)):
             ox, oy = rot((rnd(key, f"x{j}") - 0.5) * 6, (rnd(key, f"y{j}") - 0.5) * 6)
@@ -1524,7 +1648,10 @@ def draw_any(e, pts, h):
     elif e["id"] in LANDMARK_DRAW:
         LANDMARK_DRAW[e["id"]](e, pts, h)
     else:
-        draw_building(e, pts, h)
+        if h:  # con h 0 el edificio es solo sus partes
+            draw_building(e, pts, h, base_z(e, h))
+        for q in PARTS.get(e["id"], ()):
+            draw_building(q["e"], q["p"] + q["p"][:1], q["z1"], q["z0"])
 
 
 def draw_cliff(q, k, i, nrm):
@@ -1766,6 +1893,8 @@ if HEADING == 0:
             b["src"] = "gem15"
         if lvl == "L":
             b["z"] = LOW_Z
+        if base_z(e, h):
+            b["b"] = round(base_z(e, h), 1)  # empieza en el aire (min_height de OSM)
         if e["id"] == CHURCH_ID:
             tx, ty, ddx, ddy, _, _ = church_tower(pts)
             b["h"] = CHURCH_TOWER_H
@@ -1774,6 +1903,14 @@ if HEADING == 0:
                       {"p": flat(box_pts(tx, ty, ddx, ddy, 4.8, 4.8)), "z0": 30, "z1": 35},
                       {"p": flat(box_pts(tx, ty, ddx, ddy, 4.8, 4.8)), "z0": 35, "z1": CHURCH_TOWER_H, "apex": 1}]
             b["nave"] = CHURCH_NAVE_H
+        if e["id"] in PARTS:  # edificio por partes de OSM: el cuerpo (si lo hay) mas cada parte
+            qs = parts_of(e, pts)
+            b["nave"] = round(h, 1)
+            b["h"] = round(max([h] + [q["z1"] for q in qs]), 1)
+            b["x"] = [dict(q, p=flat(q["p"])) for q in qs]
+            if b["h"] > h and max((q["z1"] for q in PARTS[e["id"]] if q["own"]), default=0) >= b["h"]:
+                b["est"] = False  # la parte mas alta trae su altura de OSM
+                b.pop("src", None)
         if e["id"] in LANDMARKS:
             lm = LANDMARKS[e["id"]]
             b["h"], b["nave"] = lm["top"], lm["base"]

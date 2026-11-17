@@ -37,6 +37,7 @@ En el app de Claude, `.claude/launch.json` tiene la configuración `tiny-lima` q
 | `tiles/scene.json` | ~1.3 MB |
 | `data/osm_miraflores.json` | ~4.0 MB |
 | `data/gem15_heights.json` | ~88 KB |
+| `data/osm_parts.json` | ~46 KB (partes de edificio, ver [datos-osm.md](datos-osm.md#partes-de-edificio)) |
 | `data/osm_malecon_raw.json` | ~6.0 MB (descarga cruda, antes del recorte) |
 
 El usuario no baja todo esto: solo lo que ve. Al abrir baja los cuadros en pantalla, la escena y el manifiesto (~2.2 MB en una ventana de 1024 × 768, de los que 0.7 MB son 6 cuadros, que en PNG pesaban 2.3 MB, y el resto `scene.json` y el manifiesto), y cada giro de 45° con el zoom inicial suma ~2.3 MB (ver [visor.md](visor.md#giro-fluido)). Después del primer giro el visor adelanta en reposo los dos giros vecinos (2 a 3 MB) y suelta de memoria lo que queda lejos (ver [visor.md](visor.md#memoria-y-precarga-en-reposo)).

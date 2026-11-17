@@ -12,7 +12,7 @@ El recuadro es el `BBOX` de `render.py`: sur −12.1345, oeste −77.0450, norte
 
 ## Resumen
 
-1. **La mejor fuente es OSM mismo, mejor aprovechado y completado a mano.** `render.py` ya recibe color de techo, color y material de fachada y forma de techo en unos 40 edificios y no los usa. Tampoco baja las partes de edificio (`building:part`), que es donde están las torres escalonadas. Completar a mano los 50 a 100 edificios más reconocibles da más realismo que cualquier dataset automático.
+1. **La mejor fuente es OSM mismo, mejor aprovechado y completado a mano.** `render.py` ya recibe color de techo, color y material de fachada y forma de techo en unos 40 edificios; hasta el 17 de noviembre de 2026 no los usaba ni bajaba las partes de edificio (`building:part`), que es donde están las torres escalonadas. Ahora usa color, material y base, y dibuja las partes (ver [datos-osm.md](datos-osm.md#aspecto-color-material-y-base)). Completar a mano los 50 a 100 edificios más reconocibles da más realismo que cualquier dataset automático.
 2. **Overture Maps sirve para rellenar huellas, no alturas.** Trae 2.791 huellas (22 ha) que OSM no tiene, sobre todo construcciones pequeñas en interiores de manzana. Sus alturas en Miraflores son las mismas etiquetas de OSM.
 3. **Para altura, GEM-15 sigue siendo lo mejor que hay abierto.** La única fuente oficial con altura por edificio (una capa del Instituto Metropolitano de Planificación) empata con él, cubre solo la mitad sur y no tiene licencia. Open Buildings 2.5D de Google, el único candidato más fino, salió peor en la prueba (error medio 12,4 m frente a 7,6 m). Solo acierta más en torres de más de 50 m, y con 12 casos la evidencia es débil.
 4. **Google 3D Tiles y Street View quedan descartados por sus términos**, no por calidad.
@@ -25,9 +25,9 @@ Lo que decide el aspecto de un edificio está en `building_height()` y `draw_bui
 | Aspecto | Qué hace hoy | Qué le falta |
 |---|---|---|
 | Altura | `height` de OSM, si no `building:levels` × 3 + 1, si no GEM-15, si no una tabla | Solo 551 de 5.463 edificios (10 %) tienen altura o pisos en OSM. El resto es estimado, con error de unos 8 m (dos o tres pisos). Las torres de más de 50 m salen bajas |
-| Silueta | Prisma recto sobre la huella, techo plano con parapeto | No hay retiros, podio con torre ni volúmenes de distinta altura. `building:part` no se descarga |
-| Techo | Plano siempre; color al azar de `ROOFS` si mide menos de 12 m | Se ignoran `roof:shape` (34), `roof:colour` (41) y `roof:material` (41). En Miraflores casi todo es plano, así que la forma importa poco; el color sí |
-| Fachada | Color al azar entre 10 de `FACADES`; vidrio al azar en 35 % de los de más de 30 m | Se ignoran `building:colour` (38) y `building:material` (39). Ningún edificio reconocible tiene su color real, salvo los cuatro dibujados a mano |
+| Silueta | Prisma recto sobre la huella, techo plano con parapeto | No hay retiros, podio con torre ni volúmenes de distinta altura. Desde el 17 nov 2026 se dibujan las partes de `building:part` (25 en 8 edificios) y la base elevada (`min_height`); el resto sigue siendo un prisma |
+| Techo | Plano siempre; color al azar de `ROOFS` si mide menos de 12 m | Desde el 17 nov 2026 se usa `roof:colour`; se siguen ignorando `roof:shape` (34) y `roof:material` (41). En Miraflores casi todo es plano, así que la forma importa poco; el color sí |
+| Fachada | Color al azar entre 10 de `FACADES`; vidrio al azar en 35 % de los de más de 30 m | Desde el 17 nov 2026 se usan `building:colour` y `building:material` donde existen (unos 40 edificios); el resto sigue por sorteo |
 | Uso | Vitrinas en `commercial` y `retail`, y al azar en 45 % de los `building=yes` | 88,7 % de los edificios son `building=yes`. `shop` (127), `amenity` (198), `tourism` (67) y `office` (43) no influyen |
 | Huella | La de OSM | Mediana de 4 vértices; faltan unas 2.800 construcciones pequeñas |
 | Azotea | Caseta, tanque y fierros al azar | Aceptable: es textura, no dato |
@@ -45,18 +45,18 @@ A 1,5 px por metro (3 px con el aumento), una fachada de 20 m mide 60 px y un pi
 | `height` o `building:levels` | 551 | 10,1 | Sí |
 | `roof:shape` | 34 | 0,6 | No |
 | `roof:levels` | 31 | 0,6 | No |
-| `roof:colour` | 41 | 0,8 | No |
+| `roof:colour` | 41 | 0,8 | Sí (desde el 17 de noviembre de 2026) |
 | `roof:material` | 41 | 0,8 | No |
-| `building:material` | 39 | 0,7 | No |
-| `building:colour` | 38 | 0,7 | No |
-| `min_height` | 15 | 0,3 | No |
+| `building:material` | 39 | 0,7 | En parte: `glass` da fachada de vidrio; cualquier otro valor evita el vidrio al azar |
+| `building:colour` | 38 | 0,7 | Sí (desde el 17 de noviembre de 2026) |
+| `min_height` | 15 | 0,3 | Sí, cuando el edificio también trae `height` (12 de los que caen en el mapa) |
 | `building` distinto de `yes` | 617 | 11,3 | En parte (comercio, techos) |
 | `amenity` | 198 | 3,6 | Solo emblemáticos |
 | `name` | 481 | 8,8 | Solo emblemáticos |
 | `start_date` | 3 | 0,1 | No |
-| `building:part` | 0 | 0 | No se descarga |
+| `building:part` | 0 (39 en `data/osm_parts.json`) | 0 | Sí, desde el archivo aparte (25 dibujadas) |
 
-En `tiles/scene.json` hay 5.431 edificios dibujados: 545 con altura de OSM, **4.870 con GEM-15** y 16 por tabla.
+En `tiles/scene.json` hay 5.431 edificios dibujados: 551 con altura de OSM, **4.864 con GEM-15** y 16 por tabla (antes de dibujar las partes de edificio eran 545 y 4.870: seis pasaron a tomar su altura de las partes).
 
 ## Comparación de fuentes
 
@@ -130,7 +130,7 @@ Release 2026-10-21.0, leído sin cuenta desde `s3://overturemaps-us-west-2/relea
 | Microsoft ML Buildings | 122 | 0 | 0 | 0 | 0 |
 
 - **Las alturas son circulares.** De los 375 edificios de Overture con altura que coinciden con el archivo local, ninguno carece de etiqueta de altura o pisos en OSM. Overture no añade ni una altura nueva.
-- **Partes de edificio:** 36, todas de OSM, en 14 edificios. 17 con altura, 25 con pisos y 3 con forma de techo. Hay torres con partes de 75 a 77 m y 24 a 25 pisos, y partes con `min_height` de 52 a 56 m. Es justo el dato de silueta que hoy no se descarga.
+- **Partes de edificio:** 36, todas de OSM, en 14 edificios. 17 con altura, 25 con pisos y 3 con forma de techo. Hay torres con partes de 75 a 77 m y 24 a 25 pisos, y partes con `min_height` de 52 a 56 m. Era el dato de silueta que no se descargaba; desde el 17 nov 2026 está en `data/osm_parts.json`.
 - **Huellas que OSM no tiene:** 2.791 con el centro dentro del recuadro (Google 2.670, 20,5 ha, mediana 49 m²; Microsoft 121, 1,6 ha, mediana 72 m²). Solo una se solapa más de 20 % con un edificio de OSM. La mayor mide 1.507 m². Están repartidas por toda la meseta. Son 22,1 ha frente a las 117,6 ha de OSM: cerca del 16 % del área construida total (OSM más estas huellas).
 - Bajado directo de Microsoft (quadkey `210030012`, release 2026-08-13) hay 1.101 huellas en el recuadro, todas con `height = -1`. Que Overture conserve solo 122 se explica, por inferencia, porque descarta las que chocan con OSM o con Google.
 
@@ -185,9 +185,9 @@ Conclusión: no cambia la recomendación. Vale la pena solo si el IMP confirma p
 
 Es lo que más cambia el aspecto, con licencia limpia y sin dependencias nuevas.
 
-**a. Usar lo que ya llega.** Leer `building:colour`, `roof:colour`, `building:material`, `roof:shape` y `min_height` en `draw_building()` antes de caer en el azar. Afecta a unos 40 edificios, pero son justo los que alguien se tomó el trabajo de describir: los más conocidos.
+**a. Usar lo que ya llega.** *Hecho el 17 de noviembre de 2026, salvo `roof:shape` (ver [datos-osm.md](datos-osm.md#aspecto-color-material-y-base)).* Leer `building:colour`, `roof:colour`, `building:material`, `roof:shape` y `min_height` en `draw_building()` antes de caer en el azar. Afecta a unos 40 edificios, pero son justo los que alguien se tomó el trabajo de describir: los más conocidos.
 
-**b. Bajar `building:part` y las relaciones de edificio.** Ampliar la consulta Overpass y dibujar cada parte con su altura y su `min_height`. Son 36 partes en 14 edificios, entre ellos las torres más altas. Mejora visible: podio con torre y volúmenes escalonados en vez de un prisma único.
+**b. Bajar `building:part` y las relaciones de edificio.** *Las partes, hechas el 17 de noviembre de 2026: 39 bajadas, 25 dibujadas en 8 edificios (ver [datos-osm.md](datos-osm.md#partes-de-edificio)). Faltan las relaciones: 23 edificios con patio que hoy no aparecen en el mapa.* Ampliar la consulta Overpass y dibujar cada parte con su altura y su `min_height`. Son 36 partes en 14 edificios, entre ellos las torres más altas. Mejora visible: podio con torre y volúmenes escalonados en vez de un prisma único.
 
 **c. Completar a mano los edificios que se reconocen.** Una lista de 50 a 100: torres del malecón, av. Larco, óvalo, Larcomar, hoteles, clínicas. Para cada uno, `building:levels`, `building:colour`, `roof:colour`, `building:material` y, si hace falta, partes. Fuentes permitidas por OSM: visita en sitio, fotos propias y Mapillary. Google no. Wikimedia Commons y la lista de Wikipedia sirven de apoyo. Mejora visible: las torres dejan de salir bajas y los edificios conocidos tienen su color y su vidrio de verdad. El aporte queda en OSM para cualquiera.
 
@@ -219,7 +219,7 @@ No cambiar de fuente. Como mejora menor y opcional, usar Open Buildings 2.5D sol
 
 - **Mapillary**: cobertura real en Miraflores. Hace falta un token, que exige crear cuenta.
 - **Google Photorealistic 3D Tiles**: si la malla cubre Miraflores. Hace falta clave y facturación; de todos modos está descartado por términos.
-- **Overpass en vivo**: el conteo actual de `building:part` y relaciones falló en cuatro servidores (respuestas vacías o tiempo agotado). Las cifras de partes vienen de Overture, con corte de OSM del 12 de septiembre de 2026.
+- **Overpass en vivo**: el conteo actual de `building:part` y relaciones falló en cuatro servidores (respuestas vacías o tiempo agotado) al escribir este informe; el 17 de noviembre de 2026 respondió al primer intento y de ahí sale `data/osm_parts.json`. Las cifras de partes vienen de Overture, con corte de OSM del 12 de septiembre de 2026.
 - **3D-GloBFP y GlobalBuildingAtlas**: no se bajó muestra de Lima.
 - **Precisión de GEM-15 según su artículo** (Batchu et al., 2026): no se pudo abrir. El catálogo solo da sesgos regionales de −4,8 a +1,9 m.
 - **Municipalidad de Miraflores**: su web bloqueó las consultas automáticas, así que no se vio si tiene geoportal o plano de alturas. Los geoservicios de INEI, GEO Perú, Vivienda, SUNARP e IGN respondieron con error o piden credenciales.

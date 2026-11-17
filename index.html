@@ -662,7 +662,7 @@
       }
       b.cx = sx / n; b.cy = sy / n; b.bb = [x0, y0, x1, y1];
       b.z0 = b.z || 0;  // los de la Costa Verde estan abajo
-      b.prisms = [{ p, z0: b.z0, z1: b.z0 + (b.nave ?? b.h) }, ...(b.x || []).map(q => ({ ...q, z0: q.z0 + b.z0, z1: q.z1 + b.z0 }))];
+      b.prisms = [{ p, z0: b.z0 + (b.b || 0), z1: b.z0 + (b.nave ?? b.h) }, ...(b.x || []).map(q => ({ ...q, z0: q.z0 + b.z0, z1: q.z1 + b.z0 }))];
       for (const pr of b.prisms) pr.ccw = area2(pr.p) > 0;
       b.top = Math.max(...b.prisms.map(q => q.z1));
       maxTop = Math.max(maxTop, b.top);
@@ -1414,7 +1414,10 @@
         rows.push(["Altura", `≈ ${fmtNum(Math.round(b.h))} m`]);
         rows.push(["Área", `${fmtNum(Math.round(Math.abs(area2(b.p)) / 2000) / 10)} ha`]);
       } else {
-        rows.push(["Pisos", lv > 0 ? String(lv) : `≈ ${Math.max(1, Math.round(b.h / 3))}`]);
+        // si la altura sale de una parte mas alta que el cuerpo, los pisos de OSM son los del cuerpo: se estiman;
+        // con base elevada cuentan solo los metros construidos
+        const own = lv > 0 && !(b.x && b.h > (b.nave ?? b.h) + 0.5);
+        rows.push(["Pisos", own ? String(lv) : `≈ ${Math.max(1, Math.round((b.h - (b.b || 0)) / 3))}`]);
         rows.push(["Altura", `${fmtNum(Math.round(b.h))} m${b.src === "gem15" ? " (estimada con GEM-15)" : b.est ? " (estimada)" : ""}`]);
       }
       const use = useOf(t);
