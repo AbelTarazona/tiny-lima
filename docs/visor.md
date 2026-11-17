@@ -25,7 +25,7 @@ Encima de los canvas está el efecto **maqueta** (tilt-shift): franjas arriba y 
 ### Cuando algo no carga
 
 - **De dónde lee**: si hay `publish.json` (y no es `localhost` sin `?publicado`), lee `publish.json` (un fallo que no sea 404 se reintenta una vez) y prueba la base publicada dos veces, con 15 s de espera cada una; si no responde, usa la carpeta `tiles/` de al lado y lo avisa. Si tampoco hay `tiles/`, muestra un aviso en el centro con el botón **Reintentar** (en un clon nuevo, además, el enlace a `?publicado`) en vez de quedarse en negro.
-- **Imágenes**: una imagen que falla (por ejemplo un `429` del bucket) se vuelve a pedir a los ~0.8, 2.5 y 6 s (`RETRY` en `getImg`). El primer fallo ya cuenta como "resuelta" para que un giro no se quede esperando; cuando el reintento llega, se pinta. Si falla las cuatro veces sale el aviso chico «Algunas imágenes del mapa no cargaron» con **Reintentar**. Una imagen que el visor suelta en reposo (`drop`, marca `gone`) no cuenta como fallo ni se reintenta.
+- **Imágenes**: una imagen que falla (por ejemplo un `429` del bucket) se vuelve a pedir a los ~0.8, 2.5 y 6 s (`RETRY` en `getImg`). El primer fallo ya cuenta como "resuelta" para que un giro no se quede esperando; cuando el reintento llega, se pinta. Si falla las cuatro veces sale el aviso chico «Algunas imágenes del mapa no cargaron» con **Reintentar** (abajo al centro; sube sobre la ficha en pantallas angostas). Una imagen que el visor suelta en reposo (`drop`, marca `gone`) no cuenta como fallo ni se reintenta.
 - **`scene.json`**: se reintenta una vez a los 2 s; si no llega, el mapa se ve pero sin autos ni fichas, y lo dice.
 - El `manifest.json` de la base publicada se guarda en la caché del navegador (su dirección cambia con cada build); el de `tiles/` local se pide siempre de nuevo.
 - Todas las URL llevan `?b=<build>` del manifiesto para que el caché se invalide al regenerar.
@@ -102,9 +102,9 @@ Si se gira justo después de arrastrar y todavía no hay ningún cuadro completo
 - El rayo parte del suelo de abajo (`LOW_Z`), así que también se puede hacer clic en lo que está en la Costa Verde: las playas, los edificios de abajo, la Rosa Náutica y los dos muelles. Si en ese punto se ve la meseta, lo de abajo se ignora.
 - Si el punto cae en varios polígonos a la vez (el muelle sobre la playa, una pileta dentro de un parque), gana el de menor área.
 - Al pasar el mouse sobre algo clickeable el cursor cambia a `pointer`.
-- Lo seleccionado se rellena con un tono rosado y lleva un contorno **neón** (`NEON = 255,90,165`) que respeta la oclusión.
+- Lo seleccionado se rellena con un tono celeste y lleva un contorno del mismo color que respeta la oclusión. El color es el acento de la marca: `NEON` lo lee al arrancar de la variable CSS `--accent-rgb`.
 - La tarjeta muestra el nombre, la dirección, el tipo, la altura (con «estimada» si no viene de OSM), los pisos y las etiquetas útiles (horario, web, cocina…).
-- Para cerrar: `Esc`, la × o un clic en lo mismo.
+- Para cerrar: `Esc`, la × o un clic en lo mismo. Con la ficha abierta `<body>` lleva la clase `ficha` y la variable `--cardh` con su alto: en pantallas de hasta 600 px la ficha va a lo ancho y la columna de herramientas sube encima de ella.
 
 ## Capa viva (animación)
 
@@ -123,7 +123,7 @@ Se prende y apaga con el botón **Animación** o con `A`. El reloj del mar (`sea
 
 ## Día y noche
 
-El botón de la hora (arriba, junto a **Maqueta**; muestra p. ej. «Día 15:00») abre un panel con cuatro modos y un deslizador:
+El botón de la hora (arriba, junto a **Maqueta**; muestra un sol o una luna y p. ej. «Día 15:00») abre un panel con cuatro modos y un deslizador:
 
 | Modo | Qué hace |
 |---|---|
@@ -143,6 +143,34 @@ Cómo se dibuja, sin regenerar ni redibujar los cuadros del mapa:
 - **Caché de `#glow`**: se pinta con un margen del 18 % alrededor de la pantalla. Al arrastrar o hacer zoom (escala entre 0.7 y 1.45) solo se mueve con un `transform` CSS, y se vuelve a pintar 250 ms después de que el zoom se detiene, al salir del margen, al cambiar el paso de ventanas o en cada cuadro de un giro. Si pintarlo costó más de 12 ms, durante el giro se oculta y aparece al llegar.
 - **De lejos** (`TINY_PPM`): las ventanas se dibujan como puntitos de 1 px, los faroles como un brillo chico (`FARL`) y los autos y buses con un solo punto de luz y sin cono; no se borran los árboles.
 - `snapshot()` incluye el tinte y las luces.
+
+## Interfaz y controles
+
+Los colores, la tipografía, los estados y los componentes están en [design-system.md](design-system.md). Todo lo que va encima del mapa lleva la clase `.ui`.
+
+| Zona | Controles |
+|---|---|
+| Arriba a la izquierda | Letrero con el nombre y el distrito |
+| Arriba a la derecha | **Animación** (`#vida`), **Maqueta** (`#maqueta`) y la hora (`#hora`, abre `#horas`) |
+| Abajo a la derecha | Brújula (`#norte`), girar (`#rotl`, `#rotr`), zoom (`#zin`, `#zout`), inicio (`#home`) y ayuda (`#ayudab`) |
+| Abajo a la izquierda | Ficha (`#card`) y crédito de los datos |
+
+- **Brújula**: la aguja (`#needle`) apunta al norte como antes y ahora es un botón: gira por el camino corto a la vista con el norte más arriba.
+- **Zoom**: al llegar a `ZMIN` o `ZMAX` el botón queda con `aria-disabled` (`zoomEnds()`).
+- **Ayuda**: `#ayuda` es un `<dialog>` modal con la tabla de atajos y los créditos. Mientras está abierto no corren los atajos.
+- **Hora**: `applyHour()` escribe la fase y la hora en `#horaf` y `#horat`, el `aria-label` del botón y la clase `noche` de `<body>` (panel un punto más oscuro e icono de luna) cuando la luz pasa de la mitad.
+
+| Tecla | Acción |
+|---|---|
+| Flechas | Mover el mapa 80 px |
+| `+` / `-` | Acercar y alejar |
+| `Q` / `E` | Girar 45° |
+| `H` o `0` | Volver al Parque Kennedy |
+| `A`, `M`, `N` | Animación, maqueta y modo de la hora |
+| `?` | Abrir la ayuda |
+| `Esc` | Cierra, en este orden: la ayuda, el panel de la hora, la ficha |
+
+Con el foco en el deslizador de la hora los atajos no corren (las flechas mueven el deslizador), salvo `Esc`.
 
 ## Ganchos de prueba: `window.tinyLima`
 

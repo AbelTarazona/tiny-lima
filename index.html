@@ -5,10 +5,28 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Tiny Lima</title>
 <style>
-  :root { --bg: #0e0d13; --panel: rgba(20, 19, 28, .86); --ink: #f1ece2; --dim: #a59f94; --neon: #ff5aa5; --line: #3a3446; }
+  /* Marca «Costa Verde». Los valores y las reglas de uso están en docs/design-system.md */
+  :root {
+    --bg: #0e0d13;  /* el mismo negro que traen pintado los cuadros del mapa (lo fija render.py) */
+    --panel: rgba(11, 23, 48, .92); --panel-solid: #0b1730;
+    --ink: #f5f2eb; --dim: #a6b8d0; --border: #4a6fa8; --line: #2a4672;
+    --accent: #58b9f0; --accent-rgb: 88, 185, 240; --sun: #fac846;
+    --hover: rgba(245, 242, 235, .08); --press: rgba(88, 185, 240, .2);
+    --f-ui: Figtree, system-ui, -apple-system, "Segoe UI", sans-serif;
+    --f-mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+    --fs-xs: 11px; --fs-s: 13px; --fs-m: 14px; --fs-l: 17px; --fs-xl: 22px;
+    --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px;
+    --r: 12px; --r-s: 9px; --tap: 44px;
+    --sh: 0 6px 20px rgba(0, 0, 0, .35);
+    --m: 16px;  /* margen al borde de la pantalla; con muesca manda el area segura */
+    --et: max(var(--m), env(safe-area-inset-top)); --er: max(var(--m), env(safe-area-inset-right));
+    --eb: max(var(--m), env(safe-area-inset-bottom)); --el: max(var(--m), env(safe-area-inset-left));
+  }
+  body.noche { --panel: rgba(8, 18, 38, .94); --panel-solid: #081226; }
+  @media (max-width: 600px) { :root { --m: 12px; } }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink);
-    font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; overflow: hidden; }
+    font: var(--fs-m)/1.4 var(--f-ui); overflow: hidden; }
   canvas { display: block; width: 100vw; height: 100vh; cursor: grab; touch-action: none; }
   canvas.drag { cursor: grabbing; }
 
@@ -27,68 +45,125 @@
     mask-image: linear-gradient(to top, #000 35%, transparent); }
   .ts .vig { inset: 0; background: radial-gradient(ellipse at center, transparent 58%, rgba(8, 6, 14, .32)); }
 
+  /* ---- interfaz: todo lo que va encima del mapa lleva .ui ---- */
   .ui { position: fixed; z-index: 2; }
-  .sign { top: 16px; left: 16px; padding: 10px 16px; border-radius: 10px;
-    background: var(--panel); border: 1px solid var(--line); }
-  .sign b { display: block; font-size: 22px; letter-spacing: .5px; color: var(--neon);
-    text-shadow: 0 0 8px rgba(255, 90, 165, .7); }
-  .sign span { color: var(--dim); font-size: 12px; }
-  .tools { right: 16px; bottom: 16px; display: flex; flex-direction: column; gap: 6px; align-items: center; }
-  .tools button, .compass { width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--line);
-    background: var(--panel); color: var(--ink); font-size: 20px; cursor: pointer; padding: 0; }
-  .tools button:focus-visible, .toggle:focus-visible { outline: 2px solid var(--neon); outline-offset: 2px; }
-  .tools .gap { height: 6px; }
-  .compass { position: relative; border-radius: 50%; cursor: default; }
-  .compass i { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
-  .compass i::before { content: ""; position: absolute; left: -4px; top: -9px; border: 4px solid transparent;
-    border-bottom: 9px solid var(--neon); border-top: 0; }
-  .compass i::after { content: "N"; position: absolute; left: -3px; top: -18px; width: 6px; text-align: center;
-    font: 700 8px/1 system-ui, sans-serif; color: var(--ink); }
+  button, input { font: inherit; }
+  :focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: var(--r); box-shadow: var(--sh); }
+  svg.ic { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.1;
+    stroke-linecap: round; stroke-linejoin: round; }
+  svg.ic .f { fill: currentColor; stroke: none; }
+  /* boton: el hover y la pulsacion van como una capa encima del panel, que es translucido */
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-width: var(--tap);
+    height: var(--tap); padding: 0 12px; border: 1px solid var(--border); border-radius: var(--r-s);
+    background-color: var(--panel); color: var(--ink); font: 600 var(--fs-m)/1 var(--f-ui); cursor: pointer;
+    box-shadow: var(--sh); transition: border-color .12s, color .12s; -webkit-tap-highlight-color: transparent; }
+  .btn.ico { padding: 0; width: var(--tap); }
+  @media (hover: hover) { .btn:hover { border-color: var(--accent); background-image: linear-gradient(var(--hover), var(--hover)); } }
+  .btn:active { background-image: linear-gradient(var(--press), var(--press)); }
+  .btn[aria-pressed="false"] { color: var(--dim); }
+  .btn[aria-pressed="true"], .btn[aria-expanded="true"] { border-color: var(--accent);
+    background-image: linear-gradient(var(--press), var(--press)); }
+  .btn[aria-pressed="true"] svg, .btn[aria-expanded="true"] svg { color: var(--accent); }
+  .btn[aria-disabled="true"], .btn:disabled { color: var(--dim); cursor: default; background-image: none; border-color: var(--border); }
+  .btn[aria-disabled="true"] svg, .btn:disabled svg { opacity: .45; }
+  /* grupo de botones: un solo marco, separadores finos */
+  .grp { display: flex; overflow: hidden; background: var(--panel); border: 1px solid var(--border);
+    border-radius: var(--r-s); box-shadow: var(--sh); }
+  .grp.v { flex-direction: column; }
+  .grp .btn { border: 0; border-radius: 0; background-color: transparent; box-shadow: none; }
+  .grp .btn:focus-visible { outline-offset: -3px; }
+  .grp:not(.v) .btn + .btn { border-left: 1px solid var(--line); }
+  .grp.v .btn + .btn { border-top: 1px solid var(--line); }
+  .tag { font: 700 var(--fs-xs)/1.2 var(--f-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--sun); }
+
+  .sign { top: var(--et); left: var(--el); padding: 9px 14px; }
+  .wm { display: flex; align-items: center; gap: 8px; margin: 0; font: 800 var(--fs-xl)/1 var(--f-ui);
+    letter-spacing: -.02em; white-space: nowrap; }
+  .wm svg { width: 24px; height: 24px; flex: none; }
+  .wm i { font-style: normal; color: var(--accent); }
+  .sign .tag { display: block; margin-top: 6px; color: var(--dim); }
+  .toggles { top: var(--et); right: var(--er); display: flex; gap: var(--s2); }
+  .tools { right: var(--er); bottom: var(--eb); display: flex; flex-direction: column; flex-wrap: wrap-reverse;
+    gap: var(--s2); align-items: center; align-content: flex-start;
+    max-height: calc(100vh - var(--et) - var(--eb) - var(--tap) - 16px);
+    max-height: calc(100dvh - var(--et) - var(--eb) - var(--tap) - 16px); }
+  .compass { border-radius: 50%; }
+  #needle { display: flex; }
   #fx { position: fixed; inset: 0; pointer-events: none; z-index: 0; }
-  .toggles { top: 16px; right: 16px; display: flex; gap: 8px; }
-  .toggle { padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line);
-    background: var(--panel); color: var(--dim); font: inherit; cursor: pointer; }
-  .toggle[aria-pressed="true"] { color: var(--ink); border-color: var(--neon); }
-  .credit { left: 16px; right: 72px; bottom: 12px; color: var(--dim); font-size: 11px; }  /* right: no pasar bajo los botones */
-  .credit a { color: var(--dim); }
-  .card { left: 16px; bottom: 40px; width: 300px; max-width: calc(100vw - 88px); padding: 12px 14px 12px;
-    border-radius: 10px; background: var(--panel); border: 1px solid var(--line);
-    box-shadow: 0 0 0 1px rgba(255, 90, 165, .25), 0 8px 24px rgba(0, 0, 0, .35); }
+  .credit { left: var(--el); bottom: var(--eb); max-width: calc(100vw - var(--el) - var(--er) - var(--tap) - 12px);
+    padding: 4px 8px; border-radius: var(--r-s); background: var(--panel); color: var(--dim);
+    font-size: var(--fs-xs); line-height: 1.35; }
+  .credit a { color: var(--ink); }
+  .card { left: var(--el); bottom: calc(var(--eb) + 34px); width: 300px; max-width: calc(100vw - 88px); padding: 12px 14px; }
   .card[hidden] { display: none; }
-  .card .k { color: var(--neon); font-size: 11px; text-transform: uppercase; letter-spacing: .8px; }
-  .card h2 { margin: 2px 24px 8px 0; font-size: 17px; line-height: 1.25; }
-  .card dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin: 0 0 10px; font-size: 13px; }
+  .card h2 { margin: 4px 36px 8px 0; font: 700 var(--fs-l)/1.25 var(--f-ui); }
+  .card dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin: 0 0 6px; font-size: var(--fs-s); }
   .card dt { color: var(--dim); }
   .card dd { margin: 0; overflow-wrap: anywhere; }
-  .card a { color: var(--neon); font-size: 12px; margin-right: 12px; }
-  .card #cardx { position: absolute; top: 6px; right: 6px; width: 28px; height: 28px; border: 0; border-radius: 8px;
-    background: transparent; color: var(--dim); font-size: 18px; cursor: pointer; }
-  .card #cardx:hover, .card #cardx:focus-visible { color: var(--ink); background: rgba(255, 255, 255, .06); }
+  .card a { display: inline-block; padding: 6px 0; margin-right: 14px; color: var(--accent); font-size: var(--fs-s); }
+  .card a[hidden] { display: none; }
+  .card #cardx { position: absolute; top: 2px; right: 2px; border: 0; background: transparent; box-shadow: none; color: var(--dim); }
+  .card #cardx:hover, .card #cardx:focus-visible { color: var(--ink); }
 
   /* dia y noche: el tinte (multiply) y las luces van encima de la capa viva y debajo del efecto maqueta */
   #tint, #glow, #beam { position: fixed; left: 0; top: 0; pointer-events: none; z-index: 0; }
   #tint { right: 0; bottom: 0; mix-blend-mode: multiply; }
   #glow { transform-origin: 0 0; }
   body.maqueta #glow, body.maqueta #beam { filter: none; }
-  #hora { min-width: 9.6em; font-variant-numeric: tabular-nums; }
-  .toggle[aria-expanded="true"] { color: var(--ink); border-color: var(--neon); }
-  .horas { top: 60px; right: 16px; padding: 10px 12px; border-radius: 10px; background: var(--panel);
-    border: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
+  #hora { min-width: 10.6em; font-variant-numeric: tabular-nums; }
+  body.noche #hora .sol, body:not(.noche) #hora .luna { display: none; }
+  .horas { z-index: 3; top: calc(var(--et) + var(--tap) + var(--s2)); right: var(--er); padding: 12px;
+    max-width: calc(100vw - var(--el) - var(--er)); display: flex; flex-direction: column; gap: var(--s2); }
   .horas[hidden] { display: none; }
-  .horas .modos { display: flex; gap: 6px; }
-  .horas .toggle { padding: 6px 10px; }
-  .horas label { display: flex; align-items: center; gap: 8px; color: var(--dim); font-size: 12px; }
-  .horas input { flex: 1; min-width: 0; accent-color: var(--neon); }
+  .horas .grp { box-shadow: none; }
+  .horas .grp .btn { flex: 1; }
+  .horas label { display: flex; align-items: center; gap: var(--s2); color: var(--dim); font-size: var(--fs-s); }
+  .horas input { flex: 1; min-width: 0; height: var(--tap); margin: 0; accent-color: var(--accent); cursor: pointer; }
 
   /* aviso cuando las imagenes no cargan: al centro si no hay mapa, abajo si es parcial (.leve) */
   .aviso { left: 50%; top: 50%; transform: translate(-50%, -50%); width: max-content; max-width: calc(100vw - 32px);
-    padding: 12px 16px; border-radius: 10px; background: var(--panel); border: 1px solid var(--neon); text-align: center; }
+    padding: 12px 16px; border-color: var(--sun); text-align: center; }
   .aviso[hidden] { display: none; }
-  .aviso.leve { top: auto; bottom: 56px; border-color: var(--line); font-size: 13px; max-width: calc(100vw - 120px); }
-  .aviso a { color: var(--neon); }
-  .aviso code { color: var(--ink); background: rgba(255, 255, 255, .08); padding: 1px 5px; border-radius: 4px; }
-  .aviso button { margin-left: 8px; padding: 4px 10px; border-radius: 8px; border: 1px solid var(--line);
-    background: transparent; color: var(--ink); font: inherit; cursor: pointer; }
+  .aviso.leve { top: auto; bottom: calc(var(--eb) + 56px); transform: translateX(-50%); border-color: var(--border);
+    font-size: var(--fs-s); max-width: calc(100vw - 2 * (var(--er) + var(--tap) + var(--s2))); }
+  .aviso a { color: var(--accent); }
+  .aviso code { font-family: var(--f-mono); color: var(--ink); background: var(--hover); padding: 1px 5px; border-radius: 4px; }
+  .aviso .btn { margin-left: var(--s2); box-shadow: none; vertical-align: middle; }
+
+  /* ayuda: atajos y creditos */
+  .ayuda { width: min(460px, calc(100vw - 24px)); max-height: calc(100vh - 24px); padding: 16px 18px; overflow: auto;
+    background: var(--panel-solid); color: var(--ink); border: 1px solid var(--border); border-radius: var(--r);
+    box-shadow: var(--sh); font-family: var(--f-ui); }
+  .ayuda::backdrop { background: rgba(4, 8, 18, .55); }
+  .ayuda h2 { margin: 2px 44px 4px 0; font: 800 var(--fs-xl)/1.1 var(--f-ui); letter-spacing: -.02em; }
+  .ayuda p { margin: 0 0 var(--s3); color: var(--dim); font-size: var(--fs-s); }
+  .ayuda p a { color: var(--ink); }
+  .ayuda table { width: 100%; border-collapse: collapse; margin-bottom: var(--s3); font-size: var(--fs-s); }
+  .ayuda th { text-align: left; padding: 0 8px 6px 0; }
+  .ayuda td { padding: 6px 8px 6px 0; border-top: 1px solid var(--line); vertical-align: top; }
+  .ayuda td:first-child { font-weight: 600; }
+  .ayuda td:last-child { white-space: nowrap; }
+  .ayuda #ayudax { position: absolute; top: 4px; right: 4px; border: 0; background: transparent; box-shadow: none; color: var(--dim); }
+  kbd { display: inline-block; min-width: 1.7em; padding: 1px 5px; text-align: center; font: 700 var(--fs-xs)/1.5 var(--f-mono);
+    color: var(--ink); border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 5px; }
+
+  /* pantallas angostas: botones de arriba solo con icono y ficha a lo ancho, con las herramientas encima */
+  @media (max-width: 600px) {
+    .sign { padding: 9px 11px; }
+    .wm { font-size: 19px; gap: 6px; }
+    .wm svg { width: 20px; height: 20px; }
+    .sign .tag, .toggles .lbl { display: none; }
+    .toggles .btn { padding: 0; }
+    #hora { min-width: 0; padding: 0 10px; }
+    .card { right: var(--er); width: auto; max-width: none; bottom: calc(var(--eb) + 48px); }
+    body.ficha .tools { bottom: calc(var(--eb) + 56px + var(--cardh, 170px));
+      max-height: calc(100dvh - var(--et) - var(--eb) - var(--tap) - 72px - var(--cardh, 170px)); }
+    body.ficha .aviso.leve { bottom: calc(var(--eb) + 56px + var(--cardh, 170px)); }
+    .ayuda th:nth-child(2), .ayuda td:nth-child(2) { display: none; }
+  }
+  @media (max-width: 350px) { .wm svg { display: none; } .wm { font-size: 17px; } .sign { padding: 9px 8px; } #hora { padding: 0 6px; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
 </style>
 </head>
 <body class="maqueta">
@@ -98,39 +173,65 @@
 <canvas id="glow" aria-hidden="true" style="display:none"></canvas>
 <canvas id="beam" aria-hidden="true" style="display:none"></canvas>
 <div class="ts" aria-hidden="true"><div class="t1"></div><div class="t2"></div><div class="b1"></div><div class="b2"></div><div class="vig"></div></div>
-<div class="ui sign"><b>Tiny Lima</b><span>Miraflores · de la Huaca Pucllana a la Costa Verde</span></div>
-<div class="ui toggles">
-  <button class="toggle" id="vida" aria-pressed="true" title="Autos, gente y gatos (A)">Animación</button>
-  <button class="toggle" id="maqueta" aria-pressed="true" title="Efecto maqueta (M)">Maqueta</button>
-  <button class="toggle" id="hora" aria-expanded="false" aria-controls="horas" title="Día y noche (N)">Día 15:00</button>
+<div class="ui panel sign">
+  <h1 class="wm"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3l12 6-12 6L4 9z" fill="#8fd3fa"/><path d="M4 9l12 6v14L4 23z" fill="#58b9f0"/><path d="M28 9l-12 6v14l12-6z" fill="#2a7fb8"/></svg><span>Tiny <i>Lima</i></span></h1>
+  <span class="tag">Distrito 01 / 43 · Miraflores</span>
 </div>
-<div class="ui horas" id="horas" role="group" aria-label="Hora del día" hidden>
-  <div class="modos">
-    <button class="toggle" data-modo="auto" aria-pressed="true" title="El tiempo pasa solo, un día cada 4 minutos">Ciclo</button>
-    <button class="toggle" data-modo="dia" aria-pressed="false" title="Siempre de día">Día</button>
-    <button class="toggle" data-modo="noche" aria-pressed="false" title="Siempre de noche">Noche</button>
-    <button class="toggle" data-modo="lima" aria-pressed="false" title="La hora de Lima ahora (UTC−5)">Lima</button>
+<div class="ui toggles">
+  <button class="btn" id="vida" aria-pressed="true" aria-label="Animación" title="Autos, gente y gatos (A)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5l12 7-12 7z"/></svg><span class="lbl">Animación</span></button>
+  <button class="btn" id="maqueta" aria-pressed="true" aria-label="Maqueta" title="Efecto maqueta (M)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M3 19h18" opacity=".45"/><rect x="5" y="9" width="14" height="6" rx="1.5"/></svg><span class="lbl">Maqueta</span></button>
+  <button class="btn" id="hora" aria-expanded="false" aria-controls="horas" title="Día y noche (N)"><svg class="ic sol" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><svg class="ic luna" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg><span class="lbl" id="horaf">Día</span><span id="horat">15:00</span></button>
+</div>
+<div class="ui panel horas" id="horas" role="group" aria-label="Hora del día" hidden>
+  <div class="grp modos">
+    <button class="btn" data-modo="auto" aria-pressed="true" title="El tiempo pasa solo, un día cada 4 minutos">Ciclo</button>
+    <button class="btn" data-modo="dia" aria-pressed="false" title="Siempre de día">Día</button>
+    <button class="btn" data-modo="noche" aria-pressed="false" title="Siempre de noche">Noche</button>
+    <button class="btn" data-modo="lima" aria-pressed="false" title="La hora de Lima ahora (UTC−5)">Lima</button>
   </div>
   <label>Hora <input type="range" id="hslider" min="0" max="24" step="0.25" value="15"></label>
 </div>
 <div class="ui tools">
-  <div class="compass" title="Norte"><i id="needle"></i></div>
-  <button id="rotl" aria-label="Girar a la izquierda" title="Girar (Q)">⟲</button>
-  <button id="rotr" aria-label="Girar a la derecha" title="Girar (E)">⟳</button>
-  <div class="gap"></div>
-  <button id="zin" aria-label="Acercar">+</button>
-  <button id="zout" aria-label="Alejar">−</button>
-  <button id="home" aria-label="Volver al Parque Kennedy">⌂</button>
+  <button class="btn ico compass" id="norte" aria-label="Poner el norte arriba" title="Norte arriba"><i id="needle"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path class="f" d="M12 3l4.5 9h-9z"/><path d="M7.5 12L12 21l4.5-9" opacity=".5"/></svg></i></button>
+  <div class="grp v" role="group" aria-label="Girar">
+    <button class="btn ico" id="rotl" aria-label="Girar a la izquierda" title="Girar a la izquierda (Q)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>
+    <button class="btn ico" id="rotr" aria-label="Girar a la derecha" title="Girar a la derecha (E)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></button>
+  </div>
+  <div class="grp v" role="group" aria-label="Zoom">
+    <button class="btn ico" id="zin" aria-label="Acercar" title="Acercar (+)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+    <button class="btn ico" id="zout" aria-label="Alejar" title="Alejar (−)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+  </div>
+  <button class="btn ico" id="home" aria-label="Volver al Parque Kennedy" title="Volver al Parque Kennedy (H)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7"/><path d="M6.5 9.5V20h11V9.5"/></svg></button>
+  <button class="btn ico" id="ayudab" aria-label="Ayuda y atajos" aria-haspopup="dialog" title="Ayuda y atajos (?)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9a3 3 0 1 1 4.5 2.6c-.9.6-1.5 1.2-1.5 2.4"/><path d="M12 18h.01"/></svg></button>
 </div>
-<div class="ui card" id="card" role="dialog" aria-labelledby="cardt" hidden>
-  <button id="cardx" aria-label="Cerrar">×</button>
-  <div class="k" id="cardk"></div>
+<div class="ui panel card" id="card" role="dialog" aria-labelledby="cardt" hidden>
+  <button class="btn ico" id="cardx" aria-label="Cerrar" title="Cerrar (Esc)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  <div class="tag" id="cardk"></div>
   <h2 id="cardt"></h2>
   <dl id="cardd"></dl>
   <a id="cardw" target="_blank" rel="noopener" hidden>Sitio web</a><a id="cardl" target="_blank" rel="noopener">Ver en OpenStreetMap</a>
 </div>
-<div class="ui aviso" id="aviso" role="alert" hidden></div>
+<div class="ui panel aviso" id="aviso" role="alert" hidden></div>
 <div class="ui credit">Datos © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · alturas: <a href="https://developers.google.com/earth-engine/datasets/catalog/projects_climate-and-sustainability_assets_gem-15_v1" target="_blank" rel="noopener" title="GEM-15 v1, CC-BY 4.0">GEM-15</a> (This dataset is produced by Google)</div>
+<dialog class="ayuda" id="ayuda" aria-labelledby="ayudat">
+  <button class="btn ico" id="ayudax" aria-label="Cerrar" title="Cerrar (Esc)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  <h2 id="ayudat">Cómo moverse</h2>
+  <p>Lima en miniatura, dibujada por código.</p>
+  <table>
+    <tr><th>Para</th><th>Mouse o dedo</th><th>Teclado</th></tr>
+    <tr><td>Mover el mapa</td><td>Arrastrar</td><td><kbd>←</kbd> <kbd>↑</kbd> <kbd>→</kbd> <kbd>↓</kbd></td></tr>
+    <tr><td>Acercar y alejar</td><td>Rueda o pellizco</td><td><kbd>+</kbd> <kbd>−</kbd></td></tr>
+    <tr><td>Girar 45°</td><td>Botones de giro</td><td><kbd>Q</kbd> <kbd>E</kbd></td></tr>
+    <tr><td>Norte arriba</td><td>Brújula</td><td></td></tr>
+    <tr><td>Volver al Parque Kennedy</td><td>Botón de la casa</td><td><kbd>H</kbd> <kbd>0</kbd></td></tr>
+    <tr><td>Ver los datos de un lugar</td><td>Clic en un edificio o parque</td><td><kbd>Esc</kbd> cierra</td></tr>
+    <tr><td>Animación</td><td>Botón Animación</td><td><kbd>A</kbd></td></tr>
+    <tr><td>Efecto maqueta</td><td>Botón Maqueta</td><td><kbd>M</kbd></td></tr>
+    <tr><td>Día y noche</td><td>Botón de la hora</td><td><kbd>N</kbd></td></tr>
+    <tr><td>Esta ayuda</td><td>Botón ?</td><td><kbd>?</kbd></td></tr>
+  </table>
+  <p>Mapa dibujado desde datos de <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> (ODbL). Alturas estimadas con <a href="https://developers.google.com/earth-engine/datasets/catalog/projects_climate-and-sustainability_assets_gem-15_v1" target="_blank" rel="noopener">GEM-15</a> (CC-BY 4.0): «This dataset is produced by Google».</p>
+</dialog>
 <script>
 (async () => {
   const cv = document.getElementById("map");
@@ -147,7 +248,7 @@
   // aviso en pantalla cuando algo no carga (en vez de quedar en negro sin decir nada)
   const avisoEl = document.getElementById("aviso");
   function aviso(html, leve) {
-    avisoEl.innerHTML = html + ' <button type="button">Reintentar</button>';
+    avisoEl.innerHTML = html + ' <button type="button" class="btn">Reintentar</button>';
     avisoEl.querySelector("button").onclick = () => location.reload();
     avisoEl.classList.toggle("leve", !!leve);
     avisoEl.hidden = false;
@@ -439,7 +540,8 @@
   const lift = (P, z) => z ? { ...P, p: (x, y, zz = 0) => P.p(x, y, zz + z) } : P;
   let animOn = !matchMedia("(prefers-reduced-motion: reduce)").matches;
   const cars = [], walkers = [], cats = [];
-  const NEON = "255,90,165";
+  // color de la seleccion: el acento de la marca (variable CSS --accent-rgb)
+  const NEON = getComputedStyle(document.documentElement).getPropertyValue("--accent-rgb").trim() || "88,185,240";
   const LIGHT = [-0.35 / Math.hypot(0.35, 0.55), 0.55 / Math.hypot(0.35, 0.55)];  // hacia el sol, en el mundo
   const SUNV = [0.35, -0.55];  // metros de sombra por metro de altura
   const rgb = (c, k = 1) => `rgb(${Math.min(255, c[0] * k) | 0},${Math.min(255, c[1] * k) | 0},${Math.min(255, c[2] * k) | 0})`;
@@ -1392,6 +1494,7 @@
   const fmtNum = n => n.toLocaleString("es-PE");
   function showCard(s) {
     const card = $("card");
+    document.body.classList.toggle("ficha", !!s);
     if (!s) { card.hidden = true; return; }
     const t = s.item.t || {}, rows = [];
     let title, kind;
@@ -1442,6 +1545,7 @@
     if (!web.hidden) web.href = t.website;
     $("cardl").href = `https://www.openstreetmap.org/${s.item.rel ? "relation" : "way"}/${s.item.id}`;  // rel: edificio guardado como relacion
     card.hidden = false;
+    document.body.style.setProperty("--cardh", card.offsetHeight + "px");  // en pantallas angostas las herramientas suben
   }
   function select(s) {
     if (s && sel && s.item === sel.item) s = null;  // otro clic en lo mismo lo suelta
@@ -1550,7 +1654,13 @@
     const [dx, dy] = screenToWorld((sx - innerWidth / 2) * (1 - k), (sy - innerHeight / 2) * (1 - k));
     view.wx += dx; view.wy += dy;
     view.z = nz;
+    zoomEnds();
     redraw();
+  }
+  // en el tope del zoom el boton queda apagado (aria-disabled y no disabled, para no soltar el foco)
+  function zoomEnds() {
+    document.getElementById("zin").setAttribute("aria-disabled", view.z >= ZMAX);
+    document.getElementById("zout").setAttribute("aria-disabled", view.z <= ZMIN);
   }
 
   function setMaqueta(on) {
@@ -1601,21 +1711,51 @@
   $("rotr").onclick = () => rotate(-1);
   $("zin").onclick = () => zoomAt(1.5, innerWidth / 2, innerHeight / 2);
   $("zout").onclick = () => zoomAt(1 / 1.5, innerWidth / 2, innerHeight / 2);
-  $("home").onclick = () => { [view.wx, view.wy] = m.start; view.z = 0.75; redraw(); };
+  $("home").onclick = () => { [view.wx, view.wy] = m.start; view.z = 0.75; zoomEnds(); redraw(); idleSoon(); };
+  // la brujula lleva a la vista con el norte mas arriba, por el camino corto
+  $("norte").onclick = () => {
+    const off = i => Math.abs(Math.atan2(lin(views[i].heading)[2], -lin(views[i].heading)[3]));
+    let best = 0;
+    for (let i = 1; i < N; i++) if (off(i) < off(best) - 1e-6) best = i;
+    let d = (best - vi + N) % N;
+    if (d > N / 2) d -= N;
+    if (d) rotate(d);
+  };
+  const ayuda = $("ayuda");
+  $("ayudab").onclick = () => { if (!ayuda.open) ayuda.showModal(); };
+  $("ayudax").onclick = () => ayuda.close();
+  ayuda.addEventListener("click", e => {  // clic en el fondo (fuera del recuadro)
+    const r = ayuda.getBoundingClientRect();
+    if (e.target === ayuda && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) ayuda.close();
+  });
+  zoomEnds();
   $("maqueta").onclick = () => setMaqueta(!document.body.classList.contains("maqueta"));
   $("vida").onclick = () => setAnim(!animOn);
   $("vida").setAttribute("aria-pressed", animOn);
   $("cardx").onclick = () => select(null);
   addEventListener("keydown", e => {
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || ayuda.open) return;
     const k = e.key.toLowerCase();
-    if (k === "q") rotate(1);
+    if (e.key === "Escape") {  // primero el panel de la hora, luego la ficha
+      const h = $("horas");
+      if (!h.hidden) { $("hora").click(); $("hora").focus(); } else select(null);
+      return;
+    }
+    if (e.target.tagName === "INPUT") return;  // el deslizador de la hora usa las flechas y las teclas de inicio
+    const PAN = { arrowleft: [1, 0], arrowright: [-1, 0], arrowup: [0, 1], arrowdown: [0, -1] }[k];
+    if (PAN) {  // igual que arrastrar 80 px
+      const [dx, dy] = screenToWorld(PAN[0] * 80, PAN[1] * 80);
+      view.wx -= dx; view.wy -= dy;
+      e.preventDefault(); redraw(); idleSoon();
+    }
+    else if (k === "h" || k === "0") $("home").click();
+    else if (e.key === "?") $("ayudab").click();
+    else if (k === "q") rotate(1);
     else if (k === "e") rotate(-1);
     else if (k === "m") $("maqueta").click();
     else if (k === "+" || k === "=") $("zin").click();
     else if (k === "-") $("zout").click();
     else if (k === "a") $("vida").click();
-    else if (e.key === "Escape") select(null);
   });
   addEventListener("resize", resize);
 
@@ -1695,7 +1835,9 @@
     const label = `${phaseName(hour)} ${fmtHour(hour)}`;
     if (label !== nightLabel) {
       nightLabel = label;
-      horaBtn.textContent = label;
+      $("horaf").textContent = phaseName(hour); $("horat").textContent = fmtHour(hour);
+      horaBtn.setAttribute("aria-label", "Hora del mapa: " + label);
+      document.body.classList.toggle("noche", L.level >= .5);  // la interfaz se oscurece un punto con el mapa
       if (document.activeElement !== slider) slider.value = Math.round(hour * 4) / 4;
     }
     return L;
@@ -1721,7 +1863,7 @@
   for (const b of modeBtns) b.onclick = () => setNightMode(b.dataset.modo);
   slider.oninput = () => setHour(+slider.value);
   addEventListener("keydown", e => {
-    if (e.ctrlKey || e.metaKey || e.altKey || e.key.toLowerCase() !== "n") return;
+    if (e.ctrlKey || e.metaKey || e.altKey || e.target.tagName === "INPUT" || $("ayuda").open || e.key.toLowerCase() !== "n") return;
     setNightMode(NIGHT_MODES[(NIGHT_MODES.indexOf(nightMode) + 1) % NIGHT_MODES.length]);
   });
 

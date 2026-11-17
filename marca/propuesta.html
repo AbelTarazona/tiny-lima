@@ -1,0 +1,430 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tiny Lima · propuesta de marca</title>
+<!-- Solo para esta muestra: las fuentes se piden a Google Fonts. En el visor irían alojadas en el repo. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=DM+Sans:opsz,wght@9..40,400..700&family=Figtree:wght@400..800&family=JetBrains+Mono:wght@400..700&family=Pixelify+Sans:wght@400..700&family=Silkscreen:wght@400;700&display=swap">
+<style>
+  /* ---- la página de muestra (neutra) ---- */
+  * { box-sizing: border-box; }
+  html { background: #121117; color: #e9e6df; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  body { margin: 0 auto; max-width: 1180px; padding: 24px 16px 80px; }
+  h1 { font-size: 26px; margin: 0 0 4px; }
+  h2 { font-size: 19px; margin: 40px 0 10px; }
+  h3 { font-size: 12px; margin: 0 0 8px; color: #9c978c; text-transform: uppercase; letter-spacing: .8px; font-weight: 600; }
+  p { margin: 0 0 10px; max-width: 76ch; }
+  .nota { color: #9c978c; font-size: 13px; }
+  code { background: #23212b; padding: 1px 5px; border-radius: 4px; font-size: 13px; }
+  .bar { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center;
+    padding: 10px 0; background: #121117; border-bottom: 1px solid #2c2a35; margin-bottom: 14px; }
+  .seg { display: inline-flex; border: 1px solid #3a3745; border-radius: 8px; overflow: hidden; }
+  .seg button { border: 0; background: transparent; color: #b9b4a8; font: inherit; padding: 7px 12px; cursor: pointer; min-height: 36px; }
+  .seg button + button { border-left: 1px solid #3a3745; }
+  .seg button[aria-pressed="true"] { background: #e9e6df; color: #121117; font-weight: 600; }
+  .seg button:focus-visible { outline: 2px solid #fff; outline-offset: -3px; }
+  .bar label { color: #9c978c; font-size: 13px; display: inline-flex; gap: 6px; align-items: center; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+  .box { border: 1px solid #2c2a35; border-radius: 10px; padding: 14px; background: #17161d; min-width: 0; }
+  table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+  th, td { text-align: left; padding: 6px 10px 6px 0; border-bottom: 1px solid #2c2a35; vertical-align: top; }
+  th { color: #9c978c; font-weight: 600; }
+  kbd { font: 12px ui-monospace, Consolas, monospace; border: 1px solid #4a4658; border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; }
+
+  /* ---- escenario: el mapa real de fondo y los controles de la dirección encima ---- */
+  .stagewrap { background: #0b0a10; border: 1px solid #2c2a35; border-radius: 10px; padding: 12px; overflow: auto; }
+  .stage { position: relative; height: 620px; margin: 0 auto; overflow: hidden; background: #0e0d13; }
+  .stage[data-vp="movil"] { width: 375px; height: 720px; }
+  .stage iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  .stage .ov { position: absolute; inset: 0; pointer-events: none; }
+  .stage .ov > * { pointer-events: auto; position: absolute; }
+
+  /* ---- tokens de cada dirección (día) y su variante de noche ---- */
+  .dir { --r: 10px; --r-sm: 8px; --bw: 1px; --tap: 40px; --gap: 6px; --sh: 0 6px 20px rgba(0,0,0,.35); --tt: none; --ls: 0;
+    font-family: var(--f-ui); color: var(--ink); }
+  .dir[data-dir="a"] { --f-brand: "Pixelify Sans", system-ui, sans-serif; --f-ui: "DM Sans", system-ui, sans-serif; --f-label: var(--f-ui);
+    --panel: #15141d; --panel-a: rgba(21,20,29,.9); --ink: #f3eee4; --dim: #aaa398; --line: #3d3650; --accent: #ff5aa5; --accent2: #5ad7ff;
+    --on-accent: #1a0a12; --press: rgba(255,90,165,.16); --sh: 0 0 0 1px rgba(255,90,165,.18), 0 8px 24px rgba(0,0,0,.4); }
+  .dir[data-dir="a"].noche { --panel: #100f17; --panel-a: rgba(16,15,23,.92); --line: #4a3f63; }
+  .dir[data-dir="b"] { --f-brand: "Figtree", system-ui, sans-serif; --f-ui: "Figtree", system-ui, sans-serif; --f-label: "JetBrains Mono", ui-monospace, monospace;
+    --panel: #0b1730; --panel-a: rgba(11,23,48,.92); --ink: #f5f2eb; --dim: #a6b8d0; --line: #2a4672; --accent: #58b9f0; --accent2: #fac846;
+    --on-accent: #06101f; --press: rgba(88,185,240,.18); --r: 12px; --r-sm: 9px; --ls: .08em; }
+  .dir[data-dir="b"].noche { --panel: #081226; --panel-a: rgba(8,18,38,.94); }
+  .dir[data-dir="c"] { --f-brand: "Silkscreen", ui-monospace, monospace; --f-ui: "Atkinson Hyperlegible", system-ui, sans-serif; --f-label: "Silkscreen", ui-monospace, monospace;
+    --panel: #f4ecd8; --panel-a: #f4ecd8; --ink: #2a2433; --dim: #62594f; --line: #2a2433; --accent: #b8442e; --accent2: #2f7d46;
+    --on-accent: #fff8ea; --press: #ecd9b4; --r: 0px; --r-sm: 0px; --bw: 2px; --sh: 3px 3px 0 rgba(14,13,19,.6); }
+  .dir[data-dir="c"].noche { --panel: #201d2e; --panel-a: #201d2e; --ink: #f4ecd8; --dim: #b3ab9d; --line: #f4ecd8; --accent: #ff9166; --accent2: #7fd08f;
+    --on-accent: #201d2e; --press: #35304a; --sh: 3px 3px 0 rgba(0,0,0,.7); }
+  .dir[data-vp="movil"] { --tap: 44px; }
+
+  /* ---- componentes (los mismos para las tres; solo cambian los tokens) ---- */
+  .panel { background: var(--panel-a); border: var(--bw) solid var(--line); border-radius: var(--r); box-shadow: var(--sh); }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-width: var(--tap); height: var(--tap);
+    padding: 0 12px; background: var(--panel-a); color: var(--ink); border: var(--bw) solid var(--line); border-radius: var(--r-sm);
+    font: 500 14px/1 var(--f-ui); cursor: pointer; }
+  .btn.ico { padding: 0; width: var(--tap); }
+  .btn svg { width: 20px; height: 20px; flex: none; }
+  .btn:hover, .btn.is-hover { border-color: var(--accent); }
+  .btn:focus-visible, .btn.is-focus { outline: 2px solid var(--accent2); outline-offset: 2px; }
+  .btn:active, .btn.is-active { background: var(--press); }
+  .btn[aria-pressed="true"] { background: var(--press); border-color: var(--accent); }
+  .btn[aria-pressed="true"] svg { color: var(--accent); }
+  .btn:disabled { opacity: .45; cursor: default; border-color: var(--line); }
+  .grp { display: inline-flex; background: var(--panel-a); border: var(--bw) solid var(--line); border-radius: var(--r-sm); box-shadow: var(--sh); overflow: hidden; }
+  .grp.v { flex-direction: column; }
+  .grp .btn { border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+  .grp .btn[aria-pressed="true"] { background: var(--press); }
+  .grp:not(.v) .btn + .btn { border-left: var(--bw) solid var(--line); }
+  .grp.v .btn + .btn { border-top: var(--bw) solid var(--line); }
+  .tag { font: 700 11px/1 var(--f-label); letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+  .dir[data-dir="b"] .tag { color: var(--accent2); }
+  .dir[data-dir="c"] .tag { font-weight: 400; }
+  .dir[data-dir="a"] svg.ic { stroke-width: 1.7; }
+  .dir[data-dir="b"] svg.ic { stroke-width: 2.1; }
+  svg.ic { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
+  svg.px { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: square; stroke-linejoin: miter; shape-rendering: crispEdges; }
+  svg .f { fill: currentColor; stroke: none; }
+
+  /* marca */
+  .wm { font-family: var(--f-brand); line-height: 1; white-space: nowrap; display: inline-flex; align-items: center; gap: .4em; }
+  .wm svg { width: 1.15em; height: 1.15em; flex: none; }
+  .dir[data-dir="a"] .wm { font-weight: 700; color: var(--accent); text-shadow: 0 0 10px rgba(255,90,165,.65); letter-spacing: .02em; }
+  .dir[data-dir="b"] .wm { font-weight: 800; letter-spacing: -.02em; }
+  .dir[data-dir="b"] .wm i { font-style: normal; color: var(--accent); }
+  .dir[data-dir="c"] .wm { font-weight: 700; text-transform: uppercase; letter-spacing: .02em; }
+  .dir[data-dir="c"] .wm i { font-style: normal; color: var(--accent); }
+  .wm i { font-style: normal; }
+
+  /* piezas sobre el mapa */
+  .m-sign { top: 12px; left: 12px; padding: 9px 14px; }
+  .m-sign .wm { font-size: 22px; }
+  .m-sign small { display: block; margin-top: 4px; color: var(--dim); font-size: 12px; }
+  .m-top { top: 12px; right: 12px; display: flex; gap: var(--gap); }
+  .m-top .btn { box-shadow: var(--sh); }
+  .m-top .hora { font-variant-numeric: tabular-nums; }
+  .m-tools { right: 12px; bottom: 12px; display: flex; flex-direction: column; gap: var(--gap); align-items: center; }
+  .m-tools .btn { box-shadow: var(--sh); }
+  .m-card { left: 12px; bottom: 44px; width: 300px; padding: 12px 14px; }
+  .m-card h4 { margin: 4px 30px 8px 0; font: 700 17px/1.25 var(--f-ui); }
+  .m-card dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin: 0 0 10px; font-size: 13px; }
+  .m-card dt { color: var(--dim); } .m-card dd { margin: 0; }
+  .m-card a { color: var(--accent); font-size: 13px; }
+  .dir[data-dir="b"] .m-card a { color: var(--accent); }
+  .m-card .x { position: absolute; top: 4px; right: 4px; border: 0; background: transparent; box-shadow: none; }
+  .m-credit { left: 12px; bottom: 10px; padding: 3px 8px; font-size: 11px; color: var(--dim); border-radius: var(--r-sm);
+    background: var(--panel-a); max-width: calc(100% - 80px); }
+  .m-credit u { text-decoration-thickness: 1px; }
+  .compass { position: relative; border-radius: 50%; }
+  .dir[data-dir="c"] .compass { border-radius: 0; }
+
+  /* móvil: botones solo con icono, ficha a lo ancho */
+  .dir[data-vp="movil"] .m-sign small, .dir[data-vp="movil"] .m-top .lbl { display: none; }
+  .dir[data-vp="movil"] .m-top .btn { padding: 0; width: var(--tap); }
+  .dir[data-vp="movil"] .m-top .hora { width: auto; padding: 0 10px; font-size: 13px; }
+  .dir[data-vp="movil"] .m-card { left: 8px; right: 8px; width: auto; bottom: 34px; }
+  .dir[data-vp="movil"] .m-credit { left: 8px; bottom: 6px; max-width: calc(100% - 16px); }
+  .dir[data-vp="movil"].conficha .m-tools { bottom: 206px; }
+  .dir:not(.conficha) .m-card { display: none; }
+
+  /* disposición «barra»: los controles del mapa en una barra abajo al centro */
+  .dir[data-lay="barra"] .m-tools { flex-direction: row; right: auto; left: 50%; transform: translateX(-50%); bottom: 12px; align-items: stretch; }
+  .dir[data-lay="barra"] .m-tools .grp.v { flex-direction: row; }
+  .dir[data-lay="barra"] .m-tools .grp.v .btn + .btn { border-top: 0; border-left: var(--bw) solid var(--line); }
+  .dir[data-lay="barra"] .m-credit { bottom: auto; top: 64px; left: 12px; }
+  .dir[data-lay="barra"][data-vp="movil"] .m-credit { top: 62px; left: 8px; }
+  .dir[data-lay="barra"] .m-card { bottom: 66px; }
+  .dir[data-lay="barra"][data-vp="movil"].conficha .m-tools { bottom: 12px; }
+  .dir[data-lay="barra"][data-vp="movil"] .m-card { bottom: 68px; }
+  .dir[data-lay="barra"][data-vp="movil"] .m-tools .aux { display: none; }
+
+  /* ficha de la dirección */
+  .spec { padding: 18px; border-radius: 10px; background: var(--panel); border: 1px solid #2c2a35; }
+  .spec .nota { color: var(--dim); }
+  .spec .hero { display: flex; flex-wrap: wrap; gap: 14px 28px; align-items: center; margin-bottom: 6px; }
+  .spec .hero .wm { font-size: clamp(36px, 7vw, 64px); }
+  .spec .lema { font-size: 17px; color: var(--ink); margin: 0; }
+  .spec .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 22px; margin-top: 20px; }
+  .spec h3 { color: var(--dim); font-family: system-ui, sans-serif; }
+  .sw { display: grid; grid-template-columns: 34px 1fr auto; gap: 4px 10px; align-items: center; font-size: 13px; }
+  .sw b { width: 34px; height: 24px; border: 1px solid rgba(128,128,128,.5); }
+  .sw span { color: var(--ink); } .sw em { font-style: normal; color: var(--dim); font: 12px ui-monospace, Consolas, monospace; }
+  .par { display: grid; grid-template-columns: 1fr; gap: 10px; }
+  .par .lado { padding: 12px; border-radius: var(--r); }
+  .tipo .g { font-size: 22px; line-height: 1.25; margin: 0 0 2px; }
+  .tipo small { color: var(--dim); font: 12px system-ui, sans-serif; display: block; margin-bottom: 10px; }
+  .estados { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+  .estados figure { margin: 0; text-align: center; font: 11px system-ui, sans-serif; color: var(--dim); }
+  .estados figcaption { margin-top: 5px; }
+  .aviso { display: inline-flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 10px 14px; font-size: 14px; }
+  .aviso .btn { height: 32px; min-width: 0; }
+  .iconos { display: flex; flex-wrap: wrap; gap: 6px; }
+  .voz li { margin-bottom: 4px; }
+  .voz { margin: 0; padding-left: 18px; font-size: 14px; }
+
+  /* esquemas de disposición */
+  .wf { position: relative; background: #1d1b26; border: 1px solid #3a3745; border-radius: 6px; font: 10px/1.2 system-ui, sans-serif; color: #121117; }
+  .wf.d { aspect-ratio: 16 / 10; } .wf.m { aspect-ratio: 9 / 17; width: 150px; flex: none; }
+  .wf span { position: absolute; background: #cfc9bb; border-radius: 3px; padding: 2px 4px; display: flex; align-items: center; justify-content: center; text-align: center; }
+  .wf span.n { background: #ffcf5a; }
+  .wfrow { display: flex; gap: 12px; align-items: flex-start; }
+  .wfrow > div:first-child { flex: 1; min-width: 0; }
+</style>
+</head>
+<body>
+<h1>Tiny Lima · propuesta de marca y de controles</h1>
+<p class="nota">Página de trabajo, no se publica en el visor. Ábrela con el servidor local: <code>http://127.0.0.1:8671/marca/propuesta.html</code>. El mapa de fondo es el visor real (<code>/?publicado</code>) con sus controles actuales ocultos; los controles que se ven encima son maquetas y no hacen nada, salvo el cambio de día y noche.</p>
+
+<div class="bar">
+  <div class="seg" id="s-dir" role="group" aria-label="Dirección de marca">
+    <button data-v="a" aria-pressed="true">A · Neón</button><button data-v="b">B · Costa Verde</button><button data-v="c">C · Maqueta</button>
+  </div>
+  <div class="seg" id="s-hora" role="group" aria-label="Hora"><button data-v="dia" aria-pressed="true">Día</button><button data-v="noche">Noche</button></div>
+  <div class="seg" id="s-vp" role="group" aria-label="Pantalla"><button data-v="escritorio" aria-pressed="true">Escritorio</button><button data-v="movil">Móvil 375</button></div>
+  <div class="seg" id="s-lay" role="group" aria-label="Disposición"><button data-v="esquinas" aria-pressed="true">Esquinas</button><button data-v="barra">Barra inferior</button></div>
+  <label><input type="checkbox" id="s-ficha" checked> Ficha abierta</label>
+</div>
+
+<div class="stagewrap">
+  <div class="stage dir conficha" id="stage" data-dir="a" data-vp="escritorio" data-lay="esquinas">
+    <iframe id="mapa" src="/?publicado" title="El mapa real, de fondo" tabindex="-1"></iframe>
+    <div class="ov">
+      <div class="m-sign panel"><span class="wm" data-wm></span><small data-sub></small></div>
+      <div class="m-top">
+        <button class="btn" aria-pressed="true" title="Autos, gente y gatos (A)"><span data-i="play"></span><span class="lbl">Animación</span></button>
+        <button class="btn" aria-pressed="true" title="Efecto maqueta (M)"><span data-i="lens"></span><span class="lbl">Maqueta</span></button>
+        <button class="btn hora" title="Día y noche (N)"><span data-i="sun" id="i-hora"></span><span id="t-hora">Día 12:00</span></button>
+      </div>
+      <div class="m-tools">
+        <button class="btn ico compass" title="Norte arriba"><span data-i="north"></span></button>
+        <div class="grp v"><button class="btn ico" title="Girar a la izquierda (Q)"><span data-i="rotl"></span></button><button class="btn ico" title="Girar a la derecha (E)"><span data-i="rotr"></span></button></div>
+        <div class="grp v"><button class="btn ico" title="Acercar (+)"><span data-i="plus"></span></button><button class="btn ico" title="Alejar (−)"><span data-i="minus"></span></button></div>
+        <button class="btn ico" title="Volver al Parque Kennedy (H)"><span data-i="home"></span></button>
+        <button class="btn ico aux" title="Ayuda y atajos (?)"><span data-i="help"></span></button>
+      </div>
+      <div class="m-card panel">
+        <button class="btn ico x" title="Cerrar (Esc)"><span data-i="close"></span></button>
+        <div class="tag">Parque</div>
+        <h4>Parque John F. Kennedy</h4>
+        <dl><dt>Área</dt><dd>9,620 m²</dd><dt>Horario</dt><dd>Abierto las 24 horas</dd></dl>
+        <a href="#" onclick="return false">Ver en OpenStreetMap</a>
+      </div>
+      <div class="m-credit">Datos © <u>OpenStreetMap</u> · alturas: <u>GEM-15</u> (Google)</div>
+    </div>
+  </div>
+</div>
+
+<h2 id="t-dir"></h2>
+<div class="spec dir" id="spec" data-dir="a">
+  <div class="hero"><span class="wm" data-wm></span><div><p class="lema" data-lema></p><p class="nota" data-idea style="margin:6px 0 0"></p></div></div>
+  <div class="cols">
+    <div><h3>Paleta (día / noche) y contraste sobre el panel</h3><div class="par" id="paleta"></div></div>
+    <div class="tipo"><h3>Tipografías (todas con licencia OFL)</h3><div id="tipos"></div></div>
+    <div><h3>Botón y sus estados</h3>
+      <div class="par"><div class="lado panel" id="est-dia"></div><div class="lado panel noche dir" id="est-noche"></div></div>
+      <h3 style="margin-top:16px">Iconos</h3><div class="iconos" id="iconos"></div>
+    </div>
+    <div><h3>Voz: cómo habla</h3><ul class="voz" id="voz"></ul>
+      <h3 style="margin-top:16px">Aviso</h3><div class="aviso panel"><span data-aviso></span><button class="btn">Reintentar</button></div>
+    </div>
+  </div>
+</div>
+
+<h2>Disposición de los controles</h2>
+<p>Dos opciones. En <b>Esquinas</b> nada cambia de sitio en escritorio respecto de hoy; en móvil los tres botones de arriba pasan a ser solo iconos y la ficha ocupa el ancho de la pantalla. En <b>Barra inferior</b> los controles del mapa (girar, zoom, inicio) bajan a una barra horizontal al centro, al alcance del pulgar, y el crédito sube bajo el letrero. En amarillo, lo que es nuevo.</p>
+<div class="grid">
+  <div class="box"><h3>Esquinas (recomendada)</h3>
+    <div class="wfrow"><div><div class="wf d">
+      <span style="left:3%;top:4%;width:26%;height:13%">Tiny Lima + lugar</span>
+      <span style="right:3%;top:4%;width:40%;height:9%">Animación · Maqueta · Hora</span>
+      <span style="right:3%;top:15%;width:28%;height:16%">panel de la hora</span>
+      <span style="right:3%;bottom:19%;width:6%;height:44%">N ⟲ ⟳ + − ⌂</span>
+      <span class="n" style="right:3%;bottom:5%;width:6%;height:12%">?</span>
+      <span style="left:3%;bottom:11%;width:32%;height:30%">ficha</span>
+      <span style="left:3%;bottom:3%;width:38%;height:6%">crédito, con fondo</span>
+    </div></div><div class="wf m">
+      <span style="left:5%;top:3%;width:38%;height:6%">Tiny Lima</span>
+      <span style="right:5%;top:3%;width:48%;height:6%">▶ ◎ ☀ 12:00</span>
+      <span style="right:5%;bottom:33%;width:15%;height:40%">N ⟲ ⟳ + − ⌂</span>
+      <span style="left:5%;right:5%;bottom:6%;height:24%">ficha a lo ancho</span>
+      <span style="left:5%;bottom:1.5%;width:70%;height:3.5%">crédito</span>
+    </div></div>
+  </div>
+  <div class="box"><h3>Barra inferior</h3>
+    <div class="wfrow"><div><div class="wf d">
+      <span style="left:3%;top:4%;width:26%;height:13%">Tiny Lima + lugar</span>
+      <span style="left:3%;top:19%;width:30%;height:5%">crédito</span>
+      <span style="right:3%;top:4%;width:40%;height:9%">Animación · Maqueta · Hora</span>
+      <span style="left:28%;bottom:4%;width:44%;height:10%">N · ⟲ ⟳ · + − · ⌂ · ?</span>
+      <span style="left:3%;bottom:17%;width:32%;height:30%">ficha</span>
+    </div></div><div class="wf m">
+      <span style="left:5%;top:3%;width:38%;height:6%">Tiny Lima</span>
+      <span style="left:5%;top:10%;width:60%;height:3.5%">crédito</span>
+      <span style="right:5%;top:3%;width:48%;height:6%">▶ ◎ ☀ 12:00</span>
+      <span style="left:5%;right:5%;bottom:11%;height:24%">ficha a lo ancho</span>
+      <span style="left:6%;right:6%;bottom:2%;height:7%">N ⟲ ⟳ + − ⌂</span>
+    </div></div>
+  </div>
+  <div class="box"><h3>Teclado</h3>
+    <table>
+      <tr><th>Tecla</th><th>Hace</th><th></th></tr>
+      <tr><td><kbd>Q</kbd> <kbd>E</kbd></td><td>Girar 45°</td><td class="nota">hoy</td></tr>
+      <tr><td><kbd>+</kbd> <kbd>−</kbd></td><td>Zoom</td><td class="nota">hoy</td></tr>
+      <tr><td><kbd>A</kbd> <kbd>M</kbd> <kbd>N</kbd></td><td>Animación, maqueta, modo de hora</td><td class="nota">hoy</td></tr>
+      <tr><td><kbd>Esc</kbd></td><td>Cerrar la ficha; también el panel de la hora y la ayuda</td><td class="nota">ampliado</td></tr>
+      <tr><td><kbd>←</kbd> <kbd>↑</kbd> <kbd>→</kbd> <kbd>↓</kbd></td><td>Mover el mapa</td><td class="nota">nuevo</td></tr>
+      <tr><td><kbd>H</kbd> o <kbd>0</kbd></td><td>Volver al Parque Kennedy</td><td class="nota">nuevo</td></tr>
+      <tr><td><kbd>?</kbd></td><td>Abrir la ayuda con estos atajos</td><td class="nota">nuevo</td></tr>
+      <tr><td>Brújula</td><td>Clic: volver a la vista con el norte arriba</td><td class="nota">nuevo</td></tr>
+    </table>
+  </div>
+</div>
+
+<h2>Lo que hay hoy</h2>
+<div class="grid">
+  <div class="box"><h3>Dos identidades distintas</h3>
+    <p>El visor usa negro violáceo <code>#0e0d13</code>, rosa neón <code>#ff5aa5</code> y la fuente del sistema. Las piezas de <code>social/</code> usan azul marino, celeste <code>#58b9f0</code>, amarillo <code>#fac846</code> y crema, con Segoe UI y Consolas tomadas de Windows (no son libres ni están en otros sistemas). El lema «Lima en miniatura, dibujada por código.» solo está en la portada.</p></div>
+  <div class="box"><h3>Problemas de uso</h3>
+    <p>Botones de 40 px (y la × de la ficha, 28 px): por debajo de los 44 px táctiles. En 375 px los tres botones de arriba tapan el letrero. El crédito va sin fondo: de día casi no se lee, y es una atribución obligatoria. La ficha no devuelve el foco ni cierra el panel de la hora con <kbd>Esc</kbd>. No hay ayuda: los atajos solo salen en los <code>title</code>, que en táctil no existen. Iconos de texto (⟲ ⟳ ⌂) que cambian según la fuente del sistema. No hay <code>prefers-reduced-motion</code> en CSS ni márgenes para la muesca (<code>safe-area</code>).</p></div>
+  <div class="box"><h3>Lo que no se toca</h3>
+    <p>El fondo <code>#0e0d13</code> viene pintado en las imágenes del mapa (lo fija <code>render.py</code>), así que el fondo de la página se queda igual en las tres direcciones. El color de la selección en el mapa es una constante del JS (<code>NEON</code>); pasará a leerse del token de acento.</p></div>
+</div>
+
+<script>
+// ---- iconos: un juego de trazo (A y B) y uno de pixel (C) ----
+const IC = {
+  rotl: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',
+  rotr: '<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>', minus: '<path d="M5 12h14"/>',
+  home: '<path d="M4 11l8-7 8 7"/><path d="M6.5 9.5V20h11V9.5"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  moon: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
+  play: '<path d="M7 5l12 7-12 7z"/>',
+  lens: '<path d="M3 5h18M3 19h18" opacity=".45"/><rect x="5" y="9" width="14" height="6" rx="1.5"/>',
+  close: '<path d="M6 6l12 12M18 6L6 18"/>',
+  help: '<path d="M9 9a3 3 0 1 1 4.5 2.6c-.9.6-1.5 1.2-1.5 2.4"/><path d="M12 18h.01"/>',
+  north: '<path class="f" d="M12 3l4.5 9h-9z"/><path d="M7.5 12L12 21l4.5-9" opacity=".5"/>',
+};
+const PX = {
+  rotl: '<path d="M4 8V4h9v9H7"/><path d="M9 10l-3 3 3 3" transform="translate(0 -3)"/><path d="M1 6l3 3 3-3" opacity="0"/>',
+  rotr: '<g transform="matrix(-1 0 0 1 16 0)"><path d="M4 8V4h9v9H7"/><path d="M9 7l-3 3 3 3"/></g>',
+  plus: '<path d="M8 3v10M3 8h10"/>', minus: '<path d="M3 8h10"/>',
+  home: '<path d="M2 8h2V6h2V4h4v2h2v2h2"/><path d="M4 9v5h8V9"/>',
+  sun: '<rect class="f" x="6" y="6" width="4" height="4"/><path d="M8 2v1M8 13v1M2 8h1M13 8h1M4 4h0M12 4h0M4 12h0M12 12h0"/>',
+  moon: '<path class="f" d="M7 2h3v1H8v1H7v6h1v1h1v1h4v1h-1v1H7v-1H5v-1H4v-2H3V6h1V4h1V3h2z"/>',
+  play: '<path class="f" d="M5 3h2v1h2v1h2v2h2v2h-2v2H9v1H7v1H5z"/>',
+  lens: '<path d="M2 3h12M2 13h12" opacity=".45"/><rect x="4" y="6" width="8" height="4"/>',
+  close: '<path d="M4 4l8 8M12 4l-8 8"/>',
+  help: '<path d="M5 6V4h6v4H8v2"/><path d="M8 13h0"/>',
+  north: '<path class="f" d="M7 2h2v2h1v2h1v2H5V6h1V4h1z"/><path d="M6 9v4h4V9" opacity=".5"/>',
+};
+PX.rotl = '<path d="M4 8V4h9v9H7"/><path d="M9 10l-3 3 3 3" transform="translate(0 -3)"/>';
+const icon = (dir, n) => dir === "c"
+  ? `<svg class="px" viewBox="0 0 16 16" aria-hidden="true">${PX[n]}</svg>`
+  : `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${IC[n]}</svg>`;
+const cube = (t, l, r) => `<svg viewBox="0 0 32 32" aria-hidden="true" shape-rendering="crispEdges"><path d="M16 3l12 6-12 6L4 9z" fill="${t}"/><path d="M4 9l12 6v14L4 23z" fill="${l}"/><path d="M28 9l-12 6v14l12-6z" fill="${r}"/></svg>`;
+
+// ---- las tres direcciones ----
+const DIRS = {
+  a: { nombre: "A · Neón de Miraflores",
+    idea: "Evoluciona lo que ya tiene el visor: la noche de Miraflores, letreros de neón rosa sobre negro violáceo, con un segundo color celeste para el foco. Es la que menos cambia lo publicado en el visor, pero obliga a rehacer las piezas de social/.",
+    wm: () => cube("#ff8cc0", "#ff5aa5", "#b8306f") + "<span>Tiny Lima</span>", lema: "Miraflores en miniatura, de día y de noche.",
+    sub: "Miraflores · de la Huaca Pucllana a la Costa Verde",
+    tipos: [["Pixelify Sans 700", "var(--f-brand)", "Marca y títulos grandes"], ["DM Sans 400–700", "var(--f-ui)", "Botones, ficha y textos"]],
+    voz: ["Cercana y con chispa, de tú.", "«Uy, algunas imágenes no llegaron.»", "«Gatos del Kennedy: 10 sueltos.»", "Etiquetas en minúscula normal, sin gritar."],
+    aviso: "Uy, algunas imágenes del mapa no llegaron.",
+    col: [["Panel", "--panel"], ["Texto", "--ink"], ["Texto secundario", "--dim"], ["Borde", "--line"], ["Acento (rosa neón)", "--accent"], ["Foco (celeste)", "--accent2"]] },
+  b: { nombre: "B · Costa Verde",
+    idea: "Unifica el visor con lo ya publicado en redes: azul marino del mar de noche, celeste del agua, amarillo de sol para las etiquetas y crema. Etiquetas en monoespaciada, como los pines de la portada («PARQUE KENNEDY»). Solo cambia el visor; social/ ya está así y solo cambia Segoe/Consolas por fuentes libres.",
+    wm: () => cube("#8fd3fa", "#58b9f0", "#2a7fb8") + "<span>Tiny <i>Lima</i></span>", lema: "Lima en miniatura, dibujada por código.",
+    sub: "Distrito 01 / 43 · Miraflores",
+    tipos: [["Figtree 800 / 400–600", "var(--f-brand)", "Marca, botones, ficha y textos"], ["JetBrains Mono 700", "var(--f-label)", "Etiquetas, datos, hora y pines"]],
+    voz: ["Clara y precisa, como una guía de la ciudad.", "«Algunas imágenes del mapa no cargaron.»", "«Altura: 42 m (estimada con GEM-15).»", "Etiquetas EN MAYÚSCULAS y monoespaciadas."],
+    aviso: "Algunas imágenes del mapa no cargaron.",
+    col: [["Panel", "--panel"], ["Texto", "--ink"], ["Texto secundario", "--dim"], ["Borde", "--line"], ["Acento (celeste mar)", "--accent"], ["Etiqueta y foco (amarillo sol)", "--accent2"]] },
+  c: { nombre: "C · Maqueta",
+    idea: "La más pegada al pixel art: paneles de cartulina crema con borde de tinta y sombra dura sin desenfoque, esquinas rectas, iconos de pixel y terracota de los techos del mapa. La interfaz sigue la hora del mapa: clara de día, oscura de noche. Es el cambio más grande y el que más se distingue de los otros «Tiny».",
+    wm: () => cube("#f4ecd8", "#d9694f", "#8f3322") + "<span>Tiny <i>Lima</i></span>", lema: "Una maqueta de Lima hecha de píxeles.",
+    sub: "Miraflores · de la Huaca a la Costa Verde",
+    tipos: [["Silkscreen 400 / 700", "var(--f-brand)", "Marca y etiquetas (siempre en mayúsculas)"], ["Atkinson Hyperlegible 400 / 700", "var(--f-ui)", "Botones, ficha y textos"]],
+    voz: ["Artesanal y cálida: habla de piezas, de armar, de la maqueta.", "«Faltan piezas de la maqueta.»", "«Pieza 01 de 43: Miraflores.»", "Etiquetas EN MAYÚSCULAS de pixel, cortas."],
+    aviso: "Faltan algunas piezas de la maqueta.",
+    col: [["Panel", "--panel"], ["Texto", "--ink"], ["Texto secundario", "--dim"], ["Borde", "--line"], ["Acento (terracota)", "--accent"], ["Foco (verde parque)", "--accent2"]] },
+};
+
+const $ = id => document.getElementById(id);
+const stage = $("stage"), spec = $("spec"), mapa = $("mapa");
+const st = { dir: "a", hora: "dia", vp: "escritorio", lay: "esquinas" };
+
+// contraste WCAG entre dos colores opacos
+const lum = c => { const [r, g, b] = c.match(/\d+(\.\d+)?/g).slice(0, 3).map(v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * r + .7152 * g + .0722 * b; };
+const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+const probe = document.createElement("i"); probe.style.display = "none";
+function vars(dir, noche) {
+  const host = document.createElement("div"); host.className = "dir" + (noche ? " noche" : ""); host.dataset.dir = dir;
+  host.append(probe); document.body.append(host);
+  const out = {};
+  for (const [, v] of DIRS[dir].col) { probe.style.color = `var(${v})`; out[v] = [getComputedStyle(host).getPropertyValue(v).trim(), getComputedStyle(probe).color]; }
+  host.remove();
+  return out;
+}
+
+function estados(dir) {
+  const b = (cls, cap, extra = "") => `<figure><button class="btn ${cls}" ${extra}>${icon(dir, "play")}Animación</button><figcaption>${cap}</figcaption></figure>`;
+  return `<div class="estados">${b("", "normal")}${b("is-hover", "encima")}${b("is-focus", "foco")}${b("", "activado", 'aria-pressed="true"')}${b("", "deshabilitado", "disabled")}</div>`;
+}
+
+function render() {
+  const d = DIRS[st.dir], noche = st.hora === "noche";
+  for (const el of [stage, spec]) { el.dataset.dir = st.dir; el.classList.toggle("noche", noche); }
+  stage.dataset.vp = st.vp; stage.dataset.lay = st.lay;
+  stage.classList.toggle("conficha", $("s-ficha").checked);
+  document.querySelectorAll("[data-wm]").forEach(e => e.innerHTML = d.wm());
+  document.querySelectorAll("[data-sub]").forEach(e => e.textContent = d.sub);
+  document.querySelectorAll("[data-lema]").forEach(e => e.textContent = d.lema);
+  document.querySelectorAll("[data-idea]").forEach(e => e.textContent = d.idea);
+  document.querySelectorAll("[data-aviso]").forEach(e => e.textContent = d.aviso);
+  document.querySelectorAll("[data-i]").forEach(e => e.innerHTML = icon(st.dir, e.dataset.i));
+  $("i-hora").innerHTML = icon(st.dir, noche ? "moon" : "sun");
+  $("t-hora").textContent = noche ? "Noche 22:00" : "Día 12:00";
+  $("t-dir").textContent = "Dirección " + d.nombre;
+  // paleta con contraste medido
+  $("paleta").innerHTML = [false, true].map(n => {
+    const v = vars(st.dir, n), panel = v["--panel"][1];
+    return `<div class="lado dir${n ? " noche" : ""}" data-dir="${st.dir}" style="background:var(--panel);border:1px solid rgba(128,128,128,.4)"><div class="tag" style="margin-bottom:8px">${n ? "Noche" : "Día"}</div><div class="sw">` +
+      d.col.map(([name, k]) => `<b style="background:var(${k})"></b><span>${name}</span><em>${v[k][0]}${k === "--panel" ? "" : " · " + ratio(v[k][1], panel).toFixed(1) + ":1"}</em>`).join("") + "</div></div>";
+  }).join("");
+  $("tipos").innerHTML = d.tipos.map(([n, f, uso]) =>
+    `<p class="g" style="font-family:${f};color:var(--ink)">Animación · Día · Náutica<br>¿Qué? ¡Ñandú! 0123456789</p><small>${n} · ${uso}</small>`).join("");
+  $("est-dia").innerHTML = estados(st.dir);
+  $("est-noche").dataset.dir = st.dir; $("est-noche").innerHTML = estados(st.dir);
+  $("iconos").innerHTML = Object.keys(IC).map(n => `<span class="btn ico" title="${n}">${icon(st.dir, n)}</span>`).join("");
+  $("voz").innerHTML = d.voz.map(x => `<li>${x}</li>`).join("");
+  try { mapa.contentWindow.tinyLima && mapa.contentWindow.tinyLima.setNight(st.hora); } catch (e) {}
+}
+
+for (const [id, key] of [["s-dir", "dir"], ["s-hora", "hora"], ["s-vp", "vp"], ["s-lay", "lay"]]) {
+  $(id).addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return;
+    st[key] = b.dataset.v;
+    for (const x of $(id).children) x.setAttribute("aria-pressed", x === b);
+    render();
+  });
+}
+$("s-ficha").onchange = render;
+// el visor de fondo: sin sus controles actuales; cuando termina de cargar se le fija la hora
+mapa.addEventListener("load", () => {
+  const s = mapa.contentDocument.createElement("style");
+  s.textContent = ".ui{display:none!important}";
+  mapa.contentDocument.head.append(s);
+  const t = setInterval(() => { if (mapa.contentWindow.tinyLima) { clearInterval(t); mapa.contentWindow.tinyLima.setNight(st.hora); } }, 300);
+});
+const q = new URLSearchParams(location.search);  // ?dir=b&hora=noche&vp=movil&lay=barra, para capturas
+for (const k of Object.keys(st)) if (q.get(k)) { st[k] = q.get(k); const g = $("s-" + k); for (const x of g.children) x.setAttribute("aria-pressed", x.dataset.v === st[k]); }
+render();
+document.fonts.ready.then(render);
+</script>
+</body>
+</html>
