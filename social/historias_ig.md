@@ -20,7 +20,7 @@ Imagen: `social/story_1_teaser.png`
 
 ## Historia 2: el lanzamiento
 
-Video: `social/tiny_lima.mp4` (23 s, sin audio). Va así:
+Video: `social/tiny_lima.mp4` (23 s, sin audio). No está en el repo por su peso: se genera con `python social/make_video.py . social/tiny_lima.mp4`. Va así:
 
 1. El título y el mapa girando 360°.
 2. Zoom hasta el Parque Kennedy.
