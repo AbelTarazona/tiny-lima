@@ -24,7 +24,25 @@ Empecé por Miraflores. Lo que viene: unir más distritos y mejorar los edificio
 
 ¿Qué distrito debería seguir?
 
-## Respuesta en hilo (opcional, sirve para las dos)
+## Versión 3: tablero de distritos
+
+Imagen: `social/post_x_v3.png`. Miraflores es la primera pieza (render real), rodeada de los distritos vecinos en alambre con «próximamente» y el contador «Distrito 01 / 43» (la provincia de Lima tiene 43 distritos). Se regenera con `python social/make_post_v3.py . social/post_x_v3.png`.
+
+Post final, con web y hashtags (~271 de 280; X cuenta cualquier enlace como 23):
+
+Me sumo al trend de los Tiny 🧩
+
+Tiny Lima, distrito 1 de 43: Miraflores en pixel art isométrico, hecho con código y OpenStreetMap.
+
+Lo que viene: más distritos y edificios con más detalle. ¿Cuál debería seguir?
+
+👉 tinylima.com
+
+#pixelart #Lima #OpenStreetMap
+
+Alternativa sin enlace en el post principal (X suele mostrar menos los posts con enlaces): quitar la línea 👉 y responder en el hilo con «Pruébalo aquí 👉 tinylima.com». Así hay espacio para sumar #Miraflores.
+
+## Respuesta en hilo (opcional, sirve para todas)
 
 Inspirado en tinylasvegas.com, pero con otro método: en vez de pedirle a una IA que redibuje cada cuadro, render.py genera todo desde OSM.
 
