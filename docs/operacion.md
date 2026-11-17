@@ -32,14 +32,14 @@ En el app de Claude, `.claude/launch.json` tiene la configuración `tiny-lima` q
 | Carpeta | Tamaño |
 |---|---|
 | `tiles/` en total | ~202 MB |
-| `tiles/motion/` | ~185 MB (la mayor parte son partes nítidas que casi nunca se bajan todas) |
+| `tiles/motion/` | ~185 MB: 64 cuadros chicos (~43 MB) y 2 304 partes nítidas (~142 MB) que casi nunca se bajan todas. Se midió quitarlas y no conviene (ver [visor.md](visor.md#por-qué-siguen-las-partes-nítidas)) |
 | una vista fija (`tiles/h0`) | 1.8 a 2.2 MB en WebP sin pérdida con el dibujo base; las 8 suman ~16 MB (en PNG ya ampliado eran 5.3 a 6.9 MB y ~49 MB). El visor solo baja los cuadros en pantalla |
 | `tiles/scene.json` | ~1.3 MB |
 | `data/osm_miraflores.json` | ~4.0 MB |
 | `data/gem15_heights.json` | ~88 KB |
 | `data/osm_malecon_raw.json` | ~6.0 MB (descarga cruda, antes del recorte) |
 
-El usuario no baja todo esto: solo lo que ve. Al abrir baja los cuadros en pantalla, la escena y el manifiesto (~2.2 MB en una ventana de 1024 × 768, de los que 0.7 MB son 6 cuadros, que en PNG pesaban 2.3 MB, y el resto `scene.json` y el manifiesto), y cada giro de 45° con el zoom inicial suma ~2.3 MB (ver [visor.md](visor.md#giro-fluido)).
+El usuario no baja todo esto: solo lo que ve. Al abrir baja los cuadros en pantalla, la escena y el manifiesto (~2.2 MB en una ventana de 1024 × 768, de los que 0.7 MB son 6 cuadros, que en PNG pesaban 2.3 MB, y el resto `scene.json` y el manifiesto), y cada giro de 45° con el zoom inicial suma ~2.3 MB (ver [visor.md](visor.md#giro-fluido)). Después del primer giro el visor adelanta en reposo los dos giros vecinos (2 a 3 MB) y suelta de memoria lo que queda lejos (ver [visor.md](visor.md#memoria-y-precarga-en-reposo)).
 
 ## Publicar
 
