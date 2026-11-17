@@ -1,3 +1,8 @@
-out/gem15/
-out/preview_[0-9]*_h*.png
+__pycache__/
+# out/ se regenera con render.py; solo se versiona lo que usan el README y social/
+out/*
+!out/full.png
+!out/crop_kennedy.png
 social/tiny_lima.mp4
+.env
+tiles/

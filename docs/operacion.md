@@ -43,13 +43,41 @@ El usuario no baja todo esto: solo lo que ve. Al abrir baja los cuadros en panta
 
 ## Publicar
 
-Es un sitio 100 % estático, así que sirve cualquier hosting de archivos (GitHub Pages, Cloudflare Pages o R2, Netlify…). Hay que subir `index.html` y `tiles/`. No hace falta subir `data/`, `out/` ni `render.py`.
+Es un sitio 100 % estático. El sitio (`index.html`) está en Vercel, que publica lo que hay en `main`. Las imágenes pueden salir de dos lugares, y el visor elige solo:
+
+- **Sin `publish.json`**: lee la carpeta `tiles/` que está junto a `index.html`.
+- **Con `publish.json`**: lee la base que diga ese archivo, que es una carpeta por `build` en un bucket de Cloudflare R2. En `localhost` se sigue usando `tiles/` (lo recién generado); con `http://127.0.0.1:8642/?publicado` se prueba la copia del bucket desde local.
+
+### Subir las imágenes a R2
+
+Una sola vez, en el panel de Cloudflare: crear el bucket, activar su acceso público (la dirección `r2.dev` o un dominio propio) y crear un token de API de R2 con permiso de lectura y escritura de objetos sobre ese bucket. También hace falta una regla de CORS en el bucket (Settings → CORS Policy: `GET` y `HEAD` desde cualquier origen); sin ella el visor queda en negro porque el navegador bloquea `manifest.json`. `publish.py` intenta fijarla, pero un token solo de objetos no tiene permiso (da error y avisa), así que se pone a mano en el panel. En el bucket `tiny-lima` ya está puesta. Después, en un archivo `.env` en la raíz (está en `.gitignore`):
+
+```
+R2_ACCOUNT_ID=...
+R2_ACCESS_KEY_ID=...
+R2_SECRET_ACCESS_KEY=...
+R2_BUCKET=tiny-lima
+R2_PUBLIC_URL=https://pub-xxxx.r2.dev
+```
+
+Cada vez que cambie el mapa:
+
+| Paso | Comando |
+|---|---|
+| generar | `python render.py --all` |
+| ver qué se subiría | `python publish.py --dry-run` |
+| subir `tiles/` a `<bucket>/<build>/` y escribir `publish.json` | `python publish.py` (necesita `pip install boto3`) |
+| probar la copia del bucket | abrir `http://127.0.0.1:8642/?publicado` |
+| publicar | commit y push de `publish.json` |
+
+Cada build va a su carpeta, así que el sitio publicado no cambia hasta que se sube el `publish.json` nuevo, y volver atrás es restaurar el anterior. Si la subida se corta, se vuelve a correr y sigue donde quedó. `python publish.py --prune` borra del bucket los builds viejos y deja los dos últimos.
 
 ## Git
 
-- `tiles/` está en el repositorio. Cada `--all` que cambia el dibujo reescribe muchos cuadros y suma decenas de MB a `.git`. Si pesa demasiado, se puede pasar `tiles/` a Git LFS o generarlo en el deploy.
-- Ampliar la zona agranda `tiles/` casi en proporción al área: al estirar el mapa al norte hasta la Huaca Pucllana (+45 % de área) pasó de ~158 MB a ~235 MB (con las vistas en PNG; ahora son ~202 MB), y el commit suma eso entero a `.git`.
-- Las vistas previas de `--preview` (`out/preview_<id>_h<rumbo>.png`) están en `.gitignore`.
+- `tiles/` ya **no** está en el repositorio (está en `.gitignore`): las imágenes viven en el bucket de R2 y en git solo va `publish.json`, que dice qué build mostrar. En un clon nuevo no hay `tiles/`: para ver el mapa en local hay que correr `python render.py --all`, o abrir `http://127.0.0.1:8642/?publicado` para leer la copia del bucket.
+- El historial todavía guarda los `tiles/` de los commits anteriores (~800 MB en `.git`). Eso solo se quita reescribiendo el historial.
+- Ampliar la zona agranda `tiles/` casi en proporción al área: al estirar el mapa al norte hasta la Huaca Pucllana (+45 % de área) pasó de ~158 MB a ~235 MB (con las vistas en PNG; ahora son ~202 MB). Eso ahora ocupa espacio en el bucket, no en `.git`.
+- `out/` y `__pycache__/` están en `.gitignore` porque se regeneran. De `out/` solo se versionan `full.png` (lo usa el README) y `crop_kennedy.png` (lo usan los scripts de `social/`, que también leen `out/preview_h0.png`: sale de `python render.py`).
 - **Nunca** subas claves de API. Si alguna vez se usa una clave de Google, va solo en `.env`.
 
 ## Problemas conocidos al trabajar en Windows

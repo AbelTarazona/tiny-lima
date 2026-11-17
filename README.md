@@ -16,7 +16,7 @@ Hace falta Python 3.11 o más reciente. Desde la carpeta del proyecto:
 python -m http.server 8642 --bind 127.0.0.1
 ```
 
-Luego abre http://127.0.0.1:8642. El visor necesita un servidor, porque abriendo `index.html` directamente el navegador bloquea la carga de las imágenes y los JSON.
+Luego abre http://127.0.0.1:8642. La carpeta `tiles/` no viene en el repositorio: en un clon nuevo, genera el mapa primero (ver abajo) o abre http://127.0.0.1:8642/?publicado para leer las imágenes publicadas. El visor necesita un servidor, porque abriendo `index.html` directamente el navegador bloquea la carga de las imágenes y los JSON.
 
 ### Controles
 
@@ -55,10 +55,12 @@ tiny-lima/
 ├── index.html          visor completo (HTML + CSS + JS en un solo archivo, sin dependencias)
 ├── render.py           genera todas las imágenes y la escena a partir de OSM
 ├── gem15.py            calcula una vez las alturas de GEM-15 (Google) por edificio
+├── publish.py          sube tiles/ a un bucket de R2 y escribe publish.json (ver docs/operacion.md)
 ├── data/
 │   ├── osm_miraflores.json  datos de OpenStreetMap ya recortados a la zona (Overpass)
 │   └── gem15_heights.json   altura de GEM-15 por id de edificio (la escribe gem15.py)
-├── tiles/              lo que genera render.py y lee el visor (~202 MB)
+├── publish.json        qué build publicado lee el visor y desde qué dirección del bucket
+├── tiles/              lo que genera render.py y lee el visor (~202 MB); no se versiona, se sube a R2
 │   ├── manifest.json      vistas, cuadros de giro, versión (build)
 │   ├── scene.json         edificios, parques, calles, senderos y árboles en metros
 │   ├── h0 … h315/         una carpeta por vista: 6×6 WebP sin pérdida + view.json

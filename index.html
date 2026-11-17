@@ -128,7 +128,18 @@
   const fctx = fx.getContext("2d");
   const layer = document.createElement("canvas");  // la vista final se funde entera si llega tarde
   const lctx = layer.getContext("2d");
-  const m = await (await fetch("tiles/manifest.json", { cache: "no-store" })).json();
+  // De donde salen las imagenes. En local, de la carpeta tiles/ recien generada. Publicado, de la base
+  // que publish.py dejo en publish.json (un bucket, una carpeta por build). Con ?publicado se prueba
+  // esa base desde local. Si no hay publish.json, se sigue leyendo tiles/.
+  const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && !new URLSearchParams(location.search).has("publicado");
+  let BASE = "tiles/";
+  if (!LOCAL) try {
+    const p = await (await fetch("publish.json", { cache: "no-store" })).json();
+    if (typeof p.base === "string" && /^https:\/\//.test(p.base)) BASE = p.base;
+  } catch (e) { /* sin publish.json */ }
+  // desde otro origen las imagenes se piden con CORS, para que el canvas se pueda seguir leyendo
+  const newImg = () => { const i = new Image(); if (BASE !== "tiles/") i.crossOrigin = "anonymous"; return i; };
+  const m = await (await fetch(BASE + "manifest.json", { cache: "no-store" })).json();
   const views = m.views, N = views.length, STEP = 360 / N;
   // cuadros de giro: una imagen chica cada 5 grados entre vista y vista
   // (chica y con perdida para alejado; nitida y por zonas para acercado)
@@ -141,8 +152,8 @@
   function load(v) {
     if (!v.motion) return loadView(v);
     if (v.imgs) return;
-    v.imgs = [{ row: 0, col: 0, file: v.file, img: new Image() }];
-    v.imgs[0].img.src = `tiles/motion/${v.file}?b=${m.build}`;
+    v.imgs = [{ row: 0, col: 0, file: v.file, img: newImg() }];
+    v.imgs[0].img.src = `${BASE}motion/${v.file}?b=${m.build}`;
     // se decodifica antes de usarla, asi el primer cuadro en que aparece no se traba
     const ready = () => { v.readyAt = performance.now(); redraw(); };
     Promise.all(v.imgs.map(t => t.img.decode())).then(ready, ready);
@@ -154,8 +165,8 @@
     for (const t of visibleTiles(lv, h)) {
       if (lv.got.has(t.file)) continue;
       lv.got.add(t.file);
-      const img = new Image(), e = { ...t, img, ready: false };
-      img.src = `tiles/motion/${t.file}?b=${m.build}`;
+      const img = newImg(), e = { ...t, img, ready: false };
+      img.src = `${BASE}motion/${t.file}?b=${m.build}`;
       const ok = () => { e.ready = true; redraw(); };
       img.decode().then(ok, ok);
       lv.imgs.push(e);
@@ -178,8 +189,8 @@
       if (v.got.has(t.file)) continue;
       v.got.add(t.file);
       added = true;
-      const img = new Image(), e = { ...t, img, ready: false };
-      img.src = `tiles/${v.dir}/${t.file}?b=${m.build}`;
+      const img = newImg(), e = { ...t, img, ready: false };
+      img.src = `${BASE}${v.dir}/${t.file}?b=${m.build}`;
       // se decodifica antes de usarla, asi el primer cuadro en que aparece no se traba
       const ok = () => { e.ready = true; if (!v.readyAt && viewReady(v)) v.readyAt = performance.now(); redraw(); };
       img.decode().then(ok, ok);
@@ -1943,7 +1954,7 @@
   resize();  // primero el tamano: load(cur) pide solo los cuadros que caen en pantalla
   load(cur);
   // la escena (edificios, calles, senderos) llega despues del primer cuadro: no retrasa el mapa
-  fetch(`tiles/scene.json?b=${m.build}`).then(r => r.json()).then(setupScene).catch(e => console.error("escena", e));
+  fetch(`${BASE}scene.json?b=${m.build}`).then(r => r.json()).then(setupScene).catch(e => console.error("escena", e));
 })();
 </script>
 </body>
