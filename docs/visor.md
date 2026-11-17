@@ -50,13 +50,13 @@ Medido en una ventana de 1024×768 con el zoom inicial (`dpr` 1.25 al abrir y 1 
 
 Esa tabla es de cuando las vistas fijas eran PNG ya ampliados. Con las vistas en WebP sin pérdida y el dibujo base solo cambia el peso de los cuadros de vista; las partes nítidas del giro son las mismas. Medido en otra ventana (1024 × 768, `dpr` 1.25), así que los totales no se comparan con la tabla: al abrir **~2.2 MB** (6 cuadros, 0.7 MB, más `manifest.json` y `scene.json`) y un giro de 45° **~2.3 MB** (20 partes nítidas, ~2.0 MB, y 6 cuadros de la vista nueva, ~0.3 MB). Lo comparable: esos mismos 6 cuadros de `h0` pesaban 2.3 MB en PNG, y la vista `h45` entera pasó de 5.6 MB a 2.1 MB. Cada cuadro de vista decodificado ocupa ~3.5 MB de memoria en vez de ~14 MB (calculado por sus dimensiones, no medido en el navegador).
 
-Con el zoom alejado (`wantHi()` falso) un giro baja los 8 cuadros chicos (**~5.5 MB**, 0.7 MB cada uno) y ninguna parte nítida. Solo pasa en pantallas de `dpr` bajo: `wantHi()` es verdadero cuando `zoom × dpr > 0.375`, o sea siempre en un teléfono.
+Con el zoom alejado (`wantHi()` falso) un giro baja los 8 cuadros chicos (**~5.5 MB**, 0.7 MB cada uno) y ninguna parte nítida. Solo pasa en pantallas de `dpr` bajo: `wantHi()` es verdadero cuando `zoom × dpr > 0.375`, o sea siempre que `dpr` ≥ 2.5 (el zoom mínimo es 0.15), como en casi cualquier teléfono actual.
 
 ### Por qué siguen las partes nítidas
 
 Se midió si valía la pena dejar de generarlas (1024 × 768, `dpr` 1.25, zoom inicial, giro 0° → 45°):
 
-- Se usan: las 20 partes que baja el giro se dibujan todas. Cada cuadro de giro está en pantalla solo 1 a 3 cuadros de animación (los 8 se reparten ~270 ms; el resto del giro es la vista fija deformada).
+- Se usan: las 20 partes que baja el giro se dibujan todas. Cada cuadro de giro está en pantalla solo 1 a 3 cuadros de animación (calculado de la curva de `ease` y `DUR`, no cronometrado: los 8 se reparten ~270 ms; el resto del giro es la vista fija deformada).
 - Sin ellas se nota: con el cuadro chico (mitad de resolución, con pérdida) el mapa se ve borroso a mitad del giro y, sobre todo, hay un salto de borroso a nítido al pasar del último cuadro de giro a la vista fija (2.5° antes de llegar). Comparado en el mismo instante con `tinyLima.at(0.5)`, `at(0.755)` y `at(0.77)`.
 - Quitarlas no ahorra descarga: el giro pasaría a bajar los 8 cuadros chicos enteros (~5.5 MB en vez de ~2.3 MB). Las mismas 20 zonas recodificadas pesan: sin pérdida 1× (hoy) 2.08 MB; con pérdida q75 a 0.5× 0.89 MB (borroso), a 0.75× 1.90 MB y a 1× 3.28 MB. En este dibujo de colores planos el WebP sin pérdida a tamaño completo pesa menos que el con pérdida.
 
@@ -69,7 +69,7 @@ Antes nada se soltaba: cada vista y cada cuadro de giro visitado se quedaba en m
 - **Suelta** los cuadros de las vistas que no son la actual ni sus dos vecinas; de esas tres, los que quedan lejos de la pantalla (margen `KEEP_PAD = 0.6`, más ancho que el de carga para que no entren y salgan); las partes nítidas de los giros que no son los dos vecinos; y los cuadros chicos que no son del último giro hecho. A lo que seguía bajando se le corta la descarga.
 - **Adelanta**, solo si ya se giró alguna vez y el navegador no pide ahorro de datos (`navigator.connection.saveData`): las partes nítidas en pantalla de los dos giros vecinos (±45°) y los cuadros en pantalla de las dos vistas vecinas. Los cuadros chicos no se adelantan (0.7 MB y ~30 MB de memoria cada uno).
 
-Lo soltado se vuelve a pedir si hace falta y sale de la caché HTTP (el bucket sirve con `immutable`), sin pasar por la red.
+Lo soltado se vuelve a pedir si hace falta y sale de la caché HTTP, sin pasar por la red (el bucket responde `Cache-Control: public, max-age=31536000, immutable`, comprobado con `curl -I`).
 
 Medido en 1024 × 768, `dpr` 1.25 (canvas de 1280 px), zoom inicial. La memoria es la de las imágenes decodificadas, calculada por sus dimensiones (ancho × alto × 4), no medida en el navegador:
 
@@ -79,7 +79,7 @@ Medido en 1024 × 768, `dpr` 1.25 (canvas de 1280 px), zoom inicial. La memoria 
 | Lo mismo más 4 arrastres de media pantalla | 247 (~660 MB) | 84 a 99 (~218 a 264 MB); vuelve a ~170 MB al seguir girando |
 | Con zoom alejado (0.3), tras 2 giros | 16 cuadros chicos (~401 MB) más las vistas | 8 cuadros chicos (~200 MB) más ~100 MB de vistas |
 | Al abrir sin girar nunca | ~2.2 MB | ~2.2 MB (no se adelanta nada) |
-| Primer giro | ~2.3 MB mientras espera | igual; después, en reposo, adelanta el giro siguiente: 21 a 30 partes (2.0 a 3.2 MB) y 2 a 6 cuadros de vista (0.2 a 0.7 MB) |
+| Primer giro | ~2.3 MB mientras espera | igual; después, en reposo, adelanta el giro siguiente: 20 a 30 partes (2.0 a 3.2 MB) y 2 a 6 cuadros de vista (0.2 a 0.7 MB) |
 | Giros siguientes | 2.2 a 3.9 MB bajados durante la espera del giro | **0 MB durante el giro**: el arco ya está cargado y arranca sin esperar; lo del giro siguiente se baja después, en reposo |
 | Volver a la vista anterior | 0 MB | 0 MB, y tampoco adelanta nada (los dos vecinos ya están) |
 | Volver 2 o 3 vistas atrás | 0 MB | 0 MB de red: 32 a 34 imágenes salen de la caché HTTP en reposo, antes de que se pidan |
