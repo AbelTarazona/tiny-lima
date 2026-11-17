@@ -55,6 +55,7 @@ tiny-lima/
 ├── index.html          visor completo (HTML + CSS + JS en un solo archivo, sin dependencias)
 ├── render.py           genera todas las imágenes y la escena a partir de OSM
 ├── gem15.py            calcula una vez las alturas de GEM-15 (Google) por edificio
+├── osm_rel.py          arma los edificios que OSM guarda como relación (contorno + patios)
 ├── publish.py          sube tiles/ a un bucket de R2 y escribe publish.json (ver docs/operacion.md)
 ├── data/
 │   ├── osm_miraflores.json  datos de OpenStreetMap ya recortados a la zona (Overpass)

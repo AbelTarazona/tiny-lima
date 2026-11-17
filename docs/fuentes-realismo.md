@@ -24,7 +24,7 @@ Lo que decide el aspecto de un edificio está en `building_height()` y `draw_bui
 
 | Aspecto | Qué hace hoy | Qué le falta |
 |---|---|---|
-| Altura | `height` de OSM, si no `building:levels` × 3 + 1, si no GEM-15, si no una tabla | Solo 551 de 5.463 edificios (10 %) tienen altura o pisos en OSM. El resto es estimado, con error de unos 8 m (dos o tres pisos). Las torres de más de 50 m salen bajas |
+| Altura | `height` de OSM, si no `building:levels` × 3 + 1, si no GEM-15, si no una tabla | Solo 560 de 5.486 edificios (10 %) tienen altura o pisos en OSM. El resto es estimado, con error de unos 8 m (dos o tres pisos). Las torres de más de 50 m salen bajas |
 | Silueta | Prisma recto sobre la huella, techo plano con parapeto | No hay retiros, podio con torre ni volúmenes de distinta altura. Desde el 17 nov 2026 se dibujan las partes de `building:part` (25 en 8 edificios) y la base elevada (`min_height`); el resto sigue siendo un prisma |
 | Techo | Plano siempre; color al azar de `ROOFS` si mide menos de 12 m | Desde el 17 nov 2026 se usa `roof:colour`; se siguen ignorando `roof:shape` (34) y `roof:material` (41). En Miraflores casi todo es plano, así que la forma importa poco; el color sí |
 | Fachada | Color al azar entre 10 de `FACADES`; vidrio al azar en 35 % de los de más de 30 m | Desde el 17 nov 2026 se usan `building:colour` y `building:material` donde existen (unos 40 edificios); el resto sigue por sorteo |
@@ -56,7 +56,7 @@ A 1,5 px por metro (3 px con el aumento), una fachada de 20 m mide 60 px y un pi
 | `start_date` | 3 | 0,1 | No |
 | `building:part` | 0 (39 en `data/osm_parts.json`) | 0 | Sí, desde el archivo aparte (25 dibujadas) |
 
-En `tiles/scene.json` hay 5.431 edificios dibujados: 551 con altura de OSM, **4.864 con GEM-15** y 16 por tabla (antes de dibujar las partes de edificio eran 545 y 4.870: seis pasaron a tomar su altura de las partes).
+En `tiles/scene.json` hay 5.454 edificios dibujados: 560 con altura de OSM, **4.878 con GEM-15** (89,4 %) y 16 por tabla. Antes de dibujar los 23 edificios-relación eran 5.431, 551 y 4.864: de los 23, 9 traen altura o pisos en OSM y 14 usan GEM-15. La tabla de arriba cuenta solo los ways de la descarga principal.
 
 ## Comparación de fuentes
 
@@ -187,7 +187,7 @@ Es lo que más cambia el aspecto, con licencia limpia y sin dependencias nuevas.
 
 **a. Usar lo que ya llega.** *Hecho el 17 de noviembre de 2026, salvo `roof:shape` (ver [datos-osm.md](datos-osm.md#aspecto-color-material-y-base)).* Leer `building:colour`, `roof:colour`, `building:material`, `roof:shape` y `min_height` en `draw_building()` antes de caer en el azar. Afecta a unos 40 edificios, pero son justo los que alguien se tomó el trabajo de describir: los más conocidos.
 
-**b. Bajar `building:part` y las relaciones de edificio.** *Las partes, hechas el 17 de noviembre de 2026: 39 bajadas, 25 dibujadas en 8 edificios (ver [datos-osm.md](datos-osm.md#partes-de-edificio)). Faltan las relaciones: 23 edificios con patio que hoy no aparecen en el mapa.* Ampliar la consulta Overpass y dibujar cada parte con su altura y su `min_height`. Son 36 partes en 14 edificios, entre ellos las torres más altas. Mejora visible: podio con torre y volúmenes escalonados en vez de un prisma único.
+**b. Bajar `building:part` y las relaciones de edificio.** *Las partes, hechas el 17 de noviembre de 2026: 39 bajadas, 25 dibujadas en 8 edificios (ver [datos-osm.md](datos-osm.md#partes-de-edificio)). Las relaciones, también el 17 de noviembre: 23 edificios, 22 con patio, que antes no aparecían en el mapa (ver [datos-osm.md](datos-osm.md#edificios-mapeados-como-relación)).* Ampliar la consulta Overpass y dibujar cada parte con su altura y su `min_height`. Son 36 partes en 14 edificios, entre ellos las torres más altas. Mejora visible: podio con torre y volúmenes escalonados en vez de un prisma único.
 
 **c. Completar a mano los edificios que se reconocen.** Una lista de 50 a 100: torres del malecón, av. Larco, óvalo, Larcomar, hoteles, clínicas. Para cada uno, `building:levels`, `building:colour`, `roof:colour`, `building:material` y, si hace falta, partes. Fuentes permitidas por OSM: visita en sitio, fotos propias y Mapillary. Google no. Wikimedia Commons y la lista de Wikipedia sirven de apoyo. Mejora visible: las torres dejan de salir bajas y los edificios conocidos tienen su color y su vidrio de verdad. El aporte queda en OSM para cualquiera.
 
