@@ -82,12 +82,22 @@ Miraflores está sobre un acantilado. El mapa tiene dos suelos:
 - La línea del borde es la cadena de ways `natural=cliff` (`CLIFF_IDS` en `render.py`). Hacia el mar, la cara baja en `SLOPE_W = 22 m` siguiendo el perfil `PROF_S`/`PROF_Z`: roca casi vertical arriba y talud de piedras abajo.
 - La altura de cada punto de una bajada se calcula con una interpolación armónica sobre el grafo de calles: los nodos sobre la meseta quedan en 0, los de abajo en `LOW_Z`, y los demás se reparten de forma suave.
 - El render pinta primero todo lo de abajo (suelo bajo, mar, cara del acantilado, bajadas, edificios y árboles de la playa) y **después** pega el suelo de la meseta con la máscara del polígono `PLAT` a z = 0. Por eso la meseta siempre tapa bien lo que queda detrás del borde, en cualquier giro.
-- `scene.json` trae `terrain: {z, plateau}`, y los edificios, parques, árboles, calles y senderos de abajo traen su `z`.
+- `scene.json` trae `terrain: {z, plateau, holes, decks}`, y los edificios, parques, árboles, calles y senderos de abajo traen su `z`.
+
+### La quebrada de la Bajada Balta
+
+La Bajada Balta no baja por la cara del acantilado: va metida en una zanja que empieza tierra adentro y pasa **por debajo** del Malecón de la Reserva y de otras calles, que la cruzan en puente. En la meseta plana eso se leía como un cruce a nivel. Ahora `render.py` talla esa zanja en el terreno:
+
+- **Pistas de la zanja** (`QUEBRADA_WAYS`): los ways `cutting=yes` que llegan desde la meseta hasta abajo, más los que forman componente con ellos. Su `z` baja con la distancia recorrida por la pista, de 0 donde nace el corte hasta lo que da el grafo al pie del acantilado.
+- **Campo de alturas** (`QB`, una grilla de 1 m, `quebrada_z(x, y)`): fondo plano a la altura de la pista hasta `QUEBRADA_BERM` m de su borde, y desde ahí taludes que suben con pendiente `QUEBRADA_SLOPE` (45°). Los edificios, canchas, piscinas y calles de la meseta que no son puente frenan el talud con un muro de `QUEBRADA_WALL`:1, así que la quebrada no se come manzanas. Huecos de menos de `QUEBRADA_GAP` m entre obstáculos se cierran.
+- **Dibujo**: las celdas con algún vértice bajo −0.4 m se recortan de la máscara de la meseta y se pintan como cuadriláteros 3D en la fase de abajo, ordenados con lo demás por `rdepth`, con sombreado por la normal (pista, tierra, pasto o roca según el lugar y la pendiente) y oscuras bajo los tableros. Los árboles de la meseta que caen dentro bajan con el suelo.
+- **Puentes** (`BRIDGES`): los ways de la meseta con `bridge=*` sobre la quebrada. Su tablero vuelve a la máscara de la meseta (sigue a z = 0) y `draw_bridges()`, entre la fase de abajo y los objetos de la meseta, les agrega el canto del tablero (`BRIDGE_T` = 2.5 m) del lado de la cámara y las barandas. Los de pista llevan pilares (`PIERS`) cada ~22 m donde el fondo está a más de 6 m y lejos de la pista de abajo.
+- `terrain.holes` son los contornos de la quebrada abierta (los de las islas que quedan arriba van con la orientación de `plateau`, los demás al revés) y `terrain.decks` los tableros. Para el visor, un punto está sobre la meseta si está en `plateau`, no en un número impar de `holes`, **o** en un `deck`.
 
 En el visor:
 
 - **Clic:** el rayo empieza en `LOW_Z`, no en 0. Si el punto donde el rayo cruza z = 0 cae dentro de la meseta, lo de abajo se ignora, porque ahí se ve la meseta.
-- **Oclusión:** a lo que está abajo (autos, gente o lo seleccionado) además se le borra la silueta de la meseta, y todo lo de la meseta cuenta como «delante».
+- **Oclusión:** a lo que está abajo (autos, gente o lo seleccionado) además se le borra la silueta de la meseta, y todo lo de la meseta cuenta como «delante». La silueta descuenta los huecos de la quebrada y suma los tableros, así que un auto en la Bajada Balta se ve en la zanja y desaparece bajo el puente. Para eso `isLow` usa `onGround` (meseta menos huecos, sin tableros): lo que va con z < 0 bajo un tablero cuenta como de abajo. `onPlat`, con tableros, es para el clic y el rayo del ojo.
 - **Movimiento:** los autos y la gente toman la `z` de su tramo de calle y la interpolan al avanzar, así que bajan por las pistas del acantilado.
 
 ## Sombras

@@ -578,8 +578,22 @@
   let ISO_S = 1.5, ISO_SZ = 1.25, maxTop = 0, lastNow = 0;
   // dos niveles de suelo: la meseta (z = 0) y la Costa Verde abajo (z = LOW_Z); PLAT = contorno de la meseta
   let LOW_Z = 0, PLAT = null;
+  // la quebrada de la Bajada Balta: HOLES = contornos donde la meseta esta abierta (con las islas que quedan
+  // arriba adentro) y DECKS = los tableros de los puentes que la cruzan, que siguen siendo meseta
+  let HOLES = [], DECKS = [];
   const PLATO = { kind: "plat" };  // la meseta como "algo que tapa" lo de abajo
-  const onPlat = (x, y) => !PLAT || inPoly(PLAT, x, y);
+  const ringBox = p => {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (let i = 0; i < p.length; i += 2) { x0 = Math.min(x0, p[i]); x1 = Math.max(x1, p[i]); y0 = Math.min(y0, p[i + 1]); y1 = Math.max(y1, p[i + 1]); }
+    return { p, x0, y0, x1, y1 };
+  };
+  const inRings = (rs, x, y) => {  // par/impar: un punto en una isla dentro de un hueco no esta en el hueco
+    let n = 0;
+    for (const r of rs) if (x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1 && inPoly(r.p, x, y)) n++;
+    return n;
+  };
+  const onGround = (x, y) => !PLAT || (inPoly(PLAT, x, y) && !(inRings(HOLES, x, y) & 1));  // el suelo de la meseta
+  const onPlat = (x, y) => onGround(x, y) || inRings(DECKS, x, y) > 0;  // lo que se ve a z = 0: suelo o tablero
   // un proyector igual al de la vista, pero con todo subido o bajado z metros
   const lift = (P, z) => z ? { ...P, p: (x, y, zz = 0) => P.p(x, y, zz + z) } : P;
   let animOn = !matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -697,10 +711,26 @@
       }
     }
   }
+  // la silueta de la meseta: su contorno, menos los huecos de la quebrada, mas los tableros de los puentes.
+  // Se pinta con "nonzero", asi que cada anillo va orientado: igual que la meseta suma, al reves resta
+  const PLAT_SIGN = () => Math.sign(area2(PLAT));
+  function platRings() {
+    const s = PLAT_SIGN(), out = [[PLAT, false]];
+    for (const r of HOLES) out.push([r.p, Math.sign(area2(r.p)) !== s]);
+    for (const r of DECKS) out.push([r.p, false]);
+    return out;
+  }
   function silPlat(g, P) {
-    const pts = [];
-    for (let i = 0; i < PLAT.length; i += 2) pts.push(P.p(PLAT[i], PLAT[i + 1], 0));
-    addPoly(g, pts);
+    for (const [ring, neg] of platRings()) {
+      let pts = [];
+      for (let i = 0; i < ring.length; i += 2) pts.push(P.p(ring[i], ring[i + 1], 0));
+      let a = 0;
+      for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) a += pts[j][0] * pts[i][1] - pts[i][0] * pts[j][1];
+      if ((a < 0) !== neg) pts = pts.reverse();
+      g.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < pts.length; i++) g.lineTo(pts[i][0], pts[i][1]);
+      g.closePath();
+    }
   }
   function treeBox(P, t) {
     const [cx, cy] = P.p(t.x, t.y, t.z + t.h), rx = t.r * ISO_S * P.unit + 1, ry = rx * 0.85, by = P.p(t.x, t.y, t.z)[1];
@@ -814,7 +844,10 @@
       maxTop = Math.max(maxTop, b.top);
       gridAdd(b, x0, y0, x1, y1);
     }
-    if (sc.terrain) { LOW_Z = sc.terrain.z; PLAT = sc.terrain.plateau; }
+    if (sc.terrain) {
+      LOW_Z = sc.terrain.z; PLAT = sc.terrain.plateau;
+      HOLES = (sc.terrain.holes || []).map(ringBox); DECKS = (sc.terrain.decks || []).map(ringBox);
+    }
     sc.trees = sc.trees.map(([x, y, r, h, z = 0]) => {
       const t = { kind: "t", x, y, r, h, z };
       gridAdd(t, x - r, y - r, x + r, y + r);
@@ -1082,7 +1115,7 @@
   }
   // lo que tapa a un movil: edificios que cruza su rayo de vista y arboles por delante que se le superponen
   // abajo = en la Costa Verde o bajando, fuera de la meseta: ahi tambien lo tapa el borde de la meseta
-  const isLow = (z, x, y) => z < -0.5 && !onPlat(x, y);
+  const isLow = (z, x, y) => z < -0.5 && !onGround(x, y);  // bajo un tablero tambien es abajo
   function occluders(P, o, bb, d) {
     const oz = o.z || 0, low = isLow(oz, o.x, o.y);
     const out = low && PLAT ? [PLATO] : [], [dx, dy] = P.dir, zp = o.zp + oz, pts = samples(o);
@@ -2120,10 +2153,10 @@
     };
     const begin = (m, s = "") => { if (m !== mode || s !== style) { flush(); mode = m; style = s; g.beginPath(); } };
     const xs = [], ys = [];
-    const poly = () => {  // todos con la misma orientacion: con "nonzero" se suman, nunca se anulan
-      let A = 0;
+    const poly = (neg = false) => {  // todos con la misma orientacion: con "nonzero" se suman, nunca se anulan
+      let A = 0;                       // (salvo neg: un hueco, que resta)
       for (let i = 0, j = xs.length - 1; i < xs.length; j = i++) A += xs[j] * ys[i] - xs[i] * ys[j];
-      if (A >= 0) { g.moveTo(xs[0], ys[0]); for (let i = 1; i < xs.length; i++) g.lineTo(xs[i], ys[i]); }
+      if ((A >= 0) !== neg) { g.moveTo(xs[0], ys[0]); for (let i = 1; i < xs.length; i++) g.lineTo(xs[i], ys[i]); }
       else { g.moveTo(xs[xs.length - 1], ys[ys.length - 1]); for (let i = xs.length - 2; i >= 0; i--) g.lineTo(xs[i], ys[i]); }
       g.closePath(); xs.length = ys.length = 0;
     };
@@ -2189,8 +2222,10 @@
     run(low);
     if (PLAT && low.length) {  // la meseta tapa lo de abajo que queda detras de ella
       begin(1);
-      for (let i = 0; i < PLAT.length; i += 2) { xs.push(X(PLAT[i], PLAT[i + 1], 0)); ys.push(Y(PLAT[i], PLAT[i + 1], 0)); }
-      poly();
+      for (const [ring, neg] of platRings()) {
+        for (let i = 0; i < ring.length; i += 2) { xs.push(X(ring[i], ring[i + 1], 0)); ys.push(Y(ring[i], ring[i + 1], 0)); }
+        poly(neg);
+      }
     }
     run(up);
     flush();
