@@ -31,15 +31,15 @@ En el app de Claude, `.claude/launch.json` tiene la configuración `tiny-lima` q
 
 | Carpeta | Tamaño |
 |---|---|
-| `tiles/` en total | ~235 MB |
+| `tiles/` en total | ~202 MB |
 | `tiles/motion/` | ~185 MB (la mayor parte son partes nítidas que casi nunca se bajan todas) |
-| una vista fija (`tiles/h0`) | 5.3 a 6.9 MB (el visor solo baja los cuadros en pantalla) |
+| una vista fija (`tiles/h0`) | 1.8 a 2.2 MB en WebP sin pérdida con el dibujo base; las 8 suman ~16 MB (en PNG ya ampliado eran 5.3 a 6.9 MB y ~49 MB). El visor solo baja los cuadros en pantalla |
 | `tiles/scene.json` | ~1.3 MB |
 | `data/osm_miraflores.json` | ~4.0 MB |
 | `data/gem15_heights.json` | ~88 KB |
 | `data/osm_malecon_raw.json` | ~6.0 MB (descarga cruda, antes del recorte) |
 
-El usuario no baja todo esto: solo lo que ve. Al abrir baja los cuadros en pantalla, la escena y el manifiesto (~3.7 MB en una ventana de 1280 × 800), y cada giro de 45° con el zoom inicial suma ~3.4 MB.
+El usuario no baja todo esto: solo lo que ve. Al abrir baja los cuadros en pantalla, la escena y el manifiesto (~2.2 MB en una ventana de 1024 × 768, de los que 0.7 MB son 6 cuadros, que en PNG pesaban 2.3 MB, y el resto `scene.json` y el manifiesto), y cada giro de 45° con el zoom inicial suma ~2.3 MB (ver [visor.md](visor.md#giro-fluido)).
 
 ## Publicar
 
@@ -48,7 +48,7 @@ Es un sitio 100 % estático, así que sirve cualquier hosting de archivos (GitHu
 ## Git
 
 - `tiles/` está en el repositorio. Cada `--all` que cambia el dibujo reescribe muchos cuadros y suma decenas de MB a `.git`. Si pesa demasiado, se puede pasar `tiles/` a Git LFS o generarlo en el deploy.
-- Ampliar la zona agranda `tiles/` casi en proporción al área: al estirar el mapa al norte hasta la Huaca Pucllana (+45 % de área) pasó de ~158 MB a ~235 MB, y el commit suma eso entero a `.git`.
+- Ampliar la zona agranda `tiles/` casi en proporción al área: al estirar el mapa al norte hasta la Huaca Pucllana (+45 % de área) pasó de ~158 MB a ~235 MB (con las vistas en PNG; ahora son ~202 MB), y el commit suma eso entero a `.git`.
 - Las vistas previas de `--preview` (`out/preview_<id>_h<rumbo>.png`) están en `.gitignore`.
 - **Nunca** subas claves de API. Si alguna vez se usa una clave de Google, va solo en `.env`.
 

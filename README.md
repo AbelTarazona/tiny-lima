@@ -58,10 +58,10 @@ tiny-lima/
 ├── data/
 │   ├── osm_miraflores.json  datos de OpenStreetMap ya recortados a la zona (Overpass)
 │   └── gem15_heights.json   altura de GEM-15 por id de edificio (la escribe gem15.py)
-├── tiles/              lo que genera render.py y lee el visor (~173 MB)
+├── tiles/              lo que genera render.py y lee el visor (~202 MB)
 │   ├── manifest.json      vistas, cuadros de giro, versión (build)
 │   ├── scene.json         edificios, parques, calles, senderos y árboles en metros
-│   ├── h0 … h315/         una carpeta por vista: 6×6 PNG + view.json
+│   ├── h0 … h315/         una carpeta por vista: 6×6 WebP sin pérdida + view.json
 │   └── motion/            cuadros de giro cada 5° (versión chica + versión nítida por zonas)
 ├── out/                imágenes de revisión (mapa completo, comparaciones; out/gem15/ queda fuera del repo)
 ├── docs/               documentación para tener a mano

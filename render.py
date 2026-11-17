@@ -3,7 +3,7 @@
 Uso:  python render.py [data/osm_miraflores.json] --all        (las 8 vistas + manifiesto)
       python render.py [data/osm_miraflores.json] --heading 90 (una sola vista)
       python render.py --preview 384435929 [--heading 90]   (solo un recorte alrededor de ese way, en out/)
-Sale: tiles/h<rumbo>/<fila>_<col>.png + view.json por vista, tiles/motion/m<rumbo>.webp (giro cada 5°),
+Sale: tiles/h<rumbo>/<fila>_<col>.webp + view.json por vista, tiles/motion/m<rumbo>.webp (giro cada 5°),
       tiles/manifest.json con todas,
       out/full.png (la vista de rumbo 0 entera, a media escala) y out/preview_h<rumbo>.png (chica)
 
@@ -1653,24 +1653,29 @@ os.makedirs(VDIR, exist_ok=True)
 if HEADING == 0:
     save(img.resize((W // 2, H // 2), Image.LANCZOS), "out/full.png", optimize=True)
 save(img.resize((1600, round(1600 * H / W)), Image.LANCZOS), f"out/preview_h{HEADING}.png")
-big = img.resize((W * UPSCALE, H * UPSCALE), Image.NEAREST)
-TW, TH = math.ceil(big.width / GRID), math.ceil(big.height / GRID)
-BLEED = 2
 U = UPSCALE
+# Los cuadros se guardan con el dibujo base (webp sin perdida) y el visor los amplia x UPSCALE sin
+# suavizar: se ve igual que guardarlos ya ampliados, pesa ~1/3 y ocupa 1/4 de memoria al decodificar.
+# Las medidas de view.json (width, tile_w, affine, bleed, start) siguen en px ya ampliados.
+tw, th = math.ceil(W / GRID), math.ceil(H / GRID)
+BW, BH, TW, TH = W * U, H * U, tw * U, th * U
+BLEED = 2
 # de metros del mundo (sin girar, z=0) a px de esta vista: px = a*x + c*y + e, py = b*x + d*y + f
 affine = [U * S * (CO - SI), U * -S / 2 * (CO + SI),
           U * S * (-SI - CO), U * -S / 2 * (CO - SI),
           U * OX, U * OY]
 view = {"heading": HEADING, "dir": f"h{HEADING}", "grid": GRID, "tile_w": TW, "tile_h": TH,
-        "width": big.width, "height": big.height, "bbox": BBOX, "affine": affine, "bleed": BLEED, "tiles": []}
+        "width": BW, "height": BH, "scale": U, "bbox": BBOX, "affine": affine, "bleed": BLEED, "tiles": []}
+for name in os.listdir(VDIR):  # cuadros de la version anterior (png ya ampliados)
+    if name.endswith(".png"):
+        os.remove(os.path.join(VDIR, name))
 for r in range(GRID):
     for c in range(GRID):
-        name = f"{r}_{c}.png"
-        # cada cuadro trae BLEED px extra a la derecha y abajo: al girar el visor los dibuja
-        # deformados y ese borde de mas tapa la raya que aparece entre vecinos
-        save(big.crop((c * TW, r * TH, min((c + 1) * TW + BLEED, big.width),
-                      min((r + 1) * TH + BLEED, big.height))), f"{VDIR}/{name}",
-             compress_level=6)  # optimize=True tardaba 5x mas para ahorrar ~1 %
+        name = f"{r}_{c}.webp"
+        # cada cuadro trae BLEED px extra (ya ampliados) a la derecha y abajo: al girar el visor los
+        # dibuja deformados y ese borde de mas tapa la raya que aparece entre vecinos
+        save(img.crop((c * tw, r * th, min((c + 1) * tw + BLEED // U, W), min((r + 1) * th + BLEED // U, H))),
+             f"{VDIR}/{name}", lossless=True, quality=50, method=4)
         view["tiles"].append({"row": r, "col": c, "file": name})
 # donde cae el Parque Kennedy (el centro de su poligono en OSM), para que el visor abra ahi
 kx, ky = P(*KENNEDY_C)
@@ -1858,4 +1863,4 @@ if HEADING == 0:
     scene["terrain"]["sea"] = sea_live()
     with open("tiles/scene.json", "w", encoding="utf-8") as f:
         json.dump(scene, f, ensure_ascii=False, separators=(",", ":"))
-print(f"{len(buildings)} edificios, {len(trees)} arboles; mapa {big.width}x{big.height}, cuadros {TW}x{TH}")
+print(f"{len(buildings)} edificios, {len(trees)} arboles; mapa {BW}x{BH}, cuadros {TW}x{TH}")

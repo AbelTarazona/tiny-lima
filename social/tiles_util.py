@@ -29,6 +29,9 @@ def region(root, v, x0, y0, x1, y1):
         if tx > x1 or ty > y1 or tx + tw + 2 < x0 or ty + th + 2 < y0:
             continue
         im = Image.open(Path(root) / "tiles" / v["dir"] / t["file"]).convert("RGB")
+        k = v.get("scale", 1)  # los cuadros traen el dibujo base; las medidas de la vista ya van ampliadas
+        if k != 1:
+            im = im.resize((im.width * k, im.height * k), Image.NEAREST)
         out.paste(im, (tx - x0, ty - y0))
     return out
 

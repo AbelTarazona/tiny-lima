@@ -10,8 +10,8 @@ data/osm_miraflores.json       ← datos recortados: edificios, calles, parques,
 render.py  (Python + Pillow + numpy + scipy, todo procedural)
         │
         ├─► tiles/h0 … h315/       8 vistas fijas, una cada 45°
-        │       0_0.png … 5_5.png  cuadrícula 6×6 en PNG sin pérdida; el visor pide solo los que se ven
-        │       view.json          tamaño, cuadros, affine mundo→imagen
+        │       0_0.webp … 5_5.webp  cuadrícula 6×6 en WebP sin pérdida, con el dibujo base; el visor pide solo los que se ven y los amplía ×2
+        │       view.json          tamaño, cuadros, affine mundo→imagen (en px ya ampliados) y `scale`
         │
         ├─► tiles/motion/          64 cuadros intermedios, cada 5° (los que no son múltiplo de 45)
         │       m{h}.webp          versión chica (escala 0.5, webp q75), solo con zoom bajo
@@ -33,7 +33,7 @@ index.html  (visor: HTML + CSS + JS vanilla, Canvas 2D, sin dependencias)
 - Arma el terreno: la meseta (z = 0) y la Costa Verde (z = −55) separadas por el acantilado, más el mar. Los detalles están en [proyeccion.md](proyeccion.md#dos-niveles-de-suelo-meseta-y-costa-verde).
 - Dibuja de atrás hacia adelante en isometría. Primero va todo lo de abajo: el canto de la maqueta, el suelo bajo con el mar, la cara del acantilado, las bajadas y lo que hay en la playa. Después pega el suelo de la meseta y encima sus árboles y edificios (fachadas con ventanas y techos). Para ordenar usa `cx + cy` en el marco ya rotado.
 - Para girar la cámara **rota el mundo**: con `--heading N` todas las coordenadas pasan por `rot()` antes de proyectarse.
-- Primero dibuja en pequeño (`S = 1.5` px por metro) y luego agranda ×2 con vecino más cercano (`UPSCALE`). Así sale el look de pixel art.
+- Dibuja en pequeño (`S = 1.5` px por metro) y guarda ese dibujo base. El visor lo agranda ×2 con vecino más cercano (`UPSCALE`, el campo `scale` de `view.json`). Así sale el look de pixel art sin guardar los píxeles repetidos: los cuadros pesan ~1/3 y ocupan 1/4 de memoria al decodificarse.
 - Algunos edificios conocidos se dibujan a mano:
   - La iglesia del Parque Kennedy (OSM way `245447349`): nave y torre con chapitel.
   - El JW Marriott (way `28993400`), la Rosa Náutica (way `384435929`) y la pirámide de la Huaca Pucllana (way `496000353`, terrazas de adobe sobre el sitio arqueológico): sus fichas están en `LANDMARKS` (altura del cuerpo, altura total y partes) y su dibujo en `LANDMARK_DRAW`. Ver [datos-osm.md](datos-osm.md#casos-especiales).

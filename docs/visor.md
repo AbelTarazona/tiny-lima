@@ -38,7 +38,7 @@ Girar 45° pasa por los 8 cuadros intermedios (cada 5°), así que no se nota un
 - Mientras gira se muestra el cuadro de 5° más cercano, **deformado** (`drawWarped`) hasta el ángulo exacto del momento. Así el movimiento es continuo y no va a saltos de 5°.
 - Se pide **una** de las dos versiones de cada cuadro de giro. Si con el zoom actual el cuadro chico se vería estirado más de 1.5× (`wantHi()`), se piden solo las partes nítidas `m{h}_{r}_{c}.webp` que están en pantalla y el `m{h}.webp` chico no se baja. Si no, se baja solo el chico. Con el mapa ampliado, `wantHi()` ya es verdadero con el zoom inicial (depende del `dpr`).
 - Un cuadro de giro cuenta como listo (`frameOk`) si tiene su versión chica o si llegaron todas sus partes nítidas en pantalla. Si se tiene algo de la otra versión (por ejemplo, la chica de un giro anterior con zoom bajo), se usa de relleno.
-- Al llegar se muestra la vista PNG fija. Si esa vista todavía no estaba cargada, aparece con un fundido de `FADE` ms.
+- Al llegar se muestra la vista fija, ampliada ×2 sin suavizar (`scale` en `view.json`). Si esa vista todavía no estaba cargada, aparece con un fundido de `FADE` ms.
 
 Medido en una ventana de 1024×768 con el zoom inicial (`dpr` 1.25 al abrir y 1 en el giro; en ambos casos son 30 partes nítidas):
 
@@ -47,6 +47,8 @@ Medido en una ventana de 1024×768 con el zoom inicial (`dpr` 1.25 al abrir y 1 
 | Al abrir | ~6.3 MB | **~2.5 MB** (4 cuadros, 1.5 MB, más `manifest.json` y `scene.json`) |
 | Un giro de 45° | ~10.8 MB | **~3.3 MB**: 30 partes nítidas (~2.6 MB) y 6 cuadros de la vista nueva (~0.8 MB); ningún cuadro chico |
 | Arrastrar media pantalla | 0 | ~0.7 MB (5 cuadros nuevos) |
+
+Esa tabla es de cuando las vistas fijas eran PNG ya ampliados. Con las vistas en WebP sin pérdida y el dibujo base solo cambia el peso de los cuadros de vista; las partes nítidas del giro son las mismas. Medido en otra ventana (1024 × 768, `dpr` 1.25), así que los totales no se comparan con la tabla: al abrir **~2.2 MB** (6 cuadros, 0.7 MB, más `manifest.json` y `scene.json`) y un giro de 45° **~2.3 MB** (20 partes nítidas, ~2.0 MB, y 6 cuadros de la vista nueva, ~0.3 MB). Lo comparable: esos mismos 6 cuadros de `h0` pesaban 2.3 MB en PNG, y la vista `h45` entera pasó de 5.6 MB a 2.1 MB. Cada cuadro de vista decodificado ocupa ~3.5 MB de memoria en vez de ~14 MB (calculado por sus dimensiones, no medido en el navegador).
 
 Con el zoom alejado (`wantHi()` falso) un giro baja los 8 cuadros chicos (~3.8 MB) y ninguna parte nítida.
 
