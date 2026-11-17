@@ -88,7 +88,7 @@
 <canvas id="glow" aria-hidden="true" style="display:none"></canvas>
 <canvas id="beam" aria-hidden="true" style="display:none"></canvas>
 <div class="ts" aria-hidden="true"><div class="t1"></div><div class="t2"></div><div class="b1"></div><div class="b2"></div><div class="vig"></div></div>
-<div class="ui sign"><b>Tiny Lima</b><span>Miraflores · Kennedy a la Costa Verde</span></div>
+<div class="ui sign"><b>Tiny Lima</b><span>Miraflores · de la Huaca Pucllana a la Costa Verde</span></div>
 <div class="ui toggles">
   <button class="toggle" id="vida" aria-pressed="true" title="Autos, gente y gatos (A)">Animación</button>
   <button class="toggle" id="maqueta" aria-pressed="true" title="Efecto maqueta (M)">Maqueta</button>
@@ -1284,7 +1284,8 @@
     university: "Universidad", college: "Instituto", hospital: "Hospital", clinic: "Clínica", garage: "Cochera",
     garages: "Cocheras", parking: "Estacionamiento", industrial: "Industria", warehouse: "Almacén",
     construction: "En construcción", public: "Edificio público", government: "Gobierno", civic: "Edificio cívico",
-    kiosk: "Quiosco", roof: "Techado", supermarket: "Supermercado", train_station: "Estación", service: "Servicio" };
+    kiosk: "Quiosco", roof: "Techado", supermarket: "Supermercado", train_station: "Estación", service: "Servicio",
+    huaca: "Sitio arqueológico" };
   const USE = { restaurant: "Restaurante", cafe: "Café", fast_food: "Comida rápida", bar: "Bar", pub: "Bar",
     bank: "Banco", atm: "Cajero", pharmacy: "Farmacia", hospital: "Hospital", clinic: "Clínica", doctors: "Consultorio",
     dentist: "Dentista", school: "Colegio", university: "Universidad", college: "Instituto", kindergarten: "Nido",
@@ -1334,8 +1335,13 @@
       title = t.name || t.brand || kind;
       if (title === kind) kind = "";
       const lv = parseInt(t["building:levels"], 10);
-      rows.push(["Pisos", lv > 0 ? String(lv) : `≈ ${Math.max(1, Math.round(b.h / 3))}`]);
-      rows.push(["Altura", `${fmtNum(Math.round(b.h))} m${b.src === "gem15" ? " (estimada con GEM-15)" : b.est ? " (estimada)" : ""}`]);
+      if (t.building === "huaca") {  // la piramide no tiene pisos; el area es la del sitio entero
+        rows.push(["Altura", `≈ ${fmtNum(Math.round(b.h))} m`]);
+        rows.push(["Área", `${fmtNum(Math.round(Math.abs(area2(b.p)) / 2000) / 10)} ha`]);
+      } else {
+        rows.push(["Pisos", lv > 0 ? String(lv) : `≈ ${Math.max(1, Math.round(b.h / 3))}`]);
+        rows.push(["Altura", `${fmtNum(Math.round(b.h))} m${b.src === "gem15" ? " (estimada con GEM-15)" : b.est ? " (estimada)" : ""}`]);
+      }
       const use = useOf(t);
       if (use) rows.push(["Uso", use]);
       if (t.stars) rows.push(["Estrellas", "★".repeat(Math.min(5, parseInt(t.stars, 10) || 0)) || t.stars]);

@@ -2,7 +2,7 @@
 
 ## Limitaciones conocidas
 
-- **Alturas estimadas**: ~88 % de los edificios no tiene altura en OSM. Ahora la toman de GEM-15, que se equivoca por ~8 m en promedio y deja bajas las torres de más de 50 m. Ver [datos-osm.md](datos-osm.md#gem-15).
+- **Alturas estimadas**: ~90 % de los edificios no tiene altura en OSM. Ahora la toman de GEM-15, que se equivoca por ~8 m en promedio y deja bajas las torres de más de 50 m. Ver [datos-osm.md](datos-osm.md#gem-15).
 - **Buses en calles residenciales**: en algunas intersecciones un bus puede doblar hacia una calle residencial porque el grafo no restringe por tipo de vía al doblar.
 - **Polígono del Parque Kennedy**: en OSM incluye una franja de calle, así que al seleccionarlo se resalta un pedazo de pista.
 - **Prueba de giro completo**: después de agregar la capa viva no se volvió a comprobar que un giro de 360° termine con la imagen idéntica píxel a píxel.
@@ -14,8 +14,8 @@
 
 ## Ideas para seguir
 
-- Seguir ampliando la zona (Larcomar y el malecón hacia Barranco, la Av. Pardo hacia San Isidro). Para eso hay que cambiar el `BBOX`, bajar OSM con margen, agregar los ways del acantilado a `CLIFF_IDS` y quizás subir `GRID`. El tiempo y la memoria del render crecen con el área del mapa.
-- Seguir haciendo a mano los edificios icónicos. Ya están la iglesia, el JW Marriott y la Rosa Náutica (ver [datos-osm.md](datos-osm.md#casos-especiales)). Siguen, por ejemplo, el AC Hotel Lima, el Hilton y las torres altas del malecón (algunas sin nombre en OSM), y el Larcomar si se amplía la zona.
+- Seguir ampliando la zona (Larcomar y el malecón hacia Barranco, la Av. Pardo hacia San Isidro). Ya se amplió al norte hasta la Huaca Pucllana. Para eso hay que cambiar el `BBOX`, bajar OSM con margen, correr `gem15.py`, agregar los ways del acantilado a `CLIFF_IDS` si cambian y quizás subir `GRID`. El tiempo, la memoria del render y el peso de `tiles/` crecen con el área del mapa: el estirón al norte (+45 % de área) subió `tiles/` de ~158 a ~235 MB, y cada `--all` que cambia el dibujo suma eso a `.git`.
+- Seguir haciendo a mano los edificios icónicos. Ya están la iglesia, el JW Marriott, la Rosa Náutica y la Huaca Pucllana (ver [datos-osm.md](datos-osm.md#casos-especiales)). Siguen, por ejemplo, el AC Hotel Lima, el Hilton y las torres altas del malecón (algunas sin nombre en OSM), y el Larcomar si se amplía la zona.
 - Agregar un buscador de lugares por nombre que use `scene.json`.
 - Hacer el semáforo y el tráfico más realistas (detenerse en las esquinas).
 - Publicarlo en un hosting estático (ver [operacion.md](operacion.md#publicar)).

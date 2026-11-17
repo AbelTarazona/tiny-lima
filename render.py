@@ -85,7 +85,7 @@ if ARGS.all:
     sys.exit(0)
 
 # ---- area y proyeccion -------------------------------------------------------------------
-BBOX = (-12.1345, -77.0450, -12.1165, -77.0245)  # sur, oeste, norte, este: de Kennedy hasta el mar
+BBOX = (-12.1345, -77.0450, -12.1080, -77.0245)  # sur, oeste, norte, este: de la Huaca Pucllana y Kennedy hasta el mar
 LAT0 = (BBOX[0] + BBOX[2]) / 2
 LON0 = (BBOX[1] + BBOX[3]) / 2
 MX = 111320 * math.cos(math.radians(LAT0))  # metros por grado de longitud
@@ -193,6 +193,9 @@ BEACH_DARK = (146, 138, 130)
 BEACH_LIGHT = (196, 190, 180)
 SCREE = (150, 140, 128)
 PIER = (150, 112, 80)
+HUACA_GROUND = (190, 168, 134)  # la tierra apisonada del sitio arqueologico
+HUACA_ADOBE = (176, 138, 98)   # los muros de adobitos de la piramide
+HUACA_TERRACE = (216, 192, 150)
 CLIFF_ROCK = (170, 152, 124)
 CLIFF_SCREE = (158, 146, 128)
 CLIFF_VEG = (96, 128, 72)
@@ -371,9 +374,65 @@ def rosa_parts(pts):
             {"p": ngon(tx, ty, 2.6, 8, math.pi / 8), "z0": 14.0, "z1": 17.5, "apex": 1}]
 
 
+# Huaca Pucllana: la gran piramide escalonada de adobitos (cultura Lima, ~200-700 d.C.). En OSM solo esta el
+# sitio entero (historic=archaeological_site), asi que la piramide se arma a mano: siete plataformas apiladas,
+# cada una metida HUACA_STEP metros adentro de la de abajo. La planta sale de un perfil a lo largo del eje
+# largo (s, de sur-suroeste a nor-noreste) con el centro t y el ancho de la base en cada estacion, ajustado al
+# modelo de terreno GEM-15 (que incluye la piramide): ~22 m arriba en s -70..-25, la cola norte baja hasta
+# ~10 m y el lobulo sur se corre al oeste (+t). Metros desde el centro (promedio de vertices) del sitio.
+HUACA_ID = 496000353
+HUACA_U = (0.3350, 0.9422)
+HUACA_TOP, HUACA_LEVELS, HUACA_STEP = 22.0, 7, 3.5
+HUACA_PROFILE = [(-185, 44, 24), (-170, 44, 32), (-140, 40, 48), (-110, 30, 52), (-80, 10, 58), (-50, -5, 60),
+                 (-25, -5, 58), (0, -5, 52), (20, -4, 46), (50, 4, 40), (80, 8, 34), (110, 10, 28),
+                 (135, 10, 22), (145, 10, 16)]
+
+
+def huaca_rings(at):
+    """Plantas antihorarias (sin repetir el primer punto) de las plataformas, de abajo hacia arriba.
+    at(lx, ly) lleva un offset sin girar desde el centro del sitio al sistema de coordenadas que se quiera."""
+    n = math.hypot(*HUACA_U)
+    ux, uy = HUACA_U[0] / n, HUACA_U[1] / n
+    vx, vy = -uy, ux
+    prof = HUACA_PROFILE
+
+    def at_s(s):
+        for (sa, ca, wa), (sb, cb, wb) in zip(prof, prof[1:]):
+            if s <= sb:
+                k = (s - sa) / (sb - sa)
+                return ca + (cb - ca) * k, wa + (wb - wa) * k
+        return prof[-1][1], prof[-1][2]
+
+    rings = []
+    for i in range(HUACA_LEVELS):
+        a, b = prof[0][0] + i * HUACA_STEP, prof[-1][0] - i * HUACA_STEP
+        k = max(1, round((b - a) / 4))
+        side = []
+        for j in range(k + 1):
+            s = a + (b - a) * j / k
+            c, w = at_s(s)
+            if w / 2 - i * HUACA_STEP >= 1.5:
+                side.append((s, c, w / 2 - i * HUACA_STEP))
+        if len(side) < 2:
+            break
+        loc = [(s, c - hw) for s, c, hw in side] + [(s, c + hw) for s, c, hw in side[::-1]]
+        ring = [at(s * ux + t * vx, s * uy + t * vy) for s, t in loc]
+        if signed_area(ring + ring[:1]) < 0:
+            ring = ring[::-1]
+        rings.append(ring)
+    return rings
+
+
+def huaca_parts(pts):
+    rings = huaca_rings(lambda lx, ly: at_local(pts, lx, ly))
+    dz = HUACA_TOP / HUACA_LEVELS
+    return [{"p": r, "z0": i * dz, "z1": (i + 1) * dz} for i, r in enumerate(rings)]
+
+
 LANDMARKS = {
     MARRIOTT_ID: {"base": MARRIOTT_PODIUM, "top": MARRIOTT_TOP, "parts": marriott_parts},
     ROSA_ID: {"base": ROSA_ROOF, "top": 17.5, "parts": rosa_parts},
+    HUACA_ID: {"base": 0.0, "top": HUACA_TOP, "parts": huaca_parts},
 }
 
 
@@ -801,6 +860,8 @@ for e in ELEMENTS:
         prio, color = 0, SCREE
     elif t.get("man_made") == "pier":
         prio, color = 5, PIER
+    elif t.get("historic") == "archaeological_site":
+        prio, color = 0, HUACA_GROUND
     else:
         continue
     areas.append((prio, pts, color, e, level_of(*centroid(pts))))
@@ -878,7 +939,8 @@ for e in ELEMENTS:
     if e["type"] != "way":
         continue
     pseudo = "building" not in t and t.get("amenity") in ("restaurant", "cafe")
-    if "building" not in t and not pseudo:
+    huaca = e["id"] == HUACA_ID
+    if "building" not in t and not pseudo and not huaca:
         continue
     pts = geom(e)
     if not closed(pts):
@@ -895,6 +957,10 @@ for e in ELEMENTS:
         e = dict(e, tags=dict(t, building="restaurant"))
     if signed_area(pts) < 0:
         pts = pts[::-1]  # antihorario: la normal exterior de (dx, dy) es (dy, -dx)
+    if huaca:  # el sitio entero se puede elegir, pero se ordena por donde esta la piramide, no el sitio
+        e = dict(e, tags=dict(t, building="huaca"))
+        r0 = huaca_rings(lambda lx, ly: at_local(pts, lx, ly))[0]
+        cx, cy = centroid(r0 + r0[:1])
     h = LANDMARKS[e["id"]]["base"] if e["id"] in LANDMARKS else 8.0 if pseudo else building_height(e)
     buildings.append((e, pts, h, cx, cy, lvl))
 
@@ -920,6 +986,15 @@ for _, _, color, ae, lvl in areas:
             continue
         if inb(x, y) and all(math.hypot(x - tx, y - ty) > 4 for tx, ty, _, _ in trees_w[-40:]):
             trees_w.append((x, y, f"p{i}{xs[0]}", lvl))
+# ni sobre la piramide de la Huaca (en OSM hay arboles mapeados en su contorno)
+_he = next((e for e in ELEMENTS if e["id"] == HUACA_ID and e["type"] == "way"), None)
+if _he:
+    _hc = centroid([to_w(q["lat"], q["lon"]) for q in _he["geometry"]])
+    HUACA_BASE_W = huaca_rings(lambda lx, ly: (_hc[0] + lx, _hc[1] + ly))[0]
+    HUACA_BASE_W = HUACA_BASE_W + HUACA_BASE_W[:1]
+    trees_w = [tr for tr in trees_w if not pip(tr[0], tr[1], HUACA_BASE_W)]
+else:
+    HUACA_BASE_W = None
 trees = [(*rot(x, y), tid, lvl) for x, y, tid, lvl in trees_w]  # (x, y, id, nivel) ya girados
 
 
@@ -938,7 +1013,8 @@ def texture(gimg, base, dark):
     (sin/cos) solo se calculan en los pixeles del color que las usa."""
     g = np.array(gimg)
     pal = ((GRASS, GRASS_DARK, GRASS_LIGHT, True), (base, dark, base, True),
-           (BEACH, BEACH_DARK, BEACH_LIGHT, False), (SCREE, shade(SCREE, 0.88), shade(SCREE, 1.1), False))
+           (BEACH, BEACH_DARK, BEACH_LIGHT, False), (SCREE, shade(SCREE, 0.88), shade(SCREE, 1.1), False),
+           (HUACA_GROUND, shade(HUACA_GROUND, 0.9), shade(HUACA_GROUND, 1.07), False))
     # los colores se buscan una vez por franja y no despues de cada pintada: vale si ningun color
     # pintado es uno de los que se buscan despues (asi era el orden de antes)
     for i, (_, dk, lt, _) in enumerate(pal):
@@ -1059,7 +1135,8 @@ def paint_ground(lvl):
     for e, pts, h, cx, cy, bl in buildings:
         if bl != lvl:
             continue
-        cast(pts, h)
+        if h:  # la Huaca no tiene cuerpo base (h 0): con h 0 se pintaria todo el sitio de sombra
+            cast(pts, h)
         for q in LANDMARKS[e["id"]]["parts"](pts) if e["id"] in LANDMARKS else ():
             cast_part(q)
         if e["id"] == CHURCH_ID:
@@ -1415,7 +1492,30 @@ def draw_rosa(e, pts, h):
         draw_spire(spire["p"], spire["z0"], spire["z1"], blue)
 
 
-LANDMARK_DRAW = {MARRIOTT_ID: draw_marriott, ROSA_ID: draw_rosa}
+def draw_huaca(e, pts, h):
+    """Huaca Pucllana: siete plataformas de muros de adobitos puestos de canto, como libros en un estante
+    (la tecnica del librero), con los pisos de tierra apisonada. Se dibuja de abajo hacia arriba: cada
+    plataforma esta metida dentro de la de abajo, asi que la de arriba nunca queda tapada por una de abajo."""
+    for i, q in enumerate(huaca_parts(pts)):
+        z0, z1 = q["z0"], q["z1"]
+        zm = (z0 + z1) / 2
+        for x1, y1, x2, y2, nx, ny, L in visible_walls(q["p"]):
+            sun = face(nx, ny)
+            col = shade(HUACA_ADOBE, 0.66 + 0.3 * sun)
+            quad(x1, y1, x2, y2, z0, z1, col)
+            joint = shade(col, 0.84)
+            d.line([P(x1, y1, zm), P(x2, y2, zm)], fill=joint, width=1)  # la junta entre las dos hiladas
+            for j, (wx, wy) in enumerate(along(x1, y1, x2, y2, L, 1.4)):  # los adobitos de canto
+                za, zb = (z0 + 0.3, zm - 0.3) if j % 2 else (zm + 0.3, z1 - 0.3)
+                d.line([P(wx, wy, za), P(wx, wy, zb)], fill=joint, width=1)
+            d.line([P(x1, y1, z1), P(x2, y2, z1)], fill=shade(col, 1.16), width=1)  # el canto que agarra la luz
+            if i == 0:
+                d.line([P(x1, y1, 0), P(x2, y2, 0)], fill=shade(col, 0.6), width=1)
+        top = HUACA_TERRACE if i < HUACA_LEVELS - 1 else shade(HUACA_TERRACE, 1.04)
+        d.polygon([P(x, y, z1) for x, y in q["p"]], fill=top, outline=shade(top, 0.86))
+
+
+LANDMARK_DRAW = {MARRIOTT_ID: draw_marriott, ROSA_ID: draw_rosa, HUACA_ID: draw_huaca}
 
 
 def draw_any(e, pts, h):
@@ -1747,6 +1847,9 @@ if HEADING == 0:
                 item.update({"w": ROAD_W.get(hw, 6), "hw": hw, "ow": ow, "n": t.get("name", "")})
                 scene["roads"].append(item)
             elif hw in PATH_W and hw not in ("cycleway", "corridor"):
+                if HUACA_BASE_W and any(pip(x, y, HUACA_BASE_W) for x, y in p2):
+                    print("senda sobre la Huaca, fuera:", e["id"], len(p2), file=sys.stderr)
+                    continue  # los caminos de la visita guiada: no hay peatones caminando dentro de la piramide
                 item["pk"] = any(pip(x, y, a) for x, y in p2 for a in walkable)
                 scene["walks"].append(item)
     for x, y, tid, lvl in trees:

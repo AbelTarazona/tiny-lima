@@ -5,20 +5,20 @@ El mapa sale de OpenStreetMap. Para las alturas de los edificios que OSM no trae
 ## Zona
 
 ```
-BBOX = (-12.1345, -77.0450, -12.1165, -77.0245)   # sur, oeste, norte, este
+BBOX = (-12.1345, -77.0450, -12.1080, -77.0245)   # sur, oeste, norte, este
 ```
 
-Va desde el Parque Kennedy hasta el mar: unos 2.2 km de este a oeste por 2 km de norte a sur. Incluye el malecón, el acantilado, el Circuito de Playas, las playas, los muelles y la Rosa Náutica. El bbox está definido en `render.py`.
+Va desde la Huaca Pucllana hasta el mar: unos 2.2 km de este a oeste por 2.9 km de norte a sur. Incluye la Huaca (con ~180 m de margen al norte), el Parque Kennedy, el malecón, el acantilado, el Circuito de Playas, las playas, los muelles y la Rosa Náutica. El bbox está definido en `render.py`.
 
 ## Cómo bajar los datos de nuevo
 
 Son dos pasos: bajar un área algo más grande que el bbox y después recortarla.
 
-**1. Consulta a Overpass.** Se baja con margen hacia el sur y el oeste para que el acantilado y la línea de costa queden completos. La consulta trae además `natural` (acantilado, playa, costa) y `man_made` (muelles, rompeolas, espigones):
+**1. Consulta a Overpass.** Se baja con margen hacia el sur y el oeste para que el acantilado y la línea de costa queden completos. La consulta trae además `natural` (acantilado, playa, costa), `man_made` (muelles, rompeolas, espigones) e `historic` (el sitio de la Huaca Pucllana):
 
 ```bash
-B='-12.1400,-77.0500,-12.1165,-77.0245'
-Q="[out:json][timeout:120];(way[\"building\"]($B);way[\"highway\"]($B);way[\"leisure\"]($B);way[\"landuse\"]($B);way[\"amenity\"]($B);way[\"natural\"]($B);way[\"man_made\"]($B);node[\"natural\"=\"tree\"]($B););out geom tags;"
+B='-12.1400,-77.0500,-12.1080,-77.0245'
+Q="[out:json][timeout:180];(way[\"building\"]($B);way[\"highway\"]($B);way[\"leisure\"]($B);way[\"landuse\"]($B);way[\"amenity\"]($B);way[\"natural\"]($B);way[\"man_made\"]($B);way[\"historic\"]($B);node[\"natural\"=\"tree\"]($B););out geom tags;"
 curl -sS -A "tiny-lima-prototype" --data-urlencode "data=$Q" https://overpass-api.de/api/interpreter -o data/osm_malecon_raw.json
 ```
 
@@ -31,8 +31,8 @@ curl -sS -A "tiny-lima-prototype" --data-urlencode "data=$Q" https://overpass-ap
 Notas:
 
 - `out geom` trae las coordenadas dentro de cada way, así que no hace falta resolver nodos aparte.
-- Overpass a veces responde 429 o 504 cuando está saturado. Hay que reintentar con espera (se usó un bucle de 5 intentos).
-- Pesos: `osm_malecon_raw.json` ~3.7 MB, `osm_miraflores.json` ~2.6 MB (6976 elementos). El recorte anterior, solo Kennedy, sigue en `data/osm_kennedy.json`.
+- Overpass a veces responde 429 o 504 cuando está saturado. Hay que reintentar con espera (se usó un bucle de 6 intentos que alterna `overpass-api.de` y `overpass.kumi.systems`).
+- Pesos: `osm_malecon_raw.json` ~6.0 MB, `osm_miraflores.json` ~4.0 MB (10 405 elementos). El recorte anterior, solo Kennedy, sigue en `data/osm_kennedy.json`.
 - Después de bajar datos nuevos corre `python render.py --all`.
 
 ## El terreno: qué ways lo definen
@@ -65,11 +65,11 @@ OSM está bajo **ODbL**. Si publicas el mapa, tienes que mostrar «© colaborado
 | `commercial`, `retail`, `office` | 2–7 pisos × 3.5 |
 | `yes` (genérico) | una mezcla típica de Miraflores: 2–15 pisos, con más peso en los bajos |
 
-Alrededor del **88 %** de los edificios de la zona no tiene altura en OSM. Casi todos la toman de GEM-15 y la tarjeta lo indica con «estimada con GEM-15». Los pocos que no están en el archivo usan la tabla y la tarjeta dice «estimada». Si quieres mejorar el realismo, lo más útil sigue siendo agregar `building:levels` en OSM, porque gana sobre GEM-15.
+Alrededor del **90 %** de los edificios de la zona no tiene altura en OSM. Casi todos la toman de GEM-15 y la tarjeta lo indica con «estimada con GEM-15». Los pocos que no están en el archivo usan la tabla y la tarjeta dice «estimada». Si quieres mejorar el realismo, lo más útil sigue siendo agregar `building:levels` en OSM, porque gana sobre GEM-15.
 
 ### GEM-15
 
-Se usó **GEM-15 v1** (celda `m20_m80/wm78sm13`, el 16 de noviembre de 2026) para 3035 de los 3471 edificios del mapa. `data/gem15_heights.json` guarda la fuente, el método y la fecha.
+Se usó **GEM-15 v1** (celda `m20_m80/wm78sm13`, el 16 de noviembre de 2026) para 5449 de los 5463 edificios del recorte (en 2296 con el valor del centroide). `data/gem15_heights.json` guarda la fuente, el método y la fecha.
 
 `gem15.py` se corre una sola vez, y de nuevo cuando cambian los edificios de OSM o el recuadro `BBOX` (si el mapa se amplía, los edificios nuevos quedan fuera del archivo y vuelven a la tabla). Escribe `data/gem15_heights.json` con una altura por id de edificio:
 
@@ -78,7 +78,7 @@ pip install rasterio
 python gem15.py
 ```
 
-Lee del archivo público de Google solo la ventana que cubre el mapa (unos 180 × 160 píxeles, sin cuenta ni clave). Toma el recuadro del mapa de `BBOX` en `render.py`. La altura es la superficie menos el terreno (`dsm − dtm`): el máximo en los píxeles cuyo centro cae dentro de la planta o, si la planta es tan chica que no contiene ninguno (~44 %), el valor interpolado en su centroide. Si el archivo no existe, `render.py` vuelve a la estimación de la tabla.
+Lee del archivo público de Google solo la ventana que cubre el mapa (unos 180 × 226 píxeles, sin cuenta ni clave). Toma el recuadro del mapa de `BBOX` en `render.py`. La altura es la superficie menos el terreno (`dsm − dtm`): el máximo en los píxeles cuyo centro cae dentro de la planta o, si la planta es tan chica que no contiene ninguno (~42 %), el valor interpolado en su centroide. Si el archivo no existe, `render.py` vuelve a la estimación de la tabla.
 
 Es una **estimación**, no una medición. Con los 420 edificios que sí tienen altura en OSM, GEM-15 se equivoca en promedio por ~8 m, sin sesgo, frente a ~13.5 m de la tabla. Falla más en las torres de más de 50 m, que quedan bajas, y en plantas chicas entre edificios altos, porque el píxel de 15 m mezcla la azotea con la calle. Al borde del acantilado se pasa al revés: el terreno del píxel incluye parte de la cara y los edificios salen ~7 m más altos. Aun así, ahí también se equivoca menos que la tabla, así que no se filtra.
 
@@ -93,8 +93,9 @@ Estos edificios no usan la altura estimada. Se dibujan a mano con medidas sacada
 | Iglesia Matriz Virgen Milagrosa | `245447349` | nave de 14 m y torre de 42 m con chapitel |
 | JW Marriott Hotel Lima | `28993400` | podio de 14 m en toda la planta; torre de vidrio de 14 a 89.5 m en una franja de la planta (`clip_band`), y una caja de máquinas hasta 92 m |
 | Rosa Náutica | `384435929` | sobre pilotes en el mar (Costa Verde, z = −55); paredes blancas de 8.5 m, techo mansarda azul hasta 12 m, un pabellón con techo cónico (16.5 m) y una torrecita con chapitel (17.5 m) |
+| Huaca Pucllana | `496000353` | el way es el sitio arqueológico (`historic=archaeological_site`, sin `building`), que se pinta de tierra apisonada. Encima va la pirámide de adobe: 7 terrazas escalonadas de 3.14 m hasta 22 m, cada una 3.5 m más adentro que la de abajo. La planta sigue la cresta que se ve en el terreno (DTM) de GEM-15: un perfil a lo largo del eje SO–NE (`HUACA_PROFILE`, en metros desde el centro del sitio) con el corrimiento y el ancho en cada punto. Se elige con clic en todo el sitio, pero se ordena para el dibujo por el centro de la pirámide. Sobre ella no hay árboles ni senderos |
 
-Las fichas de los dos últimos están en `LANDMARKS`, en `render.py`. Para agregar otro se escribe su ficha (`base`, `top` y una función `parts` que devuelve los prismas) y su función de dibujo en `LANDMARK_DRAW`.
+Las fichas de los tres últimos están en `LANDMARKS`, en `render.py`. Para agregar otro se escribe su ficha (`base`, `top` y una función `parts` que devuelve los prismas) y su función de dibujo en `LANDMARK_DRAW`.
 
 ## Etiquetas que se conservan en `scene.json`
 
@@ -116,7 +117,7 @@ Las fichas de los dos últimos están en `LANDMARKS`, en `render.py`. Para agreg
     { "id": 123, "p": [x,y,...], "h": 25.0, "est": true, "t": { "name": "...", ... },
       "src": "gem15",  // solo si la altura salio de GEM-15 (est sigue en true)
       "z": -55,   // solo si esta abajo, en la Costa Verde
-      // solo los dibujados a mano (iglesia, Marriott, Rosa Náutica):
+      // solo los dibujados a mano (iglesia, Marriott, Rosa Náutica, Huaca):
       "x": [{ "p": [...], "z0": 0, "z1": 30 }, ..., { "p": [...], "z0": 35, "z1": 42, "apex": 1 }],
       // w: 1 si la parte lleva ventanas de noche (la torre del Marriott)
       "nave": 14 }
@@ -134,4 +135,4 @@ Las fichas de los dos últimos están en `LANDMARKS`, en `render.py`. Para agreg
 - `tracks`: van de 5 en 5 números. Es la costa remuestreada cada 8 m, con la normal suavizada hacia el mar (`nx`, `ny`). `run` es cuántos metros se puede avanzar por esa normal sin topar tierra, un muelle, un espigón ni el borde del mapa, con un tope de 90. También se corta pasada la línea media con otra orilla (la distancia al mar crece menos que `0.75·d`): ahí manda la ola de esa otra orilla y los frentes no se cruzan. `run` es 0 en los costados de muelles y espigones (normal a más de 60° de la dirección media del mar), que no tienen frente propio.
 - `glint`: 150 puntos al azar (semilla fija) entre 30 y 300 m de la orilla.
 
-La zona actual tiene 3471 edificios (19 abajo, en la Costa Verde), 34 parques, playas y muelles (10 abajo), 514 tramos de calle (27 abajo o bajando), 794 senderos y 1955 árboles (84 abajo). La costa tiene 381 puntos (105 con `run` 0). `scene.json` pesa ~800 KB.
+La zona actual tiene 5431 edificios (16 abajo, en la Costa Verde), 49 parques, playas y muelles (10 abajo), 808 tramos de calle (27 abajo o bajando), 997 senderos y 2934 árboles (80 abajo). La costa tiene 381 puntos (105 con `run` 0). `scene.json` pesa ~1.3 MB.

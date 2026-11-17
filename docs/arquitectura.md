@@ -36,7 +36,7 @@ index.html  (visor: HTML + CSS + JS vanilla, Canvas 2D, sin dependencias)
 - Primero dibuja en pequeño (`S = 1.5` px por metro) y luego agranda ×2 con vecino más cercano (`UPSCALE`). Así sale el look de pixel art.
 - Algunos edificios conocidos se dibujan a mano:
   - La iglesia del Parque Kennedy (OSM way `245447349`): nave y torre con chapitel.
-  - El JW Marriott (way `28993400`) y la Rosa Náutica (way `384435929`): sus fichas están en `LANDMARKS` (altura del cuerpo, altura total y partes) y su dibujo en `LANDMARK_DRAW`. Ver [datos-osm.md](datos-osm.md#casos-especiales).
+  - El JW Marriott (way `28993400`), la Rosa Náutica (way `384435929`) y la pirámide de la Huaca Pucllana (way `496000353`, terrazas de adobe sobre el sitio arqueológico): sus fichas están en `LANDMARKS` (altura del cuerpo, altura total y partes) y su dibujo en `LANDMARK_DRAW`. Ver [datos-osm.md](datos-osm.md#casos-especiales).
 - El tráfico **no** se dibuja en las imágenes. Lo anima el visor encima.
 
 ### `tiles/manifest.json`

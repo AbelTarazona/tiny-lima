@@ -1,12 +1,12 @@
 # Tiny Lima
 
-Mapa isométrico en pixel art de Miraflores (Lima). Cubre desde el Parque Kennedy hasta el malecón y baja por el acantilado a la Costa Verde, con sus playas, los muelles y el mar. Son unos 2.2 km × 2 km.
+Mapa isométrico en pixel art de Miraflores (Lima). Cubre desde la Huaca Pucllana, pasando por el Parque Kennedy, hasta el malecón, y baja por el acantilado a la Costa Verde, con sus playas, los muelles y el mar. Son unos 2.2 km × 2.9 km.
 
 Se puede girar en 8 vistas, tiene efecto maqueta (tilt-shift), y al hacer clic en edificios y parques muestra sus datos. Sobre las imágenes se mueven autos, buses, peatones y gatos.
 
 Está inspirado en [tinylasvegas.com](https://tinylasvegas.com), pero se hace con otro método. Allí una IA redibuja cada cuadro a partir del modelo 3D de Google. Aquí todo se **dibuja por código** a partir de datos de **OpenStreetMap**. Las alturas de los edificios que OSM no trae se tomaron de **[GEM-15](https://developers.google.com/earth-engine/datasets/catalog/projects_climate-and-sustainability_assets_gem-15_v1)**, un modelo de elevación de Google (ver [docs/datos-osm.md](docs/datos-osm.md#gem-15)). No cuesta nada, sale igual cada vez que se genera y los cuadros calzan perfecto entre sí.
 
-![Miraflores, del Parque Kennedy a la Costa Verde](out/full.png)
+![Miraflores, de la Huaca Pucllana a la Costa Verde](out/full.png)
 
 ## Cómo verlo
 
