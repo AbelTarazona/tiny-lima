@@ -193,6 +193,7 @@
     const go = () => {
       img.src = url;
       img.decode().then(listo, () => {
+        if (img.gone) return;  // la solto tidy(): no es un fallo, no se reintenta
         if (!n) listo();
         if (n < RETRY.length) setTimeout(go, RETRY[n++] * (0.75 + Math.random() / 2));
         else { console.error("no cargo", url); aviso("Algunas imágenes del mapa no cargaron.", true); }
@@ -214,8 +215,10 @@
     if (!v.motion) return loadView(v);
     if (v.imgs) return;
     // se decodifica antes de usarla, asi el primer cuadro en que aparece no se traba
-    const ready = () => { v.readyAt = performance.now(); redraw(); };
-    v.imgs = [{ row: 0, col: 0, file: v.file, img: getImg(`${BASE}motion/${v.file}?b=${m.build}`, ready) }];
+    // si entretanto se libero (tidy), esta respuesta ya no cuenta
+    const ready = () => { if (v.imgs !== imgs) return; v.readyAt = performance.now(); redraw(); };
+    const imgs = [{ row: 0, col: 0, file: v.file, img: getImg(`${BASE}motion/${v.file}?b=${m.build}`, ready) }];
+    v.imgs = imgs;
   }
 
   // version nitida de un cuadro de giro: baja solo las zonas que caen en pantalla con rumbo h
@@ -398,7 +401,8 @@
     // el giro arranca cuando sus cuadros ya estan (o tras una espera corta, para no colgarse)
     if (anim && anim.t0 === null && (anim.arc.every(f => wantHi() ? hiReady(f, f.heading) : f.readyAt) ||
                                      now - anim.born > WAIT)) anim.t0 = now;
-    let h = heading(now), base = anim && nearest(h);
+    // si no hay ningun cuadro completo cerca (se giro justo tras arrastrar), la vista fija mas cercana con lo que tenga
+    let h = heading(now), base = anim && (nearest(h) || views[((Math.round(h / STEP) % N) + N) % N]);
     if (anim && progress(now) >= 1 && base === cur) anim = null;  // llego: termina en la vista quieta
     if (!anim) drawSteady(ctx, cur);
     else {
@@ -419,6 +423,7 @@
       else drawSteady(ctx, cur);
     }
     setNeedle(h);
+    if (!anim) idleSoon();
   }
 
   // ======== capa viva: seleccion, autos, buses, gente y gatos encima del mapa ========
@@ -1494,7 +1499,43 @@
     const dur = DUR * Math.min(2, Math.max(0.5, Math.abs(hAim - h0) / STEP));
     // si ya iba girando sigue sin pausa; si estaba quieto espera a tener los cuadros del tramo
     anim = { h0, h1: hAim, t0: moving ? now : null, dur, born: now, arc };
+    lastArc = arc;
     redraw();
+  }
+
+  // ---- en reposo: se suelta lo que ya no hace falta y se adelantan los dos giros vecinos ----
+  // Sin esto cada vista y cada cuadro de giro visitado se quedaba en memoria para siempre. Quedan: la
+  // vista actual y sus dos vecinas (solo los cuadros cerca de la pantalla), las partes nitidas de los
+  // dos giros vecinos y las imagenes chicas del ultimo giro hecho. Lo soltado vuelve de la cache HTTP.
+  const KEEP_PAD = 0.6, IDLE = 400;
+  const saveData = !!(navigator.connection && navigator.connection.saveData);  // con ahorro de datos no se adelanta
+  let idleTimer = 0, lastArc = [];
+  function idleSoon() { clearTimeout(idleTimer); idleTimer = setTimeout(tidy, IDLE); }
+  const drop = e => { e.img.gone = true; e.img.src = ""; };  // corta la descarga si seguia en curso (y sus reintentos)
+  function trim(lv, h) {
+    if (!lv.imgs || !lv.imgs.length) return;
+    const keep = new Set(visibleTiles(lv, h, KEEP_PAD).map(t => t.file));
+    for (const e of lv.imgs) if (!keep.has(e.file)) { lv.got.delete(e.file); drop(e); }
+    lv.imgs = lv.imgs.filter(e => keep.has(e.file));
+  }
+  function tidy() {
+    if (anim || pointers.size) return;
+    // adelantar cuesta datos (~5 MB por posicion): solo a quien ya giro alguna vez, y primero lo que se esta viendo
+    const pre = !saveData && lastArc.length > 0 && viewReady(cur);
+    const hi = wantHi(), last = new Set(lastArc);
+    const near = new Set([...arcFrames(hAim - STEP, hAim), ...arcFrames(hAim, hAim + STEP)]);
+    for (const f of motion.values()) {
+      if (f.imgs && !last.has(f)) { f.imgs.forEach(drop); f.imgs = null; f.readyAt = 0; }
+      if (near.has(f)) {
+        trim(f.hi, f.heading);
+        if (pre && hi) loadHi(f, f.heading);  // las chicas (0.7 MB y ~30 MB en memoria cada una) no se adelantan
+      } else if (f.hi.imgs.length) { f.hi.imgs.forEach(drop); f.hi.imgs = []; f.hi.got.clear(); }
+    }
+    views.forEach((v, i) => {
+      const d = Math.min((i - vi + N) % N, (vi - i + N) % N);
+      if (d > 1) { if (v.imgs) { v.imgs.forEach(drop); v.imgs = null; v.readyAt = 0; } }
+      else { trim(v, v.heading); if (d && pre) loadView(v); }
+    });
   }
 
   // pasa un desplazamiento de pantalla (px css) a metros del suelo con el rumbo actual
@@ -1542,7 +1583,7 @@
     p.x = e.clientX; p.y = e.clientY;
     redraw();
   });
-  const up = e => { pointers.delete(e.pointerId); pinch = 0; if (!pointers.size) cv.classList.remove("drag"); };
+  const up = e => { pointers.delete(e.pointerId); pinch = 0; if (!pointers.size) { cv.classList.remove("drag"); idleSoon(); } };
   cv.addEventListener("pointerup", e => {
     const click = press && pointers.size === 1;
     press = null;
@@ -1577,7 +1618,7 @@
 
   // para pruebas: pintar el giro en un instante dado sin depender de requestAnimationFrame
   window.tinyLima = {
-    views, frames, view, rotate, wantHi,
+    views, frames, view, rotate, wantHi, tidy,
     get anim() { return anim; },
     at(t) { if (anim) { anim.t0 = performance.now() - t * anim.dur; paint(); } },
     finish() {

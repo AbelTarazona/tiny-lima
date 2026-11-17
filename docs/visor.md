@@ -20,12 +20,12 @@ Encima de los canvas está el efecto **maqueta** (tilt-shift): franjas arriba y 
 - Las vistas fijas también se piden por cuadros (`loadView`): solo los que caen en pantalla, con un margen de `VIEW_PAD = 0.3` alrededor para que al arrastrar los vecinos ya estén. Al arrastrar o cambiar el zoom, cada cuadro de pintado pide los que faltan.
 - Si al arrastrar falta un cuadro, debajo se dibuja el cuadro de giro ya cargado más cercano, deformado al rumbo de la vista. Se ve un poco menos nítido unos instantes en vez de un hueco negro.
 - Una vista fija cuenta como lista (`readyAt`, `viewReady`) cuando llegaron todos sus cuadros en pantalla. Si al moverse falta alguno, deja de estar lista hasta que llegue.
-- Las otras vistas **se bajan recién al girar**, y solo los cuadros que están en pantalla.
+- Las otras vistas **se bajan recién al girar**, y solo los cuadros que están en pantalla. Después del primer giro, en reposo se adelantan las dos vistas y los dos giros vecinos, y se suelta lo demás (ver [Memoria y precarga en reposo](#memoria-y-precarga-en-reposo)).
 
 ### Cuando algo no carga
 
 - **De dónde lee**: si hay `publish.json` (y no es `localhost` sin `?publicado`), lee `publish.json` (un fallo que no sea 404 se reintenta una vez) y prueba la base publicada dos veces, con 15 s de espera cada una; si no responde, usa la carpeta `tiles/` de al lado y lo avisa. Si tampoco hay `tiles/`, muestra un aviso en el centro con el botón **Reintentar** (en un clon nuevo, además, el enlace a `?publicado`) en vez de quedarse en negro.
-- **Imágenes**: una imagen que falla (por ejemplo un `429` del bucket) se vuelve a pedir a los ~0.8, 2.5 y 6 s (`RETRY` en `getImg`). El primer fallo ya cuenta como "resuelta" para que un giro no se quede esperando; cuando el reintento llega, se pinta. Si falla las cuatro veces sale el aviso chico «Algunas imágenes del mapa no cargaron» con **Reintentar**.
+- **Imágenes**: una imagen que falla (por ejemplo un `429` del bucket) se vuelve a pedir a los ~0.8, 2.5 y 6 s (`RETRY` en `getImg`). El primer fallo ya cuenta como "resuelta" para que un giro no se quede esperando; cuando el reintento llega, se pinta. Si falla las cuatro veces sale el aviso chico «Algunas imágenes del mapa no cargaron» con **Reintentar**. Una imagen que el visor suelta en reposo (`drop`, marca `gone`) no cuenta como fallo ni se reintenta.
 - **`scene.json`**: se reintenta una vez a los 2 s; si no llega, el mapa se ve pero sin autos ni fichas, y lo dice.
 - El `manifest.json` de la base publicada se guarda en la caché del navegador (su dirección cambia con cada build); el de `tiles/` local se pide siempre de nuevo.
 - Todas las URL llevan `?b=<build>` del manifiesto para que el caché se invalide al regenerar.
@@ -41,7 +41,7 @@ Girar 45° pasa por los 8 cuadros intermedios (cada 5°), así que no se nota un
 | `FADE` | 180 ms | fundido de la vista final si llega tarde, sobre el último cuadro de giro |
 | `ZMIN` / `ZMAX` | 0.15 / 4 | límites de zoom |
 
-- El giro no arranca de inmediato: espera a que carguen los cuadros del arco, hasta `WAIT` ms como máximo, para no saltarse cuadros.
+- El giro no arranca de inmediato: espera a que carguen los cuadros del arco, hasta `WAIT` ms como máximo, para no saltarse cuadros. Desde el segundo giro el arco ya suele estar adelantado y arranca en el acto.
 - Mientras gira se muestra el cuadro de 5° más cercano, **deformado** (`drawWarped`) hasta el ángulo exacto del momento. Así el movimiento es continuo y no va a saltos de 5°.
 - Se pide **una** de las dos versiones de cada cuadro de giro. Si con el zoom actual el cuadro chico se vería estirado más de 1.5× (`wantHi()`), se piden solo las partes nítidas `m{h}_{r}_{c}.webp` que están en pantalla y el `m{h}.webp` chico no se baja. Si no, se baja solo el chico. Con el mapa ampliado, `wantHi()` ya es verdadero con el zoom inicial (depende del `dpr`).
 - Un cuadro de giro cuenta como listo (`frameOk`) si tiene su versión chica o si llegaron todas sus partes nítidas en pantalla. Si se tiene algo de la otra versión (por ejemplo, la chica de un giro anterior con zoom bajo), se usa de relleno.
@@ -57,7 +57,44 @@ Medido en una ventana de 1024×768 con el zoom inicial (`dpr` 1.25 al abrir y 1 
 
 Esa tabla es de cuando las vistas fijas eran PNG ya ampliados. Con las vistas en WebP sin pérdida y el dibujo base solo cambia el peso de los cuadros de vista; las partes nítidas del giro son las mismas. Medido en otra ventana (1024 × 768, `dpr` 1.25), así que los totales no se comparan con la tabla: al abrir **~2.2 MB** (6 cuadros, 0.7 MB, más `manifest.json` y `scene.json`) y un giro de 45° **~2.3 MB** (20 partes nítidas, ~2.0 MB, y 6 cuadros de la vista nueva, ~0.3 MB). Lo comparable: esos mismos 6 cuadros de `h0` pesaban 2.3 MB en PNG, y la vista `h45` entera pasó de 5.6 MB a 2.1 MB. Cada cuadro de vista decodificado ocupa ~3.5 MB de memoria en vez de ~14 MB (calculado por sus dimensiones, no medido en el navegador).
 
-Con el zoom alejado (`wantHi()` falso) un giro baja los 8 cuadros chicos (~3.8 MB) y ninguna parte nítida.
+Con el zoom alejado (`wantHi()` falso) un giro baja los 8 cuadros chicos (**~5.5 MB**, 0.7 MB cada uno) y ninguna parte nítida. Solo pasa en pantallas de `dpr` bajo: `wantHi()` es verdadero cuando `zoom × dpr > 0.375`, o sea siempre que `dpr` ≥ 2.5 (el zoom mínimo es 0.15), como en casi cualquier teléfono actual.
+
+### Por qué siguen las partes nítidas
+
+Se midió si valía la pena dejar de generarlas (1024 × 768, `dpr` 1.25, zoom inicial, giro 0° → 45°):
+
+- Se usan: las 20 partes que baja el giro se dibujan todas. Cada cuadro de giro está en pantalla solo 1 a 3 cuadros de animación (calculado de la curva de `ease` y `DUR`, no cronometrado: los 8 se reparten ~270 ms; el resto del giro es la vista fija deformada).
+- Sin ellas se nota: con el cuadro chico (mitad de resolución, con pérdida) el mapa se ve borroso a mitad del giro y, sobre todo, hay un salto de borroso a nítido al pasar del último cuadro de giro a la vista fija (2.5° antes de llegar). Comparado en el mismo instante con `tinyLima.at(0.5)`, `at(0.755)` y `at(0.77)`.
+- Quitarlas no ahorra descarga: el giro pasaría a bajar los 8 cuadros chicos enteros (~5.5 MB en vez de ~2.3 MB). Las mismas 20 zonas recodificadas pesan: sin pérdida 1× (hoy) 2.08 MB; con pérdida q75 a 0.5× 0.89 MB (borroso), a 0.75× 1.90 MB y a 1× 3.28 MB. En este dibujo de colores planos el WebP sin pérdida a tamaño completo pesa menos que el con pérdida.
+
+Así que `render.py` las sigue generando y `tiles/` no cambia de peso.
+
+## Memoria y precarga en reposo
+
+Antes nada se soltaba: cada vista y cada cuadro de giro visitado se quedaba en memoria. Ahora, 400 ms (`IDLE`) después del último repintado, sin giro en curso ni dedo o botón apretado, `tidy()`:
+
+- **Suelta** los cuadros de las vistas que no son la actual ni sus dos vecinas; de esas tres, los que quedan lejos de la pantalla (margen `KEEP_PAD = 0.6`, más ancho que el de carga para que no entren y salgan); las partes nítidas de los giros que no son los dos vecinos; y los cuadros chicos que no son del último giro hecho. A lo que seguía bajando se le corta la descarga.
+- **Adelanta**, solo si ya se giró alguna vez y el navegador no pide ahorro de datos (`navigator.connection.saveData`): las partes nítidas en pantalla de los dos giros vecinos (±45°) y los cuadros en pantalla de las dos vistas vecinas. Los cuadros chicos no se adelantan (0.7 MB y ~30 MB de memoria cada uno).
+
+Lo soltado se vuelve a pedir si hace falta y sale de la caché HTTP, sin pasar por la red (el bucket responde `Cache-Control: public, max-age=31536000, immutable`, comprobado con `curl -I`).
+
+Medido en 1024 × 768, `dpr` 1.25 (canvas de 1280 px), zoom inicial. La memoria es la de las imágenes decodificadas, calculada por sus dimensiones (ancho × alto × 4), no medida en el navegador:
+
+| Qué | Antes | Ahora |
+|---|---|---|
+| Imágenes retenidas tras girar por las 8 vistas | 245 (~653 MB), y sigue creciendo | **63 a 69 (~167 a 189 MB)**, estable |
+| Lo mismo más 4 arrastres de media pantalla | 247 (~660 MB) | 84 a 99 (~218 a 264 MB); vuelve a ~170 MB al seguir girando |
+| Con zoom alejado (0.3), tras 2 giros | 16 cuadros chicos (~401 MB) más las vistas | 8 cuadros chicos (~200 MB) más ~100 MB de vistas |
+| Al abrir sin girar nunca | ~2.2 MB | ~2.2 MB (no se adelanta nada) |
+| Primer giro | ~2.3 MB mientras espera | igual; después, en reposo, adelanta el giro siguiente: 20 a 30 partes (2.0 a 3.2 MB) y 2 a 6 cuadros de vista (0.2 a 0.7 MB) |
+| Giros siguientes | 2.2 a 3.9 MB bajados durante la espera del giro | **0 MB durante el giro**: el arco ya está cargado y arranca sin esperar; lo del giro siguiente se baja después, en reposo |
+| Volver a la vista anterior | 0 MB | 0 MB, y tampoco adelanta nada (los dos vecinos ya están) |
+| Volver 2 o 3 vistas atrás | 0 MB | 0 MB de red: 32 a 34 imágenes salen de la caché HTTP en reposo, antes de que se pidan |
+| Arrastrar media pantalla (ya habiendo girado) | 0 a 2 cuadros de vista (hasta 0.3 MB) | lo mismo más, en reposo, 6 a 15 partes nítidas de los giros vecinos (0.8 a 1.1 MB) |
+
+El costo: quien gira y luego se queda en esa vista baja un giro que no usa (~2 a 3 MB), y cada arrastre posterior ~1 MB. Quien sigue girando baja lo mismo que antes, solo que antes de pedirlo. Adelantar también a quien nunca giró costaría ~5.2 MB más al abrir (50 partes nítidas), por eso no se hace.
+
+Si se gira justo después de arrastrar y todavía no hay ningún cuadro completo cerca del rumbo, se dibuja la vista fija más cercana con lo que tenga (antes eso era un error en `drawFrame`).
 
 ## Selección
 
@@ -118,6 +155,7 @@ Sirven para probar desde la consola o con automatización:
 | `anim` | el giro en curso (`null` si está quieto) |
 | `at(t)`, `finish()` | saltar a la fracción `t` (0–1) del giro; terminarlo ya |
 | `wantHi()` | si con el zoom actual se piden las partes nítidas (y no el cuadro chico) |
+| `tidy()` | soltar lo que ya no hace falta y adelantar los giros vecinos ahora, sin esperar los 400 ms de reposo |
 | `setAnim(on)`, `step(seg)` | prender o apagar la capa viva; avanzar la simulación `seg` segundos a mano |
 | `scene`, `cars`, `walkers`, `cats`, `surfers` | escena y agentes vivos (cada surfista tiene `state`: `wait`, `paddle` o `ride`) |
 | `seaT`, `sea()` | reloj del mar en segundos; los carriles de olas y los destellos ya preparados (`tr`, `glint`) |
