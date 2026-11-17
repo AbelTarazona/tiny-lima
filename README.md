@@ -22,15 +22,17 @@ Luego abre http://127.0.0.1:8642. La carpeta `tiles/` no viene en el repositorio
 
 | Acción | Mouse / pantalla táctil | Teclado |
 |---|---|---|
-| Mover el mapa | Arrastrar | — |
+| Mover el mapa | Arrastrar | Flechas |
 | Zoom | Rueda, pellizco, botones + y − | `+` / `-` |
-| Girar 45° | Botones ⟲ ⟳ | `Q` / `E` |
-| Volver al parque | Botón ⌂ | — |
+| Girar 45° | Botones de giro | `Q` / `E` |
+| Poner el norte arriba | Brújula | — |
+| Volver al Parque Kennedy | Botón de la casa | `H` o `0` |
 | Seleccionar edificio o parque | Clic | — |
 | Cerrar la tarjeta | × o clic en lo mismo | `Esc` |
 | Animación (autos, gente, gatos) | Botón **Animación** | `A` |
 | Efecto maqueta | Botón **Maqueta** | `M` |
 | Día y noche (ciclo, día, noche, hora de Lima, deslizador de hora) | Botón con la hora (p. ej. **Día 15:00**) | `N` (cambia de modo) |
+| Ayuda con todos los atajos | Botón **?** | `?` |
 
 ## Cómo regenerar el mapa
 
@@ -65,6 +67,7 @@ tiny-lima/
 │   ├── scene.json         edificios, parques, calles, senderos y árboles en metros
 │   ├── h0 … h315/         una carpeta por vista: 6×6 WebP sin pérdida + view.json
 │   └── motion/            cuadros de giro cada 5° (versión chica + versión nítida por zonas)
+├── marca/              propuesta de marca: las tres direcciones que se compararon (propuesta.html)
 ├── out/                imágenes de revisión (mapa completo, comparaciones; out/gem15/ queda fuera del repo)
 ├── docs/               documentación para tener a mano
 └── .claude/launch.json configuración del servidor local para el app de Claude
@@ -76,7 +79,8 @@ tiny-lima/
 |---|---|
 | [docs/arquitectura.md](docs/arquitectura.md) | Cómo encajan `render.py`, `tiles/` y el visor |
 | [docs/proyeccion.md](docs/proyeccion.md) | Fórmulas de la isometría, el giro, la profundidad, los rayos de clic y los dos niveles de suelo (meseta y Costa Verde) |
-| [docs/visor.md](docs/visor.md) | Cómo funcionan la carga, el giro, la selección, la animación y los ganchos de prueba |
+| [docs/visor.md](docs/visor.md) | Cómo funcionan la carga, el giro, la selección, la animación, los controles y los ganchos de prueba |
+| [docs/design-system.md](docs/design-system.md) | Marca «Costa Verde»: colores, tipografía, estados, componentes y reglas de accesibilidad de la interfaz |
 | [docs/datos-osm.md](docs/datos-osm.md) | Consulta a Overpass, etiquetas que se usan, alturas estimadas, formato de `scene.json` |
 | [docs/operacion.md](docs/operacion.md) | Comandos, tiempos, pesos y problemas conocidos al trabajar en el proyecto |
 | [docs/decisiones.md](docs/decisiones.md) | Por qué se eligió este método, qué hace Tiny Las Vegas y cuánto costaría con IA |
