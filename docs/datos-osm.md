@@ -69,7 +69,7 @@ Alrededor del **90 %** de los edificios de la zona no tiene altura en OSM. Casi 
 
 ### GEM-15
 
-Se usó **GEM-15 v1** (celda `m20_m80/wm78sm13`, el 16 de noviembre de 2026) para 5449 de los 5463 edificios del recorte (en 2296 con el valor del centroide). `data/gem15_heights.json` guarda la fuente, el método y la fecha.
+Se usó **GEM-15 v1** (celda `m20_m80/wm78sm13`, el 16 de noviembre de 2026) para 5472 de los 5486 edificios del recorte, contando los 23 que son relaciones (en 2300 con el valor del centroide). Las relaciones van con la clave `"r<id>"`, porque en OSM los ids de way y de relación se numeran aparte. `data/gem15_heights.json` guarda la fuente, el método y la fecha.
 
 `gem15.py` se corre una sola vez, y de nuevo cuando cambian los edificios de OSM o el recuadro `BBOX` (si el mapa se amplía, los edificios nuevos quedan fuera del archivo y vuelven a la tabla). Escribe `data/gem15_heights.json` con una altura por id de edificio:
 
@@ -103,12 +103,12 @@ Las fichas de los tres últimos están en `LANDMARKS`, en `render.py`. Para agre
 
 | Etiqueta | Qué hace | Edificios del mapa |
 |---|---|---:|
-| `building:colour` | Color de la fachada (nombre CSS o `#hex`). Se lleva al rango de la paleta: ni blanco puro ni casi negro. En fachadas oscuras las ventanas van claras | 36 |
+| `building:colour` | Color de la fachada (nombre CSS o `#hex`). Se lleva al rango de la paleta: ni blanco puro ni casi negro. En fachadas oscuras las ventanas van claras | 37 |
 | `roof:colour` | Color de la azotea, igual | 39 |
-| `building:material` | `glass` da fachada de vidrio. Cualquier otro valor evita el vidrio que se sortea en 35 % de los de más de 30 m | 37 (3 de vidrio) |
+| `building:material` | `glass` da fachada de vidrio. Cualquier otro valor evita el vidrio que se sortea en 35 % de los de más de 30 m | 40 (6 de vidrio) |
 | `min_height` | El edificio empieza en el aire a esa altura (marquesinas, pisos sobre un pasaje). Solo si también trae `height` y la base queda al menos 1 m bajo el techo; con altura estimada se ignora. La sombra y el prisma de `scene.json` (`"b"`) siguen esa base | 12 |
 
-En total 40 edificios tienen alguna de las tres primeras. Sin etiqueta, el color sale por sorteo fijo a partir del id, como antes: al agregar esto cambió el 0.1 % de los píxeles de la vista 0 y ningún dato de `scene.json` salvo la base. `roof:shape` todavía no se usa (casi todo es plano). Un color que no se entiende se ignora y cae al sorteo.
+En total 44 edificios tienen alguna de las tres primeras (4 son relaciones: tres volúmenes de vidrio de Larcomar y uno con color). Sin etiqueta, el color sale por sorteo fijo a partir del id, como antes: al agregar esto cambió el 0.1 % de los píxeles de la vista 0 y ningún dato de `scene.json` salvo la base. `roof:shape` todavía no se usa (casi todo es plano). Un color que no se entiende se ignora y cae al sorteo.
 
 ## Partes de edificio
 
@@ -125,13 +125,30 @@ Trae 39 partes. Cada una se cuelga del edificio que contiene su centro (`_load_p
 - Altura: `height`, o `building:levels × 3 + 1`; la base es `min_height` o `building:min_level × 3`. Si `height` no supera a `min_height` se toma como grosor. Una parte sin altura usa la de su edificio (o la de sus hermanas, si la del edificio es estimada).
 - Color y material: los de la parte; lo que no diga lo hereda de su edificio.
 - Si las partes que llegan al suelo cubren el 80 % de la huella o más, el contorno no se dibuja: el edificio es solo sus partes. Si cubren menos, se dibuja el cuerpo de siempre y encima solo las partes que sobresalen.
-- Las partes de los dibujados a mano (6 del Marriott, 3 de la Rosa Náutica, 1 de la iglesia) y 1 cuyo edificio no está en el mapa se ignoran, y 3 quedan dentro del cuerpo de su edificio.
+- Las partes de los dibujados a mano (6 del Marriott, 3 de la Rosa Náutica, 1 de la iglesia) se ignoran, y 4 quedan dentro del cuerpo de su edificio (una de ellas es de un edificio-relación, que antes no estaba en el mapa).
 
 Quedan 25 partes dibujadas en 8 edificios, entre ellos una torre de 50 m sobre su podio frente al parque Kennedy y los volúmenes de Larcomar. En `scene.json` van en `"x"`, igual que las de los dibujados a mano, y la tarjeta muestra la altura de la parte más alta.
 
-El archivo trae también 23 edificios mapeados como relación (multipolígonos con patio, por ejemplo el Club Social Miraflores o el Expocentro) que **todavía no se dibujan**: la consulta los bajó sin su geometría. Hoy faltan en el mapa: ningún edificio dibujado cubre siquiera la mitad del recuadro de alguno de ellos.
+`osm_parts.json` hay que volver a bajarlo cada vez que cambie `BBOX` o se bajen datos nuevos de OSM: la consulta lleva el recuadro escrito. Trae también las relaciones de edificio, pero sin geometría: esas se leen de otro archivo.
 
-`osm_parts.json` hay que volver a bajarlo cada vez que cambie `BBOX` o se bajen datos nuevos de OSM: la consulta lleva el recuadro escrito.
+## Edificios mapeados como relación
+
+OSM guarda 23 edificios del recuadro como relación multipolígono (un contorno y sus patios) y no como un way: el Club Social Miraflores, el Expocentro, la Universidad Peruana Cayetano Heredia, tres volúmenes de Larcomar. Están en `data/osm_relations.json`, bajado el 17 de noviembre de 2026 con la geometría de cada miembro:
+
+```bash
+B='-12.1345,-77.0450,-12.1080,-77.0245'
+Q="[out:json][timeout:120];(relation[\"building\"]($B);relation[\"type\"=\"building\"]($B););out geom;"
+curl -sS -A "tiny-lima-prototype" --data-urlencode "data=$Q" https://overpass-api.de/api/interpreter -o data/osm_relations.json
+```
+
+`osm_rel.py` une los tramos de cada relación en anillos cerrados y entrega, por relación, un elemento con la forma de un way de edificio (`geometry` es el contorno, `inner` los patios). `render.py` y `gem15.py` lo leen si el archivo existe (junto al de datos). Desde ahí son edificios como los demás: `building_height()`, color y material de OSM, `min_height`, partes, sombra, orden de dibujo y `scene.json`.
+
+- **Ids.** En OSM un way y una relación pueden tener el mismo número. `scene.json` marca estos edificios con `"rel": 1` (el visor enlaza a `/relation/<id>` en vez de `/way/<id>`) y `gem15_heights.json` los guarda como `"r<id>"`. `render.py` se detiene si una relación repite el id de un way o de una parte del mapa: hoy no pasa.
+- **Patios.** 22 de las 23 tienen patio (25 en total) y se dibujan: por la boca del patio se ve el suelo y las paredes del fondo. La sombra deja con sol la parte del patio a la que le llega (exacto si el patio es convexo; en uno con forma de L puede quedar un poco de sol de más). Un patio de menos de 4 m² se ignora. Los edificios con patio no llevan caseta ni tanques en la azotea, porque el centro suele caer en el hueco.
+- **Lo que no se respeta.** `scene.json` lleva solo el contorno: el visor arma su prisma con ese contorno, así que el borde de selección, el clic, las luces de noche y la oclusión de autos y peatones tratan al edificio como macizo. Si una relación tuviera varios contornos se dibujaría solo el mayor (hoy ninguna). La relación `type=building` (`8632754`) no es un edificio: agrupa un contorno que ya es un way con sus partes, y se salta.
+- **Alturas.** 9 la toman de OSM (`height` o `building:levels`) y 14 de GEM-15.
+
+No duplican nada: antes de agregarlas, ningún edificio dibujado cubría siquiera la mitad del recuadro de alguna. Como `osm_parts.json`, hay que volver a bajar este archivo cada vez que cambie `BBOX` o se bajen datos nuevos de OSM, y después correr `python gem15.py`.
 
 ## Etiquetas que se conservan en `scene.json`
 
@@ -152,6 +169,7 @@ El archivo trae también 23 edificios mapeados como relación (multipolígonos c
   "buildings": [
     { "id": 123, "p": [x,y,...], "h": 25.0, "est": true, "t": { "name": "...", ... },
       "src": "gem15",  // solo si la altura salio de GEM-15 (est sigue en true)
+      "rel": 1,   // solo si el id es de una relacion de OSM y no de un way
       "z": -55,   // solo si esta abajo, en la Costa Verde
       "b": 14,    // solo si empieza en el aire (min_height de OSM): altura de la base
       // solo los dibujados a mano (iglesia, Marriott, Rosa Náutica, Huaca) y los que OSM describe por partes:
@@ -172,4 +190,4 @@ El archivo trae también 23 edificios mapeados como relación (multipolígonos c
 - `tracks`: van de 5 en 5 números. Es la costa remuestreada cada 8 m, con la normal suavizada hacia el mar (`nx`, `ny`). `run` es cuántos metros se puede avanzar por esa normal sin topar tierra, un muelle, un espigón ni el borde del mapa, con un tope de 90. También se corta pasada la línea media con otra orilla (la distancia al mar crece menos que `0.75·d`): ahí manda la ola de esa otra orilla y los frentes no se cruzan. `run` es 0 en los costados de muelles y espigones (normal a más de 60° de la dirección media del mar), que no tienen frente propio.
 - `glint`: 150 puntos al azar (semilla fija) entre 30 y 300 m de la orilla.
 
-La zona actual tiene 5431 edificios (16 abajo, en la Costa Verde), 49 parques, playas y muelles (10 abajo), 808 tramos de calle (27 abajo o bajando), 997 senderos y 2934 árboles (80 abajo). La costa tiene 381 puntos (105 con `run` 0). `scene.json` pesa ~1.3 MB.
+La zona actual tiene 5454 edificios (16 abajo, en la Costa Verde; 23 son relaciones), 49 parques, playas y muelles (10 abajo), 808 tramos de calle (27 abajo o bajando), 997 senderos y 2934 árboles (80 abajo). La costa tiene 381 puntos (105 con `run` 0). `scene.json` pesa ~1.3 MB.

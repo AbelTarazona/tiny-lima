@@ -26,7 +26,9 @@ import sys
 import time
 
 import numpy as np
-from PIL import Image, ImageColor, ImageDraw
+from PIL import Image, ImageChops, ImageColor, ImageDraw
+
+import osm_rel
 
 ap = argparse.ArgumentParser()
 ap.add_argument("src", nargs="?", default="data/osm_miraflores.json")
@@ -257,6 +259,14 @@ if os.path.exists(GEM15_SRC):
     with open(GEM15_SRC, encoding="utf-8") as f:
         GEM15 = json.load(f)["heights"]
 GEM15_USED = set()  # ids cuya altura salio de GEM-15
+# edificios que OSM guarda como relacion multipoligono (contorno + patios): vienen en un archivo aparte y
+# solo entran al bucle de edificios, no a los de areas (varios llevan amenity o shop y se pintarian de suelo)
+RELS, _notes = osm_rel.load(os.path.join(os.path.dirname(SRC), "osm_relations.json"))
+for _n in _notes:
+    print("aviso:", _n)
+_clash = {e["id"] for e in RELS} & {e["id"] for e in ELEMENTS if e["type"] == "way"}
+if _clash:  # way y relacion numeran aparte; todo lo de abajo guarda por id a secas
+    sys.exit(f"relaciones con el mismo id que un way del mapa: {sorted(_clash)}")
 
 
 def geom(e):
@@ -470,7 +480,7 @@ def building_height(e):
             return float(t["building:levels"]) * 3.0 + 1.0
     except ValueError:
         pass
-    g = GEM15.get(str(e["id"]))
+    g = GEM15.get(("r" if e["type"] == "relation" else "") + str(e["id"]))  # las relaciones, con prefijo
     if g is not None:
         GEM15_USED.add(e["id"])
         return max(4.0, g)  # bajo 4 m suele ser una casa de 1-2 pisos que el pixel de 15 m mezclo con la calle
@@ -798,9 +808,9 @@ for i in range(len(CHAIN) - 1):
 # de la vista entera (el tramado del suelo se calcula con esos px para que salga igual).
 FX0 = FY0 = 0
 if ARGS.preview:
-    pe = next((e for e in ELEMENTS if e["id"] == ARGS.preview and e.get("geometry")), None)
+    pe = next((e for e in ELEMENTS + RELS if e["id"] == ARGS.preview and e.get("geometry")), None)
     if pe is None:
-        sys.exit(f"no encuentro el way {ARGS.preview} en {SRC}")
+        sys.exit(f"no encuentro el way ni la relacion {ARGS.preview} en {SRC}")
     pcx, pcy = centroid(geom(pe))
     pwx, pwy = centroid([to_w(q["lat"], q["lon"]) for q in pe["geometry"]])
     psx, psy = iso(pcx, pcy, 0.0 if on_plateau(pwx, pwy) else LOW_Z)
@@ -929,6 +939,7 @@ def face(nx, ny):
 
 
 sd = None  # el ImageDraw de la capa de sombras del suelo que se esta pintando
+sd_img = None  # y su imagen
 
 
 def cast(pts, h, z0=0.0):
@@ -940,6 +951,51 @@ def cast(pts, h, z0=0.0):
         sd.polygon([P(x + ex, y + ey) for x, y in pts], fill=255)
     for (x1, y1), (x2, y2) in zip(pts, pts[1:]):
         sd.polygon([P(x1 + ex, y1 + ey), P(x2 + ex, y2 + ey), P(x2 + dx, y2 + dy), P(x1 + dx, y1 + dy)], fill=255)
+
+
+HOLES = {}  # id -> patios del edificio (anillos cerrados, horarios, en metros girados)
+
+
+def holes_of(e):
+    """Los patios de un edificio-relacion. Van en sentido horario: asi visible_walls() da las paredes
+    del patio que miran a la camara (las del fondo), con la normal hacia dentro del patio."""
+    if not e.get("inner"):
+        return ()
+    if e["id"] not in HOLES:
+        hs = []
+        for ring in e["inner"]:
+            pts = [to_m(q["lat"], q["lon"]) for q in ring]
+            if closed(pts) and abs(signed_area(pts)) >= 4:
+                hs.append(pts[::-1] if signed_area(pts) > 0 else pts)
+        HOLES[e["id"]] = hs
+    return HOLES[e["id"]]
+
+
+def _bbox(pp, pad=2):
+    xs, ys = [p[0] for p in pp], [p[1] for p in pp]
+    return (max(0, int(min(xs)) - pad), max(0, int(min(ys)) - pad), min(W, int(max(xs)) + pad + 1), min(H, int(max(ys)) + pad + 1))
+
+
+def cast_building(e, pts, h):
+    """La sombra de un edificio. Con patios: el prisma macizo taparia el patio entero, asi que se devuelve
+    a como estaba la parte del piso del patio a la que si le llega el sol (el patio y el mismo patio
+    corrido lo que mide la sombra: exacto si el patio es convexo, que es lo usual)."""
+    z0 = base_z(e, h)
+    keep = []
+    for hp in ([] if z0 else holes_of(e)):
+        a = [P(x, y) for x, y in hp]
+        b = [P(x + SUN[0] * h, y + SUN[1] * h) for x, y in hp]
+        box = _bbox(a)
+        if box[2] <= box[0] or box[3] <= box[1]:
+            continue
+        m = Image.new("L", (box[2] - box[0], box[3] - box[1]), 0)
+        m2 = m.copy()
+        ImageDraw.Draw(m).polygon([(x - box[0], y - box[1]) for x, y in a], fill=255)
+        ImageDraw.Draw(m2).polygon([(x - box[0], y - box[1]) for x, y in b], fill=255)
+        keep.append((box, sd_img.crop(box), ImageChops.darker(m, m2)))
+    cast(pts, h, z0)
+    for box, was, m in keep:
+        sd_img.paste(was, box[:2], m)
 
 
 def cast_part(q):
@@ -957,9 +1013,9 @@ def cast_part(q):
 
 buildings = []  # (elemento, planta, altura sobre su base, cx, cy, nivel)
 PSEUDO = set()  # restaurantes de la playa mapeados sin "building" (la Rosa Nautica): se dibujan como edificio
-for e in ELEMENTS:
+for e in ELEMENTS + RELS:
     t = e.get("tags", {})
-    if e["type"] != "way":
+    if e["type"] != "way" and not (e["type"] == "relation" and "inner" in e):  # solo las de RELS
         continue
     pseudo = "building" not in t and t.get("amenity") in ("restaurant", "cafe")
     huaca = e["id"] == HUACA_ID
@@ -1009,6 +1065,9 @@ def _load_parts():
         return
     with open(PARTS_SRC, encoding="utf-8") as f:
         els = [e for e in json.load(f)["elements"] if e["type"] == "way" and "building:part" in e.get("tags", {})]
+    clash = {e["id"] for e in RELS} & {e["id"] for e in els}
+    if clash:
+        sys.exit(f"relaciones con el mismo id que una parte de edificio: {sorted(clash)}")
     hand = set(LANDMARKS) | {CHURCH_ID}  # los dibujados a mano ya tienen su silueta
     world = [(i, wpts(b[0]), abs(signed_area(b[1]))) for i, b in enumerate(buildings) if b[0]["id"] not in hand | PSEUDO]
     covered = {}
@@ -1190,7 +1249,7 @@ def paint_sea(gimg):
 
 def paint_ground(lvl):
     """Pinta el suelo de un nivel ('U' meseta, 'L' Costa Verde) con sus calles, texturas y sombras."""
-    global gd, sd, ZOFF
+    global gd, sd, sd_img, ZOFF
     ZOFF = 0.0 if lvl == "U" else LOW_Z
     base, dark = (GROUND, GROUND_DARK) if lvl == "U" else (LOW_GROUND, shade(LOW_GROUND, 0.92))
     gimg = Image.new("RGB", (W, H), base)
@@ -1249,11 +1308,12 @@ def paint_ground(lvl):
     del ga
     shadow = Image.new("L", (W, H), 0)
     sd = ImageDraw.Draw(shadow)
+    sd_img = shadow
     for e, pts, h, cx, cy, bl in buildings:
         if bl != lvl:
             continue
         if h:  # la Huaca no tiene cuerpo base (h 0): con h 0 se pintaria todo el sitio de sombra
-            cast(pts, h, base_z(e, h))
+            cast_building(e, pts, h)
         for q in parts_of(e, pts):
             cast_part(q)
         if e["id"] == CHURCH_ID:
@@ -1407,7 +1467,8 @@ def draw_box(x, y, s, z, h, color):
     draw_prism(box_pts(x, y, CO, SI, s, s), z, z + h, color)
 
 
-def draw_building(e, pts, h, z0=0.0, facade=None, roof=None, plain=False):
+def draw_building(e, pts, h, z0=0.0, facade=None, roof=None, plain=False, inner=False):
+    """inner: pts es un patio (anillo horario) y solo se pintan sus paredes, sin tiendas ni azotea."""
     key = e["id"]
     t = e["tags"]
     kind = t.get("building")
@@ -1424,7 +1485,7 @@ def draw_building(e, pts, h, z0=0.0, facade=None, roof=None, plain=False):
     dark = sum(facade) < 300  # fachada oscura: las ventanas van claras para que se vean
     floor_h = 3.0
     # primer piso con tiendas: lo comercial siempre, lo demas a veces (Larco, Diagonal...)
-    shops = not plain and h >= 6 and not z0 and not glass and (
+    shops = not plain and not inner and h >= 6 and not z0 and not glass and (
         kind in ("commercial", "retail") or (kind == "yes" and rnd(key, "s") < 0.45))
     awning = AWNINGS[int(rnd(key, "a") * len(AWNINGS))]
     ledges = not plain and not glass and h - z0 >= 12 and rnd(key, "l") < 0.6
@@ -1472,9 +1533,11 @@ def draw_building(e, pts, h, z0=0.0, facade=None, roof=None, plain=False):
         d.line([quad[3], quad[2]], fill=shade(col, 1.14), width=1)  # canto superior que agarra la luz
         if z0 == 0:
             d.line([quad[0], quad[1]], fill=shade(col, 0.55), width=1)  # contacto con el suelo
+    if inner:
+        return shade(roof, 1.12)
     # azotea con parapeto: relleno un poco mas oscuro y borde claro
     d.polygon([P(x, y, h) for x, y in pts], fill=shade(roof, 0.92), outline=shade(roof, 1.12))
-    if plain:
+    if plain or holes_of(e):  # con patio, el centro de la azotea suele caer en el hueco: sin caseta ni tanques
         return
     # casas a medio construir con los fierros esperando el siguiente piso: muy limeño
     if h < 14 and not z0 and kind == "yes" and rnd(key, "fi") < 0.22:
@@ -1642,6 +1705,27 @@ def draw_huaca(e, pts, h):
 LANDMARK_DRAW = {MARRIOTT_ID: draw_marriott, ROSA_ID: draw_rosa, HUACA_ID: draw_huaca}
 
 
+def draw_patios(e, pts, h, z0):
+    """Un edificio con patios: se dibuja macizo y luego, por la boca de cada patio (su anillo a la altura
+    de la azotea), se devuelve lo que habia antes -el suelo- con las paredes del fondo del patio encima."""
+    hs = holes_of(e)
+    boxes = [_bbox([P(x, y, z) for x, y in hp for z in (z0, h)]) for hp in hs]
+    before = [img.crop(b) if b[2] > b[0] and b[3] > b[1] else None for b in boxes]
+    draw_building(e, pts, h, z0)
+    for hp, box, was in zip(hs, boxes, before):
+        if was is None:
+            continue
+        solid = img.crop(box)
+        img.paste(was, box[:2])
+        edge = draw_building(e, hp, h, z0, inner=True)
+        patio = img.crop(box)
+        img.paste(solid, box[:2])
+        m = Image.new("L", patio.size, 0)
+        ImageDraw.Draw(m).polygon([(x - box[0], y - box[1]) for x, y in (P(x, y, h) for x, y in hp)], fill=255)
+        img.paste(patio, box[:2], m)
+        d.line([P(x, y, h) for x, y in hp], fill=edge)  # el parapeto de la azotea hacia el patio
+
+
 def draw_any(e, pts, h):
     if e["id"] == CHURCH_ID:
         draw_church(e, pts)
@@ -1649,7 +1733,7 @@ def draw_any(e, pts, h):
         LANDMARK_DRAW[e["id"]](e, pts, h)
     else:
         if h:  # con h 0 el edificio es solo sus partes
-            draw_building(e, pts, h, base_z(e, h))
+            draw_patios(e, pts, h, base_z(e, h)) if holes_of(e) else draw_building(e, pts, h, base_z(e, h))
         for q in PARTS.get(e["id"], ()):
             draw_building(q["e"], q["p"] + q["p"][:1], q["z1"], q["z0"])
 
@@ -1889,6 +1973,8 @@ if HEADING == 0:
         t = e["tags"]
         b = {"id": e["id"], "p": flat(pts[:-1]), "h": round(h, 1), "est": e["id"] in PSEUDO or not tagged_height(t),
              "t": {k: t[k] for k in KEEP if k in t}}
+        if e["type"] == "relation":
+            b["rel"] = 1  # el id es de una relacion de OSM, no de un way
         if e["id"] in GEM15_USED:
             b["src"] = "gem15"
         if lvl == "L":
