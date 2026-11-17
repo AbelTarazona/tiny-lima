@@ -14,6 +14,27 @@ Es un solo archivo sin dependencias ni compilación. Si quieres cambiar algo, ed
 
 Encima de los canvas está el efecto **maqueta** (tilt-shift): franjas arriba y abajo con `backdrop-filter: blur` (1.5 px y 4 px) más `saturate(1.35) contrast(1.06)` sobre el canvas. Es solo CSS y se prende o apaga con `M`.
 
+## Arranque
+
+Lo primero que se ve es la pantalla de arranque (`#arranque`): el cubo, «Tiny Lima», el lema y una barra de carga sobre el azul marino de la marca. Va escrita en el propio HTML y CSS, sin imágenes ni fuentes que esperar, así que sale con el primer pintado, antes de que corra el script. Cubre todo, controles incluidos, hasta que hay mapa.
+
+- **Cuándo se va**: `frame()` llama a `quitarArranque()` la primera vez que la vista inicial tiene todos sus cuadros en pantalla (`viewReady(cur)`). El mapa ya está pintado debajo, y la pantalla se desvanece en 420 ms (`opacity`), con lo que el mapa aparece de a pocos. No espera a `scene.json`.
+- **Visita con caché**: si el mapa está listo antes de 700 ms desde que se abrió la página, el fundido dura 160 ms (clase `pronto`), para no alargar una carga que ya fue rápida.
+- **`prefers-reduced-motion`**: se quita de golpe, sin fundido, y la barra no se mueve.
+- **Si no hay mapa**: el aviso del centro con **Reintentar** (`aviso()` no leve) quita el arranque en el acto, para que no lo tape. El aviso chico de imágenes sueltas no lo toca.
+- No bloquea nada: la carga corre igual por debajo, y al irse deja de recibir toques (`pointer-events: none`) y se borra del documento.
+
+Lo que se esperaba en negro antes de tener esta pantalla, medido sin caché:
+
+| Red | Ventana | `manifest.json` | Vista inicial lista | `scene.json` |
+|---|---|---|---|---|
+| Línea rápida, sitio publicado (`?publicado`) | un solo cuadro | 1.2 s | 2.1 s | sin medir |
+| 8 Mbps y 80 ms (simulada) | 1024 × 768, 6 cuadros | 0.6 s | 1.5 s | 2.7 s |
+| 1.6 Mbps y 150 ms (simulada) | 1024 × 768, 6 cuadros | 2.2 s | 6.8 s | 12.7 s |
+| 1.6 Mbps y 150 ms (simulada) | 375 × 812 `dpr` 2, 3 cuadros | 2.2 s | 5.2 s | 11.0 s |
+
+Las filas simuladas salen de un servidor local que reparte el ancho de banda entre las conexiones; no incluyen `publish.json` ni la conexión nueva al bucket (~0.6 s en la primera fila), así que en una red real así de lenta es algo más. El tiempo se va en dos esperas en fila: primero `manifest.json` (250 KB, y el bucket lo entrega sin comprimir) y recién después los cuadros (~150 KB cada uno), que además comparten la línea con `scene.json` (1.3 MB). La pantalla de arranque no acorta nada de eso: solo cambia el negro por la marca. Para acortarlo habría que achicar o comprimir `manifest.json` y pedir `scene.json` después de los primeros cuadros.
+
 ## Carga perezosa
 
 - Al abrir solo se baja `manifest.json`, los cuadros de la vista inicial que caen en pantalla y `scene.json`.
@@ -58,6 +79,24 @@ Medido en una ventana de 1024×768 con el zoom inicial (`dpr` 1.25 al abrir y 1 
 Esa tabla es de cuando las vistas fijas eran PNG ya ampliados. Con las vistas en WebP sin pérdida y el dibujo base solo cambia el peso de los cuadros de vista; las partes nítidas del giro son las mismas. Medido en otra ventana (1024 × 768, `dpr` 1.25), así que los totales no se comparan con la tabla: al abrir **~2.2 MB** (6 cuadros, 0.7 MB, más `manifest.json` y `scene.json`) y un giro de 45° **~2.3 MB** (20 partes nítidas, ~2.0 MB, y 6 cuadros de la vista nueva, ~0.3 MB). Lo comparable: esos mismos 6 cuadros de `h0` pesaban 2.3 MB en PNG, y la vista `h45` entera pasó de 5.6 MB a 2.1 MB. Cada cuadro de vista decodificado ocupa ~3.5 MB de memoria en vez de ~14 MB (calculado por sus dimensiones, no medido en el navegador).
 
 Con el zoom alejado (`wantHi()` falso) un giro baja los 8 cuadros chicos (**~5.5 MB**, 0.7 MB cada uno) y ninguna parte nítida. Solo pasa en pantallas de `dpr` bajo: `wantHi()` es verdadero cuando `zoom × dpr > 0.375`, o sea siempre que `dpr` ≥ 2.5 (el zoom mínimo es 0.15), como en casi cualquier teléfono actual.
+
+### Giro con dos dedos
+
+En pantallas táctiles, girar dos dedos sobre el mapa lo gira. El mapa sigue a los dedos con los cuadros de cada 5° deformados al ángulo exacto (igual que el giro animado) y, al soltar, termina en una de las 8 vistas fijas.
+
+| Constante | Valor | Uso |
+|---|---|---|
+| `TWIST_MIN` | 10° | cuánto tiene que girar la línea entre los dedos, acumulado desde que se apoyó el segundo, para que empiece el giro. Antes de eso el gesto solo acerca, aleja y mueve |
+| `TWIST_SEP` | 48 px | con los dedos más juntos que esto el ángulo no se cuenta: ahí un temblor de pocos píxeles ya son varios grados |
+
+- Mientras dura el gesto el rumbo va en `free` (`null` el resto del tiempo) y `heading()` lo devuelve. `frame()` dibuja entonces con `drawFrame`, y `freeFrames(h)` pide los cuadros de giro a menos de 7.5° del rumbo, suelta los que quedaron a más de 20° y adelanta la vista en la que caería si se soltara ahora.
+- El ángulo se mide **en el suelo**, no en la pantalla: `groundAng()` pasa el vector entre los dedos por la inversa de la proyección. Por la vista isométrica, 45° de rumbo no son 45° de dedos en la pantalla (depende de hacia dónde apunten). Así el punto del mapa que está bajo cada dedo se queda bajo ese dedo, y `turnAt()` corrige `view.wx, wy` para que el giro sea alrededor del centro de los dos dedos.
+- El zoom por pellizco sigue activo durante el giro. Además, ahora el mapa se mueve con el centro de los dos dedos (antes dos dedos solo hacían zoom), que es lo que deja girar con un dedo quieto y el otro dando la vuelta.
+- **Al soltar** (`settleTwist()`): va a la vista más cercana, pero basta pasar un tercio del camino (15°) desde la vista de partida para seguir a la siguiente (`snapTo()`); con menos, vuelve. La animación dura `DUR` en proporción a lo que falta, entre la mitad y el doble.
+- Si en medio del gesto se usa un botón o tecla de giro, gana el botón. `pointercancel` termina el gesto igual que soltar.
+- Con mouse o lápiz no cambia nada: hacen falta dos punteros a la vez.
+
+Probado con eventos de puntero sintéticos (dos `pointerType: "touch"`) en el navegador de escritorio y en la emulación de 375 × 812; **no en un teléfono real**. Lo que la emulación no dice: si el umbral de 10° se siente bien con dedos de verdad y si el giro va fluido en un teléfono modesto.
 
 ### Por qué siguen las partes nítidas
 
@@ -160,6 +199,15 @@ Los colores, la tipografía, los estados y los componentes están en [design-sys
 - **Ayuda**: `#ayuda` es un `<dialog>` modal con la tabla de atajos y los créditos. Mientras está abierto no corren los atajos.
 - **Hora**: `applyHour()` escribe la fase y la hora en `#horaf` y `#horat`, el `aria-label` del botón y la clase `noche` de `<body>` (panel un punto más oscuro e icono de luna) cuando la luz pasa de la mitad.
 
+| Gesto | Acción |
+|---|---|
+| Arrastrar (mouse o un dedo) | Mover el mapa |
+| Rueda, o pellizco con dos dedos | Acercar y alejar |
+| Girar dos dedos | Girar el mapa; al soltar queda en una vista de 45° (ver [Giro con dos dedos](#giro-con-dos-dedos)) |
+| Clic o toque | Ver la ficha de un edificio o parque |
+
+La tabla de la ayuda (`#ayuda`) tiene tres columnas: acción, «Mouse o dedo» y «Teclado». Hasta 600 px de ancho solo caben dos: en pantallas táctiles (`hover: none`) se queda la de mouse o dedo, y en una ventana angosta de escritorio la de teclado.
+
 | Tecla | Acción |
 |---|---|
 | Flechas | Mover el mapa 80 px |
@@ -181,6 +229,7 @@ Sirven para probar desde la consola o con automatización:
 | `views`, `frames`, `view` | vistas fijas, cuadros de giro, vista actual |
 | `rotate(dir)` | girar 45° (como Q/E) |
 | `anim` | el giro en curso (`null` si está quieto) |
+| `heading`, `free` | rumbo que se está dibujando, en grados; rumbo libre mientras dura un giro con dos dedos (`null` si no hay) |
 | `at(t)`, `finish()` | saltar a la fracción `t` (0–1) del giro; terminarlo ya |
 | `wantHi()` | si con el zoom actual se piden las partes nítidas (y no el cuadro chico) |
 | `tidy()` | soltar lo que ya no hace falta y adelantar los giros vecinos ahora, sin esperar los 400 ms de reposo |
