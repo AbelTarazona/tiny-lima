@@ -1,19 +1,31 @@
 """Sube tiles/ a un bucket de Cloudflare R2 y apunta el visor a esa copia.
 
-Uso:  python publish.py            sube tiles/ a <bucket>/<build>/ y escribe publish.json
-      python publish.py --dry-run  solo dice que subiria
-      python publish.py --prune    ademas borra del bucket los builds viejos (deja el actual y el anterior)
-      python publish.py --force    permite pisar archivos de un build que ya estaba en el bucket
+Uso:  python publish.py            sube las imagenes que falten y el build, y escribe publish.json
+      python publish.py --dry-run  solo dice que subiria (con --prune, tambien que borraria)
+      python publish.py --prune    ademas borra del bucket lo que ya no usa ningun build que se conserva
+      python publish.py --force    permite pisar el manifest.json o scene.json de un build ya publicado
       python publish.py --check    solo revisa tiles/ en local (no necesita .env ni red)
 
 Antes de subir nada revisa tiles/: si falta un archivo, una imagen no se abre, mide mal o salio negra,
 de un solo color o vacia en medio del mapa, se detiene sin tocar el bucket ni publish.json.
 --dry-run tambien comprueba, solo leyendo, que la direccion publica responde con CORS y el build correcto.
 
-Cada build va a su propia carpeta: el sitio cambia de version recien cuando se sube el publish.json
-nuevo (commit + push). index.html lee de ahi la base. Si tiles/ se regenero sin --all el build es el
-mismo, y el script se niega a pisar lo ya publicado salvo con --force. Antes de escribir publish.json
+Publicacion por contenido. Cada imagen va una sola vez al bucket, como c/<sha256>.webp, compartida por
+todos los builds, y se sube solo si no estaba. Por build se suben dos archivos: <build>/scene.json y
+<build>/manifest.json. El manifiesto es el de tiles/ con un campo "blob" en cada imagen que dice que
+archivo de c/ usar. "file" queda como esta, porque el visor lo usa de clave y en tiles/ sigue sirviendo.
+Asi un build que solo cambio una zona sube solo los cuadros de esa zona. El manifiesto se sube al final,
+cuando ya esta todo lo que nombra.
+
+El sitio cambia de version recien cuando se sube el publish.json nuevo (commit + push); index.html lee de
+ahi la base. El index.html que sabe leer "blob" tiene que estar publicado antes que el primer publish.json
+que apunte a un build asi (ver docs/operacion.md). Si tiles/ se regenero sin --all el build es el mismo,
+y el script se niega a pisar el manifiesto ya publicado salvo con --force. Antes de escribir publish.json
 comprueba que la direccion publica responde como la necesita el visor.
+
+--prune conserva los dos ultimos builds, el actual y el que publica origin/main (hace git fetch antes),
+mas las imagenes de c/ que nombran sus manifiestos, y borra lo demas. Si no puede leer alguno de esos
+manifiestos o el publish.json de origin/main, no borra nada.
 
 Las credenciales van en .env (que no se versiona), nunca en el codigo:
     R2_ACCOUNT_ID=...
@@ -28,6 +40,7 @@ import hashlib
 import json
 import mimetypes
 import os
+import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -36,7 +49,7 @@ from urllib.request import Request, urlopen
 ROOT = Path(__file__).resolve().parent
 TILES = ROOT / "tiles"
 NEED = ("R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKET", "R2_PUBLIC_URL")
-CACHE = "public, max-age=31536000, immutable"  # la carpeta de un build no cambia nunca
+CACHE = "public, max-age=31536000, immutable"  # ni c/<sha> ni la carpeta de un build cambian nunca
 TYPES = {".webp": "image/webp", ".json": "application/json", ".png": "image/png"}
 
 
@@ -71,6 +84,10 @@ def same(p, remote):
     if not remote or remote[0] != p.stat().st_size:
         return False
     return "-" in remote[1] or remote[1] == hashlib.md5(p.read_bytes()).hexdigest()
+
+
+def same_bytes(data, remote):
+    return bool(remote) and remote[0] == len(data) and remote[1] == hashlib.md5(data).hexdigest()
 
 
 BG = (14, 13, 19)  # el fondo de render.py: las esquinas fuera del mapa son de este color
@@ -142,11 +159,18 @@ def check_local():
     return bad
 
 
-def check_public(base, build):
-    """Lee manifest.json por la direccion publica, como lo hara el visor. Devuelve la lista de problemas."""
+def root_of(base):
+    """https://pub-x.r2.dev/<build>/ -> https://pub-x.r2.dev/ (de ahi cuelga c/)."""
+    return base.rstrip("/").rsplit("/", 1)[0] + "/"
+
+
+def check_public(base, build, blob=None):
+    """Lee manifest.json por la direccion publica, como lo hara el visor, y una imagen de c/ (que el visor
+    pide desde la raiz del bucket). Devuelve la lista de problemas."""
     url = base + "manifest.json"
+    hdr = {"Origin": "https://example.com", "User-Agent": "tiny-lima-publish"}
     try:
-        with urlopen(Request(url, headers={"Origin": "https://example.com", "User-Agent": "tiny-lima-publish"}), timeout=30) as r:
+        with urlopen(Request(url, headers=hdr), timeout=30) as r:
             cors, cache = r.headers.get("Access-Control-Allow-Origin"), r.headers.get("Cache-Control") or ""
             got = str(json.load(r).get("build"))
     except Exception as e:
@@ -158,16 +182,132 @@ def check_public(base, build):
         bad.append(f"el manifest.json publico dice build {got}, no {build}")
     if "immutable" not in cache:  # no rompe el visor, solo hace que se vuelva a bajar todo: se avisa y se sigue
         print(f"AVISO: la direccion publica responde con Cache-Control '{cache}', se esperaba '{CACHE}'")
+    if blob:
+        url = root_of(base) + blob
+        try:
+            with urlopen(Request(url, headers=hdr), timeout=30) as r:
+                if r.headers.get("Access-Control-Allow-Origin") != "*":
+                    bad.append(f"{url} responde sin CORS")
+                r.read(64)
+        except Exception as e:
+            bad.append(f"{url} no responde bien ({type(e).__name__}: {e})")
     return bad
 
 
+def by_content(m, tiles=None):
+    """El manifiesto de tiles/ con "blob": "c/<sha256><ext>" en cada imagen: cuadros de las vistas, cuadros
+    de giro y sus partes nitidas. Devuelve (manifiesto nuevo, {clave en c/: ruta local})."""
+    tiles = tiles or TILES
+    m = json.loads(json.dumps(m))
+    blobs, memo = {}, {}
+
+    def tag(folder, t):
+        p = folder / t["file"]
+        if p not in memo:
+            memo[p] = f"c/{hashlib.sha256(p.read_bytes()).hexdigest()}{p.suffix}"
+        t["blob"] = memo[p]
+        blobs[memo[p]] = p
+
+    for v in m["views"]:
+        for t in v["tiles"]:
+            tag(tiles / v["dir"], t)
+    for mo in m["motion"]:
+        tag(tiles / "motion", mo)
+        for t in (mo.get("hi") or {}).get("tiles", []):
+            tag(tiles / "motion", t)
+    return m, blobs
+
+
+def refs(m):
+    """Las claves de c/ que nombra un manifiesto. Uno de antes de la publicacion por contenido no nombra ninguna."""
+    items = [t for v in m.get("views", []) for t in v.get("tiles", [])]
+    for mo in m.get("motion", []):
+        items += [mo] + list((mo.get("hi") or {}).get("tiles", []))
+    return {t["blob"] for t in items if str(t.get("blob", "")).startswith("c/")}
+
+
+def build_of(k):
+    """El build de una clave del bucket ("1794974204/h0/r0c0.webp" -> "1794974204"), o None si no es de
+    una carpeta de build (c/ no lo es)."""
+    head, sep, _ = k.partition("/")
+    return head if sep and head.isdigit() else None
+
+
+def prune_plan(keys, keep, manifests):
+    """Que borrar. keys: todas las claves del bucket. keep: builds que se conservan. manifests: {build:
+    manifiesto} de los builds conservados que tienen manifiesto. Se borran las carpetas de los builds que
+    no se conservan y las imagenes de c/ que no nombra ninguno de esos manifiestos. Nada mas se toca."""
+    used = set().union(*map(refs, manifests.values()))
+    drop = [k for k in keys if build_of(k) and build_of(k) not in keep]
+    drop += [k for k in keys if k.startswith("c/") and k not in used]
+    return sorted(drop)
+
+
+def live_build():
+    """El build al que apunta publish.json en origin/main (despues de un git fetch), o None si no se pudo saber."""
+    try:
+        subprocess.run(["git", "fetch", "-q", "origin", "main"], cwd=ROOT, check=True, timeout=120, capture_output=True)
+        out = subprocess.run(["git", "show", "origin/main:publish.json"], cwd=ROOT, check=True, timeout=30,
+                             capture_output=True).stdout
+        return str(int(json.loads(out)["build"]))
+    except Exception as e:
+        print(f"no se pudo leer publish.json de origin/main ({type(e).__name__}: {e})")
+        return None
+
+
+def prune(s3, bucket, build, mine, run):
+    """Calcula lo que borra --prune y, si run, lo borra. mine: el manifiesto por contenido del build actual.
+    Ante cualquier duda (no se sabe que build esta en el sitio, no se lee un manifiesto) no borra nada."""
+    allk = listing(s3, bucket, "")
+    with_mf = [b for b in sorted({build_of(k) for k in allk if build_of(k)}, key=int) if f"{b}/manifest.json" in allk]
+    live = live_build()
+    if live is None:
+        print("prune: no se borro nada (hace falta saber que build esta publicado en origin/main)")
+        return
+    keep = set(with_mf[-2:]) | {build, live}
+    try:
+        keep.add(str(int(json.loads((ROOT / "publish.json").read_text(encoding="utf-8"))["build"])))
+    except (OSError, ValueError, KeyError):
+        pass
+    manifests = {build: mine}
+    for b in sorted(keep - {build}, key=int):
+        k = f"{b}/manifest.json"
+        if k not in allk:
+            if any(build_of(x) == b for x in allk):
+                print(f"prune: el build {b} se conserva pero no tiene manifest.json; no se borro nada")
+                return
+            print(f"AVISO: el build {b}, que se conserva, no esta en el bucket")
+            continue
+        try:
+            manifests[b] = json.loads(s3.get_object(Bucket=bucket, Key=k)["Body"].read())
+        except Exception as e:
+            print(f"prune: no se pudo leer {k} ({type(e).__name__}); no se borro nada")
+            return
+    drop = prune_plan(allk, keep, manifests)
+    gone = sorted({build_of(k) for k in drop if build_of(k)}, key=int)
+    print(f"prune: se conservan los builds {', '.join(sorted(keep, key=int))}; se borran {len(gone)} builds"
+          f" ({', '.join(gone) or 'ninguno'}) y {sum(k.startswith('c/') for k in drop)} imagenes de c/:"
+          f" {len(drop)} archivos, {sum(allk[k][0] for k in drop) / 1048576:.1f} MB")
+    if not run:
+        return
+    errs = []
+    for i in range(0, len(drop), 1000):  # S3 acepta hasta 1000 claves por llamada
+        r = s3.delete_objects(Bucket=bucket, Delete={"Objects": [{"Key": k} for k in drop[i:i + 1000]]}) or {}
+        errs += r.get("Errors", [])
+    print(f"prune: borrados {len(drop) - len(errs)} archivos")
+    if errs:
+        sys.exit(f"prune: {len(errs)} no se pudieron borrar, p. ej. {errs[0].get('Key')} ({errs[0].get('Code')})")
+
+
+def ctype(name):
+    return TYPES.get(Path(name).suffix) or mimetypes.guess_type(name)[0] or "application/octet-stream"
+
+
 def main():
-    dry, prune = "--dry-run" in sys.argv, "--prune" in sys.argv
+    dry, do_prune = "--dry-run" in sys.argv, "--prune" in sys.argv
     with open(TILES / "manifest.json", encoding="utf-8") as f:
-        build = str(json.load(f)["build"])
-    files = sorted(p for p in TILES.rglob("*") if p.is_file())
-    total = sum(p.stat().st_size for p in files)
-    print(f"build {build}: {len(files)} archivos, {total / 1048576:.1f} MB")
+        m = json.load(f)
+    build = str(m["build"])
 
     # primero lo local: un cuadro roto no debe llegar al bucket ni al sitio
     bad = check_local()
@@ -185,29 +325,45 @@ def main():
     if not base.startswith("https://"):
         sys.exit("R2_PUBLIC_URL tiene que empezar con https://")
 
+    mine, blobs = by_content(m)
+    mf_bytes = (json.dumps(mine, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8")
+    scene = TILES / "scene.json"
+    total = sum(p.stat().st_size for p in blobs.values())
+    print(f"build {build}: {len(blobs)} imagenes distintas ({total / 1048576:.1f} MB), mas scene.json y manifest.json")
+
     import boto3
     s3 = boto3.client("s3", region_name="auto",
                       endpoint_url=f"https://{cfg['R2_ACCOUNT_ID']}.r2.cloudflarestorage.com",
                       aws_access_key_id=cfg["R2_ACCESS_KEY_ID"],
                       aws_secret_access_key=cfg["R2_SECRET_ACCESS_KEY"])
+    publish(s3, bucket, build, base, blobs, mine, mf_bytes, scene, dry, do_prune, "--force" in sys.argv)
 
-    have = listing(s3, bucket, build + "/")
-    key = lambda p: f"{build}/{p.relative_to(TILES).as_posix()}"
-    todo = [p for p in files if not same(p, have.get(key(p)))]
-    print(f"ya estaban {len(files) - len(todo)}, faltan {len(todo)} ({sum(p.stat().st_size for p in todo) / 1048576:.1f} MB)")
-    # La carpeta de un build se sirve como inmutable (el navegador la guarda un ano). Si un archivo que ya
-    # estaba ahi cambio, es que se regenero sin --all (el build no cambia): subirlo dejaria a los visitantes
-    # con una mezcla de lo viejo y lo nuevo.
-    changed = [p for p in todo if key(p) in have]
+
+def publish(s3, bucket, build, base, blobs, mine, mf_bytes, scene, dry, do_prune, force):
+    def missing():  # en c/ el nombre es el contenido: si la clave esta y mide lo mismo, es la misma imagen
+        have_c = listing(s3, bucket, "c/")
+        return sorted(k for k, p in blobs.items() if have_c.get(k, (None,))[0] != p.stat().st_size)
+
+    todo = missing()
+    have_b = listing(s3, bucket, build + "/")
+    k_scene, k_mf = f"{build}/scene.json", f"{build}/manifest.json"
+    up_scene, up_mf = not same(scene, have_b.get(k_scene)), not same_bytes(mf_bytes, have_b.get(k_mf))
+    size = sum(blobs[k].stat().st_size for k in todo) + up_scene * scene.stat().st_size + up_mf * len(mf_bytes)
+    print(f"imagenes: ya estaban {len(blobs) - len(todo)}, faltan {len(todo)}; "
+          f"a subir {len(todo) + up_scene + up_mf} archivos ({size / 1048576:.1f} MB)")
+    # La carpeta de un build se sirve como inmutable (el navegador la guarda un ano). Si su manifiesto o su
+    # scene.json ya estaban con otro contenido, es que se regenero sin --all (el build no cambia): pisarlos
+    # dejaria a los visitantes con una mezcla de lo viejo y lo nuevo. Tambien pasa la primera vez que se
+    # publica por contenido un build que ya estaba subido a la manera anterior.
+    changed = [k for k, up in ((k_scene, up_scene), (k_mf, up_mf)) if up and k in have_b]
     if changed:
-        print(f"OJO: {len(changed)} archivos del build {build} ya estan en el bucket con otro contenido "
-              f"(p. ej. {key(changed[0])}).\n     Corre 'python render.py --all' para sacar un build nuevo, "
-              "o usa --force si de verdad quieres pisarlos.")
+        print(f"OJO: {', '.join(changed)} ya esta en el bucket con otro contenido.\n"
+              "     Corre 'python render.py --all' para sacar un build nuevo, o usa --force si de verdad quieres pisarlo.")
     if dry:
-        if todo:
+        if todo or up_scene or up_mf:
             print("la direccion publica se comprueba cuando el build este subido completo")
         else:
-            bad = check_public(base, build)
+            bad = check_public(base, build, next(iter(blobs), None))
             print("direccion publica: " + ("responde, con CORS y el build correcto" if not bad else "PROBLEMAS\n  - " + "\n  - ".join(bad)))
         try:
             now = json.loads((ROOT / "publish.json").read_text(encoding="utf-8"))
@@ -215,9 +371,11 @@ def main():
             now = {}
         print("publish.json ya apunta a este build" if now.get("base") == base
               else f"publish.json apunta a {now.get('base', 'nada')}; al publicar pasaria a {base}")
-        print("dry-run: no se subio nada ni se toco publish.json")
+        if do_prune:
+            prune(s3, bucket, build, mine, run=False)
+        print("dry-run: no se subio ni se borro nada, ni se toco publish.json")
         return
-    if changed and "--force" not in sys.argv:
+    if changed and not force:
         sys.exit("No se subio nada.")
 
     # el visor baja manifest.json y scene.json con fetch y lee el canvas: hace falta CORS de lectura
@@ -228,23 +386,29 @@ def main():
         print(f"AVISO: no se pudo fijar CORS en el bucket ({type(e).__name__}). "
               "Pon en el panel de R2 una regla que permita GET desde cualquier origen.")
 
-    def put(p):
-        ctype = TYPES.get(p.suffix) or mimetypes.guess_type(p.name)[0] or "application/octet-stream"
-        s3.upload_file(str(p), bucket, key(p), ExtraArgs={"ContentType": ctype, "CacheControl": CACHE})
+    def put(k):
+        s3.upload_file(str(blobs[k]), bucket, k, ExtraArgs={"ContentType": ctype(k), "CacheControl": CACHE})
 
+    # primero las imagenes, despues scene.json y al final el manifiesto: si el manifiesto esta, el build esta completo
     done = 0
     with ThreadPoolExecutor(16) as ex:
         for _ in ex.map(put, todo):
             done += 1
             if done % 200 == 0 or done == len(todo):
                 print(f"  {done}/{len(todo)}")
-
-    have = listing(s3, bucket, build + "/")
-    bad = [p for p in files if not same(p, have.get(key(p)))]
+    bad = missing()
     if bad:
-        sys.exit(f"Quedaron {len(bad)} archivos sin subir bien; publish.json no se toco. Vuelve a correr.")
+        sys.exit(f"Quedaron {len(bad)} imagenes sin subir bien; el manifiesto y publish.json no se tocaron. Vuelve a correr.")
+    if up_scene:
+        s3.upload_file(str(scene), bucket, k_scene, ExtraArgs={"ContentType": ctype(k_scene), "CacheControl": CACHE})
+    if up_mf:
+        s3.put_object(Bucket=bucket, Key=k_mf, Body=mf_bytes, ContentType=ctype(k_mf), CacheControl=CACHE)
+    have_b = listing(s3, bucket, build + "/")
+    if not same(scene, have_b.get(k_scene)) or not same_bytes(mf_bytes, have_b.get(k_mf)):
+        sys.exit("scene.json o manifest.json no quedaron bien subidos; publish.json no se toco. Vuelve a correr.")
+
     # antes de apuntar el sitio a este build, leerlo como lo leera el visor
-    bad = check_public(base, build)
+    bad = check_public(base, build, next(iter(blobs), None))
     if bad:
         sys.exit("La subida quedo completa, pero la direccion publica no sirve para el visor; publish.json no se toco:\n  - "
                  + "\n  - ".join(bad))
@@ -254,16 +418,8 @@ def main():
         f.write("\n")
     print(f"listo: {base}\npublish.json actualizado; el sitio cambia cuando lo subas (commit + push)")
 
-    if prune:
-        builds = sorted({k.split("/", 1)[0] for k in listing(s3, bucket, "")})
-        keep = set(builds[-2:]) | {build}
-        for b in builds:
-            if b in keep:
-                continue
-            keys = list(listing(s3, bucket, b + "/"))
-            for i in range(0, len(keys), 1000):
-                s3.delete_objects(Bucket=bucket, Delete={"Objects": [{"Key": k} for k in keys[i:i + 1000]]})
-            print(f"borrado el build {b} ({len(keys)} archivos)")
+    if do_prune:
+        prune(s3, bucket, build, mine, run=True)
 
 
 if __name__ == "__main__":

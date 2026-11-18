@@ -59,7 +59,7 @@ tiny-lima/
 ├── gem15.py            calcula una vez las alturas de GEM-15 (Google) por edificio
 ├── osm_rel.py          arma los edificios que OSM guarda como relación (contorno + patios)
 ├── overture.py         baja una vez las huellas de Overture que OSM no tiene
-├── publish.py          sube tiles/ a un bucket de R2 y escribe publish.json (ver docs/operacion.md)
+├── publish.py          sube las imágenes nuevas de tiles/ a un bucket de R2 y escribe publish.json (ver docs/operacion.md)
 ├── data/
 │   ├── osm_miraflores.json  datos de OpenStreetMap ya recortados a la zona (Overpass)
 │   ├── overture_buildings.json  huellas de Google Open Buildings vía Overture (la escribe overture.py)

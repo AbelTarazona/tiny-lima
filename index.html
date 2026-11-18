@@ -325,6 +325,11 @@
   if (pub && BASE !== pub) aviso("La copia publicada no respondió: se muestra la carpeta <code>tiles/</code> local.", true);
   // desde otro origen las imagenes se piden con CORS, para que el canvas se pueda seguir leyendo
   const newImg = () => { const i = new Image(); if (BASE !== "tiles/") i.crossOrigin = "anonymous"; return i; };
+  // Un build publicado por contenido trae en cada imagen "blob": c/<sha256>.webp, en la raiz del bucket y
+  // compartida entre builds. Como el nombre es el contenido, no cambia nunca y no lleva ?b=. En tiles/ y en
+  // los builds de antes se usa "file" dentro de la carpeta de la vista. "file" sigue siendo la clave del cuadro.
+  const BUCKET = BASE.replace(/[^/]+\/$/, "");
+  const imgUrl = (dir, t) => t.blob ? BUCKET + t.blob : `${BASE}${dir}/${t.file}?b=${m.build}`;
   // Imagen con reintentos: un corte de red o un 429 del bucket no deja un hueco para siempre. `listo` se
   // llama cuando se resuelve el primer intento, haya cargado o no (asi un giro no se queda esperando), y
   // otra vez si un reintento la trae. Lo que se dibuja ya revisa que la imagen este completa.
@@ -359,7 +364,7 @@
     // se decodifica antes de usarla, asi el primer cuadro en que aparece no se traba
     // si entretanto se libero (tidy), esta respuesta ya no cuenta
     const ready = () => { if (v.imgs !== imgs) return; v.readyAt = performance.now(); redraw(); };
-    const imgs = [{ row: 0, col: 0, file: v.file, img: getImg(`${BASE}motion/${v.file}?b=${m.build}`, ready) }];
+    const imgs = [{ row: 0, col: 0, file: v.file, img: getImg(imgUrl("motion", v), ready) }];
     v.imgs = imgs;
   }
 
@@ -370,7 +375,7 @@
       if (lv.got.has(t.file)) continue;
       lv.got.add(t.file);
       const e = { ...t, ready: false };
-      e.img = getImg(`${BASE}motion/${t.file}?b=${m.build}`, () => { e.ready = true; redraw(); });
+      e.img = getImg(imgUrl("motion", t), () => { e.ready = true; redraw(); });
       lv.imgs.push(e);
     }
   }
@@ -394,7 +399,7 @@
       const e = { ...t, ready: false };
       // se decodifica antes de usarla, asi el primer cuadro en que aparece no se traba
       const ok = () => { e.ready = true; if (!v.readyAt && viewReady(v)) v.readyAt = performance.now(); redraw(); };
-      e.img = getImg(`${BASE}${v.dir}/${t.file}?b=${m.build}`, ok);
+      e.img = getImg(imgUrl(v.dir, t), ok);
       v.imgs.push(e);
     }
     if (added && !viewReady(v)) v.readyAt = 0;

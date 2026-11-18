@@ -48,7 +48,9 @@ Ejemplo:
  "motion": [ /* el m{h}.json de cada cuadro de giro */ ], "start": /* start_world de la vista 0 */}
 ```
 
-`build` es un timestamp que el visor agrega a las URL como `?b=<build>`. Al regenerar, el navegador baja todo de nuevo en vez de usar lo que tiene en caché.
+`build` es un timestamp. En `tiles/` el visor lo agrega a las URL como `?b=<build>`: al regenerar, el navegador baja todo de nuevo en vez de usar lo que tiene en caché.
+
+Al publicar, `publish.py` agrega un campo `"blob": "c/<sha256>.webp"` a cada imagen del manifiesto, y el visor la pide así desde la raíz del bucket, sin `?b=`, porque su nombre es su contenido. Ver [operacion.md](operacion.md#publicación-por-contenido).
 
 ### `tiles/scene.json`
 

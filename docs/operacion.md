@@ -51,7 +51,7 @@ El usuario no baja todo esto: solo lo que ve. Al abrir baja los cuadros en panta
 Es un sitio 100 % estático. El sitio (`index.html`) está en Vercel, que publica lo que hay en `main`. Las imágenes pueden salir de dos lugares, y el visor elige solo:
 
 - **Sin `publish.json`**: lee la carpeta `tiles/` que está junto a `index.html`.
-- **Con `publish.json`**: lee la base que diga ese archivo, que es una carpeta por `build` en un bucket de Cloudflare R2. En `localhost` se sigue usando `tiles/` (lo recién generado); con `http://127.0.0.1:8642/?publicado` se prueba la copia del bucket desde local.
+- **Con `publish.json`**: lee la base que diga ese archivo, que es la carpeta de un `build` en un bucket de Cloudflare R2. De ahí saca `manifest.json` y `scene.json`; las imágenes las pide a `c/`, en la raíz del bucket (ver [más abajo](#publicación-por-contenido)). En `localhost` se sigue usando `tiles/` (lo recién generado); con `http://127.0.0.1:8642/?publicado` se prueba la copia del bucket desde local.
 
 ### Subir las imágenes a R2
 
@@ -72,20 +72,45 @@ Cada vez que cambie el mapa:
 | generar | `python render.py --all` |
 | revisar los cuadros (solo local, sin `.env`) | `python publish.py --check` (~20 s) |
 | ver qué se subiría | `python publish.py --dry-run` |
-| subir `tiles/` a `<bucket>/<build>/` y escribir `publish.json` | `python publish.py` (necesita `pip install boto3`) |
+| subir las imágenes que falten a `c/`, el build a `<build>/` y escribir `publish.json` | `python publish.py` (necesita `pip install boto3`) |
 | probar la copia del bucket | abrir `http://127.0.0.1:8642/?publicado` |
 | publicar | commit y push de `publish.json` |
 
-Cada build va a su carpeta, así que el sitio publicado no cambia hasta que se sube el `publish.json` nuevo, y volver atrás es restaurar el anterior. Si la subida se corta, se vuelve a correr y sigue donde quedó.
+Cada build tiene su carpeta, así que el sitio publicado no cambia hasta que se sube el `publish.json` nuevo, y volver atrás es restaurar el anterior. Si la subida se corta, se vuelve a correr y sigue donde quedó.
 
-`publish.py` compara cada archivo con el del bucket por tamaño y contenido (MD5), y tiene tres seguros:
+### Publicación por contenido
+
+Cada imagen se guarda una sola vez en el bucket, con su contenido como nombre: `c/<sha256>.webp`. Todos los builds la comparten. La carpeta de un build tiene solo dos archivos, `scene.json` y `manifest.json`. El manifiesto es el de `tiles/` con un campo `blob` en cada imagen (cuadros de las vistas, cuadros de giro y sus partes nítidas) que dice qué archivo de `c/` usar. `file` queda igual porque el visor lo usa como clave del cuadro: hay cuadros idénticos dentro de una vista (las esquinas vacías de `h0`, `h90`, `h180` y `h270`) que comparten el mismo `blob`.
+
+Como un render da los mismos bytes con los mismos datos, un build nuevo sube solo las imágenes que cambiaron, más esos dos archivos (~1.6 MB). Un cuadro de `c/` no cambia nunca: el visor lo pide sin `?b=` y el navegador lo reusa de un build a otro. `tiles/` en local no cambia de forma. Sigue teniendo una carpeta por vista; el visor usa `blob` solo cuando lee del bucket.
+
+`publish.py` sube primero las imágenes que faltan en `c/` (las busca por nombre y tamaño), después `scene.json` y al final `manifest.json`: si el manifiesto de un build está en el bucket, está todo lo que nombra.
+
+**Cambio desde las carpetas completas por build.** El `index.html` que sabe leer `blob` tiene que estar en producción (commit y push, y que Vercel lo haya publicado) **antes** que el primer `publish.json` que apunte a un build por contenido. Un visor viejo con ese manifiesto pediría `<build>/h0/r0c0.webp`, que ya no existe. Al revés no hay problema: el visor nuevo sigue leyendo los builds de antes, que no traen `blob`. La primera subida por contenido sube todas las imágenes otra vez (~204 MB, 2370 distintas de 2656); desde ahí, solo lo que cambia. Conviene hacerla con un build nuevo (`python render.py --all`): el build actual ya tiene su `manifest.json` en el bucket a la manera anterior y el script no lo pisa sin `--force`.
+
+### Seguros
+
+`publish.py` compara con lo que ya está en el bucket: las imágenes de `c/` por nombre y tamaño, y `manifest.json` y `scene.json` por tamaño y MD5. Tiene tres seguros:
 
 - **Revisa `tiles/` antes de subir nada** (también con `--dry-run`, y solo eso con `--check`). Tienen que estar todos los archivos que pide `manifest.json` (los cuadros de las 8 vistas y los de giro) y `scene.json` tiene que leerse. Cada imagen tiene que abrirse entera y medir lo que dice el manifiesto (con unos píxeles de holgura por el sangrado). Además, ninguna puede tener más de un 10 % de píxeles negros ni ser de un solo color. La excepción es el color de fondo `(14, 13, 19)`: un cuadro solo de fondo vale únicamente en la orilla de la grilla, donde caen las esquinas fuera del mapa (hoy hay 383 así). Si algo falla, lista los problemas y no toca el bucket ni `publish.json`.
 
-- **No pisa un build ya publicado.** Si `tiles/` se regeneró sin `--all`, el `build` es el mismo y los archivos cambiados caerían en una carpeta que los navegadores guardan un año como inmutable: los visitantes verían una mezcla. El script lo dice y no sube nada; lo normal es correr `python render.py --all`, y `--force` queda para cuando de verdad se quiera pisar.
-- **Lee la dirección pública antes de escribir `publish.json`**: `manifest.json` tiene que responder, con CORS y con el build correcto (si la caché no es la esperada solo avisa). Si no, la subida queda hecha pero `publish.json` no se toca. `--dry-run` hace la misma comprobación (solo lee) cuando el build ya está completo en el bucket, y dice a qué base apunta hoy `publish.json`.
+- **No pisa un build ya publicado.** Si `tiles/` se regeneró sin `--all`, el `build` es el mismo y el `manifest.json` o el `scene.json` nuevos caerían en una carpeta que los navegadores guardan un año como inmutable: los visitantes verían una mezcla. El script lo dice y no sube nada; lo normal es correr `python render.py --all`, y `--force` queda para cuando de verdad se quiera pisar.
+- **Lee la dirección pública antes de escribir `publish.json`**: `manifest.json` tiene que responder, con CORS y con el build correcto (si la caché no es la esperada solo avisa), y una imagen de `c/` también, con CORS. Si no, la subida queda hecha pero `publish.json` no se toca. `--dry-run` hace la misma comprobación (solo lee) cuando el build ya está completo en el bucket, y dice a qué base apunta hoy `publish.json`.
 
-Si la base publicada no responde, el visor reintenta y, si hay una carpeta `tiles/` junto a `index.html`, la usa; si no, muestra un aviso con **Reintentar** (ver [visor.md](visor.md#cuando-algo-no-carga)). `python publish.py --prune` borra del bucket los builds viejos y deja los dos últimos.
+Si la base publicada no responde, el visor reintenta y, si hay una carpeta `tiles/` junto a `index.html`, la usa; si no, muestra un aviso con **Reintentar** (ver [visor.md](visor.md#cuando-algo-no-carga)).
+
+### Borrar lo viejo del bucket
+
+`python publish.py --prune`, después de publicar, conserva:
+
+- los dos últimos builds;
+- el actual;
+- el que apunta `publish.json` en local;
+- el de `publish.json` en `origin/main`, que es el que está en el sitio (hace `git fetch` antes).
+
+Borra las carpetas de los demás builds y las imágenes de `c/` que no nombra ningún manifiesto de los builds conservados. No toca nada que no sea una carpeta de build ni `c/`. Si no puede leer uno de esos manifiestos o el `publish.json` de `origin/main`, no borra nada.
+
+`python publish.py --dry-run --prune` muestra qué se conservaría y qué se borraría, sin borrar. Conviene mirarlo antes del primer `--prune` real.
 
 ## Git
 
