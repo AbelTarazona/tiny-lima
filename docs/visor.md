@@ -16,11 +16,13 @@ Encima de los canvas está el efecto **maqueta** (tilt-shift): franjas arriba y 
 
 ## Arranque
 
-Lo primero que se ve es la pantalla de arranque (`#arranque`): el cubo, «Tiny Lima», el lema y una barra de carga sobre el azul marino de la marca. Va escrita en el propio HTML y CSS, sin imágenes ni fuentes que esperar, así que sale con el primer pintado, antes de que corra el script. Cubre todo, controles incluidos, hasta que hay mapa.
+Lo primero que se ve es la pantalla de arranque (`#arranque`): el símbolo, «tiny LIMA», el lema, una barra de carga y un contador («Extrayendo el testigo · 41 de 83 m»). Va escrita en el propio HTML y CSS (la pone `marca.py`), con el símbolo en línea y sin esperar a las fuentes (`font-display: swap`; las dos del nombre van con `preload` desde `marca/fonts/`), así que sale con el primer pintado, antes de que corra el script. Cubre todo, controles incluidos, hasta que hay mapa.
+
+- **Avance**: la barra y el contador no son una animación. Mientras el arranque está puesto, `frame()` llama a `avance()`, que cuenta cuántos cuadros de la vista inicial ya llegaron y lleva el contador de 0 a la cota de la ciudad (`data-cota`).
 
 - **Cuándo se va**: `frame()` llama a `quitarArranque()` la primera vez que la vista inicial tiene todos sus cuadros en pantalla (`viewReady(cur)`). El mapa ya está pintado debajo, y la pantalla se desvanece en 420 ms (`opacity`), con lo que el mapa aparece de a pocos. No espera a `scene.json`.
 - **Visita con caché**: si el mapa está listo antes de 700 ms desde que se abrió la página, el fundido dura 160 ms (clase `pronto`), para no alargar una carga que ya fue rápida.
-- **`prefers-reduced-motion`**: se quita de golpe, sin fundido, y la barra no se mueve.
+- **`prefers-reduced-motion`**: se quita de golpe, sin fundido, y la barra avanza a saltos.
 - **Si no hay mapa**: el aviso del centro con **Reintentar** (`aviso()` no leve) quita el arranque en el acto, para que no lo tape. El aviso chico de imágenes sueltas no lo toca.
 - No bloquea nada: la carga corre igual por debajo, y al irse deja de recibir toques (`pointer-events: none`) y se borra del documento.
 
@@ -46,7 +48,7 @@ Las filas simuladas salen de un servidor local que reparte el ancho de banda ent
 ### Cuando algo no carga
 
 - **De dónde lee**: si hay `publish.json` (y no es `localhost` sin `?publicado`), lee `publish.json` (un fallo que no sea 404 se reintenta una vez) y prueba la base publicada dos veces, con 15 s de espera cada una; si no responde, usa la carpeta `tiles/` de al lado y lo avisa. Si tampoco hay `tiles/`, muestra un aviso en el centro con el botón **Reintentar** (en un clon nuevo, además, el enlace a `?publicado`) en vez de quedarse en negro.
-- **Imágenes**: una imagen que falla (por ejemplo un `429` del bucket) se vuelve a pedir a los ~0.8, 2.5 y 6 s (`RETRY` en `getImg`). El primer fallo ya cuenta como "resuelta" para que un giro no se quede esperando; cuando el reintento llega, se pinta. Si falla las cuatro veces sale el aviso chico «Algunas imágenes del mapa no cargaron» con **Reintentar** (abajo al centro; sube sobre la ficha en pantallas angostas). Una imagen que el visor suelta en reposo (`drop`, marca `gone`) no cuenta como fallo ni se reintenta.
+- **Imágenes**: una imagen que falla (por ejemplo un `429` del bucket) se vuelve a pedir a los ~0.8, 2.5 y 6 s (`RETRY` en `getImg`). El primer fallo ya cuenta como "resuelta" para que un giro no se quede esperando; cuando el reintento llega, se pinta. Si falla las cuatro veces sale el aviso chico «La muestra llegó incompleta: faltan 3 cuadros.» (cuenta los que fallaron) con **Reintentar** (abajo al centro; sube sobre la ficha en pantallas angostas). Una imagen que el visor suelta en reposo (`drop`, marca `gone`) no cuenta como fallo ni se reintenta.
 - **`scene.json`**: se reintenta una vez a los 2 s; si no llega, el mapa se ve pero sin autos ni fichas, y lo dice.
 - El `manifest.json` de la base publicada se guarda en la caché del navegador (su dirección cambia con cada build); el de `tiles/` local se pide siempre de nuevo.
 - Todas las URL llevan `?b=<build>` del manifiesto para que el caché se invalide al regenerar.
@@ -169,8 +171,8 @@ Si se gira justo después de arrastrar y todavía no hay ningún cuadro completo
 - El rayo parte del suelo de abajo (`LOW_Z`), así que también se puede hacer clic en lo que está en la Costa Verde: las playas, los edificios de abajo, la Rosa Náutica y los dos muelles. Si en ese punto se ve la meseta, lo de abajo se ignora.
 - Si el punto cae en varios polígonos a la vez (el muelle sobre la playa, una pileta dentro de un parque), gana el de menor área.
 - Al pasar el mouse sobre algo clickeable el cursor cambia a `pointer`.
-- Lo seleccionado se rellena con un tono celeste y lleva un contorno del mismo color que respeta la oclusión. El color es el acento de la marca: `NEON` lo lee al arrancar de la variable CSS `--accent-rgb`.
-- La tarjeta muestra el nombre, la dirección, el tipo, la altura (con «estimada» si no viene de OSM), los pisos y las etiquetas útiles (horario, web, cocina…). En las [huellas de Overture](datos-osm.md#huellas-de-overture) dice de dónde sale la planta y no lleva el enlace a OpenStreetMap.
+- Lo seleccionado se rellena con el color de acento y lleva un contorno del mismo color que respeta la oclusión, con un filo oscuro por debajo (`filo()`) para que se lea sobre techos claros. El color es el del piso de la ciudad: `NEON` lo lee al arrancar de la variable CSS `--accent-rgb`.
+- La tarjeta muestra el nombre, la dirección, el tipo, la altura (si no viene de OSM, con su margen y una fila **Fuente**: «≈ 24 m, más o menos 8» · «GEM-15, no una cinta métrica»), los pisos y las etiquetas útiles (horario, web, cocina…). En las [huellas de Overture](datos-osm.md#huellas-de-overture) dice de dónde sale la planta y no lleva el enlace a OpenStreetMap.
 - Para cerrar: `Esc`, la × o un clic en lo mismo. Con la ficha abierta `<body>` lleva la clase `ficha` y la variable `--cardh` con su alto: en pantallas de hasta 600 px la ficha va a lo ancho y la columna de herramientas sube encima de ella.
 
 ## Capa viva (animación)
@@ -217,7 +219,7 @@ Los colores, la tipografía, los estados y los componentes están en [design-sys
 
 | Zona | Controles |
 |---|---|
-| Arriba a la izquierda | Letrero con el nombre y el distrito |
+| Arriba a la izquierda | Letrero con el nombre y el distrito. Si no cabe junto a los botones de arriba, `letrero()` primero quita el distrito (clase `corto`) y después achica el nombre hasta que quepa |
 | Arriba a la derecha | **Animación** (`#vida`), **Maqueta** (`#maqueta`) y la hora (`#hora`, abre `#horas`) |
 | Abajo a la derecha | Brújula (`#norte`), girar (`#rotl`, `#rotr`), zoom (`#zin`, `#zout`), inicio (`#home`) y ayuda (`#ayudab`) |
 | Abajo a la izquierda | Ficha (`#card`) y crédito de los datos |

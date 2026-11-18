@@ -3,26 +3,60 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- marca:head -->
 <title>Tiny Lima</title>
+<meta name="description" content="Miraflores entero en un mapa isométrico de pixel art, dibujado por código desde OpenStreetMap. Ciudades enteras, tamaño muestra.">
+<meta name="theme-color" content="#0e0d13">
+<link rel="icon" type="image/png" sizes="32x32" href="marca/lima/favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="marca/lima/favicon-16.png">
+<link rel="apple-touch-icon" href="marca/lima/icono-180.png">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="marca/fonts/anybody.woff2?v=43ffe76f">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="marca/fonts/tiny5.woff2?v=f18570f0">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Tiny Lima">
+<meta property="og:description" content="Miraflores entero en un mapa isométrico de pixel art, dibujado por código desde OpenStreetMap. Ciudades enteras, tamaño muestra.">
+<meta property="og:url" content="https://tinylima.com/">
+<meta property="og:image" content="https://tinylima.com/marca/lima/portada.png">
+<meta name="twitter:card" content="summary_large_image">
+<!-- /marca:head -->
 <style>
-  /* Marca «Costa Verde». Los valores y las reglas de uso están en docs/design-system.md */
+  /* Marca «Testigo». Los valores y las reglas de uso están en docs/design-system.md.
+     Lo que cambia de una ciudad a otra (acento, ancho y cuerpo del nombre, símbolo, textos) lo escribe
+     marca.py entre las marcas «marca:…»; lo demás es igual en todas. */
+  /* marca:fuentes */
+  @font-face { font-family: "Anybody"; src: url(marca/fonts/anybody.woff2?v=43ffe76f) format("woff2"); font-weight: 800; font-stretch: 50% 150%; font-display: swap; }
+  @font-face { font-family: "Tiny5"; src: url(marca/fonts/tiny5.woff2?v=f18570f0) format("woff2"); font-weight: 400; font-display: swap; }
+  @font-face { font-family: "Martian Mono"; src: url(marca/fonts/martian-mono.woff2?v=4deef4d2) format("woff2"); font-weight: 400 800; font-display: swap; }
+  @font-face { font-family: "Geist"; src: url(marca/fonts/geist.woff2?v=54603ce4) format("woff2"); font-weight: 400 700; font-display: swap; }
+  /* /marca:fuentes */
   :root {
     --bg: #0e0d13;  /* el mismo negro que traen pintado los cuadros del mapa (lo fija render.py) */
-    --panel: rgba(11, 23, 48, .92); --panel-solid: #0b1730;
-    --ink: #f5f2eb; --dim: #a6b8d0; --border: #4a6fa8; --line: #2a4672;
-    --accent: #58b9f0; --accent-rgb: 88, 185, 240; --sun: #fac846;
-    --hover: rgba(245, 242, 235, .08); --press: rgba(88, 185, 240, .2);
-    --f-ui: Figtree, system-ui, -apple-system, "Segoe UI", sans-serif;
-    --f-mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+    --bg-2: #22212c;
+    --panel: rgba(23, 22, 31, .94); --panel-solid: #17161f;
+    --ink: #ece8de; --dim: #a7a3b3; --border: #75718a; --line: #363442;
+    --foco: #b9a2ff;  /* el foco no es de ningún piso: se distingue del acento en cualquier ciudad */
+    --hover: rgba(236, 232, 222, .08);
+    /* papel: la ficha es una etiqueta de testigo, tinta sobre papel */
+    --papel: #ebe5d4; --papel-2: #d8d1bd; --tinta: #16141b; --tinta-2: #55505f; --foco-papel: #4b2fb8;
+    --f-ui: Geist, system-ui, -apple-system, "Segoe UI", sans-serif;
+    --f-mono: "Martian Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+    --f-px: Tiny5, ui-monospace, "Cascadia Mono", Consolas, monospace;
+    --tiny: 24px;  /* «tiny» mide lo mismo en todas las ciudades; lo que cambia es el nombre. Tiny5 dibuja sobre una
+                      rejilla de 8 píxeles por cuerpo: solo sale nítida en múltiplos de 8 (16, 24, 32) */
     --fs-xs: 11px; --fs-s: 13px; --fs-m: 14px; --fs-l: 17px; --fs-xl: 22px;
     --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px;
-    --r: 12px; --r-s: 9px; --tap: 44px;
-    --sh: 0 6px 20px rgba(0, 0, 0, .35);
+    --r: 4px; --r-s: 3px; --tap: 44px;
+    --sh: 0 6px 20px rgba(0, 0, 0, .4);
     --m: 16px;  /* margen al borde de la pantalla; con muesca manda el area segura */
     --et: max(var(--m), env(safe-area-inset-top)); --er: max(var(--m), env(safe-area-inset-right));
     --eb: max(var(--m), env(safe-area-inset-bottom)); --el: max(var(--m), env(safe-area-inset-left));
   }
-  body.noche { --panel: rgba(8, 18, 38, .94); --panel-solid: #081226; }
+  /* marca:ciudad */
+  /* Lima · 83 m · piso Chala. Lo escribe marca.py desde marca/ciudades.json: no editar a mano */
+  :root { --accent: #8ec5d6; --accent-rgb: 142, 197, 214; --press: rgba(142, 197, 214, .2);
+    --wm-wdth: 147.9; --wm-k: 1.031; --f-marca: Anybody, "Arial Black", "Segoe UI Black", system-ui, sans-serif; }
+  /* /marca:ciudad */
+  body.noche { --panel: rgba(16, 15, 22, .95); --panel-solid: #100f16; }
   @media (max-width: 600px) { :root { --m: 12px; } }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink);
@@ -48,7 +82,7 @@
   /* ---- interfaz: todo lo que va encima del mapa lleva .ui ---- */
   .ui { position: fixed; z-index: 2; }
   button, input { font: inherit; }
-  :focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
+  :focus-visible { outline: 2px solid var(--foco); outline-offset: 2px; }
   .panel { background: var(--panel); border: 1px solid var(--border); border-radius: var(--r); box-shadow: var(--sh); }
   svg.ic { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.1;
     stroke-linecap: round; stroke-linejoin: round; }
@@ -62,8 +96,9 @@
   @media (hover: hover) { .btn:hover { border-color: var(--accent); background-image: linear-gradient(var(--hover), var(--hover)); } }
   .btn:active { background-image: linear-gradient(var(--press), var(--press)); }
   .btn[aria-pressed="false"] { color: var(--dim); }
+  /* activo: una raya del color del piso por debajo, como la franja de un testigo */
   .btn[aria-pressed="true"], .btn[aria-expanded="true"] { border-color: var(--accent);
-    background-image: linear-gradient(var(--press), var(--press)); }
+    box-shadow: inset 0 -3px 0 var(--accent), var(--sh); }
   .btn[aria-pressed="true"] svg, .btn[aria-expanded="true"] svg { color: var(--accent); }
   .btn[aria-disabled="true"], .btn:disabled { color: var(--dim); cursor: default; background-image: none; border-color: var(--border); }
   .btn[aria-disabled="true"] svg, .btn:disabled svg { opacity: .45; }
@@ -72,17 +107,20 @@
     border-radius: var(--r-s); box-shadow: var(--sh); }
   .grp.v { flex-direction: column; }
   .grp .btn { border: 0; border-radius: 0; background-color: transparent; box-shadow: none; }
+  .grp .btn[aria-pressed="true"] { box-shadow: inset 0 -3px 0 var(--accent); }
   .grp .btn:focus-visible { outline-offset: -3px; }
   .grp:not(.v) .btn + .btn { border-left: 1px solid var(--line); }
   .grp.v .btn + .btn { border-top: 1px solid var(--line); }
-  .tag { font: 700 var(--fs-xs)/1.2 var(--f-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--sun); }
+  .tag { font: 500 10px/1.3 var(--f-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--dim); }
 
-  .sign { top: var(--et); left: var(--el); padding: 9px 14px; }
-  .wm { display: flex; align-items: center; gap: 8px; margin: 0; font: 800 var(--fs-xl)/1 var(--f-ui);
-    letter-spacing: -.02em; white-space: nowrap; }
-  .wm svg { width: 24px; height: 24px; flex: none; }
-  .wm i { font-style: normal; color: var(--accent); }
-  .sign .tag { display: block; margin-top: 6px; color: var(--dim); }
+  /* el nombre: «tiny» en píxeles y del color del piso, la ciudad con el ancho y el cuerpo que le da su cota.
+     --u es el cuerpo que tendría una ciudad al nivel del mar; cada lugar que usa .wm lo fija. */
+  .wm { display: inline-flex; align-items: flex-start; gap: 6px; margin: 0; white-space: nowrap; color: var(--ink); }
+  .wm i { margin-top: -1px; font: normal 400 var(--tiny)/.8 var(--f-px); color: var(--accent); }
+  .wm b { font: 800 calc(var(--u, 24px) * var(--wm-k))/.74 var(--f-marca);
+    font-variation-settings: "wdth" var(--wm-wdth), "wght" 800; text-transform: uppercase; letter-spacing: -.005em; }
+  .sign { --u: 24px; top: var(--et); left: var(--el); display: grid; justify-items: start; gap: 9px; padding: 12px 14px 11px; }
+  .sign.corto .tag { display: none; }  /* la pone letrero() cuando el subtítulo llegaría a los botones de arriba */
   .toggles { top: var(--et); right: var(--er); display: flex; gap: var(--s2); }
   .tools { right: var(--er); bottom: var(--eb); display: flex; flex-direction: column; flex-wrap: wrap-reverse;
     gap: var(--s2); align-items: center; align-content: flex-start;
@@ -95,13 +133,25 @@
     padding: 4px 8px; border-radius: var(--r-s); background: var(--panel); color: var(--dim);
     font-size: var(--fs-xs); line-height: 1.35; }
   .credit a { color: var(--ink); }
-  .card { left: var(--el); bottom: calc(var(--eb) + 34px); width: 300px; max-width: calc(100vw - 88px); padding: 12px 14px; }
+  /* la ficha es la etiqueta que cuelga de un testigo: papel, esquina cortada, ojal y tinta. Aquí adentro
+     las variables de color se vuelven de papel, así todo lo que va dentro (etiqueta, foco, cerrar) se adapta */
+  .card { --ink: var(--tinta); --dim: var(--tinta-2); --accent: var(--tinta); --foco: var(--foco-papel);
+    --hover: rgba(22, 20, 27, .08); --press: rgba(22, 20, 27, .16);
+    left: var(--el); bottom: calc(var(--eb) + var(--credh, 26px) + 8px); width: 310px; max-width: calc(100vw - 88px);
+    padding: 12px 14px 8px 34px; border: 0; border-radius: 0; box-shadow: none; color: var(--ink);
+    background: linear-gradient(135deg, transparent 8.5px, var(--papel) 9px);
+    filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .45)); font: 500 var(--fs-xs)/1.5 var(--f-mono); }
+  .card::before { content: ""; position: absolute; left: 12px; top: 20px; width: 10px; height: 10px; border-radius: 50%;
+    background: var(--bg); box-shadow: 0 0 0 2px var(--papel-2); }
+  body.noche .card { --papel: #d8d1bd; --papel-2: #c4bca6; }  /* de noche el papel no deslumbra */
   .card[hidden] { display: none; }
-  .card h2 { margin: 4px 36px 8px 0; font: 700 var(--fs-l)/1.25 var(--f-ui); }
-  .card dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin: 0 0 6px; font-size: var(--fs-s); }
-  .card dt { color: var(--dim); }
-  .card dd { margin: 0; overflow-wrap: anywhere; }
-  .card a { display: inline-block; padding: 6px 0; margin-right: 14px; color: var(--accent); font-size: var(--fs-s); }
+  .card h2 { margin: 3px 34px 8px 0; padding-bottom: 8px; border-bottom: 1px dashed var(--tinta-2);
+    font: 800 15px/1.15 var(--f-marca); font-variation-settings: "wdth" 110, "wght" 800; text-transform: uppercase;
+    letter-spacing: .01em; overflow-wrap: anywhere; }
+  .card dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0 0 6px; }
+  .card dt { padding-top: 1px; color: var(--dim); font-size: 10px; letter-spacing: .06em; text-transform: uppercase; }
+  .card dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+  .card a { display: inline-block; padding: 6px 0; margin-right: 14px; color: var(--ink); }
   .card a[hidden] { display: none; }
   .card #cardx { position: absolute; top: 2px; right: 2px; border: 0; background: transparent; box-shadow: none; color: var(--dim); }
   .card #cardx:hover, .card #cardx:focus-visible { color: var(--ink); }
@@ -123,35 +173,38 @@
 
   /* aviso cuando las imagenes no cargan: al centro si no hay mapa, abajo si es parcial (.leve) */
   .aviso { left: 50%; top: 50%; transform: translate(-50%, -50%); width: max-content; max-width: calc(100vw - 32px);
-    padding: 12px 16px; border-color: var(--sun); text-align: center; }
+    padding: 12px 16px; border-color: var(--ink); text-align: center; }
   .aviso[hidden] { display: none; }
   .aviso.leve { top: auto; bottom: calc(var(--eb) + 56px); transform: translateX(-50%); border-color: var(--border);
     font-size: var(--fs-s); max-width: calc(100vw - 2 * (var(--er) + var(--tap) + var(--s2))); }
   .aviso a { color: var(--accent); }
-  .aviso code { font-family: var(--f-mono); color: var(--ink); background: var(--hover); padding: 1px 5px; border-radius: 4px; }
+  .aviso code { font-family: var(--f-mono); font-size: .86em; color: var(--ink); background: var(--hover); padding: 1px 5px; border-radius: 2px; }
   .aviso .btn { margin-left: var(--s2); box-shadow: none; vertical-align: middle; }
 
   /* arranque: la marca tapa el lienzo todavia vacio y se funde cuando la primera vista esta completa.
-     Va en linea y sin imagenes ni fuentes externas, asi se ve desde el primer pintado. */
-  .arranque { position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center;
+     El simbolo va en linea (lo pone marca.py) y nada espera a una fuente, asi se ve desde el primer pintado.
+     La barra y el contador no estan animados: los mueve avance() con los cuadros que ya llegaron. */
+  .arranque { --u: 40px; --tiny: 32px; position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center;
     justify-content: center; gap: 14px; padding: 24px; text-align: center;
-    background: radial-gradient(ellipse at 50% 46%, #0b1730, var(--bg) 72%) var(--bg); transition: opacity .42s ease-out; }
+    background: radial-gradient(ellipse at 50% 46%, var(--bg-2), var(--bg) 72%) var(--bg); transition: opacity .42s ease-out; }
   .arranque.pronto { transition-duration: .16s; }
   .arranque.fuera { opacity: 0; pointer-events: none; }
-  .arranque > svg { width: 72px; height: 72px; }
-  .arranque .wm { font-size: 34px; }
+  .arranque .sim { margin-bottom: 8px; image-rendering: pixelated; }
   .arranque p { margin: 0; color: var(--dim); font-size: var(--fs-m); }
-  .arranque .barra { width: 112px; height: 3px; margin-top: 10px; border-radius: 2px; background: var(--line); overflow: hidden; }
-  .arranque .barra::after { content: ""; display: block; width: 40%; height: 100%; border-radius: 2px; background: var(--accent);
-    animation: arranque 1.1s ease-in-out infinite alternate; }
-  @keyframes arranque { from { transform: translateX(0); } to { transform: translateX(150%); } }
+  .arranque .barra { width: 168px; height: 3px; margin-top: 10px; background: var(--line); overflow: hidden; }
+  .arranque .barra i { display: block; height: 100%; background: var(--accent); transform: scaleX(0); transform-origin: 0 50%;
+    transition: transform .18s ease-out; }
+  .arranque .cnt { font: 500 10px/1.5 var(--f-mono); letter-spacing: .06em; text-transform: uppercase;
+    font-variant-numeric: tabular-nums; }
+  .arranque .cnt b { color: var(--ink); font-weight: 600; }
 
   /* ayuda: atajos y creditos */
   .ayuda { width: min(460px, calc(100vw - 24px)); max-height: calc(100vh - 24px); padding: 16px 18px; overflow: auto;
     background: var(--panel-solid); color: var(--ink); border: 1px solid var(--border); border-radius: var(--r);
     box-shadow: var(--sh); font-family: var(--f-ui); }
-  .ayuda::backdrop { background: rgba(4, 8, 18, .55); }
-  .ayuda h2 { margin: 2px 44px 4px 0; font: 800 var(--fs-xl)/1.1 var(--f-ui); letter-spacing: -.02em; }
+  .ayuda::backdrop { background: rgba(14, 13, 19, .6); }
+  .ayuda h2 { margin: 2px 44px 6px 0; font: 800 var(--fs-l)/1.15 var(--f-marca);
+    font-variation-settings: "wdth" 110, "wght" 800; text-transform: uppercase; letter-spacing: .01em; }
   .ayuda p { margin: 0 0 var(--s3); color: var(--dim); font-size: var(--fs-s); }
   .ayuda p a { color: var(--ink); }
   .ayuda table { width: 100%; border-collapse: collapse; margin-bottom: var(--s3); font-size: var(--fs-s); }
@@ -161,47 +214,50 @@
   .ayuda td:last-child { white-space: nowrap; }
   .ayuda #ayudax { position: absolute; top: 4px; right: 4px; border: 0; background: transparent; box-shadow: none; color: var(--dim); }
   kbd { display: inline-block; min-width: 1.7em; padding: 1px 5px; text-align: center; font: 700 var(--fs-xs)/1.5 var(--f-mono);
-    color: var(--ink); border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 5px; }
+    color: var(--ink); border: 1px solid var(--border); border-bottom-width: 2px; border-radius: var(--r-s); }
 
   /* pantallas angostas: botones de arriba solo con icono y ficha a lo ancho, con las herramientas encima */
   @media (max-width: 600px) {
-    .sign { padding: 9px 11px; }
-    .wm { font-size: 19px; gap: 6px; }
-    .wm svg { width: 20px; height: 20px; }
+    .sign { --u: 19px; --tiny: 16px; padding: 12px 11px 11px; }
+    .sign .wm { gap: 5px; }
     .sign .tag, .toggles .lbl { display: none; }
     .toggles .btn { padding: 0; }
     #hora { min-width: 0; padding: 0 10px; }
-    .card { right: var(--er); width: auto; max-width: none; bottom: calc(var(--eb) + 48px); }
-    body.ficha .tools { bottom: calc(var(--eb) + 56px + var(--cardh, 170px));
-      max-height: calc(100dvh - var(--et) - var(--eb) - var(--tap) - 72px - var(--cardh, 170px)); }
-    body.ficha .aviso.leve { bottom: calc(var(--eb) + 56px + var(--cardh, 170px)); }
-    .arranque > svg { width: 60px; height: 60px; }
-    .arranque .wm { font-size: 30px; }
+    .card { right: var(--er); width: auto; max-width: none; }
+    body.ficha .tools { bottom: calc(var(--eb) + var(--credh, 40px) + 16px + var(--cardh, 170px));
+      max-height: calc(100dvh - var(--et) - var(--eb) - var(--tap) - var(--credh, 40px) - 32px - var(--cardh, 170px)); }
+    body.ficha .aviso.leve { bottom: calc(var(--eb) + var(--credh, 40px) + 16px + var(--cardh, 170px)); }
+    .arranque { --u: 32px; --tiny: 24px; }
   }
   /* la ayuda angosta deja dos columnas: sin teclado en pantallas tactiles, sin la del mouse en las demas */
   @media (max-width: 600px) and (hover: hover) { .ayuda th:nth-child(2), .ayuda td:nth-child(2) { display: none; } }
   @media (max-width: 600px) and (hover: none) { .ayuda th:nth-child(3), .ayuda td:nth-child(3) { display: none; } }
-  @media (max-width: 350px) { .wm svg { display: none; } .wm { font-size: 17px; } .sign { padding: 9px 8px; } #hora { padding: 0 6px; } }
+  @media (max-width: 350px) { .sign { --u: 15px; padding: 13px 8px 12px; } #hora { padding: 0 6px; } }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
 </style>
 </head>
 <body class="maqueta">
-<div class="arranque" id="arranque" role="status">
-  <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3l12 6-12 6L4 9z" fill="#8fd3fa"/><path d="M4 9l12 6v14L4 23z" fill="#58b9f0"/><path d="M28 9l-12 6v14l12-6z" fill="#2a7fb8"/></svg>
-  <div class="wm" aria-hidden="true"><span>Tiny <i>Lima</i></span></div>
-  <p>Lima en miniatura, dibujada por código.</p>
-  <div class="barra" role="img" aria-label="Cargando el mapa"></div>
+<!-- marca:arranque -->
+<div class="arranque" id="arranque" role="status" data-cota="83">
+  <img class="sim" alt="" width="96" height="60" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAUCAYAAADskT9PAAADq0lEQVR42rXWO4xUVRzH8e953Htn7zx2hQVEQEKCBboxNloAhtiYYIFRYgyNjYUhWlOYUFnZGAuVaIyFEhNM7K3UhkQSlQQfEAhRBAX2MbOzO/fOnXsefwuCQFhgd8F/fXJ+n+Sc8/8fWEV98tF7cvrn74QHUGoli7/+4mOZ6fUoioqiCtRuxAt7d7Pz2X3qfwV8efSIzF6eIbhA1rBYa1FaMygr5uYLUg379j7HU7v2qgcK+Oroh9KfX2RdK1I6w7BWDIuCns9omppmniPBMygXmO071nZa7Hz6SXY9v1/dF+DY5x/I3PQskYCxDda0IgJcWVQYZYm+ppFlxOCIJFRlSaIFQegt1GSNlDVr2rzx1iG1IsDRT9+X6fmKpqkRbanqgJJAkhqCizSyjKA8WgzaGCR4BCFKYG5YYI2mk7SxWuMJiAibNz/Kvv2v3RGiRETe/ewQE0WbNG1SjIbkqVDXGmMznPfU5RBjFI0sxWhDLQGtDd2FirXjGYOyi5gmzszTqVq4rI12BcoYTDpGrEZs3LSRlw+8fhtEvX3sG3m8e4JpVxEVJCQs6h55NUlmE7wa0tQ5PkR8EKLUEA3KGjJjiBLxLmBN4HJfmGynSIxooxAsRglomKksLTVi+2OP8OJLNyBqz9Q22XX4CABP9E/SLx1JZhmOHATIszGc95RFD69zGmM5qY4oHD4avHc0U4uLlku9HpPtDqmBNLFoETwKoxUI+LrCqUhiFBMbJznwypvKAhx/5+A1zuEjMA7PDM/wT9EjRI1zBVU0hKRDy2qwGhUiUVkSwrU7oC2CZt47cjUiVQ1EBK8UYVQxXQ6h3UHVkdxoTBQu/vYnAPbm87gFsgW2l98z2/cUro+RjMHIY1zOeJITK08IjnQs5Wp3Di+BVgzo2tP1GVYMmppyUGIbCY2BA4G82eTbixpo3ngFe6a2LdlWrx/Njnie3/+aZ6GG0o7h0QzEUkdF1rCsbyj6RU3HgvKOphGMNSy4wFAZlErIOhN0z50F4PSxa/v+euGquuVW3gtyaibw9y8nAYhBACHLU7TRuJFHotBoZYyva/PQmOHSlQHep2xi+pbg63UbYLmQ42dLuudPIUs0FWU0WZ7SXr+BtYsXlgy+J2C5kBN/BKbP/Igg/3W0sYl1bE1n7hm8omF0N8i5n36g//BuFi6dZ4u9vOzgVY3jpSBziyU7Xj244uBVAZaCzC2Wd1x3t+D7AtwMWQqwnOAHWlNbN8jU1g2r+qL9C53+3BzC+RQ1AAAAAElFTkSuQmCC">
+  <div class="wm" aria-hidden="true"><i>tiny</i><b>Lima</b></div>
+  <p>Ciudades enteras, tamaño muestra.</p>
+  <div class="barra" role="img" aria-label="Cargando el mapa"><i id="arrb"></i></div>
+  <p class="cnt" aria-hidden="true">Extrayendo el testigo · <b id="arrn">0</b> de 83 m</p>
 </div>
+<!-- /marca:arranque -->
 <canvas id="map"></canvas>
 <canvas id="fx" aria-hidden="true"></canvas>
 <div id="tint" aria-hidden="true" style="display:none"></div>
 <canvas id="glow" aria-hidden="true" style="display:none"></canvas>
 <canvas id="beam" aria-hidden="true" style="display:none"></canvas>
 <div class="ts" aria-hidden="true"><div class="t1"></div><div class="t2"></div><div class="b1"></div><div class="b2"></div><div class="vig"></div></div>
+<!-- marca:letrero -->
 <div class="ui panel sign">
-  <h1 class="wm"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3l12 6-12 6L4 9z" fill="#8fd3fa"/><path d="M4 9l12 6v14L4 23z" fill="#58b9f0"/><path d="M28 9l-12 6v14l12-6z" fill="#2a7fb8"/></svg><span>Tiny <i>Lima</i></span></h1>
-  <span class="tag">Distrito 01 / 43 · Miraflores</span>
+  <h1 class="wm" aria-label="Tiny Lima"><i>tiny</i><b>Lima</b></h1>
+  <span class="tag">Muestra 01 / 43 · Miraflores · 83 m</span>
 </div>
+<!-- /marca:letrero -->
 <div class="ui toggles">
   <button class="btn" id="vida" aria-pressed="true" aria-label="Animación" title="Autos, gente y gatos (A)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5l12 7-12 7z"/></svg><span class="lbl">Animación</span></button>
   <button class="btn" id="maqueta" aria-pressed="true" aria-label="Maqueta" title="Efecto maqueta (M)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M3 19h18" opacity=".45"/><rect x="5" y="9" width="14" height="6" rx="1.5"/></svg><span class="lbl">Maqueta</span></button>
@@ -241,7 +297,7 @@
 <dialog class="ayuda" id="ayuda" aria-labelledby="ayudat">
   <button class="btn ico" id="ayudax" aria-label="Cerrar" title="Cerrar (Esc)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   <h2 id="ayudat">Cómo moverse</h2>
-  <p>Lima en miniatura, dibujada por código.</p>
+  <p>Ciudades enteras, tamaño muestra.</p>
   <table>
     <tr><th>Para</th><th>Mouse o dedo</th><th>Teclado</th></tr>
     <tr><td>Mover el mapa</td><td>Arrastrar</td><td><kbd>←</kbd> <kbd>↑</kbd> <kbd>→</kbd> <kbd>↓</kbd></td></tr>
@@ -334,6 +390,7 @@
   // llama cuando se resuelve el primer intento, haya cargado o no (asi un giro no se queda esperando), y
   // otra vez si un reintento la trae. Lo que se dibuja ya revisa que la imagen este completa.
   const RETRY = [800, 2500, 6000];
+  const rotos = new Set();  // cuadros que no llegaron ni con los reintentos (por dirección: uno que falla dos veces cuenta una)
   function getImg(url, listo) {
     const img = newImg();
     let n = 0;
@@ -343,7 +400,10 @@
         if (img.gone) return;  // la solto tidy(): no es un fallo, no se reintenta
         if (!n) listo();
         if (n < RETRY.length) setTimeout(go, RETRY[n++] * (0.75 + Math.random() / 2));
-        else { console.error("no cargo", url); aviso("Algunas imágenes del mapa no cargaron.", true); }
+        else {
+          console.error("no cargo", url);
+          aviso(`La muestra llegó incompleta: ${rotos.add(url).size === 1 ? "falta 1 cuadro" : `faltan ${rotos.size} cuadros`}.`, true);
+        }
       });
     };
     go();
@@ -389,6 +449,16 @@
   // al arrastrar ya esten los vecinos. readyAt = cuando quedo completo lo que se ve; se borra si falta algo.
   const VIEW_PAD = 0.3;
   const viewReady = v => !!v.imgs && visibleTiles(v, v.heading).every(t => v.imgs.some(e => e.file === t.file && e.ready));
+  // El arranque cuenta lo que de verdad falta: la parte de los cuadros en pantalla que ya llegó, dicha en
+  // metros del testigo de la ciudad (data-cota). Con 83 m y la mitad de los cuadros, «41 de 83 m».
+  const COTA = +arranque?.dataset.cota || 0, arrN = document.getElementById("arrn"), arrB = document.getElementById("arrb");
+  function avance() {
+    if (!arrN || !arrB) return;
+    const ts = cur.imgs ? visibleTiles(cur, cur.heading) : [];
+    const f = ts.length ? ts.filter(t => cur.imgs.some(e => e.file === t.file && e.ready)).length / ts.length : 0;
+    arrN.textContent = Math.round(COTA * f).toLocaleString("es-PE").replace(/[.,]/g, " ");
+    arrB.style.transform = `scaleX(${f})`;
+  }
   function loadView(v) {
     if (!v.imgs) { v.imgs = []; v.got = new Set(); }
     let added = false;
@@ -617,6 +687,7 @@
     }
     setNeedle(h);
     if (!anim) idleSoon();
+    if (arranqueOn) avance();
     if (arranqueOn && !anim && viewReady(cur)) quitarArranque();  // ya hay mapa que mostrar
   }
 
@@ -647,8 +718,11 @@
   const lift = (P, z) => z ? { ...P, p: (x, y, zz = 0) => P.p(x, y, zz + z) } : P;
   let animOn = !matchMedia("(prefers-reduced-motion: reduce)").matches;
   const cars = [], walkers = [], cats = [];
-  // color de la seleccion: el acento de la marca (variable CSS --accent-rgb)
-  const NEON = getComputedStyle(document.documentElement).getPropertyValue("--accent-rgb").trim() || "88,185,240";
+  // color de la seleccion: el acento de la ciudad, el de su piso (variable CSS --accent-rgb)
+  const NEON = getComputedStyle(document.documentElement).getPropertyValue("--accent-rgb").trim() || "236, 232, 222";
+  // Debajo de la linea de color va un filo oscuro: el acento cambia con la ciudad (celeste en la costa, casi
+  // blanco en la janca) y asi se lee igual sobre un techo claro, sobre el mar o de noche. w = ancho de la linea.
+  const filo = (g, w) => { g.lineWidth = w + 2.4 * dpr; g.strokeStyle = "rgba(14, 13, 19, .62)"; g.shadowBlur = 0; g.stroke(); };
   const LIGHT = [-0.35 / Math.hypot(0.35, 0.55), 0.55 / Math.hypot(0.35, 0.55)];  // hacia el sol, en el mundo
   const SUNV = [0.35, -0.55];  // metros de sombra por metro de altura
   const rgb = (c, k = 1) => `rgb(${Math.min(255, c[0] * k) | 0},${Math.min(255, c[1] * k) | 0},${Math.min(255, c[2] * k) | 0})`;
@@ -1487,6 +1561,7 @@
     const ring = g => {
       const [cx, cy] = Q.p(o.x, o.y, 0);
       g.beginPath(); g.ellipse(cx, cy, Math.max(6 * dpr, 2.6 * u), Math.max(3 * dpr, 1.3 * u), 0, 0, Math.PI * 2);
+      filo(g, 2 * dpr);
       g.lineWidth = 2 * dpr; g.strokeStyle = `rgba(${NEON},${0.95 * pulse})`; g.shadowColor = `rgba(${NEON},.9)`; g.shadowBlur = glow; g.stroke();
     };
     const W = fx.width, H = fx.height, ob = [Math.max(0, bb[0] - 4 * glow), Math.max(0, bb[1] - 4 * glow), Math.min(W, bb[2] + 4 * glow), Math.min(H, bb[3] + 4 * glow)];
@@ -1512,7 +1587,8 @@
       drawOccluded(P, bb, occ, g => {
         g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath();
         g.fillStyle = `rgba(${NEON},${0.26 * pulse})`; g.fill();
-        g.lineWidth = 2 * dpr; g.lineJoin = "round"; g.strokeStyle = `rgba(${NEON},${0.95 * pulse})`;
+        g.lineJoin = "round"; filo(g, 2 * dpr);
+        g.lineWidth = 2 * dpr; g.strokeStyle = `rgba(${NEON},${0.95 * pulse})`;
         g.shadowColor = `rgba(${NEON},.9)`; g.shadowBlur = glow; g.stroke();
       }, out);
       return;
@@ -1544,6 +1620,7 @@
       path(faces); g.fillStyle = `rgba(${NEON},${0.24 * pulse})`; g.fill();
       path(roofs); g.fillStyle = `rgba(${NEON},${0.38 * pulse})`; g.fill();
       path(faces.concat(roofs));
+      filo(g, 1.6 * dpr);
       g.lineWidth = 1.6 * dpr; g.strokeStyle = `rgba(${NEON},${0.95 * pulse})`;
       g.shadowColor = `rgba(${NEON},.9)`; g.shadowBlur = glow; g.stroke();
     }, out);
@@ -1647,7 +1724,10 @@
         // con base elevada cuentan solo los metros construidos
         const own = lv > 0 && !(b.x && b.h > (b.nave ?? b.h) + 0.5);
         rows.push(["Pisos", own ? String(lv) : `≈ ${Math.max(1, Math.round((b.h - (b.b || 0)) / 3))}`]);
-        rows.push(["Altura", `${fmtNum(Math.round(b.h))} m${b.src === "gem15" ? " (estimada con GEM-15)" : b.est ? " (estimada)" : ""}`]);
+        // una altura estimada se dice con su margen y con de donde sale (los ± son los de docs/datos-osm.md)
+        const gem = b.src === "gem15", est = gem || b.est;
+        rows.push(["Altura", `${est ? "≈ " : ""}${fmtNum(Math.round(b.h))} m${est ? `, más o menos ${gem ? 8 : 14}` : ""}`]);
+        if (est) rows.push(["Fuente", gem ? "GEM-15, no una cinta métrica" : "Estimada por tipo de edificio, no medida"]);
       }
       if (b.ov) rows.push(["Planta", "Google Open Buildings, vía Overture Maps (no está en OpenStreetMap)"]);
       const use = useOf(t);
@@ -1673,6 +1753,7 @@
     $("cardl").href = `https://www.openstreetmap.org/${s.item.rel ? "relation" : "way"}/${s.item.id}`;  // rel: edificio guardado como relacion
     $("cardl").hidden = !!s.item.ov;  // huella de Overture: no hay nada que abrir en OSM
     card.hidden = false;
+    document.body.style.setProperty("--credh", document.querySelector(".credit").offsetHeight + "px");  // la etiqueta va encima del crédito, que en pantallas angostas ocupa dos o tres líneas
     document.body.style.setProperty("--cardh", card.offsetHeight + "px");  // en pantallas angostas las herramientas suben
   }
   function select(s) {
@@ -1711,7 +1792,7 @@
       return !e ? 0 : (e.ready !== false && e.img.complete && e.img.naturalWidth) ? 2 : 1; };
     const COL = ["rgba(170,170,170,.8)", "rgba(255,200,40,.95)", "rgba(80,230,120,.95)"];
     const fs = Math.round(12 * dpr), pad = 3 * dpr;
-    fctx.font = `${fs}px ui-monospace, Consolas, monospace`;
+    fctx.font = `${fs}px "Martian Mono", ui-monospace, Consolas, monospace`;
     fctx.textAlign = "center"; fctx.textBaseline = "middle";
     for (const t of tiles) {
       const w = t.w || tw, h = t.h || th, x = t.col * tw, y = t.row * th;
@@ -2020,6 +2101,29 @@
     else if (k === "c") { gridOn = !gridOn; paint(); }
   });
   addEventListener("resize", resize);
+
+  // El nombre cede: si no cabe (en un teléfono, una ciudad alta o de nombre largo), se achica --u hasta que quepa.
+  // La forma no se toca: el ancho de la letra y la proporción del cuerpo son de la cota; lo libre es la unidad.
+  function caber(caja, ancho) {
+    caja.style.removeProperty("--u");
+    const wm = caja.querySelector(".wm"), b = wm.querySelector("b").getBoundingClientRect().width;
+    const sobra = wm.getBoundingClientRect().width - ancho();
+    const u = parseFloat(getComputedStyle(caja).getPropertyValue("--u"));
+    if (sobra > 0 && b && u) caja.style.setProperty("--u", u * Math.max(.4, 1 - sobra / b) + "px");  // no baja del 40 %: más chico ya no se lee
+  }
+  function letrero() {
+    const s = document.querySelector(".sign"), arr = $("arranque");
+    const tope = () => document.querySelector(".toggles").getBoundingClientRect().left - 4;
+    s.classList.remove("corto");  // primero se va el subtítulo, que es lo que menos falta hace; después cede el nombre
+    if (s.getBoundingClientRect().right > tope()) s.classList.add("corto");
+    caber(s, () => tope() - s.querySelector(".wm").getBoundingClientRect().left
+      - parseFloat(getComputedStyle(s).paddingRight) - (s.offsetWidth - s.clientWidth) / 2);
+    if (arr) caber(arr, () => innerWidth - 32);
+  }
+  letrero();
+  addEventListener("resize", letrero);
+  new ResizeObserver(letrero).observe(document.querySelector(".toggles"));  // la hora cambia de ancho
+  document.fonts.ready.then(letrero);  // y las letras, cuando llega la fuente
 
   // para pruebas: pintar el giro en un instante dado sin depender de requestAnimationFrame
   window.tinyLima = {

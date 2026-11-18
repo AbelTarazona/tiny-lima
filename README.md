@@ -50,6 +50,8 @@ Este comando genera las 8 vistas, los 64 cuadros intermedios del giro, `tiles/sc
 
 Las alturas de los edificios que no tienen altura en OSM salen de `data/gem15_heights.json`, que ya está incluido. Solo hace falta regenerarlo con `python gem15.py` (necesita `pip install rasterio`) si cambian los edificios o el recuadro del mapa. Lo mismo con `data/overture_buildings.json`, las construcciones que OSM no tiene: se rehace con `python overture.py` (necesita `pip install duckdb shapely`) antes de `gem15.py`. Si quieres bajar datos nuevos de OpenStreetMap, revisa [docs/datos-osm.md](docs/datos-osm.md).
 
+La marca (iconos, logotipo, portada para redes y los bloques `marca:…` de `index.html`) se rehace con `python marca.py`, que parte de `out/full.png`. Con `pip install fonttools brotli` además dibuja el logotipo y la portada con las fuentes de `marca/fonts/`; sin ellos avisa y hace lo demás. Ver [docs/design-system.md](docs/design-system.md).
+
 ## Estructura
 
 ```
@@ -70,7 +72,12 @@ tiny-lima/
 │   ├── scene.json         edificios, parques, calles, senderos y árboles en metros
 │   ├── h0 … h315/         una carpeta por vista: 6×6 WebP sin pérdida + view.json
 │   └── motion/            cuadros de giro cada 5° (versión chica + versión nítida por zonas)
-├── marca/              propuesta de marca: las tres direcciones que se compararon (propuesta.html)
+├── marca.py            saca la marca de cada ciudad (acento, forma del nombre, iconos, logotipo y portada) y la escribe en index.html
+├── marca/              la marca «Testigo» (ver docs/design-system.md)
+│   ├── ciudades.json      cota y datos de cada ciudad
+│   ├── fonts/             las cuatro fuentes (OFL) en woff2, reducidas a lo que usa el visor (~86 KB)
+│   ├── lima/              lo que escribe marca.py: favicons, iconos, simbolo.png, logotipo.svg, portada.png (og:image) y marca.json
+│   └── testigo.html       la lámina con la que se aprobó la marca
 ├── out/                imágenes de revisión (mapa completo, comparaciones; out/gem15/ queda fuera del repo)
 ├── docs/               documentación para tener a mano
 └── .claude/launch.json configuración del servidor local para el app de Claude
@@ -83,7 +90,7 @@ tiny-lima/
 | [docs/arquitectura.md](docs/arquitectura.md) | Cómo encajan `render.py`, `tiles/` y el visor |
 | [docs/proyeccion.md](docs/proyeccion.md) | Fórmulas de la isometría, el giro, la profundidad, los rayos de clic y los dos niveles de suelo (meseta y Costa Verde) |
 | [docs/visor.md](docs/visor.md) | Cómo funcionan la carga, el giro, la selección, la animación, los controles y los ganchos de prueba |
-| [docs/design-system.md](docs/design-system.md) | Marca «Costa Verde»: colores, tipografía, estados, componentes y reglas de accesibilidad de la interfaz |
+| [docs/design-system.md](docs/design-system.md) | Marca «Testigo»: cómo salen el nombre, el color y el símbolo de cada ciudad; colores, tipografía, estados, componentes y reglas de accesibilidad de la interfaz |
 | [docs/datos-osm.md](docs/datos-osm.md) | Consulta a Overpass, etiquetas que se usan, alturas estimadas, formato de `scene.json` |
 | [docs/operacion.md](docs/operacion.md) | Comandos, tiempos, pesos y problemas conocidos al trabajar en el proyecto |
 | [docs/decisiones.md](docs/decisiones.md) | Por qué se eligió este método, qué hace Tiny Las Vegas y cuánto costaría con IA |

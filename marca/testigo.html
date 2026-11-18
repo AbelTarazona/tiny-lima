@@ -1,0 +1,823 @@
+<meta charset="utf-8">
+<title>Marca Testigo</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anybody:wdth,wght@50..150,100..900&family=Geist:wght@400;500;600&family=Martian+Mono:wght@400;600&family=Tiny5&display=swap">
+<style>
+:root {
+  color-scheme: dark;
+  /* neutros */
+  --noche: #0e0d13;      /* el negro que ya traen pintado los cuadros del mapa */
+  --noche-2: #17161f;
+  --noche-3: #22212c;
+  --linea: #363442;
+  --texto: #ece8de;
+  --tenue: #a7a3b3;
+  --papel: #ebe5d4;
+  --papel-2: #d8d1bd;
+  --tinta: #16141b;
+  --tinta-2: #55505f;
+  --basamento: #4a3427;
+  --mar: #3d728a;
+  /* los ocho pisos */
+  --chala: #8ec5d6;
+  --omagua: #1fae8f;
+  --rupa: #9bd04e;
+  --yunga: #e9a13b;
+  --quechua: #e8704c;
+  --suni: #d96aa0;
+  --puna: #d9c56a;
+  --janca: #f1f5f8;
+  --acento: var(--chala);
+  /* tipografía */
+  --f-marca: "Anybody", "Arial Narrow", system-ui, sans-serif;
+  --f-px: "Tiny5", ui-monospace, monospace;
+  --f-mono: "Martian Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --f-texto: "Geist", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --tiny: 20px;          /* «tiny» nunca crece */
+}
+* { box-sizing: border-box; }
+html { background: var(--noche); }
+body {
+  margin: 0; background: var(--noche); color: var(--texto);
+  font: 400 16px/1.6 var(--f-texto); -webkit-font-smoothing: antialiased;
+}
+.pg {
+  max-width: 1160px; margin: 0 auto;
+  padding-block: clamp(28px, 5vw, 64px) 96px;
+  padding-left: max(clamp(16px, 4vw, 40px), env(safe-area-inset-left, 0px));
+  padding-right: max(clamp(16px, 4vw, 40px), env(safe-area-inset-right, 0px));
+}
+img, canvas { display: block; max-width: 100%; }
+canvas, .px { image-rendering: pixelated; }
+p { margin: 0 0 1em; text-wrap: pretty; }
+h1, h2, h3 { margin: 0; text-wrap: balance; }
+.mono { font-family: var(--f-mono); font-size: 11.5px; letter-spacing: .04em; text-transform: uppercase; }
+.tenue { color: var(--tenue); }
+code { font-family: var(--f-mono); font-size: .82em; background: var(--noche-3); padding: .12em .4em; border-radius: 3px; }
+
+/* ---------- logotipo ---------- */
+.wm { display: inline-flex; align-items: flex-start; gap: 6px; vertical-align: bottom; }
+.wm i {
+  font: normal 400 var(--tiny)/.8 var(--f-px); color: var(--acento);
+  flex: none; margin-top: -1px;
+}
+.wm b {
+  display: block; font-family: var(--f-marca); text-transform: uppercase;
+  font-size: calc(var(--u, 48px) * (1 + 1.5 * var(--t, 0)));
+  font-variation-settings: "wdth" calc(150 - 100 * var(--t, 0)), "wght" 800;
+  line-height: .74; letter-spacing: -.005em; color: var(--nombre, var(--texto));
+  overflow-wrap: anywhere;
+}
+
+/* ---------- etiqueta de testigo ---------- */
+.etq {
+  background: var(--papel); color: var(--tinta); font-family: var(--f-mono); font-size: 11px; line-height: 1.5;
+  padding: 12px 14px 12px 34px; position: relative; width: min(300px, 100%);
+  clip-path: polygon(0 12px, 12px 0, 100% 0, 100% 100%, 0 100%);
+}
+.etq::before {
+  content: ""; position: absolute; left: 12px; top: 18px; width: 10px; height: 10px; border-radius: 50%;
+  background: var(--noche); box-shadow: 0 0 0 2px var(--papel-2);
+}
+.etq-h { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; border-bottom: 1px dashed var(--tinta-2); padding-bottom: 7px; margin-bottom: 7px; }
+.etq-h b { font: 800 15px/1 var(--f-marca); font-variation-settings: "wdth" 125, "wght" 800; text-transform: uppercase; letter-spacing: .01em; }
+.etq-h span { font-size: 10px; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
+.etq dl { margin: 0; display: grid; gap: 2px; }
+.etq dl div { display: grid; grid-template-columns: 74px 1fr; gap: 8px; }
+.etq dt { color: var(--tinta-2); text-transform: uppercase; letter-spacing: .06em; font-size: 10px; padding-top: 1px; }
+.etq dd { margin: 0; font-weight: 600; }
+.pt { display: inline-block; width: 9px; height: 9px; background: var(--acento); margin-right: 6px; box-shadow: 0 0 0 1px rgba(22, 20, 27, .45); }
+
+/* ---------- portada ---------- */
+.eye { color: var(--tenue); margin-bottom: clamp(28px, 5vw, 56px); }
+.hero-wm { --u: clamp(64px, 15.5vw, 190px); margin-bottom: clamp(20px, 3vw, 36px); }
+.hero h1 {
+  font: 500 clamp(30px, 5vw, 60px)/1.02 var(--f-marca);
+  font-variation-settings: "wdth" 96, "wght" 520; letter-spacing: -.015em; max-width: 18ch;
+}
+.hero .lead { margin-top: 22px; }
+.lead { font-size: clamp(17px, 1.6vw, 20px); line-height: 1.5; max-width: 62ch; color: var(--texto); }
+.lead em { font-style: normal; color: var(--acento); }
+.hero-fig { margin: clamp(28px, 5vw, 56px) 0 0; }
+.hero-im { position: relative; }
+.hero-fig img { width: 100%; height: auto; }
+.hero-fig .etq { position: absolute; left: 0; bottom: 4%; }
+.hero-fig figcaption, .nota { font-size: 13px; color: var(--tenue); margin-top: 10px; max-width: 70ch; }
+@media (max-width: 760px) { .hero-fig .etq { position: static; margin-top: 12px; } }
+
+/* ---------- secciones ---------- */
+section { margin-top: clamp(80px, 11vw, 150px); }
+.sh { display: grid; gap: 14px; margin-bottom: clamp(26px, 4vw, 44px); }
+.sh .num { color: var(--tenue); display: flex; align-items: center; gap: 12px; }
+.sh .num::after { content: ""; flex: 1; border-top: 1px dashed var(--linea); }
+.sh h2 { font: 700 clamp(28px, 4.2vw, 50px)/1.02 var(--f-marca); font-variation-settings: "wdth" 104, "wght" 700; letter-spacing: -.015em; max-width: 22ch; }
+h3 { font: 700 19px/1.2 var(--f-marca); font-variation-settings: "wdth" 110, "wght" 700; }
+.cols { display: grid; gap: clamp(18px, 3vw, 32px); }
+@media (min-width: 761px) { .cols.c3 { grid-template-columns: repeat(3, 1fr); } .cols.c2 { grid-template-columns: repeat(2, 1fr); } }
+.caja { background: var(--noche-2); border: 1px solid var(--linea); padding: clamp(16px, 2.4vw, 26px); }
+.caja p:last-child { margin-bottom: 0; }
+
+/* regla */
+.regla { counter-reset: r; }
+.regla .caja { display: grid; gap: 10px; align-content: start; }
+.regla .dato { display: flex; align-items: center; gap: 10px; color: var(--tenue); }
+.regla .dato b { color: var(--tinta); background: var(--papel); padding: 3px 7px; font-weight: 600; }
+.regla .flecha { color: var(--tenue); }
+.regla p { color: var(--tenue); font-size: 15px; margin: 0; }
+.regla p strong { color: var(--texto); font-weight: 500; }
+
+/* perfil */
+.perfil { background: var(--noche-2); border: 1px solid var(--linea); padding: clamp(14px, 2.5vw, 30px) clamp(8px, 2.5vw, 30px) clamp(14px, 2vw, 22px); overflow: hidden; }
+.perfil-in { margin: 0 auto; width: fit-content; max-width: 100%; }
+.perfil-cap { display: grid; grid-template-columns: repeat(5, 1fr); margin-top: 12px; }
+.perfil-cap > div { text-align: center; display: grid; gap: 3px; justify-items: center; min-width: 0; padding: 0 2px; }
+.perfil-cap strong { font-family: var(--f-marca); text-transform: uppercase; font-size: clamp(10px, 1.6vw, 16px); line-height: 1.1; max-width: 100%; overflow-wrap: anywhere; }
+.perfil-cap span { font: 400 clamp(8.5px, 1.1vw, 11px)/1.35 var(--f-mono); color: var(--tenue); }
+.perfil-cap strong { font-variation-settings: "wdth" 110, "wght" 800; }
+.perfil-cap .sim { color: var(--yunga); }
+.perfil-cap.estrecho > div { padding: 0; }
+.perfil-cap.estrecho strong { font-size: 11px; font-variation-settings: "wdth" 62, "wght" 800; overflow-wrap: normal; white-space: nowrap; }
+.perfil-cap.estrecho span { font-size: 8.5px; letter-spacing: -0.03em; white-space: nowrap; }
+.skyline { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 22px 20px; margin-top: clamp(30px, 5vw, 56px); --u: 24px; border-bottom: 1px dashed var(--mar); padding-bottom: 10px; }
+@media (min-width: 861px) { .skyline { flex-wrap: nowrap; --u: clamp(18px, 2.05vw, 25px); } }
+
+/* generador */
+.gen { display: grid; gap: clamp(18px, 3vw, 34px); }
+@media (min-width: 861px) { .gen { grid-template-columns: 330px 1fr; align-items: start; } }
+.gen-ctl { display: grid; gap: 18px; }
+.gen label, .gen .lbl { display: grid; gap: 7px; color: var(--tenue); }
+.gen input[type=text] {
+  font: 500 17px/1 var(--f-texto); color: var(--texto); background: var(--noche); border: 1px solid var(--linea);
+  padding: 12px 12px; width: 100%; border-radius: 0;
+}
+.gen input[type=range] { width: 100%; accent-color: var(--acento); height: 28px; margin: 0; }
+.gen input:focus-visible, .gen button:focus-visible { outline: 2px solid var(--papel); outline-offset: 2px; }
+.seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.seg button {
+  font: 500 13px/1 var(--f-texto); color: var(--texto); background: var(--noche); border: 1px solid var(--linea);
+  padding: 10px 11px; cursor: pointer; min-height: 38px; border-radius: 0;
+}
+.seg button:hover { border-color: var(--tenue); }
+.seg button[aria-pressed=true] { background: var(--papel); color: var(--tinta); border-color: var(--papel); }
+.gen-out { display: grid; gap: 22px; min-width: 0; }
+.gen-wm { --u: clamp(30px, 6vw, 62px); min-height: 150px; display: flex; align-items: flex-end; }
+.gen-fila { display: flex; flex-wrap: wrap; gap: 22px 30px; align-items: flex-end; }
+.gen-fila figure { margin: 0; display: grid; gap: 8px; justify-items: start; }
+.gen-fila figcaption { color: var(--tenue); }
+pre.tok { margin: 0; font: 400 12px/1.7 var(--f-mono); color: var(--texto); background: var(--noche); border: 1px solid var(--linea); padding: 12px 14px; overflow-x: auto; }
+pre.tok .c { color: var(--tenue); }
+
+/* escalera */
+.esc { display: grid; grid-template-columns: repeat(2, 1fr); gap: 22px 18px; align-items: start; }
+@media (min-width: 761px) { .esc { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+.esc figure { margin: 0; display: grid; gap: 10px; }
+.esc img, .esc .uno { width: 128px; max-width: 100%; height: auto; aspect-ratio: 2 / 1; }
+.esc img { aspect-ratio: auto; }
+.esc .uno { background: #828781; }
+.esc figure { min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.esc figcaption { color: var(--tenue); display: grid; gap: 2px; }
+.esc figcaption b { color: var(--texto); font-weight: 600; }
+
+/* tiny nunca crece */
+.crece { display: grid; gap: 34px; }
+.crece > div { display: grid; gap: 10px; }
+.crece .a { --u: 18px; } .crece .b { --u: clamp(40px, 8vw, 84px); } .crece .c { --u: clamp(70px, 19vw, 240px); }
+.reglas { display: grid; gap: 10px; padding: 0; margin: 0; list-style: none; }
+.reglas li { padding-left: 22px; position: relative; color: var(--tenue); }
+.reglas li::before { content: ""; position: absolute; left: 0; top: .55em; width: 8px; height: 8px; background: var(--acento); }
+.reglas li strong { color: var(--texto); font-weight: 500; }
+
+/* color */
+.pisos { display: grid; }
+.piso { display: grid; grid-template-columns: 1fr; gap: 2px 18px; padding: 13px 16px; color: var(--tinta); align-items: baseline; }
+@media (min-width: 761px) { .piso { grid-template-columns: 180px 150px 100px 1fr; } }
+.piso b { font: 800 20px/1.1 var(--f-marca); font-variation-settings: "wdth" 120, "wght" 800; text-transform: uppercase; }
+.piso span { font: 600 11.5px/1.5 var(--f-mono); }
+.piso em { font-style: normal; font-size: 14px; }
+.neutros { display: grid; gap: 12px; margin-top: 18px; }
+@media (min-width: 761px) { .neutros { grid-template-columns: repeat(4, 1fr); } }
+.neutros div { padding: 14px 16px; border: 1px solid var(--linea); display: grid; gap: 3px; font-size: 14px; }
+.neutros b { font: 600 11.5px/1.5 var(--f-mono); text-transform: uppercase; letter-spacing: .04em; }
+
+/* tipografía */
+.tipos { display: grid; gap: 1px; background: var(--linea); border: 1px solid var(--linea); }
+.tipo { background: var(--noche); padding: clamp(16px, 2.5vw, 26px); display: grid; gap: 12px; }
+@media (min-width: 761px) { .tipo { grid-template-columns: 220px 1fr; align-items: center; } }
+.tipo .quien { display: grid; gap: 3px; font-size: 14px; color: var(--tenue); }
+.tipo .quien b { color: var(--texto); font-weight: 600; font-size: 16px; }
+.tipo .muestra { min-width: 0; overflow: hidden; }
+.t-px { font: 400 60px/.9 var(--f-px); color: var(--chala); }
+.t-any { font-family: var(--f-marca); text-transform: uppercase; line-height: .86; display: grid; gap: 8px; }
+.t-any span:nth-child(1) { font-size: clamp(26px, 4.4vw, 46px); font-variation-settings: "wdth" 150, "wght" 800; }
+.t-any span:nth-child(2) { font-size: clamp(38px, 6.4vw, 68px); font-variation-settings: "wdth" 100, "wght" 800; }
+.t-any span:nth-child(3) { font-size: clamp(56px, 9.6vw, 100px); font-variation-settings: "wdth" 50, "wght" 800; }
+.t-mono { font: 400 clamp(12px, 1.6vw, 15px)/1.8 var(--f-mono); }
+.t-texto { font-size: 18px; line-height: 1.5; max-width: 52ch; }
+
+/* aplicaciones */
+.app { display: grid; gap: 14px; margin-top: clamp(34px, 5vw, 60px); }
+.app > h3 { display: flex; gap: 12px; align-items: baseline; }
+.app > h3 span { font: 400 11px/1 var(--f-mono); color: var(--tenue); letter-spacing: .04em; text-transform: uppercase; }
+.sim-tag { font: 600 10px/1 var(--f-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--tinta); background: var(--yunga); padding: 4px 6px; display: inline-block; }
+.tabs { display: flex; background: #26252f; padding: 8px 8px 0; gap: 2px; overflow: hidden; }
+.tab { display: flex; align-items: center; gap: 8px; padding: 9px 12px; font-size: 12.5px; color: var(--tenue); border-radius: 8px 8px 0 0; min-width: 0; flex: 1 1 0; max-width: 240px; }
+.tab.on { background: var(--noche); color: var(--texto); }
+.tab span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tab canvas { width: 16px; height: 16px; flex: none; }
+.favs { display: flex; flex-wrap: wrap; gap: 20px 28px; align-items: flex-end; margin-top: 8px; }
+.favs figure { margin: 0; display: grid; gap: 8px; }
+.favs canvas { width: 96px; height: 96px; background: var(--noche-2); }
+.favs figcaption { color: var(--tenue); }
+.arrs { display: grid; grid-template-columns: repeat(2, minmax(0, 250px)); gap: 16px; }
+.arr { aspect-ratio: 9 / 16; background: radial-gradient(circle at 50% 46%, var(--noche-3), var(--noche) 70%); border: 1px solid var(--linea); border-radius: 18px; display: grid; grid-template-rows: 1fr auto; justify-items: center; padding: 14px 10px 18px; position: relative; overflow: hidden; }
+.arr canvas { align-self: end; }
+.arr-pie { display: grid; justify-items: center; gap: 12px; margin-top: 16px; --u: 21px; text-align: center; }
+.arr-pie p { margin: 0; font-size: 12px; color: var(--tenue); }
+.arr-pie .cnt { font: 400 9.5px/1.5 var(--f-mono); letter-spacing: .03em; text-transform: uppercase; }
+.arr-pie .cnt b { color: var(--texto); font-weight: 600; }
+.arr .sim-tag { position: absolute; top: 12px; left: 12px; }
+.visor { position: relative; aspect-ratio: 16 / 9; overflow: hidden; background: var(--noche); border: 1px solid var(--linea); container-type: inline-size; }
+.visor > img { width: 100%; height: 100%; object-fit: cover; }
+.v-letrero { position: absolute; left: 14px; top: 14px; background: rgba(14, 13, 19, .93); padding: 12px 14px 11px; display: grid; gap: 9px; --u: 24px; border: 1px solid var(--linea); }
+.v-letrero small { font: 400 9.5px/1 var(--f-mono); color: var(--tenue); letter-spacing: .06em; text-transform: uppercase; }
+.v-top { position: absolute; right: 14px; top: 14px; display: flex; gap: 6px; }
+.v-btn { background: rgba(14, 13, 19, .93); border: 1px solid var(--linea); color: var(--texto); font: 500 12.5px/1 var(--f-texto); min-height: 40px; min-width: 40px; padding: 0 12px; display: grid; place-items: center; }
+.v-btn.on { border-color: var(--acento); box-shadow: inset 0 -3px 0 var(--acento); }
+.v-tools { position: absolute; right: 14px; bottom: 14px; display: grid; gap: 6px; }
+.v-tools .v-btn { padding: 0; font: 400 20px/1 var(--f-px); }
+.v-ficha { position: absolute; left: 14px; bottom: 40px; }
+.v-pin { position: absolute; left: 37.5%; top: 43%; width: 15px; height: 15px; border: 3px solid var(--papel); box-shadow: 0 0 0 2px var(--tinta); }
+.v-cred { position: absolute; left: 14px; bottom: 12px; font: 400 9.5px/1 var(--f-mono); background: rgba(14, 13, 19, .93); padding: 6px 8px; color: var(--tenue); }
+@media (max-width: 760px) {
+  .visor { aspect-ratio: 3 / 4; }
+  .v-top .v-btn:has(.txt), .v-cred { display: none; }
+  .v-top .v-btn { min-height: 34px; padding: 0 8px; font-size: 11px; }
+  .v-letrero { max-width: calc(100% - 108px); }
+  .v-letrero small { letter-spacing: .02em; line-height: 1.45; }
+  .arr { aspect-ratio: auto; min-height: 300px; }
+  .arr-pie { --u: 15px; gap: 9px; margin-top: 12px; }
+  .arr .wm { flex-direction: column; align-items: center; gap: 5px; }
+  .arr .wm b { white-space: nowrap; }
+  .v-ficha { bottom: 14px; width: min(240px, calc(100% - 82px)); padding-left: 30px; }
+  .v-ficha dl div { grid-template-columns: 58px 1fr; }
+}
+.cards { display: grid; gap: 16px; }
+@media (min-width: 861px) { .cards { grid-template-columns: 1fr 1fr; } }
+.card { aspect-ratio: 1200 / 630; background: var(--noche); border: 1px solid var(--linea); position: relative; overflow: hidden; container-type: inline-size; }
+.card .wm { position: absolute; left: 6cqw; top: 9cqw; --u: 9.2cqw; }
+.card .lema { position: absolute; left: 6cqw; bottom: 11.5cqw; font: 500 3.3cqw/1.15 var(--f-marca); font-variation-settings: "wdth" 100, "wght" 500; max-width: 46cqw; margin: 0; }
+.card .pie { position: absolute; left: 0; right: 0; bottom: 0; background: var(--papel); color: var(--tinta); font: 600 1.75cqw/1 var(--f-mono); letter-spacing: .05em; text-transform: uppercase; padding: 1.9cqw 6cqw; display: flex; justify-content: space-between; gap: 2cqw; white-space: nowrap; }
+.card canvas { position: absolute; right: 7cqw; bottom: 10cqw; }
+.card .sim-tag { position: absolute; right: 2.5cqw; top: 2.5cqw; }
+
+/* voz */
+.voz { display: grid; gap: 1px; background: var(--linea); border: 1px solid var(--linea); }
+.voz > div { display: grid; background: var(--noche); }
+@media (min-width: 761px) { .voz > div { grid-template-columns: 150px 1fr 1.25fr; } }
+.voz > div > * { padding: 12px 16px; margin: 0; }
+.voz .k { color: var(--tenue); }
+.voz .antes { color: var(--tenue); font-size: 15px; }
+.voz .ahora { font-size: 16px; }
+@media (max-width: 760px) { .voz > div > * { padding: 5px 14px; } .voz > div { padding: 9px 0; } .voz .antes { text-decoration: line-through; text-decoration-color: var(--linea); } }
+.lemas { display: grid; gap: 8px; margin: 0 0 clamp(26px, 4vw, 40px); padding: 0; list-style: none; }
+.lemas li { font: 500 clamp(22px, 3.4vw, 40px)/1.08 var(--f-marca); font-variation-settings: "wdth" 100, "wght" 500; letter-spacing: -.01em; color: var(--tenue); }
+.lemas li:first-child { color: var(--texto); }
+.lemas small { font: 400 11px/1 var(--f-mono); letter-spacing: .04em; text-transform: uppercase; color: var(--acento); margin-left: 10px; vertical-align: middle; white-space: nowrap; }
+
+/* dominios */
+.doms { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 26px; }
+.dom { border: 1px solid var(--linea); padding: 12px 14px; display: grid; gap: 5px; min-width: 190px; flex: 1 1 190px; max-width: 300px; }
+.dom b { font: 600 15px/1.2 var(--f-mono); }
+.dom span { font-size: 13px; color: var(--tenue); }
+.dom i { font-style: normal; width: 100%; height: 5px; background: var(--acento); display: block; }
+.dom.vacio { border-style: dashed; }
+.dom.vacio i { background: repeating-linear-gradient(90deg, var(--linea) 0 5px, transparent 5px 10px); }
+
+/* cierre */
+.tres .caja ul { margin: 10px 0 0; padding: 0; list-style: none; display: grid; gap: 9px; font-size: 15px; color: var(--tenue); }
+.tres .caja li strong { color: var(--texto); font-weight: 500; }
+.puertas .caja h3 { margin-bottom: 8px; }
+.puertas .caja p { color: var(--tenue); font-size: 15px; }
+.fin { background: var(--papel); color: var(--tinta); padding: clamp(22px, 4vw, 44px); clip-path: polygon(0 22px, 22px 0, 100% 0, 100% 100%, 0 100%); }
+.fin h2 { font: 800 clamp(26px, 4vw, 46px)/1.02 var(--f-marca); font-variation-settings: "wdth" 110, "wght" 800; letter-spacing: -.01em; margin-bottom: 14px; }
+.fin p { max-width: 64ch; }
+.fin ol { margin: 14px 0 0; padding-left: 1.3em; display: grid; gap: 7px; max-width: 70ch; }
+.fin .mono { color: var(--tinta-2); margin-bottom: 10px; }
+footer { margin-top: 44px; font-size: 13px; color: var(--tenue); max-width: 80ch; }
+@media (prefers-reduced-motion: no-preference) { .wm b { transition: font-size .25s, font-variation-settings .25s; } }
+</style>
+
+<div class="pg">
+
+<header class="hero">
+  <p class="eye mono">Propuesta de marca · noviembre de 2026 · Tiny Lima, Tiny Cusco y las que vengan</p>
+  <div class="hero-wm"><span class="wm" style="--t:.02"><i>tiny</i><b>Lima</b></span></div>
+  <h1>Cada ciudad es un testigo.</h1>
+  <p class="lead">En geología, un <em>testigo</em> es el cilindro de tierra que se saca del suelo para leerlo capa por capa. En el habla de todos los días, es quien estuvo ahí y da fe. El mapa ya es las dos cosas: un pedazo de ciudad cortado con su borde de tierra, y un registro exacto de cómo era el día en que se generó. La marca le pone nombre a eso y lo convierte en una regla que sirve igual para Lima, para Cusco y para el dominio que compres mañana.</p>
+  <figure class="hero-fig">
+    <div class="hero-im">
+    <img src="lima-testigo.webp" width="1600" height="818" alt="Render isométrico completo de Miraflores: la meseta urbana, el acantilado y el mar de la Costa Verde, cortado como un bloque con borde de tierra.">
+    <div class="etq">
+      <div class="etq-h"><b>Tiny Lima</b><span>Testigo n.º 001</span></div>
+      <dl>
+        <div><dt>Muestra</dt><dd>01 / 43 · Miraflores</dd></div>
+        <div><dt>Cota</dt><dd>≈ 79 m s. n. m.</dd></div>
+        <div><dt>Piso</dt><dd><i class="pt"></i>Chala</dd></div>
+        <div><dt>Posición</dt><dd>12°07′ S · 77°02′ O</dd></div>
+        <div><dt>Escala</dt><dd>1 px = 0,67 m</dd></div>
+        <div><dt>Extraído</dt><dd>build 1795018534</dd></div>
+      </dl>
+    </div>
+    </div>
+    <figcaption>El render real de hoy (<code>out/full.png</code>), sin retoque. El borde marrón ya existe: la marca no inventa nada, lo nombra. La etiqueta es la pieza nueva. La cota es aproximada; el valor final lo da el modelo de elevación.</figcaption>
+  </figure>
+</header>
+
+<section>
+  <div class="sh"><span class="num mono">01 — Por qué empezar de cero</span>
+    <h2>Un cubo celeste no distingue a Lima de ninguna otra ciudad.</h2></div>
+  <div class="cols c2">
+    <p class="lead">Las tres direcciones anteriores (Neón, Costa Verde, Maqueta) eran el mismo cubo isométrico con otra paleta. Sirve para un sitio. Con dos dominios ya no: para Cusco habría que elegir otro color «a gusto», y para el tercero, otro más.</p>
+    <p class="lead tenue">Una familia de ciudades necesita una <strong style="color:var(--texto);font-weight:500">regla</strong>, no un gusto. Y este proyecto ya tiene una forma de hacer las cosas: nadie dibuja nada, todo sale de los datos. La marca tiene que nacer igual.</p>
+  </div>
+</section>
+
+<section>
+  <div class="sh"><span class="num mono">02 — La regla</span>
+    <h2>Tres datos de la ciudad deciden toda su identidad.</h2></div>
+  <div class="cols c3 regla">
+    <div class="caja">
+      <div class="dato mono"><b>Cota</b><span class="flecha">→</span> forma</div>
+      <h3>La altura estira el testigo y las letras</h3>
+      <p><strong>Lima, a 79 m, es ancha y bajita. Cusco, a 3 399 m, es angosta y alta.</strong> El nombre usa una tipografía variable: a más metros sobre el mar, letras más altas y más condensadas. La columna de tierra bajo el mapa crece con la misma cifra.</p>
+    </div>
+    <div class="caja">
+      <div class="dato mono"><b>Piso</b><span class="flecha">→</span> color</div>
+      <h3>Las ocho regiones dan los ocho colores</h3>
+      <p><strong>Chala, Yunga, Quechua, Suni, Puna, Janca, Rupa-Rupa y Omagua:</strong> la clasificación de Pulgar Vidal que todo el Perú aprendió en el colegio. Cada piso tiene un color fijo. La ciudad lleva el del suyo y su columna muestra los pisos que hay debajo.</p>
+    </div>
+    <div class="caja">
+      <div class="dato mono"><b>Mapa</b><span class="flecha">→</span> símbolo</div>
+      <h3>El logo es el mapa, reducido</h3>
+      <p><strong>No hay icono dibujado.</strong> La tapa del testigo es el render real bajado a 128, 32, 16 u 8 píxeles. Si el mapa crece o cambia, el símbolo cambia con él. Tiny, hasta en el logo.</p>
+    </div>
+  </div>
+  <p class="nota" style="margin-top:18px">Lo calcularía un script nuevo, <code>marca.py</code>: lee el <code>BBOX</code>, consulta la cota y escribe el favicon, la portada y los colores de esa ciudad. Agregar una ciudad no pide diseñador.</p>
+</section>
+
+<section>
+  <div class="sh"><span class="num mono">03 — La familia</span>
+    <h2>Juntas, las ciudades dibujan el perfil del Perú.</h2>
+    <p class="lead">De oeste a este, cada testigo se apoya en el nivel del mar y sube hasta su cota. Lo que se ve es un corte de los Andes hecho con logotipos. Esta misma tira va al pie de cada sitio y es la forma de viajar de una ciudad a otra.</p></div>
+  <div class="perfil">
+    <div class="perfil-in">
+      <canvas id="cv-perfil" role="img" aria-label="Cinco testigos sobre el nivel del mar: Lima a 79 metros, Arequipa a 2 335, Cusco a 3 399, Puno a 3 827 e Iquitos a 106. Cada columna tiene franjas del color de los pisos que atraviesa."></canvas>
+      <div class="perfil-cap" id="perfil-cap"></div>
+    </div>
+  </div>
+  <p class="nota">Solo la tapa de Lima es real. Las otras cuatro son simuladas (ruido con un color estimado) para mostrar la regla; la de cada ciudad saldrá de su propio render. La línea punteada es el nivel del mar. Un píxel de columna son 100 m.</p>
+  <div class="skyline" id="skyline" aria-label="Los cinco logotipos, cada uno con la altura de su ciudad"></div>
+  <p class="nota" style="margin-top:22px">Los mismos cinco nombres con la misma regla. Nadie ajustó nada a mano: el ancho y el alto de las letras salen de la cota.</p>
+</section>
+
+<section>
+  <div class="sh"><span class="num mono">04 — La prueba</span>
+    <h2>Escribe una ciudad. La marca se hace sola.</h2>
+    <p class="lead">Si mañana llega tinyarequipa.com, esto es todo lo que hay que decidir: el nombre, y dos datos que ya están en el mapa.</p></div>
+  <div class="caja gen" id="gen">
+    <div class="gen-ctl">
+      <label class="mono" for="g-n">Ciudad
+        <input type="text" id="g-n" value="Cusco" maxlength="18" autocomplete="off" spellcheck="false"></label>
+      <label class="mono" for="g-a"><span>Cota · <b id="g-av" style="color:var(--texto)">3 399 m s. n. m.</b></span>
+        <input type="range" id="g-a" min="0" max="5200" step="1" value="3399"></label>
+      <div class="lbl mono" role="group" aria-label="Vertiente">Vertiente
+        <div class="seg" id="g-v">
+          <button type="button" data-v="pacifico" aria-pressed="true">Pacífico y Andes</button>
+          <button type="button" data-v="amazonia" aria-pressed="false">Amazonía</button>
+        </div></div>
+      <div class="lbl mono" role="group" aria-label="Ejemplos">Ejemplos
+        <div class="seg" id="g-p"></div></div>
+    </div>
+    <div class="gen-out">
+      <div class="gen-wm" id="g-wm"></div>
+      <div class="gen-fila">
+        <figure><canvas id="g-cv" role="img" aria-label="Testigo de la ciudad elegida"></canvas><figcaption class="mono">Símbolo</figcaption></figure>
+        <figure><canvas id="g-fav" width="16" height="16" style="width:96px;height:96px;background:var(--noche)" role="img" aria-label="Favicon de la ciudad elegida, ampliado"></canvas><figcaption class="mono">Favicon 16 px, ×6</figcaption></figure>
+        <div class="etq" id="g-etq"></div>
+      </div>
+      <pre class="tok" id="g-tok"></pre>
+      <p class="nota" id="g-nota" style="margin:0"></p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="sh"><span class="num mono">05 — Símbolo</span>
+    <h2>El mapa entero, cada vez con menos píxeles.</h2>
+    <p class="lead">Estas son reducciones reales del render de Miraflores. A un píxel, Lima es <code>#828781</code>: gris. «Lima la gris» no lo decidió nadie; lo midió el código.</p></div>
+  <div class="esc" id="esc"></div>
+</section>
+
+<section>
+  <div class="sh"><span class="num mono">06 — Logotipo</span>
+    <h2>«tiny» nunca crece.</h2>
+    <p class="lead">Los manuales de marca fijan un tamaño mínimo. Este fija un máximo: la palabra <em>tiny</em> mide siempre lo mismo, en una pestaña o en un panel de carretera. La ciudad puede ser enorme; tiny, no.</p></div>
+  <div class="crece">
+    <div class="a"><span class="mono tenue">Letrero del visor</span><span class="wm" style="--t:.02"><i>tiny</i><b>Lima</b></span></div>
+    <div class="b"><span class="mono tenue">Portada</span><span class="wm" style="--t:.02"><i>tiny</i><b>Lima</b></span></div>
+    <div class="c"><span class="mono tenue">Afiche</span><span class="wm" style="--t:.02"><i>tiny</i><b>Lima</b></span></div>
+  </div>
+  <ul class="reglas" style="margin-top:34px">
+    <li><strong>«tiny» va en Tiny5, a 20 px fijos en pantalla</strong> (2 mm en impreso), en el color del piso. Cada píxel de la letra mide 2 × 2, igual que cada píxel del mapa.</li>
+    <li><strong>La ciudad va en Anybody, peso 800, en mayúsculas.</strong> Ancho de 150 a 50 y altura de ×1 a ×2,5, los dos según la cota, con tope a 4 000 m.</li>
+    <li><strong>El nombre sigue siendo «Tiny + ciudad»</strong>, en dos palabras al escribirlo en un texto. Eso no cambia.</li>
+  </ul>
+</section>
+
+<section>
+  <div class="sh"><span class="num mono">07 — Color</span>
+    <h2>Ocho pisos, ocho colores. No se elige: se mide.</h2></div>
+  <div class="pisos" id="pisos"></div>
+  <div class="neutros">
+    <div style="background:var(--noche)"><b>Noche · #0e0d13</b><span class="tenue">El fondo que ya traen pintado los cuadros. Se queda: no hay que regenerar el mapa.</span></div>
+    <div style="background:var(--papel);color:var(--tinta);border-color:var(--papel)"><b>Papel · #ebe5d4</b><span>Etiquetas, fichas y todo lo que se lee encima del mapa.</span></div>
+    <div style="background:var(--basamento);border-color:var(--basamento)"><b>Basamento · #4a3427</b><span>La tierra bajo el nivel del mar. Base de todos los testigos.</span></div>
+    <div style="background:#828781;color:var(--tinta);border-color:#828781"><b>Color medio · #828781</b><span>El de Lima. Cada ciudad trae el suyo: es su mapa a un píxel.</span></div>
+  </div>
+  <p class="nota" style="margin-top:16px">El color nunca va solo: el nombre del piso siempre está escrito al lado. Los estados de la interfaz (foco, activo, deshabilitado) siguen las reglas de accesibilidad que ya tiene el visor.</p>
+</section>
+
+<section>
+  <div class="sh"><span class="num mono">08 — Tipografía</span>
+    <h2>Cuatro fuentes, cada una con un solo trabajo.</h2></div>
+  <div class="tipos">
+    <div class="tipo"><div class="quien"><b>Tiny5</b>La palabra «tiny» y nada más. Cinco píxeles de alto.</div><div class="muestra t-px">tiny</div></div>
+    <div class="tipo"><div class="quien"><b>Anybody</b>Los nombres de ciudad y los títulos. Variable: el ancho es el dato.</div><div class="muestra t-any"><span>0 m</span><span>2 000 m</span><span>4 000 m</span></div></div>
+    <div class="tipo"><div class="quien"><b>Martian Mono</b>Etiquetas, cifras, coordenadas, teclas.</div><div class="muestra t-mono">COTA 3 399 M S. N. M. · 13°31′ S 71°58′ O<br>1 PX = 0,67 M · BUILD 1795018534</div></div>
+    <div class="tipo"><div class="quien"><b>Geist</b>Todo lo que se lee de corrido: fichas, ayuda, avisos.</div><div class="muestra t-texto">Miraflores, de la Huaca Pucllana a la Costa Verde. Unos 2,2 por 2,9 kilómetros, dibujados por código a partir de OpenStreetMap.</div></div>
+  </div>
+  <p class="nota" style="margin-top:14px">Las cuatro son de licencia OFL. Esta página las pide a Google Fonts solo para mostrarlas; en el visor irían alojadas en <code>marca/fonts/</code>, como ya pide el design system, para no enviar datos de visitantes a terceros.</p>
+</section>
+
+<section>
+  <div class="sh"><span class="num mono">09 — Aplicaciones</span>
+    <h2>Cómo se ve puesta.</h2></div>
+
+  <div class="app" style="margin-top:0">
+    <h3>Pestaña y favicon <span>el testigo a 16 px</span></h3>
+    <div class="tabs">
+      <div class="tab on"><canvas class="fav" data-c="Lima" width="16" height="16"></canvas><span>Tiny Lima · Miraflores</span></div>
+      <div class="tab"><canvas class="fav" data-c="Cusco" width="16" height="16"></canvas><span>Tiny Cusco</span></div>
+      <div class="tab"><canvas class="fav" data-c="Iquitos" width="16" height="16"></canvas><span>Tiny Iquitos</span></div>
+    </div>
+    <div class="favs" id="favs"></div>
+    <p class="nota">Con varias pestañas abiertas, la altura de cada icono ya dice qué ciudad es. El de Lima es real; los demás, simulados.</p>
+  </div>
+
+  <div class="app">
+    <h3>Pantalla de arranque <span>cargar es subir</span></h3>
+    <div class="arrs">
+      <div class="arr" data-c="Lima"><canvas width="36" height="58" role="img" aria-label="El testigo de Lima sube hasta 79 metros mientras carga"></canvas>
+        <div class="arr-pie"><span class="wm" style="--t:.02"><i>tiny</i><b>Lima</b></span><p>Ciudades enteras, tamaño muestra.</p><p class="cnt">Extrayendo el testigo<br><b class="n">79</b> de 79 m</p></div></div>
+      <div class="arr" data-c="Cusco"><span class="sim-tag">Simulado</span><canvas width="36" height="58" role="img" aria-label="El testigo de Cusco sube hasta 3 399 metros mientras carga"></canvas>
+        <div class="arr-pie"><span class="wm" style="--t:.85;--acento:var(--quechua)"><i>tiny</i><b>Cusco</b></span><p>Ciudades enteras, tamaño muestra.</p><p class="cnt">Extrayendo el testigo<br><b class="n">3 399</b> de 3 399 m</p></div></div>
+    </div>
+    <p class="nota">La barra de carga es la cota: el avance va de 0 m a la altura de la ciudad. En Lima el testigo apenas asoma; en Cusco sube 3 399 m.</p>
+  </div>
+
+  <div class="app">
+    <h3>Visor <span>fichas de papel sobre el mapa</span></h3>
+    <div class="visor">
+      <img src="lima-visor.webp" width="1400" height="800" alt="Recorte real del mapa: manzanas de Miraflores, el acantilado y el mar.">
+      <div class="v-letrero"><span class="wm" style="--t:.02"><i>tiny</i><b>Lima</b></span><small>Muestra 01 / 43 · Miraflores · 79 m</small></div>
+      <div class="v-top"><span class="v-btn on"><span class="txt">Animación</span></span><span class="v-btn"><span class="txt">Maqueta</span></span><span class="v-btn">Día 15:00</span></div>
+      <div class="v-tools" aria-hidden="true"><span class="v-btn">N</span><span class="v-btn">+</span><span class="v-btn">-</span><span class="v-btn">?</span></div>
+      <div class="v-pin" aria-hidden="true"></div>
+      <div class="etq v-ficha">
+        <div class="etq-h"><b>Edificio sin nombre</b><span>Ejemplo</span></div>
+        <dl>
+          <div><dt>Altura</dt><dd>42 m, ± 8</dd></div>
+          <div><dt>Fuente</dt><dd>GEM-15, no una cinta métrica</dd></div>
+          <div><dt>Pisos</dt><dd>14 (estimado)</dd></div>
+        </dl>
+      </div>
+      <div class="v-cred">© OpenStreetMap · GEM-15 (Google)</div>
+    </div>
+    <p class="nota">Maqueta de interfaz sobre un recorte real del mapa. Los paneles oscuros usan el mismo negro del fondo; lo que se lee va en papel, como la etiqueta de una vitrina. El acento (aquí, Chala) marca solo lo activo.</p>
+  </div>
+
+  <div class="app">
+    <h3>Portada para compartir <span>1200 × 630</span></h3>
+    <div class="cards">
+      <div class="card" data-c="Lima"><span class="wm" style="--t:.02"><i>tiny</i><b>Lima</b></span>
+        <p class="lema">Ciudades enteras, tamaño muestra.</p><canvas></canvas>
+        <div class="pie"><span>tinylima.com</span><span>Testigo n.º 001 · 79 m · 1 px = 0,67 m</span></div></div>
+      <div class="card" data-c="Cusco"><span class="sim-tag">Simulado</span><span class="wm" style="--t:.85;--acento:var(--quechua)"><i>tiny</i><b>Cusco</b></span>
+        <p class="lema">Misma escala, otra altura.</p><canvas></canvas>
+        <div class="pie"><span>tinycusco.com</span><span>Testigo n.º 002 · 3 399 m · 1 px = 0,67 m</span></div></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="sh"><span class="num mono">10 — Voz</span>
+    <h2>Habla como una etiqueta de laboratorio con sentido del humor.</h2></div>
+  <ul class="lemas">
+    <li>Ciudades enteras, tamaño muestra.<small>lema propuesto</small></li>
+    <li>Misma escala, otra altura.</li>
+    <li>Todo a escala. Hasta la altura.</li>
+  </ul>
+  <div class="voz">
+    <div><span class="k mono">Subtítulo</span><p class="antes">Distrito 01 / 43 · Miraflores</p><p class="ahora">Muestra 01 / 43 · Miraflores · 79 m</p></div>
+    <div><span class="k mono">Carga</span><p class="antes">Cargando el mapa</p><p class="ahora">Extrayendo el testigo · 41 de 79 m</p></div>
+    <div><span class="k mono">Error leve</span><p class="antes">Algunas imágenes del mapa no cargaron.</p><p class="ahora">La muestra llegó incompleta: faltan 3 cuadros.</p></div>
+    <div><span class="k mono">Dato estimado</span><p class="antes">Altura: 42 m (estimada)</p><p class="ahora">42 m, más o menos 8. Lo dice GEM-15, no una cinta métrica.</p></div>
+    <div><span class="k mono">Sin ciudad</span><p class="antes">Página no encontrada</p><p class="ahora">Aquí todavía no hay ciudad.</p></div>
+  </div>
+  <ul class="reglas" style="margin-top:24px">
+    <li><strong>El número va primero y siempre con unidad.</strong> Metros, píxeles, fecha del build.</li>
+    <li><strong>El margen de error se dice.</strong> Un testigo que admite cuánto se equivoca es más creíble.</li>
+    <li><strong>Humor seco, una vez por pantalla.</strong> Sin signos de exclamación, como hasta ahora.</li>
+  </ul>
+</section>
+
+<section>
+  <div class="sh"><span class="num mono">11 — Dominios</span>
+    <h2>Cada dominio es un testigo. El perfil los une.</h2></div>
+  <div class="doms">
+    <div class="dom" style="--acento:var(--chala)"><i></i><b>tinylima.com</b><span>Testigo n.º 001 · Chala · publicado</span></div>
+    <div class="dom" style="--acento:var(--quechua)"><i></i><b>tinycusco.com</b><span>Testigo n.º 002 · Quechua · dominio listo</span></div>
+    <div class="dom vacio"><i></i><b>tiny_____.com</b><span>Por extraer. El número se asigna al publicar.</span></div>
+  </div>
+  <ul class="reglas">
+    <li><strong>No hace falta un sitio central.</strong> Cada dominio funciona solo y es una pieza completa de la colección.</li>
+    <li><strong>El perfil es la navegación entre ciudades.</strong> Va al pie de todos los sitios; un clic en otro testigo lleva a su dominio.</li>
+    <li><strong>Las ciudades sin mapa aparecen punteadas, «por extraer».</strong> Anuncian lo que viene sin prometer fecha.</li>
+    <li><strong>Los distritos son muestras dentro del testigo:</strong> Miraflores es la 01 de 43. Sumar Barranco no crea una marca nueva, sube el contador.</li>
+    <li><strong>Si algún día hay una portada común,</strong> es el perfil a pantalla completa. Nada más.</li>
+  </ul>
+</section>
+
+<section>
+  <div class="sh"><span class="num mono">12 — Qué implica</span>
+    <h2>Lo que se queda, lo que se va y lo que cuesta.</h2></div>
+  <div class="cols c3 tres">
+    <div class="caja"><h3>Se queda</h3><ul>
+      <li><strong>El nombre</strong> «Tiny + ciudad».</li>
+      <li><strong>El fondo <code>#0e0d13</code>.</strong> No se regenera ni un cuadro.</li>
+      <li><strong>Las reglas de accesibilidad</strong> del visor: contraste, foco, 44 px táctiles.</li>
+      <li><strong>El tono</strong> claro y sin exclamaciones.</li>
+    </ul></div>
+    <div class="caja"><h3>Se va</h3><ul>
+      <li><strong>El cubo celeste</strong> y la paleta Costa Verde.</li>
+      <li><strong>Los paneles azul marino.</strong> Pasan a noche y papel.</li>
+      <li><strong>Figtree y JetBrains Mono.</strong></li>
+      <li><strong>«Distrito 01 / 43».</strong> Pasa a «Muestra 01 / 43».</li>
+    </ul></div>
+    <div class="caja"><h3>Cuesta</h3><ul>
+      <li><strong><code>marca.py</code>:</strong> favicon, portada y colores por ciudad, a partir del render.</li>
+      <li><strong>Cuatro fuentes alojadas</strong> en <code>marca/fonts/</code>, recortadas a los caracteres que se usan.</li>
+      <li><strong>Rehacer la piel del visor</strong> (colores, letrero, ficha, arranque). La lógica no se toca.</li>
+      <li><strong>Reescribir</strong> <code>docs/design-system.md</code>.</li>
+    </ul></div>
+  </div>
+</section>
+
+<section>
+  <div class="sh"><span class="num mono">13 — Otras dos puertas</span>
+    <h2>Lo que se quedó en el camino, por si alguna te llama más.</h2></div>
+  <div class="cols c2 puertas">
+    <div class="caja"><h3>Álbum</h3><p>Cada ciudad es un álbum de figuritas y cada distrito, una lámina que se «pega» al publicarse. Muy fuerte para coleccionar y compartir; más débil como identidad, porque depende de un tono nostálgico y no de los datos.</p></div>
+    <div class="caja"><h3>Illa</h3><p>La miniatura andina que se guarda para que lo grande llegue, como en las Alasitas. Una idea preciosa y muy propia, pero pide ilustración a mano por ciudad y pisa terreno ritual que conviene tratar con cuidado.</p></div>
+  </div>
+</section>
+
+<section>
+  <div class="fin">
+    <p class="mono">Decisión</p>
+    <h2>¿Vamos con Testigo?</h2>
+    <p>Esta página es solo la propuesta: no se tocó el visor, el design system ni el render. Con un sí, el orden sería:</p>
+    <ol>
+      <li>Afinar a ojo los ocho colores y la curva de las letras contra el mapa real, de día y de noche.</li>
+      <li>Escribir <code style="background:var(--papel-2)">marca.py</code> y sacar el favicon, la portada y los tokens de Lima con la cota real.</li>
+      <li>Aplicar la piel nueva al visor y actualizar el design system.</li>
+      <li>Recién ahí, los otros puntos que levantan la web: buscador, portada, perfil navegable, Cusco.</li>
+    </ol>
+  </div>
+  <footer>Datos del mapa © colaboradores de OpenStreetMap (ODbL). Alturas estimadas: GEM-15, «This dataset is produced by Google» (CC-BY 4.0). Las ocho regiones naturales son de Javier Pulgar Vidal (1941). Cotas de Arequipa, Cusco, Puno e Iquitos: valores de referencia de sus plazas principales, redondeados. Todo lo marcado como simulado es una maqueta para mostrar la regla.</footer>
+</section>
+
+</div>
+
+<script>
+(() => {
+const MINIS = {"8": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAECAYAAACzzX7wAAAAY0lEQVR42mXNMQqDMBSA4f+9BCJephfocTxAQSc71UEIhRo69pwOJYa8LuJQvwt8sPu8Z3vFh/FH0nI3LwGHYCi5ZNQcVT23fhQBSHG0rwibtpRaaNRRaiVsKyeXbrLr8DyqHzmQIB0rIxTxAAAAAElFTkSuQmCC", "16": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAICAYAAADwdn+XAAAA/UlEQVR42pWRsU4CQRRFz5uZXViWYOJ/aOIf0VgqjUEjRsgqkGhhYULpj/hPJqiw7M7MPisLVDSe8hY3N+fCDu5nY72ZjJQ/kK/B02Kuvm6ogmKN8LZaI2I5vyrk14LFw1SbJpI6ARFCIzhr8D5S+hKjKdYJg7PrrSKZTU+1t7dPJOBiB20iRgUEIoIhsA6etmkhgLGO91oZDi9la8Hj3UixCdY6ysrTzjKMBlSVlzKQtxLy1FHVHi9CopHX5fK7g2J+oqV28LZLFQxpS6g3G7rOYDCsfKSbCLcXE/lR4idHx4XGqLjU0cSGTi8jzxOei4HwHw77Yz3oj3fe+QEOc2ifaA8e1QAAAABJRU5ErkJggg==", "32": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAQCAYAAAB3AH1ZAAADC0lEQVR42r2Vy45VVRCGv1q19tr77HMTu2HgQ8jYp8GhiSKdNAG52NAExJCIIoliHBnfxZEzX4EEgkLTh3P22WevSznwhomXAK3/pCaVypdK1f/DS+jG/kW7c+uqcQSSF2n+4vZ1c+pZdT2rPhPjhuk0cO7CdflPAe5+dsMsZnLM1I3He484x7Lrefx0RVDhxNacd3YuypEC3Pv8I/POsT0pdFFZD8J61XGQAmMdGLctlhPLbsFPh5Ht2YSmUd7b3ZNXAvj67scWNz2FjPqG1ycFAx4+E1Q8JQ00dU3JkUJF33VUzjCMg8VA3QSq4Dj7wb68EMBXd27YMioTHTDn6YeMWKYKSo6Fpq7JknCmOFUsJwyjWObxeoWqY15N8c6RyJgZ6z6xe/7q34LIl59cswf+EW/ICUIYs9qsaYMxDA71NTElhm6NqtDUAXXKYBnnlCeLnq15zbJ7gumYqE+Z9RNiPcXFFaKKhhGl31BEOL17Sf5yA7euvG+6NcYcVFbxzB3Q9tvUviLJmrFrSbmQslFsgKKIV2pVihVSzHjNPDg0tqcBKwWnguFRMXDwY++ZyIYQjNM7f9zIn4huXjlj82NbVLVnvYmQoa1HxJToVgck19KMWoIrCJFUlJQi4+CJxXP/4IDt6YygECqPM0iAOgGDNPREKVQqdKWwu7Mv/nmAC/t3BOD2/q414wm5OGJc0RclVzMm3iHeIblQxFORf7kB5zEcT1OklQ21NJgZSYQ89DxarWE6Q4ZCqw4txuLh439/w0uXT9l8+zirfoFaIKWEhpZ51VL6RM6JMKo47J6RLbPuM6/NGlKq8aY4Brplh28qmhDAwKRw/vKn8kJG9OHVHUuj4ywG6PyIhGNpnqEIdeM50QiHq4GZB0mRsRrqlUXMrEURqchmfHv2XXklK37rzE3r+wxAyQYYdRtw6oibhBWjmdTMj085NlLuP1zSPVny/b3LciRZ8JtOvr1nBYc9N8R+raKOug1UleO72+fkSMPon0B+h7DCD99cE/5PnXx7z948tfdS8fwzKq+DLw1Dp/0AAAAASUVORK5CYII=", "64": "data:image/png;base64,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", "128": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABBCAYAAAAZiqzaAAAruklEQVR42u29ebAtSV7f98nal1N19nO3d9/W63Q3zTAMsmwIW1IE4QhADusfy1YALYHDRg7AAreEGAboMTNsihaBIEALEpsFYdn6z46wFSFjYzTCIEbMPr3MW+969nNqXzLTf9z3Xr/uGRSImWG6ezojTty6dbLOqcrv57dkncpMeJuWb/9rf0X/L7/285p3yr+ziLfTxfz0T/y4TuqC20c3+NpHn2RnFCPbmlVW8d3f/37xjtxvYwC++3u+X4/HIz578yW+7unHuHxpQpLmbJdrhBtQ1TkvHR3xiz/7S++A8HYC4Mc/9EN6e/uUaSFQpgVCMYgC4sAm6gR0AwsvjlivE863BZukZBgKfvSDf/cdEN7KAPz6L/6kns8TlOcz6riUTYNd53zqaMYmNWmlpBP6jHoB3W6E7djkRgdVLEiSM7qdHk1R8b4Xflq8A8BbqPziz/6UNnRLUbX0ezHaEMynC+wwZrNJmEwmdEOL9WLFp189YrbIcRwTYTl0xyO+/gkHx+/xr//tZ/F8m6/7qndx5/Yx/93/8JWZI7xlLvoXfupHdRj6nE/nOGGEbRtYpoVGoFRF0OnRlDmbsmY/9sklKK1RrSbPcz766VPyosYQMNmdcHi4S5YsaGXF4e4O2XZLPw7Z5C3f9wM/LN4B4E1QPvihn9KD2MGxId9kbJOUnf0eUoKsFQBVq+jGPlJq+qHJfJ2jpMR2HHzHwDE0pu0g7Q7Hx+ecnE6Zr3KqWjIa9ijMDaZb8ezOU0gtqOuaV2+c8e6vfpTv+p7nxTsAfJnKD7/vBzSGRT/y8XwbrSWhgFnWUGQlvdAliANsIbBNg+22YF1UjIc9bNvE1g1VlZPkCsO06A9ibM+nLdcczXJuHZ3gGDZFpZCmYjzqQm1QJCnPPnudKO7SFlvyWvAd3/U3xDsA/CmVX/oHP69lXdLf6XN06wQv7HB294jJICYcjFienjIcdJFacz5PiAOLvGq5NHTx4g7ainC9gNu3j1iutkzGMd3AZZPkaGFg6hpluAw7Nkdnc24db8EQpEmF7ZkEPRh0Ygauj2+bSMNkPB7zn/3l7xTvAPAlLP/k51/UJ0nNoGOwMxmQZhkv3brB9cNrbF99ma0yac0OpmjoOQY7ww6rrEU7AYFns1lvOZczDnauoBLJwMrAMDCjHeabFXUNnm1gmQ6uY9FWJZtK8cpnPsve3h6r9Yq8AcdykLrlq64OCEXOghG2pYhDHykFi+WCv/X+D4p3APhixfkPflD3PINOHHL7+IzHH7nEJ16+yV43oPJa8pWm4wYEgYXvebRVzZ2NJjk7ZtT3ONyfULWCtm3YbHO8MERrMOs1ZSuJ+hMMobCbAifusUwlgpbPfOoGQRTy1BOXMGwXo8mopOKll09ZbCrqRmIKxZ959gqOY5EtltSWx3Bnj9C3+S++9b8R7wDwBZSf+5mf1EabEdgO8eXHydYL1usteVrgWwpck0uTIaFvk5Qt00WKkArHs3AdjyLLaLE4PTkjFA2l6XH16gFKglSSsiyxLYM8r5GmpufajMYjPvnSMUla8NgjB/Rjj/n5GUlSEvZjfNvAouHGecKrn52j9EXz7A1dHrt6me7hdeZnJ4j0jGVeMx508VyX5/76D4h3APhjlp//uQ/oyHTIW0Fe5KzLij3LJBr0mC4TvNCj7zVEnklaSGwTHNfieJYzGI/I0xJlBjiqolSgixzXEmyUR5EtaJVN0yqiQY9JLyT0bIqy4pMvH5MkOXu7I/b2RxgIlpsC2oLdcUxW1GzzjGSb0fcc+qEgqTX/5pNT6kbj+S7XHrnGftfAaLaIYECTJWTSpMxynMDnbzz/g+IdAP6I8nc+9IK+fDikqUukFNRaU2QFV/bGmJbF8XRJla94dC/AtSyEYaCVpJGa6VZR4dCJd6jTFWfnS2zPIYoCyNcMLj/GfDaDpsYsMv5gY7Ml4JGBzdVIced4zqjn0LMUddvSmexwPE0J/JBOaLFe5QhD0PMNskpRL2bIZMEtWzMVM4LNLl6lmeWag70+w0GXKLDxPZe8qAk8gW0ZLE6PSWTIj/zYh8Q7ANwr/9v//Pd1Pj2nMl3WhaLX7VDVDW2RMltnTMY9DAGbtGQ00FzpRzimolEGSmlmm5JW+JgYLDMFqsVzoNsfUBclm2TDZrnBsS36u3vIVvNyO+bGjVuo2Q2effQAhSTwPIrlGTuHl+kGPkortIas0tRVRVWWGOkU/+ousdVnU2T8wfQjPNJ5hHE8os4qprMlCpP5uiDwbfzApRcHjIcRWAHt4iWOtg5ZVXG+WvFr//BXxFcsAL/+j/+edmyTYcehxmG52jCbbxj1QvwwoFGS5WLDJHJJ0gyr02U1nzMaGeyFDrahkIbHpjQ43TaURU3f1FiWyTxtaSwTW1WE3QETV3N6ds4ycpnPppAEmMD1q3t0R11O1wKvWbLaLimrlkEvYpsXPHH5EoYVIASUZc1quQTLJHIM0kawnK/oBA6GkHgWmKaL7dtsM8386IhlZdC0kjj0ME1NlqX0Rn0mvkc4HDA7OWayv0/oaRCKv/zcm+/G0hf9hP7pL35Q21bJ0VlFMJjQNRVNUWCUKUdNgB8GeKZGodlsMyb9DpZrgXCwbYP5assolux2HDxb4Ych00XB77684HBvgmUbdMSSsta8tAjwXJ/heId0PWV6MsWxTMaTIR1f0hYtadkibIdL/ZrWCNESFtuMJMkJfQ9dlXSGB/cgKCnSLVKbrJINk0GfThwiRE2zWZGnFY8+epnV2R2y1iPTAXfnc3zTJS9r0rQk9B20VnQ6Hr7vMYx9nnrmKneOzqiKnO/63h8Rb0sAfu0ffkjXRYslJa/OMg7GY6LIJi0b6qykk5wzcwZc34upz+4iHJ9jaVAJgREorMxmt9dlm+Vss5xrhy6XegHdOGA63/LhV88JnZCgE7I/sPn4osNHb2e8dwe2qzVt0/Ls9TGZNHA7XZLFlCwvCAMfz3NpizVhb8hiXeIYik7oYxma07MFWdUgvBjRVnQDmzCKOZuumfQc1nmDlpIkTTicjOgMh2xOb1G3BUcri4FvEvYGZGXDdpvjuRZFXpIlKbNtjWEI4jhgPPB45ulrJMs53/k9PyreNgD89I/9qG5pGPRCHDPkzsk5l3YH+I6DF3dZT09ZpQ3brGDrzCCosZcREztiIxuGw11cC6hLsrzCCT2G/Zj58jbvvTYm8GwWm5xPzWt2OgOSrKbRgo10uXXrCKeY855nn8TpRMi2pVie0BohYRzhyoqs0uSGh6wyDCSdTkRblxiyAWFgeSHLTYbpuqi6JFmcY/oBfqdH5DmYJ6+yifeozQ4ymaMcjzzLePp6wHIDsc6ZFwIvjHFcG88xaFWN74aYQY+PfeQP2R2a3JwLyqICqTAs2Bl0ef8HvvzJ4p/4BH7lF35Uk1RsrQ5FqbEcF2nYrBYL3n05RimF6O1xfOcmk3xG6gc0vQnz+YzYGWCWG4KogzA1TdmgAds10UA/8LizWvDo2MM1GkzL5xN3EobDEUJqptuS1XLDeHdE4DgMewHpfEljWlSNpJSKgQOmUOQ6oKga3I6FbVhYuiVyTW6eLilLyaVRB2U5dMcTis2W5WZDvxtgW5qT0wV5uqE/vsTJbMMjjzzKdJXgCUldlPRjEzBRUiGLDO12UFVGL3IwvZD1YsXkYJ/AXPGxGymGaSNxOD0+JU9rHN+jKGt+9Zf/vnhLAPDzL/6IFlaErFKcoEO52VA1LYtCYFkmcbfLcnHO1zxxwPbWDexun6NNzdNPXuUkEYi6YXZ6h6eefpyyknziEy/hqZwnvuppTrc11wY2y+WcUlkYCMpSoXSD43cYei3LVDJfJkzGXXZ3howHEdNlyno+4yxLcI2aUXyI5VpUiwWroqYTWGi3R2t57MYm68UCbVrYhgGyBSfEsRpmy5o0Tbl6OUZYHsIxWc/WzBYpd/NjSE2+4d3vIVvN6Y132CyXFLWkdzgmmS3xLRc/8OiEDkd3l7TpimvPPENa1ixnJzi2Ta0UPc/EsC0c0+GVtSC9cwOpFKuk4pd/5R+JNy0AP/Fj79OX9kZEUcjJdIkbOpRnS1rbw43HeB7YoubWq8fEgwGha9Dz1rz02YS9q9cpygYrPee8tDm8cpltUWGf36bsdEmqBqMq6QQ+oediaI0/HjNfLolCj8XxlGVj4foxkS0Z9gNc26DOcpTt0GwXTKsNYuQRlzv4co1pWdj9PYymIa8ld5cZh90GNxox3Qg6eo1cLXBci6Xt0fVddGOQ1xp0w83jI56dONjj69i2w+3lCamzoJma7HpjunGA2VastIsvCwDMMKDeZuwc7pEkBVVT06RbvIMJseOT5zl509KxHAyZ45k5uvMYRrvl4586Ii8aGlHzMy/+nHjTAPDiL/9N/WT/q3nlM58idExMYdFqEy0ETVmhLItMRETWRWxOtwnPvOs66fQu2hbcOc3Y7XWIRjvM13OSNAdl0O2GZIslthdi+w51WnE0XTCMXa5cmlD5IWWa8olP3GSnF3N5HIFlI2wLqQyq5RyBZrK/w7aSLJKaYWiRKQtRZ5gohBsQRz40ObPZgo5v03EN5qWLLCv6kxjSc/D7VLVkkymEKFE49OoMs9dHC0G1WnFjuWG1e4bSCrv1uea9i7HfIStbHBMwTFS6JpxcIctyVqe3ePzJayyObzGrXQbjHar1EqtcU/o9Dq5MaIuWVoNlWGSLFQv3lGFwic1pg0HF33z/j4svGwDf9uI3aq0014wDLlcTdLzLzs6A5XRKrj36vYgyWZNkOYXRJeAiA14sN0xil0oLaAryoubS9UP08hTldHA6Qz7zym0mB128ViGUwg897s4KYp2SNCbTbYFp2WhVcbAzxrFNbMvieLqh51vsDDukrWDgmWxai+lsSWhI9q9eoshSGsvl7PSUslFMog5xHEFbsVwu8KMBW2kRZqf0L10D3XIyW/LpV25zZW/MsGeRtZq71Rn77gGx00VJxa3pjI1zjAxzbNdAbWp22ycwtU3ccYmigFVSs1ys2d0ZkZc1hlXgx0OatqZIGrzpEdr26B2MsQcDsm2DLVNkLVFuiDBsFtsFQf8qcnOEY5lIbfD/3sz4Z3/vx74kMJhv3PFTP/vd+vA/HbxQlS3CEOyEe1hbl8Y08WRFvjgn6PWwDZOqrJilLVe6grDrE1CRJjnDQUBgCyy/R1ZJxvu7tFWJ0g1BGDFbbbk86tEgmG0KslYxHE7wQp91UeLKBrNtKOqGWrY4loltO0y6Aabns8lrFusEKRWd0MEplnihzypvyLKa7WbDpqcR0mAY95mvtmyyCtfvcCK73N0oRuUd7s7nLLMGIeCRS7uMI4XvwkxsSNqMstjgOYK94QTR1GySioNJn0PvMs+qIWQr7KCmbm1qZWA6JnuRiaCiMjrkpU1V5nRNQShS4lFE0Asxwj6vntecryu8MObGVnA47qE1eLrE0DVpViOVgZVv6fcDvumb/twL/+L//K0PfMk8wIs/+QFtCBhEJnVg8HJ6RODZ7CYG1XFCHfTpX9kjzXJ6jks39rFUxau3priWh3A9hoMeN45uc/3ydVwjQWiDl24uCOIIKU0oZuhwB9nUyKbC9ULCjk1TpBiuxfmdBdFggO9YmOWabaWRVc1svWF/d4fx/oiiqBGAZ0GyTvBDDyyX5ekZRqeLK8CwBHuXDljPF5wv1gz6Mf3IJ5cO08ri1U9/HJGtiUc7XLo2QVgGZtGipcJJZ1hxj5fPEoxAIVOXst9wEHWYvXqL8lpKzxnyVPgk29NzhBOAFizSjCyTnJgj/ux1m0pG6OwMSxsUxZo4dHD8DtNXXkJ1JximQS/UtPaEcn3O7mSACCasjm6xWm4YXjpgdXqb3mSP4aDLnaNTYs/HC2z+q//6i3dHUfzsh/62Huzu0+Q5k50Bp7M1q6JE2VBnFYElwAi5driHIVpu3Tkl7vgEocfxecXR3TtEV1OEcDjsP8l68WkGk+t0m5SXqxly5XK4f5WzuwuG/Q79fp+y1dy+cUQvdpFCsF5lDPYuUWYZgdVQVi2TnkNrxeRlSdSuOC8Czk+n7IwcemHIcGdImtVMz6aYfod+LwZVYQBlXpJtEoTn43gm3UEX17W4e3eOTBdstYsf7SC04urEJCs0g57P+ekWtZmykA6Drk1/dMDZMmNrZzwWxpxuttysXkaFJdfsR2nnPvtWTbVZYl16hCzNudv4PL1r0NYNrhNSNIrzVQHFKWUm0YbNlcsDTN1iRV3Wp+coBf7hAZEXUp6ecJ4JJpMRVjmj1QbbvMVBs5EGB5MunmPxe8ctd5Y5/+uLX9gvkOazl/sv5OkWDAsMmzDwyZI1hoD9/oR+1AFdoywDG4OqrHE9DyVbYl9hmy7XJ48S5dBom1A5CNEh8m1E1aGuHBqrh2sb+JaBVg2ObZJsc7RWoCQ7wy7JaoklFLbrEFQLsiqnSBqGuyOy+QolBJVdM082pOuKVVISOCahazEY95B1S5pVbDYZcRyyszukWC24cbZESs3LN88IHegOIuqyJXQ9Oj54jouJpK5bzjcprWmx14+pq5ZVkpM1DTueQxB47PZsVqea481T7KUbeuN9mqZFTm8jDAOj02UvtqmlySrJuXGSsDg/YafvcPXKLt3AZeC7rBuTKqtwgpD1tiLcGaOLktl0hmnZ9DuSNlmwmW9RjovpBtxtAroOWIbJ4mO/x3mp8UzJX/qL/8kL/9e//O0PfEEh4Plv/2YthMCKJ/gHB+zumXiFy3JTYJkGYRRRb7f43Q7TRc7lnQ5Ns2KTF0yziOtDl+WyYLjbB12yWq5wOxGeBS/dTIh29sjzW4RE9KIYoSXHZysu7U9wXEFZNHR9i7IRrJOMotHs7XQwnS7r87u02uBgZ0Ca1/RCl/Nlymy2YJVuOdjbYTQYIGSNJRRWPCBZpwSBxezsjFUhGY172I5FvU4Y7x2Srmacr1J6vQir3pDWGt/rEHQ6ZEWJYSiyrGJnZ0KtWk5nC4bjgH475w9fqdh4+9jVlqeefIRVoZGbGfuhJhp2OD9dYHR7rGYrXEA4Asv0CAYdbt66Q9cO2R93EaYgT1O63Zh5aUG9xRRQlg21EDzz+CXS7YpbKzhbN4w8SZUk7F15BMoVqikJdYsx6XNenTC2RvzVv/bv/2DK6w64D4LXcdndv0ztxPTiLpu24Xb2UZ6avJfpnTV7l3oct7e4kb+CQPCNvT/PyXnOOPb43fr/o6REN/AfBH+Ocr0hdiGzBog2odfrY2jJzZt38LtjcrHlajciSXPS0uVgJ8Tye9y8dZfxKKbXcaiTlM1izVlhsD8I6MYdHNdluq2Yns5I8oT9YcjVq1dYfvLjHHu7zOdTelHMo49fZZO1jP0WgJPpGmHY2LZB5FjoOmfdaqpKYgpNEIbUWcIsybl6MAYMpvM1l70NQhj8Py+VXPua91JkGU61YjDooeqSxfEJO1cGGLMpKx3iDsfYdsDE23A031BWLqHngwHeYJesKOk7Lf1un9nZMWlro6a3YO8SZV5gYOI4gvM6YGsOKWpJniXs+orDjmAUKJKsRNs2rlWjpM9skfJVT+zxl/7KXxdfUDfwPghht493ecBnxS1c2+GKeop0WXF47RE+cvKv0N01ddvyH9l/hnlSc31vzL+Y/Ra1yOlYMe/1vp6T6YI4irFNgZYFnXhCKxtknbPa1mzMKUfWKzw5/g/xz0xUnWM5Jt3Iw7BCttuCwdDldJpgGyYHlw64deeEXK5wvJAdz2ZqzJifVYh1gDQ13f4QIVuu7nUIOh6furmmaSVXIoVp+9j9Ac36NtvCZ5MVHO4NwBBIJO16w2xb4+oWKwwRQrBc5gx6Hqbn8PFP3GJvb8RoMmI9n+NYFv7OHsJoIEsZdAPq1uF8keAYJbK+cNWN4VNK8FwbbUBZSzqmoDVstklK7DmczZc8cnkXAKUM4sDAtCyOFlvK1mKdV0R2Qz9w8C2HjRFjNSkDp+CsiVjPprz7qUOmixTXcfnOP8bj7Obn2/nhj77ygQ9/9OUPvPeJwxeK6Qor00hH8+5rXwetxg/A6cBZcYYjPB7pPUG+SfEMSNyEihotNc8On6RqJHav4dP1x0icDaf1HQLDxLNCNtsN1yObvtsnrmKi3piqlnRCF9+yqSWYtkFbpNAoFmlNW+T4oYdlBjiOw4mcI45bzpnw7GNX2D3skjczItdHtJJlWtChQJuK83xLaNg4rsnR8ZQg7uPYLpYpyaqG1abGdFxML7jIh1D0Qo+maekMexhWwDLdMF8UfN3XPIllaOabEl9LkixHSouykeSlxLEkm9pmFIf0d/fJsElLRZ5WlKsllq157NoBhzs9LKFwqQhUibRcWmWiaTENQX52zHh3hGPb7PVdaBvWeY4bdXjl6GM4dUPc79GVC3JbENoWIp2xbjR/9i++64XH3/3YCx/5nU984Au6FXzfI0T9IcKLufTINSplkuUpYdjF1TWr1YpOGBKEHWrRgC7oWgE3jxZ0YhvT1HihR51r2tkUY7DDapNxaRgx3xRcv36Z2y/fxAltcumQb5YM4oheP+TOnSNGkxF3TmeMujFZazGroFmdsrt/iKUqUqvL1ZGP0WYYBtyYpiT5KU8c7OCiMKRmsWrZIoj6AyLHws03VF4frWrOT6bs7Q/o+B4NLm0+p1YGy62kKVI6gz5CmPzhzRmhzNkdhdgYDA6usJ6eEvV6dBxJ3lpsS8XQa1k3JoaUiDbDKhJ6V9/FqzdPefKxQ27fvsve/i6OIUmTLa0Ey7KpWk0nsFguMwQtggazs0eWzNkZdNFoqiIjyVsOxz7LVNGiqZs158ucZx+9Sp5WjMY7rOZ3+Ox2TRnUJOWUf/AD/1x8QT8GPf/t36KFgHg4wemO6A+HlGXD3sAja2oQLrNFybjXIXQ2VNLlztma0ejC7dtCsVjl7AwiNspGpzOE7TDsdQGYL7aMYwvPBm35rHJFduuzBG2Of/1xVnXL0PP4yMc+hdkdMty9xjCQmLJA2w5lWiEQ+LbAdW20YXJjeou6gp7bZRgaOFHMvPbIsoL86CWincvs9EJ8y8BIjzk/W7GNhuzENo7jopwhVbKhTJb0dnZ5+WTB/PSc3feMMY8MnCjEUSV5UTMc9EmbnHaT0Q1tTMcj6g5ZLNc4nnfxoGve0Mgau64wXZejRY5j1nTjGNNy0CjqusW0PHzfoa1zVCMxPR9baAoF7fycdDHH2dnH80OUruj1uhxPN1geOJaJo0zWWU7U7ePZIVQLjpINQhu8/wd/UnxBPwc//9y3aAF0hyOsaIfBMKZoG0zDRNYQ2xrhd6ikZD5fM4p9SmVT1i2Brel4FifLiv1RwGKdoLAZjzo4jsV8uqKsFRgSx+8wNkqWxyd8ZJPi7GjqqcHXPvEu+r0u6/mMxvBRssUQCg9NKxXaFHhBB9k0mCZ0ul0s02Exn2O3JUsdYJDR9xQtMcfTNa1X4jc2g8ilE7hUDSA1nZ2rnBzdwpENpTJYoji78Sp7j+4yMiJOmpgnxjVCGazPFvihj+X55EXDMLIp2obQ88mKglpqdiIb03Kpa0m2nGLFYyxRcyeP6BkZk65LKxSF8qDOsU2D6bbAt0xEkWK3JcZkDy0gcG2qKqWpCiQ+N85P2RuMCTT4nQ7LxQluZ4TredRNi2oLep0Y2ZQ0WHzHdz0vzD8JAB/+6Msf+PBHX/7Aex6/9EKxmZGuV8RRj14nRLaKwWhA3V5Mz2MZgth38GyBaShoW9ywg9PmHK1qdns2edEQ+IKz8yVSG1w7iMDwsLSETo/jbY5nm1i64VJ3TF8WlN4ApRWPXr+MVpoqy7Bdk95whC0Ey6zANxRgMIh9itUJqQ5odEsQ2vR0RWuHyLNj5ukW1Q1ItxXXRn28oEOjTNq2pawlw66HbhKEpZimFsnqGBFd4up+h3axJJcmN9cGgaVRbc3AVzTCoS1K7NCnbltoElyr5ni+paGDqjcMdvdJ8oLJ3g5KKk7PpmyyhgaJKSRKQdEoLl9/Gs9paR2bdaUxbJtilTBbrChqRSca4VsGRSkZ9Xsk6wzhdQBwDIOmyMlrk3SzxQssmtakKXLe/filF74otxSff+5btBACN4yIh3tceeQajRS0TctslTKKbQSwTmscx8IUYHsui1XOwdhjuS6Yr3IeubpDg0Obn1Irl+kyQ/ojdj2FH0dsZicMYp/0fE7jeIRxjBNECLsikpqTeUJRNPR8A2ewB3WCqVsM30FbNkWp0E1JR21Z3DpnG4zpxj6O7YCGsBtR51uWpU3sa0Ib5uua0cEVinTOaW5xp+mx/Og/54lHHmez1+AcCZ48GGLLLYXq4xpwtswZ9W0WywyEyZVdn7wAbRnobEuhPYa+QWU6WG2LdhxMy2az3LDMWo5ma64+cpl9lZBpmO09hS5yrlhbTG3Q6oZiOscc9OiZFlW1QQQDjo9OuHK4C41ia7d0zJjlySmR5yCCHsvljEHH5ZXPfIrjO3dRSn9xHwp9EBoGA7oHT2BbJnVVMR53ccSG5cZGmQ5icRdhmMykz1OP7uAEIWd3T7kxLxGWi6zmeFHMXj+mkA690GA23TJfLrl0sEfgOTiOYHk6w/Ud/I7LdJGgYpvD7pBiW5LnNVXb4ghJicUgqMhyg1r4BM2G3HQYDXewjYbtYkpnsMdivSYyoXZjqnyFoU3YzPBHI5Qb4NuC37uTs7j7Cru9EPPJiHxT8qy3h0XOpjTw4z71conpuPQij+l8we7uDklaUNYaz21ovJAmzegYUEmDuqrRocnAtEi2Bal0WOc15XbJwfXHWIY9tqsl7+pHuM2CPFlTR4+QzW4SWBau3ZLlLbbtYlUZ66zB6gZoabLd5lze67NYLLl741VkuUFrzf/0v/+O+JI9Fv78c9+sBQLT8bHCPpPRmGgQst3mpJWBqzPKxiSXJl99YJCXJbPaY2pNWScpjxpXiPohjqFwXc1sLdjWNZt6ztX+IbZQZJmilQ1WEDLuutxY1AzJ6cUh26pBaUXVCrq+QJkGhulT5Tm2o9DZhjSziHf2QbQsTu/Sr3JkfwyBz8Buifce4c7ZOZXyUMmMybDHeeXyh2c1zd3f5cphn9F4l5vWnHiuuLbzOJl0MFVO5ElUJWjbCi/uIyuNKlMckWMNL5FXmtDRTBdbHJnh+R6fTCOetm6zzSSFJam0QdNq2rYlKQUNOUJVSNVyLT7g2DiklAbXRza+yohkQpLmDGRC1cL4Xe9mvl6yWuQU23PuvvIZ1EPC/6kMDLkPQmDb7D35NEnecOX6FQyr5eQzt7mbK/b7Bsmm4tHrY7TVYZMqXMclFBnzOmC92RANd+mZa373UwseO+wSiZzCiDnbtLjUjLs+r2wtLnU0E7/mZJ7jdzqcrAt8P2S7ucukM2A0CKh1y85ggGFfNO7ZZolUFRpBx+jy8bsvM3C62I6PVCVp3tIJBIdRxK053C0XtOYRvrRh22fvsEdiL3HWYybDLm26xnM8gn6XZaUZdWLm8xWuY+AHDpaqEbJg29h4bhdzfRMLyez4nA+fFTzz9QdQODh2F8duSOQWV/tEvokWilxCX3WptIU0HbKiZkOHaPFJlv4GoRShEdMzI4osIVltOLt7m19/g/B/qkPDnn/umzUILNcnmhzQDFqm1gmq1nhGiKVtHu8+hWhsnGbB7WVDX1eESGo3xhiNUbJgduMGTTDk+thBtQ2z3ORGf0ujFU86QxZpjlhbXN7t4lkGUkoC36YXxZjmRb57sjjDVAIHC8XFmIG90eTi8S3Z8unlZ5hmMw7YxczBNAxmVsrRdkbVVnQ2ffKyIvA8mtpg0uviRCZ3iyOe6V7i8jjgt0/69EOTvtnS1BpNi+s4fHIhCau7hLFmzx/i+H3KZEmR15TJCiv08GLB6myLlC2B5xB0uiwWC+LAptsbcHR0zN7uiMVqi2OZXLm8z3laMd2sGF+OSfItdz91k+IoBcUfKfyXZXDo933rN2nTFOjAoHN5xHBvBykky03KjvUutstzbjevIt0WX/p0bZ+OFUHrclKe49smRavxTYkUgkv9qxSh4NFgyEdPb9AVFidOw9VwxNPdfebJCk/Y3HjlZc6nU1zXJs0KDMNEKc31aweUecG1q5eYLhNOz86IQo9tk5GvGhAWu5Mh+3sxr67uks1KQjvk5voMlffYfyIg3LXoMyZtMz47vYNRmAhrQtcOmHg9hv2Y46MjBv2I7WqFHxjQtuRZxjZJqKqLsQMKkAqEEBimhW05dKMIw9DMFmv2dyc0TcVilTAc9FhvErpxTK/rU5c5SZYzHkT8zv/9eyj1ua7+TTU8/D4IwaDPs888wZ1qyul8i3RbjoozPNfhvcNneCm/hVkaeI6J9jTaMFhlWzzh4CqHUdPFyA0WiyWtUnTCkGfedZ1bt0/pRT63j88pqwZtWPTiHrZtIaXCtm0sy8JzXdq2xbbgs7fuYJg2nU6HLMsxDYuDg10ao6YoStbThCQrCPshYRiy3wtwhOL4fMGwFxFHMS2aNC/QEvIsoypLbMciL0rKoqSRCiFMTMvCshwcx7k4D8fG9Vy0NihrhdJQtjW+55PXKcuqQJmasejQKqjNHCQYjY1nufiuiWlI8u2aF178x/9emn5ZByb88H//bXpvfw/DgJOzGcO9iHWzJW9qRqqPZcHRyZxeHOG5NlK2FGVNkuRgGCBM4igiikLiKMJxHJJky/HJlCjqcjpd0UqDQRzhODamZWBZFlKCAgxToYSibisqXVKpmsiJiawewjNpRY1vushKUpsgRIbCYWwH5OaA1Z1Pk2YZ+3sDUJI8z1mut4DA9Vx6UYQfeBRFSeB7OI6L1iZl1ZLrkiSpKFRGoQvqUmPZFnYo6Ucx7508TlG3xKFLKmsCw8K2LIriYgyFlIpSNaxWWz750g3+0T/5Z38iLd8UQ5Re+P7v0HbXo9MJkUXD6dmMyeEOrm0jpMDpmugGVAF1U9PUEtOyyQpJ02qEEAil0aaFNiwsLWm8EBGGNJ0OC21TK6g1FPemj9P64uKFEJiGAWg8E54OYM9WnOYtadUim/YilzA0DgotTPpUpFmNUDVaQ17USMPGoaXVDVJJQs/DECZaa5S6eDVK0hgtvcBHaBMvMnBcH9sKwXJotYkUBgJwbUWiBJtW0GIglUIYAvOeaHZb010f8z3Pf2EPi76pBip+x3P/uXaHPq4X0u9GuLVPXTaYpknTSppGXgiNQHoBbdyFKCI1XZatoGwlINjv2BQSlnmNahWylWitQYPW+mL7oSYQAkzbwnJMHu3a9CzNHywlqlUP6grjop4wDK7HNjESW1zcSCkkF1apL+BCaMym5qBYYZkWZhxTmRZagUJQaMFWGSRSsGg1WS3RAPfAvKBTXJyrvBjG/qDIFp1s+T9+4oszGcWbcvz6937nt+reY0+hOjGVEgjTRBsmtTBIhcWm5eLettQopVBSodWFsIZpYBgCDWilka1ENvchuN/I90QVAtMyMR0TyzGxHZu92KFnKj6zaWlrSVu3yPZiTkLTMjAtE8M0XgfRxeZrn2kYBqZt8hfcJZ+0djhLa5RU9yqDRqOVvjhvDVrdP39eO7d7n6jVRV2UxMgT/uXPfHFHF7+pJzD45r/1Y1pHXXDdBxai1D0rVurCoqRC3dsGjTAMhLgvjL6ARF4AINuLhgYwTAPLvhDesk1M28S0LQxTIBAodXFM20hkLZFSYRgCwzQQxsUXaHURfrTWmOaF6JZz4UmuBR28NEWaW16SEU3dIhv5AFal9T1x7wGg722jX5NFa5AtZpnx27/wP35JtHpLTGXyjd/7w1r6Ecp27z0tox9YvLpvSeq+BV5Y4X0AtHqtzn0BhGlgO9aFYLaJYRmYloFhPCTu/WPb+yCoC8CEeKjOxfeZ1gVI9z/vwksIbNviPzZn/FY7oq1b2qqlrVuaWiLbixBz/1qUes2LAZhaYbcFH/6lL+3ooLfUpEZ//r/9QV3ZIa1pP9RoFxZ038UKIV5nQPddvlYPuVfBAzdtWMZF2LgXOl4Hz+s8iEJJ+eD9+3mBaZtY1j0PYhkPILjwBBbfMLF5KYNpUl+IX7W0zf3wIu9tt/fyDTC0xJElv//rfzqzmL8lpzf7hr/6vM6FT4P1hoSOBwLft87Xx+k3vv9aYvcgybsPkH69B3nYOu/HZ8MQGNb9MHLh+i9eFpZtYrs2u7HL0FJ8et3S1Bev+7nF/b9N1UJTY9cZv/9PX/xT1eQtP9nhe557v66F9TpRuRdHtdav7b93ta8D4X5N8bmQ/JEN9lDdC3jEA2u37wlvPpxXmAY8yCkUsmlpm/vWL1FlhZlt+Ne/+ne+LFq8baY8/Zrnfki3wn4g6H0x71+gvhceHrbiB5b+EAxvPOZh0R+GRDxEhGEZDwS/nwOY9ufPKeT9bmlVI7It/+qXfuLLqsHbbgLkr/n2H9KNYT/kCT6PeG+w4gfbb4TijfUe7NSfQ4gwxIMcwLyXU4g35hRKQ9sg8oQPf5mFf9sC8BoI79Ot6TwQ72ER9edphNe0vPjvjeFA/BHe4rVjeF0vwTCNCzDEazdwrCrn9371p96es4S9mT1Ca9qvA+HflTQ+yCO0/lxQHson9B/RkPdDzf3jDS2xmpyP/MaLb8q2/opZGuU93/4+3RjO5wnwnxsCXt9jeH1SyUO5xMN5wMO9ESEAeSH8v/3NF9/UbfwVt1DSe567yBH0H3NN0c8V+/W5xOuSQgFCSqwm4yO/+dZYlu4rdsm0r33uh3RtOA8StNeSw4dcxEOQfL7excM9C0O1F67+N99a6xF+xS+eeAGC/bqwoD9PvH+4V/HwfkO12E3GH/zmz7wl2/Kd1TMfgPC+C4+g39Dbe11X8P7NJXHP4jP+4Dfe2iuQvgPA5wGhEs7ndBnvewRTtzhNzu//xt99Z8mYrwQQ7hdTt9hNwb/5jRffabOvKBC+7W/rr/0vv0+/Xa/v/wdlhlksh8mDPwAAAABJRU5ErkJggg=="};
+const PISOS = {
+  janca:   { n: 'Janca',     c: '#f1f5f8', r: '4 800 m a más',  d: 'Nieve y roca. Casi nadie vive aquí.', ej: 'La Rinconada' },
+  puna:    { n: 'Puna',      c: '#d9c56a', r: '4 000 – 4 800 m', d: 'Ichu, el pasto dorado del altiplano.', ej: 'Cerro de Pasco' },
+  suni:    { n: 'Suni',      c: '#d96aa0', r: '3 500 – 4 000 m', d: 'Quinua en flor.', ej: 'Puno, Juliaca' },
+  quechua: { n: 'Quechua',   c: '#e8704c', r: '2 300 – 3 500 m', d: 'Teja y adobe: el piso de las ciudades andinas.', ej: 'Cusco, Arequipa, Huaraz' },
+  yunga:   { n: 'Yunga',     c: '#e9a13b', r: '500 – 2 300 m',  d: 'Quebradas cálidas, sol todo el año.', ej: 'Moquegua, Chosica' },
+  rupa:    { n: 'Rupa-Rupa', c: '#9bd04e', r: '400 – 1 000 m',  d: 'Selva alta, verde tierno.', ej: 'Tingo María' },
+  omagua:  { n: 'Omagua',    c: '#1fae8f', r: '80 – 400 m',     d: 'Selva baja, verde de río.', ej: 'Iquitos, Pucallpa' },
+  chala:   { n: 'Chala',     c: '#8ec5d6', r: '0 – 500 m',      d: 'Garúa y Pacífico: el celeste gris de la costa.', ej: 'Lima, Trujillo' },
+};
+const PILA = {
+  pacifico: [[500, 'chala'], [2300, 'yunga'], [3500, 'quechua'], [4000, 'suni'], [4800, 'puna'], [1e9, 'janca']],
+  amazonia: [[400, 'omagua'], [1000, 'rupa'], [2300, 'yunga'], [3500, 'quechua'], [4000, 'suni'], [4800, 'puna'], [1e9, 'janca']],
+};
+const BASAMENTO = '#4a3427';
+const pisoDe = (alt, v) => PILA[v].find(p => alt < p[0])[1];
+const tDe = alt => Math.min(alt, 4000) / 4000;
+const miles = n => String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, ' ');
+const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const mezcla = (a, b, k) => { const A = rgb(a), B = rgb(b); return '#' + A.map((v, i) => Math.round(v * (1 - k) + B[i] * k).toString(16).padStart(2, '0')).join(''); };
+const lienzo = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+
+const CIUDADES = [
+  { n: 'Lima',     alt: 79,   v: 'pacifico', real: true, pos: '12°07′ S · 77°02′ O', num: '001' },
+  { n: 'Arequipa', alt: 2335, v: 'pacifico', medio: '#cfc8b8', pos: '16°24′ S · 71°32′ O' },
+  { n: 'Cusco',    alt: 3399, v: 'pacifico', medio: '#a9694c', pos: '13°31′ S · 71°58′ O', num: '002' },
+  { n: 'Puno',     alt: 3827, v: 'pacifico', medio: '#8f8a80', agua: '#3f6f9a', pos: '15°50′ S · 70°01′ O' },
+  { n: 'Iquitos',  alt: 106,  v: 'amazonia', medio: '#5f8f52', agua: '#8a6a45', pos: '3°45′ S · 73°15′ O' },
+];
+const EXTRA = [
+  { n: 'Huaraz', alt: 3052, v: 'pacifico' }, { n: 'Tingo María', alt: 647, v: 'amazonia' },
+  { n: 'Cerro de Pasco', alt: 4330, v: 'pacifico' }, { n: 'La Rinconada', alt: 5100, v: 'pacifico' },
+];
+
+/* ---- tapas: la real (render reducido) y las simuladas ---- */
+const reales = {};
+function tapaDe(cv) { return { cv, w: cv.width, h: cv.height, d: cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data }; }
+function tapaSim(w, semilla, medio, agua) {
+  const h = w / 2, cv = lienzo(w, h), c = cv.getContext('2d'), id = c.createImageData(w, h);
+  let s = 2166136261; for (const ch of semilla) s = Math.imul(s ^ ch.charCodeAt(0), 16777619) >>> 0;
+  const rnd = () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296;
+  const M = rgb(medio), A = agua && rgb(agua);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const dx = Math.abs(x + .5 - w / 2) / (w / 2), dy = Math.abs(y + .5 - h / 2) / (h / 2);
+    if (dx + dy > 1) continue;
+    let k = .8 + rnd() * .38, col = M;
+    if (rnd() < .09) k = .52;                                  // calles
+    if (A && (y + .5) / h > .7 && dx < .5 - ((y + .5) / h - .7)) { col = A; k = .9 + rnd() * .2; }
+    const i = (y * w + x) * 4;
+    id.data[i] = col[0] * k; id.data[i + 1] = col[1] * k; id.data[i + 2] = col[2] * k; id.data[i + 3] = 255;
+  }
+  c.putImageData(id, 0, 0); return tapaDe(cv);
+}
+function tapa(c, w) {
+  if (c.real && reales[w]) return reales[w];
+  const p = PISOS[pisoDe(c.alt, c.v)];
+  return tapaSim(w, c.n.toLowerCase() + w, c.medio || mezcla(p.c, '#8a8780', .62), c.agua);
+}
+/* ---- el testigo: tapa + columna con los pisos que atraviesa + basamento ---- */
+function testigo(ctx, ox, base, tp, alt, v, mpp, bas, minH = 1) {
+  const H = Math.max(minH, Math.round(alt / mpp)), top = base - H - tp.h + 1;
+  for (let x = 0; x < tp.w; x++) {
+    let yb = -1;
+    for (let y = tp.h - 1; y >= 0; y--) if (tp.d[(y * tp.w + x) * 4 + 3] > 127) { yb = y; break; }
+    if (yb < 0) continue;
+    const luz = x < tp.w / 2 ? .86 : .6;
+    for (let r = 1; r <= H + bas; r++) {
+      const col = r > H ? BASAMENTO : PISOS[pisoDe(Math.max(0, alt - (r - .5) * mpp), v)].c;
+      const [R, G, B] = rgb(col);
+      ctx.fillStyle = `rgb(${R * luz | 0},${G * luz | 0},${B * luz | 0})`;
+      ctx.fillRect(ox + x, top + yb + r, 1, 1);
+    }
+  }
+  ctx.drawImage(tp.cv, ox, top);
+  return top;
+}
+function favicon(cv, c) {
+  const ctx = cv.getContext('2d'); ctx.clearRect(0, 0, 16, 16);
+  const tp = tapa(c, 16), H = Math.max(1, Math.round(c.alt / 800)), total = tp.h + H + 1;
+  testigo(ctx, 0, Math.floor((16 - total) / 2) + tp.h + H - 1, tp, c.alt, c.v, 800, 1);
+}
+function wm(c, extra = '') {
+  const p = PISOS[pisoDe(c.alt, c.v)];
+  return `<span class="wm" style="--t:${tDe(c.alt).toFixed(3)};--acento:${p.c};${extra}"><i>tiny</i><b>${esc(c.n)}</b></span>`;
+}
+function escala(cv, s) { cv.style.width = cv.width * s + 'px'; cv.style.height = cv.height * s + 'px'; }
+
+/* ---- 03 perfil ---- */
+function perfil() {
+  const cv = document.getElementById('cv-perfil'), CEL = 36, AW = CEL * 5, AH = 66, BASE = 61;
+  cv.width = AW; cv.height = AH;
+  const ctx = cv.getContext('2d');
+  ctx.fillStyle = '#3d728a';
+  for (let x = 0; x < AW; x += 2) ctx.fillRect(x, BASE, 1, 1);
+  CIUDADES.forEach((c, i) => testigo(ctx, i * CEL + 2, BASE, tapa(c, 32), c.alt, c.v, 100, 3));
+  document.getElementById('perfil-cap').innerHTML = CIUDADES.map(c => {
+    const p = PISOS[pisoDe(c.alt, c.v)];
+    return `<div><strong>${c.n}</strong><span>${miles(c.alt)} m</span><span style="color:${p.c}">${p.n}</span><span class="${c.real ? '' : 'sim'}">${c.real ? 'real' : 'simulado'}</span></div>`;
+  }).join('');
+  const caja = cv.closest('.perfil'), cap = document.getElementById('perfil-cap');
+  const ajusta = () => {
+    const cs = getComputedStyle(caja), libre = caja.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    const r = libre / AW, s = r >= 2 ? Math.min(5, Math.floor(r)) : (r >= 1.5 ? 1.5 : 1);
+    escala(cv, s); cap.style.width = AW * s + 'px'; cap.classList.toggle('estrecho', s < 2);
+  };
+  ajusta(); new ResizeObserver(ajusta).observe(caja);
+  document.getElementById('skyline').innerHTML = CIUDADES.map(c => wm(c)).join('');
+}
+
+/* ---- 04 generador ---- */
+function generador() {
+  const $ = id => document.getElementById(id);
+  const st = { n: 'Cusco', alt: 3399, v: 'pacifico' };
+  const cv = $('g-cv'); cv.width = 36; cv.height = 76;
+  const pinta = () => {
+    const base = CIUDADES.concat(EXTRA).find(c => c.n.toLowerCase() === st.n.trim().toLowerCase());
+    const c = { n: st.n.trim() || 'Ciudad', alt: st.alt, v: st.v, medio: base && base.medio, agua: base && base.agua, real: !!(base && base.real && st.alt < 500 && st.v === 'pacifico') };
+    const k = pisoDe(c.alt, c.v), p = PISOS[k], t = tDe(c.alt);
+    $('gen').style.setProperty('--acento', p.c);
+    $('g-av').textContent = miles(c.alt) + ' m s. n. m.';
+    $('g-wm').innerHTML = wm(c);
+    const ctx = cv.getContext('2d'); ctx.clearRect(0, 0, 36, 76);
+    testigo(ctx, 2, 71, tapa(c, 32), c.alt, c.v, 100, 3);
+    escala(cv, innerWidth < 520 ? 3 : 4);
+    favicon($('g-fav'), c);
+    $('g-etq').innerHTML = `<div class="etq-h"><b>Tiny ${esc(c.n)}</b><span>Testigo n.º ${base && base.num || '···'}</span></div><dl>
+      <div><dt>Cota</dt><dd>${miles(c.alt)} m s. n. m.</dd></div>
+      <div><dt>Piso</dt><dd><i class="pt" style="--acento:${p.c}"></i>${p.n}</dd></div>
+      <div><dt>Posición</dt><dd>${base && base.pos || 'la da el BBOX'}</dd></div>
+      <div><dt>Escala</dt><dd>1 px = 0,67 m</dd></div></dl>`;
+    const dom = 'tiny' + c.n.toLowerCase().normalize('NFD').replace(/[^a-z]/g, '') + '.com';
+    $('g-tok').innerHTML = `<span class="c">/* ${esc(dom)} · lo escribiría marca.py */</span>\n--cota: ${c.alt};\n--piso: ${k};\n--acento: ${p.c};\n--ancho-letra: ${Math.round(150 - 100 * t)};\n--alto-letra: ${(1 + 1.5 * t).toFixed(2)};`;
+    $('g-nota').textContent = c.real ? 'Tapa real: el render de Miraflores reducido a 32 px.' : 'Tapa simulada. La real sale del render de la ciudad.';
+    $('g-v').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === st.v));
+    $('g-p').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.textContent === c.n && +b.dataset.a === c.alt));
+  };
+  $('g-p').innerHTML = CIUDADES.concat(EXTRA).map(c => `<button type="button" data-a="${c.alt}" data-v="${c.v}" aria-pressed="false">${c.n}</button>`).join('');
+  $('g-p').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; st.n = b.textContent; st.alt = +b.dataset.a; st.v = b.dataset.v; $('g-n').value = st.n; $('g-a').value = st.alt; pinta(); });
+  $('g-v').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; st.v = b.dataset.v; pinta(); });
+  $('g-n').addEventListener('input', e => { st.n = e.target.value; pinta(); });
+  $('g-a').addEventListener('input', e => { st.alt = +e.target.value; pinta(); });
+  addEventListener('resize', pinta);
+  pinta();
+}
+
+/* ---- 05 escalera ---- */
+function escalera() {
+  const uso = { 128: 'Portada y arranque', 64: 'Letrero', 32: 'Favicon en pantallas densas', 16: 'Favicon', 8: 'Viñetas y cursores' };
+  document.getElementById('esc').innerHTML = [128, 64, 32, 16, 8].map(w =>
+    `<figure><img class="px" src="${MINIS[w]}" alt="Miraflores reducido a ${w} píxeles de ancho"><figcaption class="mono"><b>${w} px</b><span>${uso[w]}</span></figcaption></figure>`).join('') +
+    `<figure><div class="uno" role="img" aria-label="Un solo píxel gris, el color medio de Miraflores"></div><figcaption class="mono"><b>1 px · #828781</b><span>Color medio: fondo mientras carga</span></figcaption></figure>`;
+}
+
+/* ---- 07 color ---- */
+function color() {
+  document.getElementById('pisos').innerHTML = Object.values(PISOS).map(p =>
+    `<div class="piso" style="background:${p.c}"><b>${p.n}</b><span>${p.r}</span><span>${p.c}</span><em>${p.d} <span style="opacity:.75">${p.ej}.</span></em></div>`).join('');
+}
+
+/* ---- 09 aplicaciones ---- */
+function aplicaciones() {
+  const por = n => CIUDADES.find(c => c.n === n);
+  document.querySelectorAll('canvas.fav').forEach(cv => favicon(cv, por(cv.dataset.c)));
+  const favs = document.getElementById('favs');
+  favs.innerHTML = CIUDADES.map(c => `<figure><canvas width="16" height="16" data-c="${c.n}" role="img" aria-label="Favicon de ${c.n} ampliado"></canvas><figcaption class="mono">${c.n} · ${c.real ? 'real' : 'simulado'}</figcaption></figure>`).join('');
+  favs.querySelectorAll('canvas').forEach(cv => favicon(cv, por(cv.dataset.c)));
+
+  // arranque: el testigo sube de 0 m a la cota
+  const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const arrs = [...document.querySelectorAll('.arr')].map(el => ({ el, c: por(el.dataset.c), cv: el.querySelector('canvas'), n: el.querySelector('.n') }));
+  arrs.forEach(a => { a.tp = tapa(a.c, 32); escala(a.cv, 3); });
+  const cuadro = f => arrs.forEach(a => {
+    const alt = a.c.alt * f, ctx = a.cv.getContext('2d');
+    ctx.clearRect(0, 0, 36, 58);
+    testigo(ctx, 2, 53, a.tp, alt, a.c.v, 100, 3, 0);
+    a.n.textContent = miles(alt);
+  });
+  if (quieto) cuadro(1);
+  else {
+    let t0 = performance.now();
+    const paso = now => {
+      const s = ((now - t0) / 1000) % 5.6, f = s < 3 ? 1 - Math.pow(1 - s / 3, 2.2) : 1;
+      cuadro(f); requestAnimationFrame(paso);
+    };
+    requestAnimationFrame(paso);
+  }
+
+  // portadas
+  document.querySelectorAll('.card').forEach(card => {
+    const c = por(card.dataset.c), cv = card.querySelector('canvas'), tp = tapa(c, 64);
+    const H = Math.max(1, Math.round(c.alt / 100));
+    cv.width = 64; cv.height = tp.h + H + 4;
+    testigo(cv.getContext('2d'), 0, tp.h + H - 1, tp, c.alt, c.v, 100, 4);
+    const ajusta = () => escala(cv, Math.max(1, Math.min(4, Math.round(card.clientWidth / 260))));
+    ajusta(); new ResizeObserver(ajusta).observe(card);
+  });
+}
+
+/* ---- arranque de la página: cargar las tapas reales y pintar ---- */
+Promise.all(Object.entries(MINIS).map(([w, src]) => new Promise(ok => {
+  const im = new Image();
+  im.onload = () => { const cv = lienzo(im.width, im.height); cv.getContext('2d').drawImage(im, 0, 0); reales[w] = tapaDe(cv); ok(); };
+  im.onerror = ok; im.src = src;
+}))).then(() => { color(); escalera(); perfil(); generador(); aplicaciones(); });
+})();
+</script>

@@ -1,0 +1,17 @@
+{
+  "visor": "lima",
+  "ciudades": {
+    "lima": {
+      "nombre": "Lima",
+      "dominio": "tinylima.com",
+      "cota": 83,
+      "cota_fuente": "Terreno (DTM de GEM-15) en el punto de inicio del visor, el Parque Kennedy: 82.6 m (kennedy_dtm en out/gem15/resumen.json, que escribe gem15.py)",
+      "vertiente": "pacifico",
+      "muestra": "01 / 43",
+      "lugar": "Miraflores",
+      "posicion": "12°07′ S · 77°02′ O",
+      "descripcion": "Miraflores entero en un mapa isométrico de pixel art, dibujado por código desde OpenStreetMap. Ciudades enteras, tamaño muestra.",
+      "render": "out/full.png"
+    }
+  }
+}

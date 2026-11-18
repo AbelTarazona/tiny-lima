@@ -1,0 +1,17 @@
+{
+  "slug": "lima",
+  "nombre": "Lima",
+  "cota": 83,
+  "vertiente": "pacifico",
+  "piso": "Chala",
+  "acento": "#8ec5d6",
+  "acento_rgb": [
+    142,
+    197,
+    214
+  ],
+  "t": 0.0208,
+  "wdth": 147.9,
+  "k": 1.031,
+  "subtitulo": "Muestra 01 / 43 · Miraflores · 83 m"
+}
