@@ -420,8 +420,10 @@ def bloques(c, m, img):
     titulo = f"Tiny {m['nombre']}"
     base = f"marca/{m['slug']}/"
     url = sitio_de(c)
+    # el título largo es el de la pestaña y el de la vista previa; el corto queda para el nombre del sitio
+    titulo_largo = f"{titulo} · {c['lugar']} en pixel art isométrico"
     head = [
-        f"<title>{titulo}</title>",
+        f"<title>{titulo_largo}</title>",
         f'<meta name="description" content="{c["descripcion"]}">',
         f'<link rel="canonical" href="{url}">',
         f'<meta name="theme-color" content="#{"%02x%02x%02x" % NOCHE}">',
@@ -437,13 +439,26 @@ def bloques(c, m, img):
     head += [f'<link rel="preload" as="font" type="font/woff2" crossorigin href="{url_fuente(a)}">' for a in PRECARGA if hay(a)]
     head += [
         '<meta property="og:type" content="website">',
-        f'<meta property="og:title" content="{titulo}">',
+        f'<meta property="og:site_name" content="{titulo}">',
+        '<meta property="og:locale" content="es_PE">',
+        f'<meta property="og:title" content="{titulo_largo}">',
         f'<meta property="og:description" content="{c["descripcion"]}">',
         f'<meta property="og:url" content="{url}">',
     ]
     if (MARCA / m["slug"] / "portada.png").exists():
-        head += [f'<meta property="og:image" content="{url}{base}portada.png">',
-                 '<meta name="twitter:card" content="summary_large_image">']
+        pw, ph = Image.open(MARCA / m["slug"] / "portada.png").size
+        imagen = f"{url}{base}portada.png"
+        alt = f"{titulo}: {c['lugar']} en pixel art isométrico. {LEMA}"
+        head += [f'<meta property="og:image" content="{imagen}">',
+                 '<meta property="og:image:type" content="image/png">',
+                 f'<meta property="og:image:width" content="{pw}">',
+                 f'<meta property="og:image:height" content="{ph}">',
+                 f'<meta property="og:image:alt" content="{alt}">',
+                 '<meta name="twitter:card" content="summary_large_image">',
+                 f'<meta name="twitter:title" content="{titulo_largo}">',
+                 f'<meta name="twitter:description" content="{c["descripcion"]}">',
+                 f'<meta name="twitter:image" content="{imagen}">',
+                 f'<meta name="twitter:image:alt" content="{alt}">']
     # lo mismo, dicho para los buscadores (schema.org); "<" escapado para que nada cierre el <script>
     ld = {"@context": "https://schema.org", "@type": "WebSite", "name": titulo, "url": url,
           "description": c["descripcion"], "inLanguage": "es"}
