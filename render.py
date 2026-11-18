@@ -2726,6 +2726,14 @@ if HEADING == 0:
             if lvl == "L":
                 pk["z"] = LOW_Z
             scene["parks"].append(pk)
+    # las piletas: el visor les pone chorros animados encima del agua que dibuja este script
+    scene["fountains"] = []
+    for _, pts, color, ae, lvl in areas:
+        if ae.get("tags", {}).get("amenity") == "fountain":
+            fo = {"id": ae["id"], "p": flat(pts[:-1])}
+            if lvl == "L":
+                fo["z"] = LOW_Z
+            scene["fountains"].append(fo)
     for ae in ELEMENTS:  # muelles que en OSM son una linea: la misma franja de 3 m que dibuja thick_line
         t = ae.get("tags", {})
         if ae["type"] != "way" or t.get("man_made") != "pier" or closed(geom(ae)) or len(geom(ae)) < 2:
