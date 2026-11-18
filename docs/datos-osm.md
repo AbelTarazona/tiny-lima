@@ -210,7 +210,8 @@ Hay que volver a correr `python overture.py` cada vez que cambie `BBOX` o se baj
   "roads":  [{ "p": [...], "w": 7, "hw": "residential", "ow": 0, "n": "Calle ...",
               "z": [z0, z1, ...] }],                       // ow: 1 sentido, -1 inverso, 0 doble; z por punto si no es 0
   "walks":  [{ "p": [...], "pk": true, "z": [...] }],      // pk: dentro de un parque
-  "trees":  [[x, y, radio, alto, z], ...]
+  "trees":  [[x, y, radio, alto, z], ...],
+  "fountains": [{ "id": 654086952, "p": [...], "z": -55 }]  // amenity=fountain: el visor les pone chorros; z solo abajo
 }
 ```
 
