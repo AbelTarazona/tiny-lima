@@ -1,6 +1,6 @@
 # Datos de OpenStreetMap
 
-El mapa sale de OpenStreetMap. Para las alturas de los edificios que OSM no trae se usó además **GEM-15** de Google (ver [GEM-15](#gem-15)).
+El mapa sale de OpenStreetMap. Para las alturas de los edificios que OSM no trae se usó además **GEM-15** de Google (ver [GEM-15](#gem-15)), y para las construcciones que OSM no tiene, las huellas de Google Open Buildings que reparte **Overture Maps** (ver [Huellas de Overture](#huellas-de-overture)).
 
 ## Zona
 
@@ -33,7 +33,7 @@ Notas:
 - `out geom` trae las coordenadas dentro de cada way, así que no hace falta resolver nodos aparte.
 - Overpass a veces responde 429 o 504 cuando está saturado. Hay que reintentar con espera (se usó un bucle de 6 intentos que alterna `overpass-api.de` y `overpass.kumi.systems`).
 - Pesos: `osm_malecon_raw.json` ~6.0 MB, `osm_miraflores.json` ~4.0 MB (10 405 elementos). El recorte anterior, solo Kennedy, sigue en `data/osm_kennedy.json`.
-- Después de bajar datos nuevos corre `python render.py --all`.
+- Después de bajar datos nuevos corre, en orden, `python overture.py` (ver [Huellas de Overture](#huellas-de-overture)), `python gem15.py` y `python render.py --all`.
 
 ## El terreno: qué ways lo definen
 
@@ -71,7 +71,7 @@ Alrededor del **90 %** de los edificios de la zona no tiene altura en OSM. Casi 
 
 ### GEM-15
 
-Se usó **GEM-15 v1** (celda `m20_m80/wm78sm13`, el 16 de noviembre de 2026) para 5472 de los 5486 edificios del recorte, contando los 23 que son relaciones (en 2300 con el valor del centroide). Las relaciones van con la clave `"r<id>"`, porque en OSM los ids de way y de relación se numeran aparte. `data/gem15_heights.json` guarda la fuente, el método y la fecha.
+Se usó **GEM-15 v1** (celda `m20_m80/wm78sm13`, el 16 de noviembre de 2026) para 5472 de los 5486 edificios del recorte, contando los 23 que son relaciones (en 2300 con el valor del centroide). Las relaciones van con la clave `"r<id>"`, porque en OSM los ids de way y de relación se numeran aparte. Además se calculó para las 889 huellas de [Overture](#huellas-de-overture), todas con altura, con la clave `"o<id>"`: en total 6361 de 6375 (2774 por el centroide). `data/gem15_heights.json` guarda la fuente, el método y la fecha.
 
 `gem15.py` se corre una sola vez, y de nuevo cuando cambian los edificios de OSM o el recuadro `BBOX` (si el mapa se amplía, los edificios nuevos quedan fuera del archivo y vuelven a la tabla). Escribe `data/gem15_heights.json` con una altura por id de edificio:
 
@@ -152,6 +152,30 @@ curl -sS -A "tiny-lima-prototype" --data-urlencode "data=$Q" https://overpass-ap
 
 No duplican nada: antes de agregarlas, ningún edificio dibujado cubría siquiera la mitad del recuadro de alguna. Como `osm_parts.json`, hay que volver a bajar este archivo cada vez que cambie `BBOX` o se bajen datos nuevos de OSM, y después correr `python gem15.py`.
 
+## Huellas de Overture
+
+OSM no tiene todas las construcciones de Miraflores: faltan sobre todo las chicas de los interiores de manzana. [Overture Maps](https://overturemaps.org) junta OSM con huellas detectadas en imágenes satelitales, y de ahí salen las que se agregan. `overture.py` baja con DuckDB el tema `buildings` de la release `2026-10-21.0` dentro del `BBOX` (8305 huellas, ~1 min, sin cuenta) y guarda en `data/overture_buildings.json` solo las que no vienen de OSM y pasan estos filtros:
+
+| Filtro | Descartadas |
+|---|---|
+| No vienen de OSM | 2821 de 8305 quedan |
+| Centroide fuera del `BBOX` | 30 |
+| De Microsoft: no traen confianza (Overture conserva pocas, por inferencia porque descarta las que chocan con OSM o Google) | 121 |
+| Google Open Buildings con confianza < 0.75 | 1567 |
+| Menos de 30 m² (toldos, tanques, ruido) | 131 |
+| Pisan un edificio o parte de OSM en 2 % o más de su área | 1 |
+| 15 % o más sobre la calzada (cada calle con un ancho estimado por tipo) | 45 |
+| La mitad o más dentro de parques, playas, canchas, estacionamientos, obras o el sitio de la Huaca Pucllana (sumados) | 37 |
+| Pisan más de 20 % a otra huella de Overture más grande | 0 |
+
+Quedan **889 huellas** (10.8 ha, mediana 97 m²). Se dibujan como edificios genéricos (`building=yes`, sin nombre) con altura de GEM-15: mediana 6 m, 23 de más de 20 m. Antes de adoptarlas se compararon recortes con y sin ellas: llenan manzanas que se veían vacías. Ahí se vio que una huella de 1133 m² tapaba tres canchas vecinas (por eso las áreas se suman) y que había 3 dentro del sitio de la Huaca, donde OSM ya mapea lo que hay.
+
+- **Ids.** El id es el GERS de Overture (un UUID), así que no choca con los de OSM. `gem15_heights.json` lo guarda como `"o<id>"` y `scene.json` marca estas huellas con `"ov": "g"`. En el visor la tarjeta dice de dónde sale la planta y no lleva el enlace a OSM, porque ahí no existen. `render.py --preview` acepta también estos ids.
+- **Lo que no son.** Overture no trae alturas propias en Miraflores (las que tiene son las de OSM), ni uso, ni dirección. Si alguien mapea en OSM una de estas construcciones, la próxima corrida de `overture.py` la descarta sola porque pisa un edificio de OSM.
+- **Licencia.** El tema `buildings` de Overture está bajo **ODbL**; las huellas de Google Open Buildings, bajo CC BY 4.0 u ODbL. El visor acredita abajo «Google Open Buildings vía Overture Maps Foundation», junto a OSM y GEM-15.
+
+Hay que volver a correr `python overture.py` cada vez que cambie `BBOX` o se bajen datos nuevos de OSM (el filtro compara con lo que hay en `data/`), y después `python gem15.py`. Overture borra las releases viejas a los pocos meses: si `2026-10-21.0` ya no está, se pasa la última con `--release`.
+
 ## Etiquetas que se conservan en `scene.json`
 
 `name`, `addr:street`, `addr:housenumber`, `building`, `building:levels`, `height`, `amenity`, `shop`, `tourism`, `office`, `cuisine`, `brand`, `website`, `opening_hours`, `stars`, `leisure`, `natural`, `man_made`, `sport`, `surface`. La lista está en `KEEP`, en `render.py`.
@@ -174,6 +198,7 @@ No duplican nada: antes de agregarlas, ningún edificio dibujado cubría siquier
     { "id": 123, "p": [x,y,...], "h": 25.0, "est": true, "t": { "name": "...", ... },
       "src": "gem15",  // solo si la altura salio de GEM-15 (est sigue en true)
       "rel": 1,   // solo si el id es de una relacion de OSM y no de un way
+      "ov": "g",  // solo si la planta es de Overture (Google Open Buildings) y no de OSM; el id es un texto
       "z": -55,   // solo si esta abajo, en la Costa Verde
       "b": 14,    // solo si empieza en el aire (min_height de OSM): altura de la base
       // solo los dibujados a mano (iglesia, Marriott, Rosa Náutica, Huaca) y los que OSM describe por partes:
@@ -194,4 +219,4 @@ No duplican nada: antes de agregarlas, ningún edificio dibujado cubría siquier
 - `tracks`: van de 5 en 5 números. Es la costa remuestreada cada 8 m, con la normal suavizada hacia el mar (`nx`, `ny`). `run` es cuántos metros se puede avanzar por esa normal sin topar tierra, un muelle, un espigón ni el borde del mapa, con un tope de 90. También se corta pasada la línea media con otra orilla (la distancia al mar crece menos que `0.75·d`): ahí manda la ola de esa otra orilla y los frentes no se cruzan. `run` es 0 en los costados de muelles y espigones (normal a más de 60° de la dirección media del mar), que no tienen frente propio.
 - `glint`: 150 puntos al azar (semilla fija) entre 30 y 300 m de la orilla.
 
-La zona actual tiene 5454 edificios (16 abajo, en la Costa Verde; 23 son relaciones), 49 parques, playas y muelles (10 abajo), 808 tramos de calle (27 abajo o bajando), 997 senderos y 2934 árboles (80 abajo). La costa tiene 381 puntos (105 con `run` 0). `scene.json` pesa ~1.3 MB.
+La zona actual tiene 6343 edificios (29 abajo, en la Costa Verde; 23 son relaciones y 889 huellas de Overture), 49 parques, playas y muelles (10 abajo), 808 tramos de calle (27 abajo o bajando), 997 senderos y 2934 árboles (80 abajo). La costa tiene 381 puntos (105 con `run` 0). `scene.json` pesa ~1.5 MB.

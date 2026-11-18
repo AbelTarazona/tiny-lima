@@ -9,7 +9,8 @@ building:levels (ver docs/datos-osm.md).
 
 Los edificios que OSM guarda como relacion multipoligono (data/osm_relations.json, ver osm_rel.py)
 entran igual, con su anillo exterior, y se guardan con la clave "r<id>": los ids de way y de
-relacion numeran aparte y podrian coincidir.
+relacion numeran aparte y podrian coincidir. Las huellas de Overture que OSM no tiene
+(data/overture_buildings.json, ver overture.py) van con la clave "o<id GERS>".
 
 Lee del archivo publico de Google (COG en Cloud Storage) solo la ventana que cubre el mapa,
 unos 200 x 180 pixeles: no hace falta cuenta ni clave.
@@ -35,6 +36,7 @@ from rasterio.windows import from_bounds  # noqa: E402
 from scipy.ndimage import map_coordinates  # noqa: E402
 
 import osm_rel  # noqa: E402
+import overture  # noqa: E402
 
 SRC = sys.argv[1] if len(sys.argv) > 1 else "data/osm_miraflores.json"
 OUT = os.path.join(os.path.dirname(SRC), "gem15_heights.json")  # render.py lo busca junto a los datos de OSM
@@ -76,7 +78,9 @@ print(f"GEM-15 {CELL}: ventana {H.shape[1]}x{H.shape[0]} px, {np.isnan(H).mean()
 with open(SRC, encoding="utf-8") as f:
     ELEMENTS = json.load(f)["elements"]
 RELS, _ = osm_rel.load(os.path.join(os.path.dirname(SRC), "osm_relations.json"))
-ELEMENTS = [e for e in ELEMENTS if e["type"] == "way"] + RELS
+OV = overture.load(os.path.join(os.path.dirname(SRC), "overture_buildings.json"))
+ELEMENTS = [e for e in ELEMENTS if e["type"] == "way"] + RELS + OV
+PREFIX = {"relation": "r", "overture": "o"}  # los mismos que usa render.py
 ways = []
 for e in ELEMENTS:
     g = e.get("geometry", [])
@@ -129,10 +133,10 @@ for e in ways:
         h = float(map_coordinates(H, [[(cy - F) / Ey - 0.5], [(cx - C) / A - 0.5]], order=1, cval=np.nan)[0])
         n_centroid += not np.isnan(h)
     if not np.isnan(h):
-        heights[("r" if e["type"] == "relation" else "") + str(e["id"])] = round(h * 2) / 2  # a medio metro: el pixel de 15 m no da para mas
+        heights[PREFIX.get(e["type"], "") + str(e["id"])] = round(h * 2) / 2  # a medio metro: el pixel de 15 m no da para mas
 
 vals = np.array(list(heights.values()))
-print(f"{len(heights)} de {len(ways)} edificios con altura ({len(RELS)} son relaciones; {n_centroid} por el centroide); "
+print(f"{len(heights)} de {len(ways)} edificios con altura ({len(RELS)} son relaciones y {len(OV)} huellas de Overture; {n_centroid} por el centroide); "
       f"mediana {np.median(vals):.1f} m, {np.mean(vals < 3) * 100:.0f}% bajo 3 m")
 with open(OUT, "w", encoding="utf-8") as f:
     json.dump({"source": f"GEM-15 v1, {ROOT}/{CELL}", "attribution": ATTRIBUTION, "license": "CC-BY-4.0",

@@ -56,7 +56,7 @@ A 1,5 px por metro (3 px con el aumento), una fachada de 20 m mide 60 px y un pi
 | `start_date` | 3 | 0,1 | No |
 | `building:part` | 0 (39 en `data/osm_parts.json`) | 0 | Sí, desde el archivo aparte (25 dibujadas) |
 
-En `tiles/scene.json` hay 5.454 edificios dibujados: 560 con altura de OSM, **4.878 con GEM-15** (89,4 %) y 16 por tabla. Antes de dibujar los 23 edificios-relación eran 5.431, 551 y 4.864: de los 23, 9 traen altura o pisos en OSM y 14 usan GEM-15. La tabla de arriba cuenta solo los ways de la descarga principal.
+En `tiles/scene.json` hay 6.343 edificios dibujados: 560 con altura de OSM, **5.767 con GEM-15** (90,9 %) y 16 por tabla. De ellos, 889 son huellas de Overture, todas con GEM-15; sin ellas eran 5.454 y 4.878. Antes de dibujar los 23 edificios-relación eran 5.431, 551 y 4.864: de los 23, 9 traen altura o pisos en OSM y 14 usan GEM-15. La tabla de arriba cuenta solo los ways de la descarga principal.
 
 ## Comparación de fuentes
 
@@ -196,6 +196,8 @@ Tamaño del trabajo: de los 4.912 edificios sin altura ni pisos en OSM, GEM-15 d
 Si no se quiere esperar a OSM, lo mismo cabe en un archivo local de correcciones indexado por id, al estilo de `data/gem15_heights.json`.
 
 ### 2. Rellenar huellas con Overture
+
+*Hecho el 17 de noviembre de 2026: 889 huellas de Google Open Buildings, con los filtros de abajo y algunos más; `overture.py` las guarda en `data/overture_buildings.json` (ver [datos-osm.md](datos-osm.md#huellas-de-overture)). Las de Microsoft quedaron fuera porque no traen confianza.*
 
 Añadir como pseudoedificios las huellas de Google Open Buildings y Microsoft que OSM no tiene, con altura de GEM-15. Un script al estilo de `gem15.py`: lee el `BBOX`, consulta el parquet de Overture, descarta lo que se solape con OSM y guarda `data/overture_extra.json` con fuente, licencia y fecha.
 

@@ -48,7 +48,7 @@ python render.py --all
 
 Este comando genera las 8 vistas, los 64 cuadros intermedios del giro, `tiles/scene.json` y el manifiesto. Tarda ~3 min con 8 procesos en paralelo (un Ryzen 5 5600X). Si solo corres `python render.py`, se genera únicamente la vista 0 y el manifiesto **no** se actualiza.
 
-Las alturas de los edificios que no tienen altura en OSM salen de `data/gem15_heights.json`, que ya está incluido. Solo hace falta regenerarlo con `python gem15.py` (necesita `pip install rasterio`) si cambian los edificios o el recuadro del mapa. Si quieres bajar datos nuevos de OpenStreetMap, revisa [docs/datos-osm.md](docs/datos-osm.md).
+Las alturas de los edificios que no tienen altura en OSM salen de `data/gem15_heights.json`, que ya está incluido. Solo hace falta regenerarlo con `python gem15.py` (necesita `pip install rasterio`) si cambian los edificios o el recuadro del mapa. Lo mismo con `data/overture_buildings.json`, las construcciones que OSM no tiene: se rehace con `python overture.py` (necesita `pip install duckdb shapely`) antes de `gem15.py`. Si quieres bajar datos nuevos de OpenStreetMap, revisa [docs/datos-osm.md](docs/datos-osm.md).
 
 ## Estructura
 
@@ -58,9 +58,11 @@ tiny-lima/
 ├── render.py           genera todas las imágenes y la escena a partir de OSM
 ├── gem15.py            calcula una vez las alturas de GEM-15 (Google) por edificio
 ├── osm_rel.py          arma los edificios que OSM guarda como relación (contorno + patios)
+├── overture.py         baja una vez las huellas de Overture que OSM no tiene
 ├── publish.py          sube tiles/ a un bucket de R2 y escribe publish.json (ver docs/operacion.md)
 ├── data/
 │   ├── osm_miraflores.json  datos de OpenStreetMap ya recortados a la zona (Overpass)
+│   ├── overture_buildings.json  huellas de Google Open Buildings vía Overture (la escribe overture.py)
 │   └── gem15_heights.json   altura de GEM-15 por id de edificio (la escribe gem15.py)
 ├── publish.json        qué build publicado lee el visor y desde qué dirección del bucket
 ├── tiles/              lo que genera render.py y lee el visor (~202 MB); no se versiona, se sube a R2

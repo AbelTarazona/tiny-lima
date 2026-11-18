@@ -170,7 +170,7 @@ Si se gira justo después de arrastrar y todavía no hay ningún cuadro completo
 - Si el punto cae en varios polígonos a la vez (el muelle sobre la playa, una pileta dentro de un parque), gana el de menor área.
 - Al pasar el mouse sobre algo clickeable el cursor cambia a `pointer`.
 - Lo seleccionado se rellena con un tono celeste y lleva un contorno del mismo color que respeta la oclusión. El color es el acento de la marca: `NEON` lo lee al arrancar de la variable CSS `--accent-rgb`.
-- La tarjeta muestra el nombre, la dirección, el tipo, la altura (con «estimada» si no viene de OSM), los pisos y las etiquetas útiles (horario, web, cocina…).
+- La tarjeta muestra el nombre, la dirección, el tipo, la altura (con «estimada» si no viene de OSM), los pisos y las etiquetas útiles (horario, web, cocina…). En las [huellas de Overture](datos-osm.md#huellas-de-overture) dice de dónde sale la planta y no lleva el enlace a OpenStreetMap.
 - Para cerrar: `Esc`, la × o un clic en lo mismo. Con la ficha abierta `<body>` lleva la clase `ficha` y la variable `--cardh` con su alto: en pantallas de hasta 600 px la ficha va a lo ancho y la columna de herramientas sube encima de ella.
 
 ## Capa viva (animación)
