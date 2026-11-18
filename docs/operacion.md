@@ -15,11 +15,11 @@ Esto es lo que se usó para generar el mapa:
 | Comando | Qué hace | Tiempo |
 |---|---|---|
 | `python -m http.server 8642 --bind 127.0.0.1` | sirve el visor en http://127.0.0.1:8642 | — |
-| `python render.py --all` | genera las 8 vistas, los 64 cuadros de giro, `scene.json` y `manifest.json` | ~4 min 10 s (8 procesos en paralelo en 6 núcleos/12 hilos) |
-| `python render.py --heading 90` | genera solo una vista fija | ~15 s |
-| `python render.py --heading 15 --motion` | genera solo un cuadro de giro | ~14 s |
+| `python render.py --all` | genera las 8 vistas, los 64 cuadros de giro, `scene.json` y `manifest.json` | ~7 min (8 procesos en paralelo en 6 núcleos/12 hilos; cada vista tarda ~22 s sola, pero en paralelo se reparten la CPU) |
+| `python render.py --heading 90` | genera solo una vista fija | ~22 s |
+| `python render.py --heading 15 --motion` | genera solo un cuadro de giro | ~22 s |
 | `python render.py` | genera solo la vista 0 y `scene.json`, **sin** actualizar el manifiesto | ~18 s |
-| `python render.py --preview 384435929 [--heading 90] [--radius 100]` | dibuja solo un recorte alrededor de ese way (radio en metros) en `out/preview_<id>_h<rumbo>.png`; no toca `tiles/`. Sirve para probar cambios en un edificio | ~3.5 s |
+| `python render.py --preview 384435929 [--heading 90] [--radius 100]` | dibuja solo un recorte alrededor de ese way (radio en metros) en `out/preview_<id>_h<rumbo>.png`; no toca `tiles/`. Sirve para probar cambios en un edificio | ~10 s |
 | `python render.py otra.json --all` | usa otro archivo de datos OSM (busca `gem15_heights.json` en la misma carpeta) | depende del área |
 | `python gem15.py` | rehace `data/gem15_heights.json` con las alturas de GEM-15; después hay que correr `render.py --all` | ~10 s (baja ~1 MB) |
 

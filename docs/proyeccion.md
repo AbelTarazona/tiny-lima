@@ -100,6 +100,16 @@ En el visor:
 - **Oclusión:** a lo que está abajo (autos, gente o lo seleccionado) además se le borra la silueta de la meseta, y todo lo de la meseta cuenta como «delante». La silueta descuenta los huecos de la quebrada y suma los tableros, así que un auto en la Bajada Balta se ve en la zanja y desaparece bajo el puente. Para eso `isLow` usa `onGround` (meseta menos huecos, sin tableros): lo que va con z < 0 bajo un tablero cuenta como de abajo. `onPlat`, con tableros, es para el clic y el rayo del ojo.
 - **Movimiento:** los autos y la gente toman la `z` de su tramo de calle y la interpolan al avanzar, así que bajan por las pistas del acantilado.
 
+### La zanja de la Vía Expresa
+
+La Vía Expresa (Paseo de la República) también va en trinchera (`cutting=yes`), pero no baja a la Costa Verde: es un corte de unos 7 m en plena meseta. Usa el mismo campo `QB` y el mismo dibujo que la quebrada, con estas diferencias:
+
+- **Pistas** (`ZANJA_WAYS`): los componentes `cutting=yes` que no salen de la meseta van a un fondo fijo `ZANJA_Z` = −7 m. Lo que corre entre sus calzadas (a menos de `ZANJA_NEAR` m de una a cada lado: el Metropolitano, sus veredas y estaciones) baja con ellas. Las calles que tocan un nodo hundido son rampas (`ZANJA_LINKS`) y su `z` sale de la interpolación del grafo.
+- **Campo**: dentro de la zanja (`kz`) el fondo es plano y llega hasta los obstáculos; no hay taludes. Los edificios del medio (`ZANJA_BLDS`) no frenan el corte y se dibujan abajo (`BLD_Z`, `b.z` en `scene.json`).
+- **Muros**: el borde cae a plomo. Cada lado entre una celda de la zanja y una cerrada (o una abierta más alta) es un muro (`QWALLS`) de concreto oscuro con un parapeto claro arriba, dibujado solo si mira a la cámara. En el borde del mapa el muro tapa el corte.
+- **Fondo**: las pistas en asfalto y el resto en concreto gris (`ZANJA_FLOOR`), no en el beige de la meseta. Sus celdas se dibujan antes que todo lo demás de abajo, porque el fondo nunca tapa un muro, y se oscurecen donde el muro les hace sombra (el punto de la meseta en la dirección del sol está más de 2 m más arriba).
+- Las pistas hundidas no se pintan en el suelo de la meseta ni como rampas: las pintan las celdas.
+
 ## Sombras
 
 `SUN = rot(0.35, −0.55)` son los metros de sombra por metro de altura. En el mundo la sombra cae hacia el **sureste**. Como pasa por `rot()`, la sombra gira junto con el mundo y la luz queda consistente en todas las vistas.

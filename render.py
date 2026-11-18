@@ -109,6 +109,10 @@ QUEBRADA_SLOPE = 1.0  # talud de la quebrada: metros que sube por cada metro que
 QUEBRADA_WALL = 3.0   # ...y junto a lo que se queda arriba (edificios, calles) hace de muro, mas empinado
 QUEBRADA_GAP = 7.0    # medio ancho de los huecos entre cosas de arriba que no se tallan
 QUEBRADA_MARGIN = 70  # m alrededor de la pista que cubre la grilla de la quebrada
+# zanja: una pista cutting=yes que no sale de la meseta (la Via Expresa) va a una profundidad fija
+ZANJA_Z = -7.0     # altura de su fondo (los puentes que la cruzan quedan a ~6 m sobre la pista)
+ZANJA_BERM = 2.0   # m de fondo plano a cada lado de sus pistas
+ZANJA_NEAR = 22.0  # m: lo que tiene una calzada de la zanja a cada lado a menos de esto va por el fondo
 BASE_Z = LOW_Z - 11  # fondo de la maqueta
 PROF_S = [0.0, 0.06, 0.2, 0.45, 1.0]   # perfil del acantilado: fraccion del ancho...
 PROF_Z = [0.0, 0.3, 0.65, 0.88, 1.0]   # ...y fraccion de la caida (casi vertical arriba, talud abajo)
@@ -214,6 +218,8 @@ SEA_FOAM2 = (176, 210, 210)
 SEA_SPARK = (214, 236, 240)
 SEA_CUT = (40, 84, 118)
 WALL = (170, 166, 160)
+ZANJA_FLOOR = (142, 141, 140)  # concreto gris del fondo de la Via Expresa
+ZANJA_WALL = (128, 126, 122)   # sus muros, mas oscuros que la meseta para que se lea el hundimiento
 RAIL = (238, 234, 224)
 SHADOW_K = 0.72
 
@@ -684,10 +690,13 @@ def quebrada_z(x, y):
 
 def terrain_z(x, y):
     """Altura del suelo: 0 en la meseta (menos en la quebrada); bajando por el acantilado hasta LOW_Z."""
-    d = chain_dist(x, y)
-    zt = quebrada_z(x, y)
-    z = np.where(on_plateau(x, y), zt, zt + (LOW_Z - zt) * np.interp(np.minimum(1.0, d / SLOPE_W), PROF_S, PROF_Z))
-    return float(z) if np.ndim(z) == 0 else z
+    xa, ya = np.asarray(x, float), np.asarray(y, float)
+    z = np.array(quebrada_z(xa, ya), float, ndmin=1)
+    down = ~np.atleast_1d(on_plateau(xa, ya))  # la distancia al borde (cara) solo se mide fuera de la meseta
+    if down.any():
+        xd, yd = np.atleast_1d(xa)[down], np.atleast_1d(ya)[down]
+        z[down] += (LOW_Z - z[down]) * np.interp(np.minimum(1.0, chain_dist(xd, yd) / SLOPE_W), PROF_S, PROF_Z)
+    return float(z[0]) if np.ndim(x) == 0 and np.ndim(y) == 0 else z.reshape(np.broadcast(xa, ya).shape)
 
 
 # el mar como raster de 1 m: distancia a la orilla, para el color, las olas y la espuma
@@ -723,13 +732,13 @@ def _solve_way_z():
     ramp = {e["id"] for e in ways if "incline" in e["tags"] or (info[e["id"]][1].any() and not info[e["id"]][1].all())}
     # quebradas: pistas con cutting=yes, unidas entre si, que salen de la meseta por el acantilado (la
     # Bajada Balta). Van por el fondo de un tajo, asi que bajan desde su cabecera aunque esten dentro
-    # de la meseta. La Via Expresa tambien es cutting, pero no llega al acantilado y se queda como esta.
+    # de la meseta. Las que no llegan al acantilado (la Via Expresa) son una zanja de fondo fijo, ZANJA_Z.
     cut = [e for e in ways if e["tags"].get("cutting") == "yes" and e["tags"]["highway"] in ROAD_W]
     owner = {}
     for e in cut:
         for p in info[e["id"]][0]:
             owner.setdefault(key(p), []).append(e["id"])
-    trench, seen = set(), set()
+    trench, sunk, seen = set(), set(), set()
     for e in cut:
         if e["id"] in seen:
             continue
@@ -745,7 +754,27 @@ def _solve_way_z():
                         stack.append(o)
         if any(not info[c][1].all() for c in comp):
             trench |= set(comp)
+        else:
+            sunk |= set(comp)
     owner = {k: v for k, v in owner.items() if v[0] in trench}  # solo los nodos de la quebrada
+    links, snodes = set(), set()
+    if sunk:  # la zanja: lo que va entre sus dos calzadas (el Metropolitano y sus veredas) baja con ella...
+        _zanja_axes([info[i][0] for i in sorted(sunk)])
+        for e in ways:
+            t = e["tags"]
+            if (e["id"] in sunk or not (t["highway"] in ROAD_W or t["highway"] in PATH_W) or t.get("area") == "yes"
+                    or t.get("bridge", "no") != "no" or "tunnel" in t):
+                continue
+            samp = [q for q in sample_line(info[e["id"]][0], 4.0) if inb(*q)]
+            if samp and sum(zanja_between(*q) for q in samp) >= 0.7 * len(samp):
+                sunk.add(e["id"])
+        snodes = {key(p) for i in sunk for p in info[i][0]}
+        for e in ways:  # ...y sus entradas y salidas (los ramales) son rampas hasta la calle de arriba
+            t = e["tags"]
+            if (e["id"] not in sunk and t["highway"] in ROAD_W and t.get("bridge", "no") == "no"
+                    and any(key(p) in snodes for p in info[e["id"]][0])):
+                links.add(e["id"])
+        ramp |= links
     for e in ways:  # los enlaces entre sus dos calzadas (retornos) van por el fondo aunque no digan cutting
         pts = info[e["id"]][0]
         if e["id"] not in trench and e["tags"]["highway"] in ROAD_W and key(pts[0]) in owner and key(pts[-1]) in owner:
@@ -805,7 +834,7 @@ def _solve_way_z():
                 fixed[key(p)] = 0.0
     for e in ways:
         pts, up = info[e["id"]]
-        if e["id"] not in ramp or "incline" in e["tags"] or e["id"] in trench:
+        if e["id"] not in ramp or "incline" in e["tags"] or e["id"] in trench or e["id"] in links:
             continue
         dd = chain_dist([p[0] for p in pts], [p[1] for p in pts])
         for p, u, dist in zip(pts, up, np.atleast_1d(dd)):
@@ -815,6 +844,8 @@ def _solve_way_z():
                     fixed[k] = 0.0
                 elif dist >= SLOPE_W:
                     fixed[k] = LOW_Z
+    for k in snodes:  # el fondo de la zanja manda sobre todo lo demas (los ramales llegan a el)
+        fixed[k] = ZANJA_Z
     adj, pos = {}, {}
     for i in ramp:
         pts = info[i][0]
@@ -906,10 +937,62 @@ def _solve_way_z():
         zs = [zval.get(key(p), 0.0 if u else LOW_Z) for p, u in zip(pts, up)]
         way_z[e["id"]] = zs
         way_lvl[e["id"]] = "U" if all(z > -0.3 for z in zs) else "L" if all(z < LOW_Z + 0.3 for z in zs) else "R"
-    return way_z, way_lvl, trench
+    return way_z, way_lvl, trench | sunk, sunk, links
 
 
-WAY_Z, WAY_LVL, QUEBRADA_WAYS = _solve_way_z()
+ZANJA_AB = None  # los tramos del eje de la zanja (inicio, fin), para saber que queda entre sus calzadas
+
+
+def sample_line(pts, step):
+    """Puntos cada ~step metros a lo largo de una linea quebrada (con sus vertices)."""
+    out = []
+    for a, b in zip(pts, pts[1:]):
+        n = max(1, int(math.hypot(b[0] - a[0], b[1] - a[1]) / step))
+        out += [(a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n) for k in range(n)]
+    return out + pts[-1:]
+
+
+def _zanja_axes(lines):
+    global ZANJA_AB, ZANJA_BB
+    a = np.array([p for pts in lines for p in pts[:-1]], float).reshape(-1, 2)
+    b = np.array([p for pts in lines for p in pts[1:]], float).reshape(-1, 2)
+    ZANJA_AB = (a, b)
+    ZANJA_BB = (min(a[:, 0].min(), b[:, 0].min()) - ZANJA_NEAR, min(a[:, 1].min(), b[:, 1].min()) - ZANJA_NEAR,
+                max(a[:, 0].max(), b[:, 0].max()) + ZANJA_NEAR, max(a[:, 1].max(), b[:, 1].max()) + ZANJA_NEAR)
+
+
+def zanja_between(x, y):
+    """Si el punto tiene un tramo de la zanja a cada lado (a menos de ZANJA_NEAR): va entre sus calzadas."""
+    if ZANJA_AB is None:
+        return False
+    a, b = ZANJA_AB
+    bx0, by0, bx1, by1 = ZANJA_BB
+    if not (bx0 <= x <= bx1 and by0 <= y <= by1):  # lejos de todo el eje: ni cerca de una calzada
+        return False
+    ab = b - a
+    p = np.array([x, y], float)
+    t = ((p - a) * ab).sum(-1) / np.maximum((ab ** 2).sum(-1), 1e-9)
+    v = a + np.clip(t, 0, 1)[:, None] * ab - p
+    dd = np.hypot(v[:, 0], v[:, 1])
+    if (dd < 0.5).any():
+        return True
+    # solo los pies de perpendicular: el punto mas cercano de un tramo que queda antes o despues
+    # apuntaria a lo largo de la calzada y pareceria del otro lado
+    m = (dd < ZANJA_NEAR) & (t >= 0) & (t <= 1)
+    if m.sum() < 2:
+        return False
+    u = v[m] / dd[m, None]
+    return bool((u @ u.T).min() < -0.5)  # hay calzadas hacia lados opuestos
+
+
+WAY_Z, WAY_LVL, QUEBRADA_WAYS, ZANJA_WAYS, ZANJA_LINKS = _solve_way_z()
+# los edificios entre las calzadas de la zanja (las estaciones del Metropolitano) se apoyan en su fondo
+ZANJA_BLDS = set()
+for _e in ELEMENTS + RELS:
+    if "building" in _e.get("tags", {}) and len(_e.get("geometry", [])) >= 4 and ZANJA_AB is not None:
+        _p = wpts(_e)
+        if zanja_between(sum(q[0] for q in _p) / len(_p), sum(q[1] for q in _p) / len(_p)):
+            ZANJA_BLDS.add(_e["id"])
 
 
 # ---- la quebrada: el tajo por donde la Bajada Balta baja al mar, y los puentes que la cruzan ----
@@ -931,26 +1014,32 @@ def _seg_dist(px, py, pts):
 
 
 def _quebrada_field():
-    lines = [(wpts(WAYS[i]), WAY_Z[i], ROAD_W[WAYS[i]["tags"]["highway"]] / 2) for i in sorted(QUEBRADA_WAYS)]
+    zanja = ZANJA_WAYS | ZANJA_LINKS
+    lines = [(wpts(WAYS[i]), WAY_Z[i], ROAD_W[WAYS[i]["tags"]["highway"]] / 2, i in zanja)
+             for i in sorted(QUEBRADA_WAYS | ZANJA_LINKS) if WAYS[i]["tags"]["highway"] in ROAD_W]
     if not lines:
         return None
-    xs = [q[0] for pts, _, _ in lines for q in pts]
-    ys = [q[1] for pts, _, _ in lines for q in pts]
-    m = QUEBRADA_MARGIN
-    x0, x1, y0, y1 = math.floor(min(xs)) - m, math.ceil(max(xs)) + m, math.floor(min(ys)) - m, math.ceil(max(ys)) + m
+    xs = [q[0] for pts, _, _, _ in lines for q in pts]
+    ys = [q[1] for pts, _, _, _ in lines for q in pts]
+    m = QUEBRADA_MARGIN  # la grilla no pasa del borde del mapa (la Via Expresa sale por el)
+    x0, x1 = max(math.floor(min(xs)) - m, math.floor(X0) - 2), min(math.ceil(max(xs)) + m, math.ceil(X1) + 2)
+    y0, y1 = max(math.floor(min(ys)) - m, math.floor(Y0) - 2), min(math.ceil(max(ys)) + m, math.ceil(Y1) + 2)
     nx, ny = int(x1 - x0) + 1, int(y1 - y0) + 1
     zras = np.full((ny, nx), np.nan, np.float32)
     wras = np.zeros((ny, nx), np.float32)
-    for pts, zs, hw in lines:  # el eje de la pista, con su altura y su medio ancho
+    kras = np.zeros((ny, nx), bool)
+    for pts, zs, hw, zj in lines:  # el eje de la pista, con su altura, su medio ancho y si es de la zanja
         for a, za, b, zb in zip(pts, zs, pts[1:], zs[1:]):
             n = max(1, int(math.hypot(b[0] - a[0], b[1] - a[1]) / 0.5))
             for k in range(n + 1):
                 t = k / n
                 j, i = int(round(y1 - (a[1] + (b[1] - a[1]) * t))), int(round(a[0] + (b[0] - a[0]) * t - x0))
-                zras[j, i], wras[j, i] = za + (zb - za) * t, hw
+                if 0 <= j < ny and 0 <= i < nx:
+                    zras[j, i], wras[j, i], kras[j, i] = za + (zb - za) * t, hw, zj
     d, (jj, ii) = distance_transform_edt(np.isnan(zras), return_indices=True)
-    zr, hw = zras[jj, ii], wras[jj, ii]
-    fw = hw + QUEBRADA_BERM
+    zr, hw, kz = zras[jj, ii], wras[jj, ii], kras[jj, ii]
+    del jj, ii
+    fw = hw + np.where(kz, ZANJA_BERM, QUEBRADA_BERM).astype(np.float32)
     ob = Image.new("L", (nx, ny), 0)  # lo que se queda arriba
     od = ImageDraw.Draw(ob)
     for e in ELEMENTS + RELS:
@@ -960,6 +1049,8 @@ def _quebrada_field():
         pts = wpts(e)
         px = [(x - x0, y1 - y) for x, y in pts]
         if "building" in t or t.get("leisure") in ("pitch", "swimming_pool"):
+            if e["id"] in ZANJA_BLDS:  # las estaciones del Metropolitano estan en el fondo de la zanja
+                continue
             if len(pts) >= 4 and on_plateau(sum(q[0] for q in pts) / len(pts), sum(q[1] for q in pts) / len(pts)):
                 od.polygon(px, fill=255)
         elif (e["type"] == "way" and "highway" in t and WAY_LVL.get(e["id"]) == "U" and t.get("area") != "yes"
@@ -971,8 +1062,12 @@ def _quebrada_field():
     # los huecos angostos entre cosas que se quedan arriba (entre dos canchas, entre un edificio y su calle)
     # tampoco bajan: se cierran antes de medir la distancia
     dob = distance_transform_edt(distance_transform_edt(dob <= QUEBRADA_GAP) <= QUEBRADA_GAP)
-    f = np.maximum(zr + QUEBRADA_SLOPE * np.maximum(0, d - fw), -QUEBRADA_WALL * np.maximum(0, dob - 1.0))
-    f = np.minimum(0.0, np.where(d <= fw, zr, f))
+    slope = zr + QUEBRADA_SLOPE * np.maximum(0, d - fw)
+    f = np.maximum(slope, -QUEBRADA_WALL * np.maximum(0, dob - 1.0))
+    # en la quebrada el fondo le gana a lo de arriba; en la zanja, apretada entre las calzadas laterales,
+    # gana lo de arriba y el fondo llega hasta un muro vertical (se dibuja aparte, en QWALLS)
+    f = np.where(kz, np.where(dob >= 1.0, slope, 0.0), np.where(d <= fw, zr, f))
+    f = np.minimum(0.0, f)
     for e in ELEMENTS:  # las sendas que bajan por el talud no quedan enterradas: se les abre paso
         t = e.get("tags", {})
         if e["type"] != "way" or t.get("highway") not in PATH_W or WAY_LVL.get(e["id"]) != "R":
@@ -986,14 +1081,14 @@ def _quebrada_field():
                 j, i = int(round(y1 - y)), int(round(x - x0))
                 if 1 <= j < ny - 1 and 1 <= i < nx - 1 and z < -0.2 and on_plateau(x, y):
                     f[j - 1:j + 2, i - 1:i + 2] = np.minimum(f[j - 1:j + 2, i - 1:i + 2], z)
-    return x0, y1, f.astype(np.float32), d, hw, fw
+    return x0, y1, f.astype(np.float32), d, hw, fw, kz
 
 
 _qf = _quebrada_field()
 QB = _qf[:3] if _qf else None
 
-# los puentes: ways con bridge que cruzan por encima de la quebrada (los de la Via Expresa siguen como
-# estaban, porque ahi el suelo no baja). De cada uno, el tramo que queda en el aire.
+# los puentes: ways con bridge que cruzan por encima de la quebrada o de la zanja de la Via Expresa.
+# De cada uno, el tramo que queda en el aire.
 BRIDGES = []  # {"id", "hw", "w" (ancho de la calzada), "pts" (tramo, en el mundo), "road"}
 if QB:
     for e in ELEMENTS:
@@ -1026,23 +1121,35 @@ if QB:
 
 def _quebrada_cells():
     """Las celdas abiertas de la meseta (donde el suelo baja) con su color, y el contorno del hueco."""
-    x0, y1, f, d, hw, fw = _qf
+    x0, y1, f, d, hw, fw, kz = _qf
     ny, nx = f.shape
     cmin = np.minimum(np.minimum(f[:-1, :-1], f[1:, :-1]), np.minimum(f[:-1, 1:], f[1:, 1:]))
     jj, ii = np.nonzero(cmin < -0.4)
     cx, cy = x0 + ii + 0.5, y1 - jj - 0.5
-    keep = _chunked(on_plateau, cx, cy) | (_chunked(chain_dist, cx, cy) < 1.5)
+    keep = (cx >= X0) & (cx <= X1) & (cy >= Y0) & (cy <= Y1)  # la zanja sale del mapa: no dibujar fuera
     jj, ii, cx, cy = jj[keep], ii[keep], cx[keep], cy[keep]
+    zj = kz[jj, ii]  # celdas de la zanja: lejos del acantilado, no hace falta medir contra el
+    keep = zj.copy()
+    up = _chunked(on_plateau, cx[~zj], cy[~zj]).astype(bool)  # fuera de la meseta, solo la orilla de la cara
+    up[~up] = _chunked(chain_dist, cx[~zj][~up], cy[~zj][~up]) < 1.5
+    keep[~zj] = up
+    jj, ii, cx, cy, zj = jj[keep], ii[keep], cx[keep], cy[keep], zj[keep]
     opened = np.zeros((ny - 1, nx - 1), bool)
     opened[jj, ii] = True
     # color: pista, cuneta y vereda en el fondo; pasto en las terrazas; talud verde con roca; muro si es muy empinado
     z00, z01, z10, z11 = f[jj, ii], f[jj, ii + 1], f[jj + 1, ii], f[jj + 1, ii + 1]
-    if len(jj):  # en la boca, las esquinas que ya caen fuera de la meseta siguen la cara del acantilado
-        bx, by = x0 + ii.astype(float), y1 - jj.astype(float)
-        z00 = np.minimum(z00, _chunked(terrain_z, bx, by))
-        z01 = np.minimum(z01, _chunked(terrain_z, bx + 1, by))
-        z10 = np.minimum(z10, _chunked(terrain_z, bx, by - 1))
-        z11 = np.minimum(z11, _chunked(terrain_z, bx + 1, by - 1))
+    q = ~zj
+    if q.any():  # en la boca, las esquinas que ya caen fuera de la meseta siguen la cara del acantilado
+        bx, by = x0 + ii[q].astype(float), y1 - jj[q].astype(float)
+        z00[q] = np.minimum(z00[q], _chunked(terrain_z, bx, by))
+        z01[q] = np.minimum(z01[q], _chunked(terrain_z, bx + 1, by))
+        z10[q] = np.minimum(z10[q], _chunked(terrain_z, bx, by - 1))
+        z11[q] = np.minimum(z11[q], _chunked(terrain_z, bx + 1, by - 1))
+    if zj.any():  # en la zanja el borde cae a plomo: las esquinas que quedan arriba bajan al fondo de la celda
+        lo = np.minimum(np.minimum(z00, z01), np.minimum(z10, z11))
+        for zc in (z00, z01, z10, z11):
+            up = zj & (zc > -0.4)
+            zc[up] = lo[up]
     gx, gy = (z01 + z11 - z00 - z10) / 2, (z00 + z01 - z10 - z11) / 2
     g = np.hypot(gx, gy)
     dc = (d[jj, ii] + d[jj, ii + 1] + d[jj + 1, ii] + d[jj + 1, ii + 1]) / 4
@@ -1060,11 +1167,14 @@ def _quebrada_cells():
     sj = np.clip(np.round(y1 - (cy + (-0.55) * zc)).astype(int), 0, ny - 1)  # de donde viene la sombra: p + SUN * z
     si = np.clip(np.round(cx + 0.35 * zc - x0).astype(int), 0, nx - 1)
     dark = deck[sj, si]
+    dark |= zj & (f[sj, si] > zc + 2.0)  # el muro de la zanja hace sombra sobre su fondo
     cells = []
     for n in range(len(jj)):
         j, i = int(jj[n]), int(ii[n])
         if dc[n] < hwc[n] - 0.3:
             col = ASPHALT
+        elif zj[n]:  # el fondo de la zanja fuera de las pistas: bermas y separadores de concreto
+            col = ZANJA_FLOOR
         elif dc[n] < hwc[n] + 0.6:
             col = GROUND_DARK
         elif dc[n] <= fwc[n] + 0.3:
@@ -1081,11 +1191,23 @@ def _quebrada_cells():
             col = shade(col, SHADOW_K)
         x, y = x0 + i, y1 - j
         cells.append(((x + 0.5, y - 0.5), [(x, y - 1, float(z10[n])), (x + 1, y - 1, float(z11[n])),
-                                           (x + 1, y, float(z01[n])), (x, y, float(z00[n]))], col, float(gx[n]), float(gy[n])))
+                                           (x + 1, y, float(z01[n])), (x, y, float(z00[n]))], col, float(gx[n]), float(gy[n]),
+                      bool(zj[n])))
     # contorno: los lados entre una celda abierta y una cerrada, con la abierta a la izquierda
     nxt = {}
     pad = np.pad(opened, 1)
-    for j, i in zip(jj.tolist(), ii.tolist()):
+    walls = []  # en la zanja, los muros: (medio, a, b, arriba en a, arriba en b, abajo en a, abajo en b, normal hacia el hueco)
+    zjl = zj.tolist()
+    jl, il = jj.tolist(), ii.tolist()
+    l00, l01, l10, l11 = z00.tolist(), z01.tolist(), z10.tolist(), z11.tolist()
+    idx = {(i, j): n for n, (j, i) in enumerate(zip(jl, il))}
+
+    def corner(m, gi, gj):  # la altura de la celda m en el punto de la grilla (gi, gj)
+        i, j = il[m], jl[m]
+        return (l00, l01, l10, l11)[(gj - j) * 2 + (gi - i)][m]
+
+    for n, (j, i) in enumerate(zip(jl, il)):
+        sides = []
         if not pad[j + 2, i + 1]:
             nxt.setdefault((i, j + 1), []).append((i + 1, j + 1))
         if not pad[j + 1, i + 2]:
@@ -1094,6 +1216,22 @@ def _quebrada_cells():
             nxt.setdefault((i + 1, j), []).append((i, j))
         if not pad[j + 1, i]:
             nxt.setdefault((i, j), []).append((i, j + 1))
+        if not zjl[n]:
+            continue
+        for (ia, ja), (ib, jb), nrm, nb in (((i, j + 1), (i + 1, j + 1), (0, 1), (i, j + 1)),
+                                            ((i + 1, j + 1), (i + 1, j), (-1, 0), (i + 1, j)),
+                                            ((i + 1, j), (i, j), (0, -1), (i, j - 1)),
+                                            ((i, j), (i, j + 1), (1, 0), (i - 1, j))):
+            za, zb = corner(n, ia, ja), corner(n, ib, jb)
+            m = idx.get(nb)
+            if m is None:  # al lado esta cerrado: el muro sube hasta la meseta (en el borde del mapa tapa el fin de la zanja)
+                ta = tb = 0.0
+            else:  # al lado esta abierto pero mas alto: el escalon entre las dos celdas
+                ta, tb = corner(m, ia, ja), corner(m, ib, jb)
+            if max(ta - za, tb - zb) < 0.4:  # sin caida
+                continue
+            a, b = (x0 + ia, y1 - ja), (x0 + ib, y1 - jb)
+            walls.append((((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), a, b, float(ta), float(tb), float(za), float(zb), nrm))
     loops = []
     while nxt:
         start = next(iter(nxt))
@@ -1111,10 +1249,22 @@ def _quebrada_cells():
                 if (q[0] - loop[k - 1][0]) * (loop[(k + 1) % len(loop)][1] - q[1])
                 != (q[1] - loop[k - 1][1]) * (loop[(k + 1) % len(loop)][0] - q[0])]
         loops.append([(x0 + i, y1 - j) for i, j in slim])
-    return cells, loops
+    return cells, loops, walls
 
 
-QCELLS, QLOOPS = _quebrada_cells() if QB else ([], [])
+QCELLS, QLOOPS, QWALLS = _quebrada_cells() if QB else ([], [], [])
+_QXYZ = np.array([q for _, q, *_ in QCELLS], float).reshape(-1, 4, 3)
+
+
+def qcell_px(z0=None):
+    """Los vertices de todas las celdas en pixeles de la vista, de una vez (lo mismo que P(*rot(x, y), z)).
+    Con z0, todas a esa altura. Devuelve un arreglo (n, 4, 2) de enteros."""
+    x, y, z = _QXYZ[..., 0], _QXYZ[..., 1], _QXYZ[..., 2]
+    if z0 is not None:
+        z = np.full_like(x, z0)
+    rx, ry = CO * x - SI * y, SI * x + CO * y
+    sx, sy = (rx - ry) * S, -(rx + ry) * S / 2 - (z + ZOFF) * SZ
+    return np.stack([np.rint(sx + OX), np.rint(sy + OY)], -1).astype(np.int64)
 BRIDGE_T = 2.5  # canto del tablero de un puente (m), para que se lea a esta escala
 
 
@@ -1123,10 +1273,18 @@ def bridge_half(b):
     return b["w"] / 2 + (0.7 if b["road"] else 0.0)
 
 
+_BRIDGE_BB = []  # cada puente con su recuadro (ya con el medio ancho), para descartar rapido
+for _b in BRIDGES:
+    _r = bridge_half(_b)
+    _BRIDGE_BB.append((_b, (min(p[0] for p in _b["pts"]) - _r, min(p[1] for p in _b["pts"]) - _r),
+                       max(p[0] for p in _b["pts"]) + _r, max(p[1] for p in _b["pts"]) + _r))
+
+
 def under_bridge(x, y, z=0.0, skip=None):
     """Si a un punto (a la altura z) le cae encima la sombra de un tablero; con z = 0, si esta en el."""
     x, y = x + 0.35 * z, y - 0.55 * z
-    return any(b is not skip and _seg_dist(x, y, b["pts"]) <= bridge_half(b) for b in BRIDGES)
+    return any(b is not skip and bb[0] <= x <= bb2 and bb[1] <= y <= bb3 and _seg_dist(x, y, b["pts"]) <= bridge_half(b)
+               for b, bb, bb2, bb3 in _BRIDGE_BB)
 
 
 def _bridge_piers():
@@ -1151,8 +1309,10 @@ def _bridge_piers():
 
 PIERS = _bridge_piers()
 if QB:
-    print(f"quebrada: {len(QUEBRADA_WAYS)} ways, {len(QCELLS)} m2 abiertos, fondo hasta {QB[2].min():.0f} m; "
+    print(f"quebrada: {len(QUEBRADA_WAYS - ZANJA_WAYS)} ways, {len(QCELLS)} m2 abiertos, fondo hasta {QB[2].min():.0f} m; "
           f"puentes sobre ella: {sorted({b['id'] for b in BRIDGES})}")
+    print(f"zanja: {len(ZANJA_WAYS)} ways, {len(ZANJA_LINKS)} rampas, {len(ZANJA_BLDS)} "
+          f"edificios en el medio, {len(PIERS)} pilares")
 del _qf
 
 # los tramos en pendiente (rampas) se dibujan como objetos, con sus muros de contencion
@@ -1160,8 +1320,8 @@ RAMP_SEGS = []  # (ancho, puntos (x, y, z) del mundo, tipo)
 for e in ELEMENTS:
     t = e.get("tags", {})
     hw = t.get("highway")
-    if e["type"] != "way" or WAY_LVL.get(e["id"]) != "R" or t.get("area") == "yes":
-        continue
+    if e["type"] != "way" or WAY_LVL.get(e["id"]) != "R" or t.get("area") == "yes" or (e["id"] in ZANJA_WAYS and hw in ROAD_W):
+        continue  # las pistas del fondo de la zanja ya van pintadas en sus celdas (asi no tapan el muro de atras)
     w = ROAD_W.get(hw) or PATH_W.get(hw)
     if not w:
         continue
@@ -1397,6 +1557,7 @@ def cast_part(q):
 
 
 buildings = []  # (elemento, planta, altura sobre su base, cx, cy, nivel)
+BLD_Z = {}  # edificios de la meseta que estan en el fondo de la zanja -> altura de su suelo
 PSEUDO = set()  # restaurantes de la playa mapeados sin "building" (la Rosa Nautica): se dibujan como edificio
 for e in ELEMENTS + RELS:
     t = e.get("tags", {})
@@ -1414,6 +1575,8 @@ for e in ELEMENTS + RELS:
     if not inb(wx, wy):
         continue
     lvl = "U" if on_plateau(wx, wy) else "L"
+    if e["id"] in ZANJA_BLDS and quebrada_z(wx, wy) < -1.0:
+        BLD_Z[e["id"]] = float(quebrada_z(wx, wy))
     if pseudo:
         if lvl != "L":
             continue
@@ -1657,7 +1820,9 @@ def paint_ground(lvl):
         for pts in pier_lines:
             thick_line(pts, 3.0, PIER)
     # las bajadas ('R') tambien se pintan planas en la meseta: la mascara de la meseta recorta lo que baja
-    rds = sorted([r for r in roads if r[3] == lvl or (lvl == "U" and r[3] == "R")], key=lambda r: r[0])
+    # (menos las pistas del fondo de la zanja: donde se meten bajo una calzada lateral no deben asomar arriba)
+    rds = sorted([r for r in roads if r[3] == lvl or (lvl == "U" and r[3] == "R" and r[4] not in ZANJA_WAYS)],
+                 key=lambda r: r[0])
     # primero sendas, luego calles de menor a mayor; los bordes (cuneta) antes que el asfalto
     for w, pts, hw, _, _ in rds:
         if hw in PATH_W:
@@ -1700,7 +1865,7 @@ def paint_ground(lvl):
     sd = ImageDraw.Draw(shadow)
     sd_img = shadow
     for e, pts, h, cx, cy, bl in buildings:
-        if bl != lvl:
+        if bl != lvl or e["id"] in BLD_Z:
             continue
         if h:  # la Huaca no tiene cuerpo base (h 0): con h 0 se pintaria todo el sitio de sombra
             cast_building(e, pts, h)
@@ -1761,8 +1926,8 @@ ImageDraw.Draw(mask_L).polygon([P(*rot(x, y), LOW_Z) for x, y in LOWPOLY], fill=
 mask_U = Image.new("L", (W, H), 0)
 _md = ImageDraw.Draw(mask_U)
 _md.polygon([P(*rot(x, y)) for x, y in PLAT], fill=255)
-for _, q, _, _, _ in QCELLS:  # la quebrada queda abierta: por ahi se ve el fondo
-    _md.polygon([P(*rot(x, y)) for x, y, _ in q], fill=0)
+for _q in qcell_px(0.0).reshape(-1, 8).tolist():  # la quebrada queda abierta: por ahi se ve el fondo
+    _md.polygon(_q, fill=0)
 
 
 def bridge_quads(b):
@@ -2205,11 +2370,20 @@ def rdepth(x, y):
     return rx + ry
 
 
-def draw_qcell(q, col):
-    """Una celda del suelo de la quebrada (solo si mira a la camara)."""
-    pts = [P(*rot(x, y), z) for x, y, z in q]
-    if sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(pts, pts[1:] + pts[:1])) < 0:
-        d.polygon(pts, fill=col)
+def draw_qcell(pts, col):
+    """Una celda del suelo de la quebrada, ya proyectada (pts: x, y de sus 4 vertices, en plano)."""
+    d.polygon(pts, fill=col)
+
+
+def draw_qwall(a, b, ta, tb, za, zb, nrm):
+    """Un trozo del muro de la zanja (solo si mira a la camara): de arriba (la meseta o una celda mas alta) al fondo."""
+    nx, ny = rot(*nrm)
+    if nx + ny >= 0:
+        return
+    ra, rb = rot(*a), rot(*b)
+    d.polygon([P(*ra, ta), P(*rb, tb), P(*rb, zb), P(*ra, za)], fill=shade(ZANJA_WALL, 0.8 + 0.25 * face(nx, ny)))
+    if ta == tb == 0.0:
+        d.line([P(*ra, 0.0), P(*rb, 0.0)], fill=shade(RAIL, 0.92))  # el parapeto del borde
 
 
 def draw_pier(x, y, g):
@@ -2242,8 +2416,15 @@ def draw_bridges():
 
 # 1) abajo: la cara del acantilado, las bajadas y lo que hay en la Costa Verde, de atras hacia adelante
 low = []
-for (cx, cy), q, col, _, _ in QCELLS:
-    low.append((rdepth(cx, cy), "q", (q, col)))
+if QCELLS:  # solo las celdas que miran a la camara; el fondo de la zanja va primero: nunca tapa sus muros
+    _qp = qcell_px()
+    _qn = np.roll(_qp, -1, axis=1)
+    _front = ((_qp[..., 0] * _qn[..., 1] - _qn[..., 0] * _qp[..., 1]).sum(-1) < 0).tolist()
+    for ((cx, cy), _, col, _, _, zj), pts, ok in zip(QCELLS, _qp.reshape(-1, 8).tolist(), _front):
+        if ok:
+            low.append((rdepth(cx, cy) + (1e7 if zj else 0.0), "q", (pts, col)))
+for (mx, my), *wall in QWALLS:
+    low.append((rdepth(mx, my), "w", wall))
 for x, y, g in PIERS:
     low.append((rdepth(x, y), "p", (x, y, g)))
 for q, k, i, nrm in CLIFF_QUADS:
@@ -2257,7 +2438,7 @@ for w, run, hw in RAMP_SEGS:
             mx, my, mz = (a2[0] + b2[0]) / 2, (a2[1] + b2[1]) / 2, (a2[2] + b2[2]) / 2
             dark = mz < -1.0 and under_bridge(mx, my, mz)
             low.append((rdepth(mx, my) - 8, "r", (a2, b2, w, hw, dark)))
-low += [(cx + cy, "b", (e, pts, h)) for e, pts, h, cx, cy, lvl in buildings if lvl == "L"]
+low += [(cx + cy, "b", (e, pts, h)) for e, pts, h, cx, cy, lvl in buildings if lvl == "L" or e["id"] in BLD_Z]
 low += [(x + y, "t", (x, y, tid, TREE_Z.get(tid, LOW_Z))) for x, y, tid, lvl in trees if lvl == "L" or tid in TREE_Z]
 for _, kind, data in sorted(low, key=lambda o: -o[0]):
     if kind == "c":
@@ -2266,10 +2447,12 @@ for _, kind, data in sorted(low, key=lambda o: -o[0]):
         draw_ramp(*data)
     elif kind == "q":
         draw_qcell(*data)
+    elif kind == "w":
+        draw_qwall(*data)
     elif kind == "p":
         draw_pier(*data)
     elif kind == "b":
-        ZOFF = LOW_Z
+        ZOFF = BLD_Z.get(data[0]["id"], LOW_Z)
         draw_any(*data)
         ZOFF = 0.0
     else:
@@ -2289,7 +2472,7 @@ for (x1, y1), (x2, y2) in zip(CHAIN, CHAIN[1:]):  # la baranda del malecon (no c
 
 draw_bridges()
 
-objects = [(cx + cy, "b", (e, pts, h)) for e, pts, h, cx, cy, lvl in buildings if lvl == "U"]
+objects = [(cx + cy, "b", (e, pts, h)) for e, pts, h, cx, cy, lvl in buildings if lvl == "U" and e["id"] not in BLD_Z]
 objects += [(x + y, "t", (x, y, tid)) for x, y, tid, lvl in trees if lvl == "U" and tid not in TREE_Z]
 for _, kind, data in sorted(objects, key=lambda o: -o[0]):
     if kind == "b":
@@ -2469,6 +2652,8 @@ if HEADING == 0:
             b["src"] = "gem15"
         if lvl == "L":
             b["z"] = LOW_Z
+        if e["id"] in BLD_Z:
+            b["z"] = round(BLD_Z[e["id"]], 1)
         if base_z(e, h):
             b["b"] = round(base_z(e, h), 1)  # empieza en el aire (min_height de OSM)
         if e["id"] == CHURCH_ID:
