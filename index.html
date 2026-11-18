@@ -6,18 +6,21 @@
 <!-- marca:head -->
 <title>Tiny Lima</title>
 <meta name="description" content="Miraflores entero en un mapa isométrico de pixel art, dibujado por código desde OpenStreetMap. Ciudades enteras, tamaño muestra.">
+<link rel="canonical" href="https://www.tinylima.com/">
 <meta name="theme-color" content="#0e0d13">
 <link rel="icon" type="image/png" sizes="32x32" href="marca/lima/favicon-32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="marca/lima/favicon-16.png">
 <link rel="apple-touch-icon" href="marca/lima/icono-180.png">
+<link rel="manifest" href="marca/lima/app.webmanifest">
 <link rel="preload" as="font" type="font/woff2" crossorigin href="marca/fonts/anybody.woff2?v=43ffe76f">
 <link rel="preload" as="font" type="font/woff2" crossorigin href="marca/fonts/tiny5.woff2?v=f18570f0">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Tiny Lima">
 <meta property="og:description" content="Miraflores entero en un mapa isométrico de pixel art, dibujado por código desde OpenStreetMap. Ciudades enteras, tamaño muestra.">
-<meta property="og:url" content="https://tinylima.com/">
-<meta property="og:image" content="https://tinylima.com/marca/lima/portada.png">
+<meta property="og:url" content="https://www.tinylima.com/">
+<meta property="og:image" content="https://www.tinylima.com/marca/lima/portada.png">
 <meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebSite", "name": "Tiny Lima", "url": "https://www.tinylima.com/", "description": "Miraflores entero en un mapa isométrico de pixel art, dibujado por código desde OpenStreetMap. Ciudades enteras, tamaño muestra.", "inLanguage": "es"}</script>
 <!-- /marca:head -->
 <style>
   /* Marca «Testigo». Los valores y las reglas de uso están en docs/design-system.md.
@@ -153,6 +156,8 @@
   .card dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
   .card a { display: inline-block; padding: 6px 0; margin-right: 14px; color: var(--ink); }
   .card a[hidden] { display: none; }
+  .card .enl { padding: 6px 0; border: 0; background: none; color: var(--ink); font: inherit; text-decoration: underline; cursor: pointer; }
+  .card .enl[hidden] { display: none; }
   .card #cardx { position: absolute; top: 2px; right: 2px; border: 0; background: transparent; box-shadow: none; color: var(--dim); }
   .card #cardx:hover, .card #cardx:focus-visible { color: var(--ink); }
 
@@ -216,6 +221,31 @@
   kbd { display: inline-block; min-width: 1.7em; padding: 1px 5px; text-align: center; font: 700 var(--fs-xs)/1.5 var(--f-mono);
     color: var(--ink); border: 1px solid var(--border); border-bottom-width: 2px; border-radius: var(--r-s); }
 
+  /* buscador: el indice de lo que hay en el testigo. El recuadro de la ayuda, pegado arriba para que la lista crezca hacia abajo */
+  .busca { --arriba: max(var(--et), 9vh); margin-top: var(--arriba); padding: 0; overflow: hidden; }
+  .busca[open] { display: flex; flex-direction: column; max-height: min(560px, calc(100dvh - var(--arriba) - 12px)); }
+  .bcab { display: flex; flex: none; align-items: center; gap: var(--s2); padding: 0 4px 0 var(--s3); border-bottom: 1px solid var(--line); }
+  .bcab:focus-within { box-shadow: inset 0 -2px 0 var(--foco); }  /* el foco del campo se marca en toda la cabecera */
+  .bcab > .ic { flex: none; color: var(--dim); }
+  .bcab input { flex: 1; min-width: 0; height: 52px; padding: 0; border: 0; outline: 0; background: none; color: var(--ink);
+    font: 16px var(--f-ui); }  /* 16 px: con menos, iOS acerca la pagina al enfocar */
+  .bcab input::placeholder { color: var(--dim); opacity: 1; }
+  .bcab .btn { flex: none; border: 0; background-color: transparent; box-shadow: none; color: var(--dim); }
+  .bchips { display: flex; flex: none; flex-wrap: wrap; gap: 6px; padding: var(--s3) var(--s3) var(--s1); }
+  .bchips[hidden] { display: none; }
+  .busca ul { flex: 1; min-height: 0; margin: 0; padding: 0; list-style: none; overflow-y: auto; overscroll-behavior: contain;
+    scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+  .busca li { display: flex; flex-direction: column; justify-content: center; min-height: var(--tap); padding: 5px var(--s3) 5px 9px;
+    border-left: 3px solid transparent; cursor: pointer; }
+  .busca li b, .busca li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .busca li b { font-size: var(--fs-m); font-weight: 600; }
+  .busca li span { color: var(--dim); font-size: var(--fs-xs); }
+  .busca li span:empty { display: none; }
+  .busca li[aria-selected="true"] { background: var(--hover); border-left-color: var(--accent); }
+  @media (hover: hover) { .busca li:hover { background: var(--hover); } }
+  .busca .tag { flex: none; margin: 0; padding: var(--s3); }
+  .busca ul:not([hidden]) + .tag { border-top: 1px solid var(--line); padding: var(--s2) var(--s3); }
+
   /* pantallas angostas: botones de arriba solo con icono y ficha a lo ancho, con las herramientas encima */
   @media (max-width: 600px) {
     .sign { --u: 19px; --tiny: 16px; padding: 12px 11px 11px; }
@@ -228,6 +258,8 @@
       max-height: calc(100dvh - var(--et) - var(--eb) - var(--tap) - var(--credh, 40px) - 32px - var(--cardh, 170px)); }
     body.ficha .aviso.leve { bottom: calc(var(--eb) + var(--credh, 40px) + 16px + var(--cardh, 170px)); }
     .arranque { --u: 32px; --tiny: 24px; }
+    .busca { --arriba: var(--et); }
+    .busca[open] { max-height: min(560px, 54dvh); }  /* lo de abajo es del teclado */
   }
   /* la ayuda angosta deja dos columnas: sin teclado en pantallas tactiles, sin la del mouse en las demas */
   @media (max-width: 600px) and (hover: hover) { .ayuda th:nth-child(2), .ayuda td:nth-child(2) { display: none; } }
@@ -282,6 +314,7 @@
     <button class="btn ico" id="zin" aria-label="Acercar" title="Acercar (+)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
     <button class="btn ico" id="zout" aria-label="Alejar" title="Alejar (−)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
   </div>
+  <button class="btn ico" id="buscab" aria-label="Buscar un lugar" aria-haspopup="dialog" title="Buscar un lugar (/)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5.5 5.5"/></svg></button>
   <button class="btn ico" id="home" aria-label="Volver al Parque Kennedy" title="Volver al Parque Kennedy (H)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7"/><path d="M6.5 9.5V20h11V9.5"/></svg></button>
   <button class="btn ico" id="ayudab" aria-label="Ayuda y atajos" aria-haspopup="dialog" title="Ayuda y atajos (?)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9a3 3 0 1 1 4.5 2.6c-.9.6-1.5 1.2-1.5 2.4"/><path d="M12 18h.01"/></svg></button>
 </div>
@@ -290,7 +323,7 @@
   <div class="tag" id="cardk"></div>
   <h2 id="cardt"></h2>
   <dl id="cardd"></dl>
-  <a id="cardw" target="_blank" rel="noopener" hidden>Sitio web</a><a id="cardl" target="_blank" rel="noopener">Ver en OpenStreetMap</a>
+  <a id="cardw" target="_blank" rel="noopener" hidden>Sitio web</a><a id="cardl" target="_blank" rel="noopener">Ver en OpenStreetMap</a><button type="button" class="enl" id="cardc" hidden>Copiar enlace</button>
 </div>
 <div class="ui panel aviso" id="aviso" role="alert" hidden></div>
 <div class="ui credit">Datos © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · alturas: <a href="https://developers.google.com/earth-engine/datasets/catalog/projects_climate-and-sustainability_assets_gem-15_v1" target="_blank" rel="noopener" title="GEM-15 v1, CC-BY 4.0">GEM-15</a> (This dataset is produced by Google) · plantas sin OSM: Google Open Buildings vía <a href="https://overturemaps.org" target="_blank" rel="noopener" title="Overture Maps Foundation, ODbL; Google Open Buildings, CC BY 4.0">Overture Maps Foundation</a></div>
@@ -305,6 +338,7 @@
     <tr><td>Girar 45°</td><td>Botones de giro, o girar dos dedos sobre el mapa</td><td><kbd>Q</kbd> <kbd>E</kbd></td></tr>
     <tr><td>Norte arriba</td><td>Brújula</td><td></td></tr>
     <tr><td>Volver al Parque Kennedy</td><td>Botón de la casa</td><td><kbd>H</kbd> <kbd>0</kbd></td></tr>
+    <tr><td>Buscar un lugar</td><td>Botón de la lupa</td><td><kbd>/</kbd></td></tr>
     <tr><td>Ver los datos de un lugar</td><td>Clic en un edificio o parque</td><td><kbd>Esc</kbd> cierra</td></tr>
     <tr><td>Animación</td><td>Botón Animación</td><td><kbd>A</kbd></td></tr>
     <tr><td>Efecto maqueta</td><td>Botón Maqueta</td><td><kbd>M</kbd></td></tr>
@@ -313,6 +347,23 @@
     <tr><td>Esta ayuda</td><td>Botón ?</td><td><kbd>?</kbd></td></tr>
   </table>
   <p>Mapa dibujado desde datos de <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> (ODbL). Alturas estimadas con <a href="https://developers.google.com/earth-engine/datasets/catalog/projects_climate-and-sustainability_assets_gem-15_v1" target="_blank" rel="noopener">GEM-15</a> (CC-BY 4.0): «This dataset is produced by Google». Las plantas de edificios que OSM no tiene salen de Google Open Buildings vía <a href="https://overturemaps.org" target="_blank" rel="noopener">Overture Maps Foundation</a> (CC BY 4.0).</p>
+</dialog>
+<dialog class="ayuda busca" id="busca" aria-label="Buscar un lugar">
+  <div class="bcab">
+    <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5.5 5.5"/></svg>
+    <input id="bq" type="text" inputmode="search" enterkeyhint="go" role="combobox" aria-label="Buscar un lugar" aria-controls="bl" aria-expanded="false" aria-autocomplete="list" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Huaca Pucllana, hoteles, Larco">
+    <button class="btn ico" id="buscax" aria-label="Cerrar" title="Cerrar (Esc)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+  <div class="bchips" id="bchips" role="group" aria-label="Buscar por tipo">
+    <button type="button" class="btn" data-q="hoteles">Hoteles</button>
+    <button type="button" class="btn" data-q="restaurantes">Restaurantes</button>
+    <button type="button" class="btn" data-q="iglesias">Iglesias</button>
+    <button type="button" class="btn" data-q="parques">Parques</button>
+    <button type="button" class="btn" data-q="playas">Playas</button>
+    <button type="button" class="btn" data-q="calles">Calles</button>
+  </div>
+  <ul id="bl" role="listbox" aria-label="Lugares" hidden></ul>
+  <p class="tag" id="bn" aria-live="polite"></p>
 </dialog>
 <script>
 (async () => {
@@ -343,12 +394,15 @@
     arranque.classList.add("fuera");  // desde aqui ya no recibe toques
     setTimeout(() => arranque.remove(), pronto ? 220 : 520);
   }
-  function aviso(html, leve) {
+  let avisoT = 0;
+  function aviso(html, leve, nota) {  // nota: no hay nada que reintentar, se va solo a los pocos segundos
     if (!leve) quitarArranque(true);  // el aviso grave va al centro: no puede quedar tapado
-    avisoEl.innerHTML = html + ' <button type="button" class="btn">Reintentar</button>';
-    avisoEl.querySelector("button").onclick = () => location.reload();
+    avisoEl.innerHTML = html + (nota ? "" : ' <button type="button" class="btn">Reintentar</button>');
+    if (!nota) avisoEl.querySelector("button").onclick = () => location.reload();
     avisoEl.classList.toggle("leve", !!leve);
     avisoEl.hidden = false;
+    clearTimeout(avisoT);
+    if (nota) avisoT = setTimeout(() => { avisoEl.hidden = true; }, 7000);
   }
   // JSON con limite de tiempo y sin aceptar un 404 o un 429 como si fuera el archivo
   async function getJSON(url, opt = {}, ms = 0) {
@@ -574,10 +628,22 @@
 
   // el mapa de fondo solo se repinta si algo cambio; la capa viva, en cada cuadro mientras haya animacion
   let pending = 0, baseDirty = true;
-  function schedule() { if (!pending) pending = requestAnimationFrame(tick); }
+  let quieto = false;  // al abrir con la direccion de un lugar: no se pinta ni se piden cuadros hasta saber donde queda
+  function schedule() { if (!pending && !quieto) pending = requestAnimationFrame(tick); }
   function redraw() { baseDirty = true; schedule(); }
+  // vuelo: la camara va sola hasta un lugar (buscador, direccion del enlace); cualquier gesto lo corta
+  let vuelo = null;  // { x0, y0, z0, x1, y1, z1, t0, dur }
+  function volar(now) {
+    const f = vuelo, e = ease(Math.min(1, Math.max(0, (now - f.t0) / f.dur)));
+    view.wx = f.x0 + (f.x1 - f.x0) * e; view.wy = f.y0 + (f.y1 - f.y0) * e;
+    view.z = f.z0 * (f.z1 / f.z0) ** e;  // el zoom, en proporcion: se siente parejo
+    if (e < 1) { redraw(); return; }
+    vuelo = null;
+    zoomEnds(); idleSoon(); anotar();
+  }
   function tick(now) {
     pending = 0;
+    if (quieto) return;
     if (baseDirty) { baseDirty = false; frame(now); }
     live(now);
     if (scene && animOn) schedule();
@@ -635,6 +701,7 @@
   }
 
   function frame(now) {
+    if (vuelo) volar(now);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1;
     ctx.fillStyle = "#0e0d13";
@@ -1695,6 +1762,8 @@
     return out.join(" · ");
   };
   const fmtNum = n => n.toLocaleString("es-PE");
+  const tipoParque = t => t.natural === "beach" ? "Playa" : t.man_made === "pier" || t.man_made === "breakwater" ? "Muelle"
+    : t.leisure === "park" ? "Parque" : "Área verde";
   function showCard(s) {
     const card = $("card");
     document.body.classList.toggle("ficha", !!s);
@@ -1706,8 +1775,7 @@
       rows.push(["Ahora", SURF_STATE[s.item.state]], ["Playa", s.item.spot], ["Tabla", `${(2.1 * 3.28).toFixed(0)} pies`]);
     } else if (s.kind === "p") {
       title = s.item.name || t.name || "Parque";
-      kind = t.natural === "beach" ? "Playa" : t.man_made === "pier" || t.man_made === "breakwater" ? "Muelle"
-        : t.leisure === "park" ? "Parque" : "Área verde";
+      kind = tipoParque(t);
       const a = Math.abs(area2(s.item.p)) / 2;
       rows.push(["Área", a >= 10000 ? `${fmtNum(Math.round(a / 1000) / 10)} ha` : `${fmtNum(Math.round(a / 10) * 10)} m²`]);
     } else {
@@ -1752,16 +1820,216 @@
     if (!web.hidden) web.href = t.website;
     $("cardl").href = `https://www.openstreetmap.org/${s.item.rel ? "relation" : "way"}/${s.item.id}`;  // rel: edificio guardado como relacion
     $("cardl").hidden = !!s.item.ov;  // huella de Overture: no hay nada que abrir en OSM
+    $("cardc").hidden = !navigator.clipboard || !deItem.has(s.item);  // un surfista no tiene dirección propia
     card.hidden = false;
     document.body.style.setProperty("--credh", document.querySelector(".credit").offsetHeight + "px");  // la etiqueta va encima del crédito, que en pantallas angostas ocupa dos o tres líneas
     document.body.style.setProperty("--cardh", card.offsetHeight + "px");  // en pantallas angostas las herramientas suben
   }
-  function select(s) {
-    if (s && sel && s.item === sel.item) s = null;  // otro clic en lo mismo lo suelta
+  function select(s, fijo) {
+    if (!fijo && s && sel && s.item === sel.item) s = null;  // otro clic en lo mismo lo suelta (fijo: llegar por el buscador o por un enlace no)
     sel = s;
     showCard(s);
+    anotar();
     schedule();
   }
+
+  // ---- lugares: el indice del buscador y la direccion propia de cada uno (tinylima.com/#huaca-pucllana) ----
+  // Todo sale de scene.json. La direccion va en el fragmento (#...): el sitio es estatico y no hay rutas.
+  //   #<lugar>            abre el mapa en ese edificio, parque, playa o calle
+  //   &giro=<grados>      la vista (0, 45, ... 315); no se escribe en 0
+  //   &hora=dia|noche|lima|HH:MM   la hora fijada; con el ciclo corriendo no se escribe
+  //   v=<x>,<y>,<zoom>    sin lugar elegido, el punto del suelo al centro (metros) y la escala
+  const norm = s => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const palabras = s => norm(s).split(/[^a-z0-9]+/).filter(Boolean);
+  const slugOf = s => palabras(s).join("-");
+  // como busca la gente lo que la ficha llama de otro modo
+  const SINON = { place_of_worship: "iglesia capilla", church: "templo", cathedral: "iglesia templo", chapel: "iglesia templo",
+    hostel: "hotel hospedaje", guest_house: "hotel hostal", fuel: "gasolinera estacion", pharmacy: "botica", chemist: "farmacia",
+    fast_food: "restaurante", cafe: "cafeteria", atm: "banco", convenience: "tienda bodega", supermarket: "mercado",
+    townhall: "municipio", police: "policia", kindergarten: "colegio inicial", doctors: "medico", clinic: "medico",
+    hospital: "clinica medico", nightclub: "bar", mall: "tiendas", huaca: "huaca ruinas" };
+  let lugares = null, sinLugares = false;  // lo que se puede buscar: edificios con nombre, parques, playas y calles
+  const porSlug = new Map(), porId = new Map(), deItem = new Map();
+  // corre sobre scene.json tal como llega (antes de setupScene), para poder abrir en un lugar desde el primer cuadro
+  function indexar(sc) {
+    if (lugares) return;
+    const caja = (p, c = [Infinity, Infinity, -Infinity, -Infinity]) => {
+      for (let i = 0; i < p.length; i += 2) { c[0] = Math.min(c[0], p[i]); c[1] = Math.min(c[1], p[i + 1]); c[2] = Math.max(c[2], p[i]); c[3] = Math.max(c[3], p[i + 1]); }
+      return c;
+    };
+    const lista = [];
+    const pon = (k, item, name, tipo, calle, extra, c, z, alto) => lista.push({ k, item, name, z,
+      sub: [tipo, calle].filter(Boolean).join(" · "),
+      x: (c[0] + c[2]) / 2, y: (c[1] + c[3]) / 2, ext: Math.max(c[2] - c[0], c[3] - c[1], alto * 0.85),
+      base: slugOf(name), id: item ? slugOf(item.id) : "", pn: palabras(name), nom: palabras(name).join(" "),
+      pt: palabras(tipo + " " + extra), pd: palabras(calle) });
+    for (const b of sc.buildings) {
+      const t = b.t || {}, tipo = TYPE[t.building] || "Edificio", uso = useOf(t);
+      const calle = [t["addr:street"], t["addr:housenumber"]].filter(Boolean).join(" ");
+      const sin = ["amenity", "shop", "tourism", "office", "leisure", "building"].map(k => SINON[t[k]] || "").join(" ");
+      pon("b", b, t.name || "", uso || (tipo === "Edificio" ? "" : tipo), calle,
+        `${tipo} ${sin} ${t.brand || ""}`, caja(b.p), (b.z || 0) + b.h / 2, b.h);
+    }
+    for (const pk of sc.parks) {
+      const t = pk.t || {}, tipo = tipoParque(t);
+      pon("p", pk, pk.name || t.name || "", tipo, "", tipo === "Playa" ? "costa verde mar" : "", caja(pk.p), pk.z || 0, 0);
+    }
+    // una calle son muchos tramos, y a veces el mismo nombre con y sin tilde: van juntos y se apunta al medio
+    const vias = new Map();
+    for (const r of sc.roads) {
+      if (!r.n) continue;
+      const key = slugOf(r.n);
+      if (!vias.has(key)) vias.set(key, { n: new Map(), rs: [] });
+      const v = vias.get(key);
+      v.n.set(r.n, (v.n.get(r.n) || 0) + 1); v.rs.push(r);
+    }
+    const tilde = s => norm(s) !== s.toLowerCase();
+    for (const v of vias.values()) {
+      const name = [...v.n].sort((a, b) => tilde(b[0]) - tilde(a[0]) || b[1] - a[1])[0][0];
+      const c = [Infinity, Infinity, -Infinity, -Infinity];
+      let sx = 0, sy = 0, n = 0;
+      for (const r of v.rs) { caja(r.p, c); for (let i = 0; i < r.p.length; i += 2) { sx += r.p[i]; sy += r.p[i + 1]; n++; } }
+      let best = Infinity, x = 0, y = 0, z = 0;
+      for (const r of v.rs) for (let i = 0; i < r.p.length; i += 2) {
+        const d = (r.p[i] - sx / n) ** 2 + (r.p[i + 1] - sy / n) ** 2;
+        if (d < best) { best = d; x = r.p[i]; y = r.p[i + 1]; z = (r.z && r.z[i / 2]) || 0; }
+      }
+      pon("c", null, name, "Vía", "", "calle", [x, y, x, y], z, Math.min(260, Math.max(c[2] - c[0], c[3] - c[1])) / 0.85);
+    }
+    // la direccion de cada uno: su nombre; si se repite (siete BBVA), con su numero de OSM; sin nombre, solo el numero
+    const veces = new Map();
+    for (const l of lista) if (l.base) veces.set(l.base, (veces.get(l.base) || 0) + 1);
+    for (const l of lista) {
+      l.slug = !l.base ? `lugar-${l.id}` : veces.get(l.base) < 2 ? l.base : l.item ? `${l.base}-${l.id}` : `via-${l.base}`;
+      if (!porSlug.has(l.slug)) porSlug.set(l.slug, l);
+      if (l.base && !porSlug.has(l.base)) porSlug.set(l.base, l);  // el nombre solo lleva al primero
+      if (l.item) { deItem.set(l.item, l); if (!porId.has(l.id)) porId.set(l.id, l); }
+    }
+    lugares = lista.filter(l => l.base);
+  }
+  // el lugar de una direccion: por su nombre o, si lo renombraron en OSM, por el numero con que termina
+  function lugarDe(tok) {
+    const p = palabras(tok);
+    let l = porSlug.get(p.join("-"));
+    for (let i = 0; !l && i < p.length; i++) l = porId.get(p.slice(i).join("-"));
+    return l || null;
+  }
+  const PARADA = new Set(["de", "del", "la", "las", "el", "los", "en", "y"]);
+  const DE_VIA = ["calle", "avenida", "jiron", "pasaje", "malecon"];
+  // cada palabra escrita tiene que empezar alguna del nombre, del tipo o de la direccion («hoteles», «iglesia», «larco 3»)
+  function buscar(q) {
+    if (!lugares) return [];
+    const escritas = palabras(q);
+    const raiz = escritas.map(t => t.length > 4 && t.endsWith("es") ? t.slice(0, -2) : t.length > 3 && t.endsWith("s") ? t.slice(0, -1) : t);
+    let toks = raiz;
+    if (toks.some(t => !PARADA.has(t))) toks = toks.filter(t => !PARADA.has(t));
+    if (!toks.length) return [];
+    // «calles» pide las calles, no todo lo que queda en una: la direccion cuenta si se escribio algo mas
+    const conDir = toks.some(t => !DE_VIA.some(v => v.startsWith(t)));
+    const frase = escritas.join(" "), frase2 = raiz.join(" "), out = [];
+    for (const l of lugares) {
+      let r = 0;  // 0: el nombre empieza asi; 1: esta en el nombre; 2: sale por el tipo; 3: por la direccion
+      for (const t of toks) {
+        if (l.pn.some(w => w.startsWith(t))) continue;
+        if (l.pt.some(w => w.startsWith(t))) { r = Math.max(r, 2); continue; }
+        if (conDir && l.pd.some(w => w.startsWith(t))) { r = 3; continue; }
+        r = -1; break;
+      }
+      if (r < 0) continue;
+      if (!r && !l.nom.startsWith(frase) && !l.nom.startsWith(frase2)) r = 1;
+      out.push([r, l]);
+    }
+    return out.sort((a, b) => a[0] - b[0] || a[1].name.localeCompare(b[1].name, "es")).map(e => e[1]);
+  }
+
+  // a donde hay que poner la vista para que el lugar quede al centro, y con que escala entra completo
+  function encuadre(l) {
+    const z = Math.min(1.75, Math.max(0.6, 0.4 * Math.min(innerWidth, innerHeight) / (Math.sqrt(det(L0)) * Math.max(l.ext, 1))));
+    // en pantalla angosta la ficha tapa lo de abajo: el lugar queda un poco mas arriba
+    const oy = l.item && innerWidth <= 600 ? -0.1 * innerHeight : 0;
+    const [dx, dy] = app(invL(lin(hAim)), 0, oy / z + Math.sqrt(det(L0)) / ISO_S * ISO_SZ * l.z);
+    return [l.x - dx, l.y - dy, z];
+  }
+  const corta = () => { vuelo = null; };  // un gesto de la persona manda sobre el vuelo
+  function irA(l, suave = true) {
+    const [x, y, z] = encuadre(l);
+    const [ax, ay] = screenToWorld(innerWidth, 0), [bx, by] = screenToWorld(0, innerHeight);
+    const d = Math.hypot(x - view.wx, y - view.wy), pant = Math.max(Math.hypot(ax, ay), Math.hypot(bx, by));
+    // cerca se vuela; lejos se salta, que cruzar el mapa pide cuadros que nadie va a ver
+    if (suave && d < 2.5 * pant && !matchMedia("(prefers-reduced-motion: reduce)").matches)
+      vuelo = { x0: view.wx, y0: view.wy, z0: view.z, x1: x, y1: y, z1: z, t0: performance.now(), dur: 420 + 380 * Math.min(1, d / pant) };
+    else { vuelo = null; view.wx = x; view.wy = y; view.z = z; zoomEnds(); idleSoon(); }
+    redraw();
+    select(l.item ? { kind: l.k, item: l.item } : null, true);
+  }
+
+  function leerDir() {
+    const d = { lugar: "", giro: 0, hora: "", v: null };
+    try {
+      for (const parte of decodeURIComponent(location.hash.slice(1)).split("&")) {
+        const i = parte.indexOf("=");
+        if (i < 0) { if (!d.lugar) d.lugar = parte; continue; }
+        const k = parte.slice(0, i), val = parte.slice(i + 1);
+        if (k === "giro") d.giro = +val || 0;
+        else if (k === "hora") d.hora = val;
+        else if (k === "v") { const n = val.split(",").map(Number); if (n.length === 3 && n.every(Number.isFinite)) d.v = n; }
+      }
+    } catch (e) { return { lugar: "", giro: 0, hora: "", v: null }; }  // un % suelto en la direccion: se abre el mapa sin mas
+    return d;
+  }
+  function dirAhora() {
+    const out = [], l = sel && deItem.get(sel.item);
+    if (l) out.push(l.slug);
+    else if (Math.hypot(view.wx - m.start[0], view.wy - m.start[1]) > 2 || Math.abs(view.z - 0.75) > 0.01)
+      out.push(`v=${Math.round(view.wx)},${Math.round(view.wy)},${+view.z.toFixed(2)}`);
+    if (cur.heading) out.push("giro=" + cur.heading);
+    if (nightMode !== "auto") out.push("hora=" + (nightMode === "fija" ? fmtHour(hour) : nightMode));
+    return out.join("&");
+  }
+  // la direccion sigue a lo que se ve, sin sumar pasos al historial; se escribe cuando el mapa se queda quieto
+  let anotaT = 0, pendiente = "";  // pendiente: el lugar del enlace mientras scene.json no llega
+  function anotar() { clearTimeout(anotaT); anotaT = setTimeout(escribirDir, 300); }
+  function escribirDir() {
+    clearTimeout(anotaT);
+    if (pendiente || vuelo) return;
+    try {
+      const h = dirAhora();
+      if (h !== location.hash.slice(1)) history.replaceState(history.state, "", location.pathname + location.search + (h ? "#" + h : ""));
+    } catch (e) { /* sin permiso para tocar la direccion (archivo local, marco ajeno): el mapa sigue igual */ }
+  }
+  function ponerGiro(g, cargar) {
+    const i = views.findIndex(v => v.heading === ((g % 360) + 360) % 360);
+    if (i < 0 || (i === vi && !anim && free === null)) return;
+    vi = i; cur = views[i]; hAim = cur.heading; anim = null; free = null; twist = null;
+    if (cargar) { load(cur); redraw(); }
+  }
+  function ponerHora(val) {
+    const hm = /^([01]?\d|2[0-3])[:.]([0-5]\d)$/.exec(val);
+    if (Object.hasOwn(NIGHT_FIX, val) || val === "lima") { if (nightMode !== val) setNightMode(val); }
+    else if (hm) { hour = +hm[1] + hm[2] / 60; setNightMode("fija"); }
+    else if (nightMode !== "auto") setNightMode("auto");
+  }
+  function ponerVista(v) {
+    const lim = n => Math.min(20000, Math.max(-20000, n));
+    view.wx = lim(v[0]); view.wy = lim(v[1]); view.z = Math.min(ZMAX, Math.max(ZMIN, v[2]));
+    zoomEnds(); redraw();
+  }
+  // con la escena ya cargada: el lugar que pedia la direccion
+  function irPendiente(suave) {
+    const tok = pendiente;
+    pendiente = "";
+    if (!tok) return;
+    const l = lugarDe(tok);
+    if (l) irA(l, suave);
+    else { aviso("Ese enlace no lleva a ningún lugar de este mapa.", true, true); anotar(); }
+  }
+  addEventListener("hashchange", () => {  // alguien edito la direccion a mano o siguio un enlace a otro lugar
+    const d = leerDir();
+    corta();
+    ponerGiro(d.giro, true); ponerHora(d.hora);
+    if (d.lugar) { pendiente = sinLugares ? "" : d.lugar; if (scene) irPendiente(true); }
+    else { if (sel) select(null); if (d.v) ponerVista(d.v); anotar(); }  // anotar: lo que no se entendio se va de la direccion
+  });
   function setAnim(on) {
     animOn = on;
     $("vida").setAttribute("aria-pressed", on);
@@ -1855,6 +2123,7 @@
     // si ya iba girando sigue sin pausa; si estaba quieto espera a tener los cuadros del tramo
     anim = { h0, h1: hAim, t0: moving ? now : null, dur, born: now, arc };
     lastArc = arc;
+    corta(); anotar();
     redraw();
   }
 
@@ -1914,6 +2183,7 @@
     const dur = DUR * Math.min(2, Math.max(0.5, Math.abs(hAim - h0) / STEP));
     anim = { h0, h1: hAim, t0: now, dur, born: now, arc };
     lastArc = arc;
+    anotar();
     redraw();
   }
 
@@ -1961,6 +2231,7 @@
     const [dx, dy] = screenToWorld((sx - innerWidth / 2) * (1 - k), (sy - innerHeight / 2) * (1 - k));
     view.wx += dx; view.wy += dy;
     view.z = nz;
+    corta(); anotar();
     zoomEnds();
     redraw();
   }
@@ -1990,6 +2261,7 @@
   cv.addEventListener("pointerdown", e => {
     try { cv.setPointerCapture(e.pointerId); } catch (err) { /* puntero que ya no existe: se sigue sin captura */ }
     press = pointers.size ? null : { x: e.clientX, y: e.clientY };
+    corta();
     cv.style.cursor = ""; hoverOn = false;
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     cv.classList.add("drag");
@@ -2037,7 +2309,7 @@
   const up = e => {
     pointers.delete(e.pointerId); pinch = 0;
     if (pointers.size < 2) { if (twist && twist.on && free !== null) settleTwist(); twist = null; }
-    if (!pointers.size) { cv.classList.remove("drag"); idleSoon(); }
+    if (!pointers.size) { cv.classList.remove("drag"); idleSoon(); anotar(); }
   };
   cv.addEventListener("pointerup", e => {
     const click = press && pointers.size === 1;
@@ -2053,7 +2325,7 @@
   $("rotr").onclick = () => rotate(-1);
   $("zin").onclick = () => zoomAt(1.5, innerWidth / 2, innerHeight / 2);
   $("zout").onclick = () => zoomAt(1 / 1.5, innerWidth / 2, innerHeight / 2);
-  $("home").onclick = () => { [view.wx, view.wy] = m.start; view.z = 0.75; zoomEnds(); redraw(); idleSoon(); };
+  $("home").onclick = () => { corta(); [view.wx, view.wy] = m.start; view.z = 0.75; zoomEnds(); redraw(); idleSoon(); anotar(); };
   // la brujula lleva a la vista con el norte mas arriba, por el camino corto
   $("norte").onclick = () => {
     const off = i => Math.abs(Math.atan2(lin(views[i].heading)[2], -lin(views[i].heading)[3]));
@@ -2070,13 +2342,83 @@
     const r = ayuda.getBoundingClientRect();
     if (e.target === ayuda && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) ayuda.close();
   });
+  // ---- buscador: el indice de lo que hay en el testigo ----
+  const busca = $("busca"), bq = $("bq"), bl = $("bl"), BMAX = 80;
+  let hallados = [], bi = -1;
+  function marcar(i) {
+    const n = Math.min(hallados.length, BMAX);
+    if (bl.children[bi]) bl.children[bi].setAttribute("aria-selected", "false");
+    bi = n ? (i + n) % n : -1;
+    const li = bl.children[bi];
+    if (li) { li.setAttribute("aria-selected", "true"); li.scrollIntoView({ block: "nearest" }); bq.setAttribute("aria-activedescendant", li.id); }
+    else bq.removeAttribute("aria-activedescendant");
+  }
+  function listar() {
+    const q = bq.value.trim(), cuenta = k => lugares.filter(l => l.k === k).length;
+    hallados = q ? buscar(q) : [];
+    $("bchips").hidden = !!q || !lugares;
+    bl.replaceChildren();
+    hallados.slice(0, BMAX).forEach((l, i) => {
+      const li = document.createElement("li"), nom = document.createElement("b"), sub = document.createElement("span");
+      li.id = "bo" + i; li.dataset.i = i; li.setAttribute("role", "option"); li.setAttribute("aria-selected", "false");
+      nom.textContent = l.name; sub.textContent = l.sub;
+      li.append(nom, sub); bl.append(li);
+    });
+    bl.hidden = !hallados.length;
+    bq.setAttribute("aria-expanded", !!hallados.length);
+    const n = hallados.length;
+    $("bn").textContent = sinLugares ? "No se cargaron los lugares de este mapa"
+      : !lugares ? "Cargando los lugares del mapa"
+      : !q ? `${cuenta("b")} edificios con nombre · ${cuenta("p")} parques y playas · ${cuenta("c")} calles`
+      : !n ? "Nada con ese nombre en este mapa"
+      : n > BMAX ? `${n} lugares · aquí los primeros ${BMAX}` : n === 1 ? "1 lugar" : `${n} lugares`;
+    bi = -1;
+    marcar(n ? 0 : -1);
+  }
+  function abrirBusca() {
+    if (busca.open || ayuda.open) return;
+    listar();
+    busca.showModal();
+    bq.select();
+  }
+  function elegir(i) {
+    const l = hallados[i];
+    if (!l) return;
+    busca.close();
+    irA(l);
+  }
+  $("buscab").onclick = abrirBusca;
+  $("buscax").onclick = () => busca.close();
+  bq.oninput = listar;
+  bq.addEventListener("keydown", e => {
+    if (e.isComposing) return;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); marcar(bi + (e.key === "ArrowDown" ? 1 : -1)); }
+    else if (e.key === "Enter") { e.preventDefault(); elegir(bi); }
+  });
+  bl.addEventListener("click", e => { const li = e.target.closest("li"); if (li) elegir(+li.dataset.i); });
+  $("bchips").addEventListener("click", e => {  // «Hoteles» escribe la busqueda: lo mismo que teclearla
+    const b = e.target.closest("button");
+    if (b) { bq.value = b.dataset.q; listar(); bq.focus(); }
+  });
+  busca.addEventListener("click", e => {  // clic en el fondo (fuera del recuadro)
+    const r = busca.getBoundingClientRect();
+    if (e.target === busca && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) busca.close();
+  });
+  // la direccion de lo elegido, para quien no tiene la barra a la vista (telefono, app instalada)
+  $("cardc").onclick = async () => {
+    const b = $("cardc");
+    let ok = true;
+    try { await navigator.clipboard.writeText(location.href.split("#")[0] + "#" + dirAhora()); } catch (e) { ok = false; }
+    b.textContent = ok ? "Enlace copiado" : "No se pudo copiar";
+    setTimeout(() => { b.textContent = "Copiar enlace"; }, 1800);
+  };
   zoomEnds();
   $("maqueta").onclick = () => setMaqueta(!document.body.classList.contains("maqueta"));
   $("vida").onclick = () => setAnim(!animOn);
   $("vida").setAttribute("aria-pressed", animOn);
   $("cardx").onclick = () => select(null);
   addEventListener("keydown", e => {
-    if (e.ctrlKey || e.metaKey || e.altKey || ayuda.open) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || ayuda.open || busca.open) return;  // con un dialogo abierto las teclas son suyas
     const k = e.key.toLowerCase();
     if (e.key === "Escape") {  // primero el panel de la hora, luego la ficha
       const h = $("horas");
@@ -2087,11 +2429,13 @@
     const PAN = { arrowleft: [1, 0], arrowright: [-1, 0], arrowup: [0, 1], arrowdown: [0, -1] }[k];
     if (PAN) {  // igual que arrastrar 80 px
       const [dx, dy] = screenToWorld(PAN[0] * 80, PAN[1] * 80);
+      corta();
       view.wx -= dx; view.wy -= dy;
-      e.preventDefault(); redraw(); idleSoon();
+      e.preventDefault(); redraw(); idleSoon(); anotar();
     }
     else if (k === "h" || k === "0") $("home").click();
     else if (e.key === "?") $("ayudab").click();
+    else if (e.key === "/") { e.preventDefault(); abrirBusca(); }  // sin esto Firefox abre su busqueda rapida
     else if (k === "q") rotate(1);
     else if (k === "e") rotate(-1);
     else if (k === "m") $("maqueta").click();
@@ -2140,6 +2484,9 @@
     get seaT() { return seaT; }, sea: () => seaData,
     step(sec, dt = 1 / 30) { for (let t = 0; t < sec; t += dt) simulate(dt); paint(); },
     paint, setAnim, select, proj: () => projector(),
+    // lugares: el indice, la busqueda, ir a uno por su direccion y la direccion de lo que se ve
+    get lugares() { return lugares; }, buscar, encuadre, dir: () => dirAhora(),
+    ir(dir) { const l = lugarDe(dir); if (l) { irA(l, false); paint(); } return l && l.slug; },
     get tinyPpm() { return TINY_PPM; }, set tinyPpm(v) { TINY_PPM = v; },  // umbral del dibujo de lejos
     pick(x, y) { const s = pickAt(x * dpr, y * dpr); select(s); paint(); return s && (s.item.t?.name || s.item.name || s.item.id); },
     outlines(on) { debugOutlines = on; paint(); },
@@ -2216,6 +2563,7 @@
     if (m === "lima") hour = limaHour();
     for (const b of modeBtns) b.setAttribute("aria-pressed", b.dataset.modo === m);
     applyHour();
+    anotar();
     schedule();
   }
   // en el ciclo, cambiar la hora lo adelanta o atrasa; en otro modo la deja fija ahi
@@ -2231,7 +2579,7 @@
   for (const b of modeBtns) b.onclick = () => setNightMode(b.dataset.modo);
   slider.oninput = () => setHour(+slider.value);
   addEventListener("keydown", e => {
-    if (e.ctrlKey || e.metaKey || e.altKey || e.target.tagName === "INPUT" || $("ayuda").open || e.key.toLowerCase() !== "n") return;
+    if (e.ctrlKey || e.metaKey || e.altKey || e.target.tagName === "INPUT" || $("ayuda").open || $("busca").open || e.key.toLowerCase() !== "n") return;
     setNightMode(NIGHT_MODES[(NIGHT_MODES.indexOf(nightMode) + 1) % NIGHT_MODES.length]);
   });
 
@@ -2563,12 +2911,40 @@
     night: { get: () => ({ lamps: lamps ? lamps.length : 0, glowMs: gk ? +gk.cost.toFixed(2) : 0, glowScale: gk?.cur?.[0] ?? 0 }), enumerable: true },
   });
 
-  resize();  // primero el tamano: load(cur) pide solo los cuadros que caen en pantalla
-  load(cur);
   // la escena (edificios, calles, senderos) llega despues del primer cuadro: no retrasa el mapa
   const sceneUrl = `${BASE}scene.json?b=${m.build}`;
-  getJSON(sceneUrl).catch(() => new Promise(r => setTimeout(r, 2000)).then(() => getJSON(sceneUrl))).then(setupScene)
-    .catch(e => { console.error("escena", e); aviso("No se cargaron los datos de edificios y calles: el mapa se ve, pero sin autos ni fichas.", true); });
+  const escena = getJSON(sceneUrl).catch(() => new Promise(r => setTimeout(r, 2000)).then(() => getJSON(sceneUrl)));
+  // la direccion con que se abrio: el giro y la hora se ponen ya; el lugar necesita la escena para saber donde queda
+  const dir0 = leerDir();
+  if (dir0.lugar) {
+    // se espera la escena (poco: 3 s) antes del primer cuadro, para no pedir los del Parque Kennedy y despues los del lugar
+    pendiente = dir0.lugar; quieto = true;
+    try { ponerGiro(dir0.giro, false); ponerHora(dir0.hora); } catch (e) { console.error("direccion", e); }
+    const sc = await Promise.race([escena.catch(() => null), new Promise(r => setTimeout(r, 3000, null))]);
+    quieto = false;
+    try {
+      if (sc) { indexar(sc); const l = lugarDe(pendiente); if (l) [view.wx, view.wy, view.z] = encuadre(l); }
+    } catch (e) { console.error("lugares", e); }
+  } else {
+    try {
+      ponerGiro(dir0.giro, false); ponerHora(dir0.hora);
+      if (dir0.v) { view.wx = Math.min(20000, Math.max(-20000, dir0.v[0])); view.wy = Math.min(20000, Math.max(-20000, dir0.v[1])); view.z = Math.min(ZMAX, Math.max(ZMIN, dir0.v[2])); zoomEnds(); }
+    } catch (e) { console.error("direccion", e); }
+  }
+  resize();  // primero el tamano: load(cur) pide solo los cuadros que caen en pantalla
+  load(cur);
+  anotar();  // la direccion queda como el visor la entendio (sin lo que sobraba)
+  escena.then(sc => {
+    try { indexar(sc); } catch (e) { sinLugares = true; console.error("lugares", e); }  // sin indice no hay buscador, pero si autos y fichas
+    setupScene(sc);
+    irPendiente(false);
+    if (busca.open) listar();
+  }).catch(e => {
+    pendiente = ""; sinLugares = !lugares;
+    if (busca.open) listar();
+    console.error("escena", e);
+    aviso("No se cargaron los datos de edificios y calles: el mapa se ve, pero sin autos ni fichas.", true);
+  });
 })();
 </script>
 </body>

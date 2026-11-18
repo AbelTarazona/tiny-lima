@@ -4,6 +4,7 @@
     "lima": {
       "nombre": "Lima",
       "dominio": "tinylima.com",
+      "sitio": "https://www.tinylima.com/",
       "cota": 83,
       "cota_fuente": "Terreno (DTM de GEM-15) en el punto de inicio del visor, el Parque Kennedy: 82.6 m (kennedy_dtm en out/gem15/resumen.json, que escribe gem15.py)",
       "vertiente": "pacifico",

@@ -168,7 +168,7 @@ def marca_de(slug, c):
 
 
 def imagenes(c, m):
-    """Los PNG de la marca: {nombre de archivo: bytes}. Sin render no hay tapa, y sin tapa no hay símbolo."""
+    """Las imágenes de la marca: {nombre de archivo: bytes}. Sin render no hay tapa, y sin tapa no hay símbolo."""
     out = {}
     L = letras(m)
     if L:
@@ -185,6 +185,7 @@ def imagenes(c, m):
         "favicon-16.png": png(lienzo(fav, 16, 1)),
         "favicon-32.png": png(lienzo(fav, 32, 2)),
         "icono-180.png": png(lienzo(sim, 180, 4, NOCHE)),
+        "icono-192.png": png(lienzo(sim, 192, 4, NOCHE)),   # los dos tamaños que pide el manifiesto
         "icono-512.png": png(lienzo(sim, 512, 12, NOCHE)),
         "simbolo.png": png(sim),
     })
@@ -394,16 +395,35 @@ def nombre_html(m):
     return f"<i>tiny</i><b>{m['nombre']}</b>"
 
 
+def sitio_de(c):
+    """La dirección con que la ciudad se publica: `sitio` si el dominio redirige a otra (tinylima.com -> www)."""
+    return (c.get("sitio") or f"https://{c['dominio']}").rstrip("/") + "/"
+
+
+def manifiesto(c, m):
+    """app.webmanifest: lo que el navegador necesita para instalar el visor. Las rutas son relativas al
+    archivo, que vive en marca/<ciudad>/: por eso el visor queda dos carpetas arriba."""
+    noche = "#%02x%02x%02x" % NOCHE
+    datos = {
+        "name": f"Tiny {m['nombre']}", "short_name": f"Tiny {m['nombre']}", "description": c["descripcion"],
+        "lang": "es", "start_url": "../../", "scope": "../../", "display": "standalone",
+        "background_color": noche, "theme_color": noche,
+        "icons": [{"src": f"icono-{n}.png", "sizes": f"{n}x{n}", "type": "image/png"} for n in (192, 512)],
+    }
+    return (json.dumps(datos, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+
+
 def bloques(c, m, img):
     r, g, b = m["acento_rgb"]
     # mientras Anybody no llegue, una letra del sistema que se parezca: ancha en la costa, angosta en la sierra
     reserva = '"Arial Black", "Segoe UI Black"' if m["t"] < 0.34 else '"Arial Narrow", "Roboto Condensed"'
     titulo = f"Tiny {m['nombre']}"
     base = f"marca/{m['slug']}/"
-    url = f"https://{c['dominio']}/"
+    url = sitio_de(c)
     head = [
         f"<title>{titulo}</title>",
         f'<meta name="description" content="{c["descripcion"]}">',
+        f'<link rel="canonical" href="{url}">',
         f'<meta name="theme-color" content="#{"%02x%02x%02x" % NOCHE}">',
     ]
     if "simbolo.png" in img:
@@ -412,6 +432,8 @@ def bloques(c, m, img):
             f'<link rel="icon" type="image/png" sizes="16x16" href="{base}favicon-16.png">',
             f'<link rel="apple-touch-icon" href="{base}icono-180.png">',
         ]
+    if "app.webmanifest" in img:
+        head += [f'<link rel="manifest" href="{base}app.webmanifest">']
     head += [f'<link rel="preload" as="font" type="font/woff2" crossorigin href="{url_fuente(a)}">' for a in PRECARGA if hay(a)]
     head += [
         '<meta property="og:type" content="website">',
@@ -422,6 +444,10 @@ def bloques(c, m, img):
     if (MARCA / m["slug"] / "portada.png").exists():
         head += [f'<meta property="og:image" content="{url}{base}portada.png">',
                  '<meta name="twitter:card" content="summary_large_image">']
+    # lo mismo, dicho para los buscadores (schema.org); "<" escapado para que nada cierre el <script>
+    ld = {"@context": "https://schema.org", "@type": "WebSite", "name": titulo, "url": url,
+          "description": c["descripcion"], "inLanguage": "es"}
+    head += ['<script type="application/ld+json">' + json.dumps(ld, ensure_ascii=False).replace("<", "\\u003c") + "</script>"]
 
     css = [
         f"  /* {m['nombre']} · {miles(m['cota'])} m · piso {m['piso']}. Lo escribe marca.py desde marca/ciudades.json: no editar a mano */",
@@ -528,6 +554,16 @@ def poner(html, nombre, lineas, nl):
     sys.exit(f"index.html no tiene el bloque marca:{nombre}")
 
 
+def escribir(ruta, datos):
+    """Escribe solo lo que cambió. En Windows git deja los textos con CRLF: eso no es un cambio, y reescribirlos
+    con LF los haría salir como modificados sin serlo."""
+    if ruta.exists():
+        antes = ruta.read_bytes()
+        if antes == datos or (ruta.suffix != ".png" and antes.replace(b"\r\n", b"\n") == datos):
+            return
+    ruta.write_bytes(datos)
+
+
 def main():
     ap = argparse.ArgumentParser(description="Genera la marca Testigo de cada ciudad de marca/ciudades.json")
     ap.add_argument("--check", action="store_true", help="no escribe: avisa si index.html no está al día")
@@ -544,12 +580,14 @@ def main():
     for slug, c in fichas["ciudades"].items():
         m = marca_de(slug, c)
         img = imagenes(c, m)
+        if "icono-512.png" in img:
+            img["app.webmanifest"] = manifiesto(c, m)
         print(f"{m['nombre']}: {miles(m['cota'])} m · piso {m['piso']} {m['acento']} · wdth {m['wdth']} · cuerpo ×{m['k']}")
         if not arg.check:
             out = MARCA / slug
             out.mkdir(exist_ok=True)
             for nombre, datos in img.items():
-                (out / nombre).write_bytes(datos)
+                escribir(out / nombre, datos)
             (out / "marca.json").write_text(json.dumps(m, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
             print(f"  marca/{slug}/: marca.json" + "".join(f", {n}" for n in img))
         if slug == fichas["visor"]:

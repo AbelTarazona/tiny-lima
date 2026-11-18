@@ -58,8 +58,8 @@ Del lado amazónico la pila empieza en Omagua y Rupa-Rupa y sigue igual desde la
 
 ### Sumar una ciudad
 
-1. Agregar su entrada en `marca/ciudades.json`: nombre, dominio, cota y su fuente, vertiente (`pacifico` o `amazonia`), número de muestra, lugar y el render del que sale el símbolo.
-2. Correr `python marca.py`. Escribe `marca/<ciudad>/` (`favicon-16.png`, `favicon-32.png`, `icono-180.png`, `icono-512.png`, `simbolo.png`, `logotipo.svg`, `portada.png`, `marca.json`). El logotipo y la portada necesitan `pip install fonttools brotli`, para leer las letras de `marca/fonts/`; sin ellos el script avisa y hace todo lo demás.
+1. Agregar su entrada en `marca/ciudades.json`: nombre, dominio, cota y su fuente, vertiente (`pacifico` o `amazonia`), número de muestra, lugar y el render del que sale el símbolo. Si el dominio redirige a otra dirección (tinylima.com lleva a `www.tinylima.com`), esa va en `sitio`: es la que se declara como canónica.
+2. Correr `python marca.py`. Escribe `marca/<ciudad>/` (`favicon-16.png`, `favicon-32.png`, `icono-180.png`, `icono-192.png`, `icono-512.png`, `simbolo.png`, `logotipo.svg`, `portada.png`, `app.webmanifest`, `marca.json`). El logotipo y la portada necesitan `pip install fonttools brotli`, para leer las letras de `marca/fonts/`; sin ellos el script avisa y hace todo lo demás.
 3. En el `index.html` de esa ciudad, `"visor"` de `ciudades.json` dice qué ciudad rellena los bloques `marca:head`, `marca:fuentes`, `marca:ciudad`, `marca:arranque` y `marca:letrero`. Lo que está entre esas marcas no se edita a mano.
 
 `python marca.py --check` no escribe nada y termina con error si `index.html` no está al día.
@@ -177,17 +177,24 @@ El estado activo nunca depende solo del color: lleva la raya, y el botón lo dec
 - **Etiqueta** (`.tag`): 10 px en `--f-mono`, peso 500, mayúsculas, color `--dim`.
 - **Tecla** (`kbd`): para los atajos en la ayuda.
 - **Diálogo de ayuda** (`dialog.ayuda`): modal nativo; el navegador atrapa el foco, lo devuelve al cerrar y cierra con `Esc`.
+- **Buscador** (`dialog.ayuda.busca`): el mismo recuadro de la ayuda, pegado arriba (`--arriba`) para que la lista crezca hacia abajo y sin relleno propio. Tres partes:
+  - **Cabecera** (`.bcab`): lupa en `--dim`, el campo y el botón de cerrar. El campo no tiene borde: el foco se marca con una raya `--foco` de 2 px bajo toda la cabecera (`:focus-within`). Texto en `--f-ui` a 16 px exactos, porque con menos iOS acerca la página al enfocar.
+  - **Accesos por tipo** (`.bchips`): botones `.btn` normales, solo mientras el campo está vacío.
+  - **Lista** (`ul[role="listbox"]`): filas de 44 px como mínimo, el nombre en 600 y debajo el tipo y la dirección en `--dim` a `--fs-xs`, los dos cortados con puntos suspensivos. La fila activa lleva fondo `--hover` y una raya `--accent` de 3 px a la izquierda (la misma idea del botón encendido: nunca solo el color). Al pie, una etiqueta `.tag` con la cuenta, que se anuncia (`aria-live`).
+
+  Hasta 600 px de ancho no pasa del 54 % del alto, para que el teclado del teléfono no tape la lista.
+- **Enlace de la ficha** (`.card .enl`): un botón con cara de enlace, en la tinta de la ficha y subrayado, al lado de «Ver en OpenStreetMap». Al copiar dice «Enlace copiado» 1.8 s.
 - **Crédito** (`.credit`): la atribución de OpenStreetMap, GEM-15 y Overture va siempre visible, con fondo propio para que se lea sobre cualquier parte del mapa.
 
 ### Iconos
 
 SVG en línea, cuadrícula de 24, solo trazo: `stroke-width: 2.1`, extremos y uniones redondos, color `currentColor` (clase `ic`). Se dibujan a 20 px. No se usan caracteres como ⟲ o ⌂, que cambian de forma según la fuente del sistema.
 
-Los iconos de la página (pestaña, pantalla de inicio del teléfono) son el símbolo, en `marca/<ciudad>/`: `favicon-16.png` y `favicon-32.png` sin fondo; `icono-180.png` e `icono-512.png` sobre `--bg`.
+Los iconos de la página (pestaña, pantalla de inicio del teléfono) son el símbolo, en `marca/<ciudad>/`: `favicon-16.png` y `favicon-32.png` sin fondo; `icono-180.png`, `icono-192.png` e `icono-512.png` sobre `--bg`. Los dos últimos son los del manifiesto (`app.webmanifest`, con el que el navegador ofrece instalar el visor): nombre «Tiny Lima», pantalla completa sin barra del navegador (`standalone`) y `--bg` como color de fondo y de la barra. No hay icono `maskable`: el símbolo llega casi a los bordes y un recorte circular le comería las esquinas.
 
 ### Portada
 
-`marca/<ciudad>/portada.png` es la imagen de `og:image` (con `twitter:card` en `summary_large_image`); `marca.py` pone las dos etiquetas en el bloque `marca:head` cuando el archivo existe. Se dibuja al doble (2400 × 1260) y se reduce a la mitad, con «tiny» a 88 px y el testigo a 5 px por píxel para que los dos caigan en píxeles enteros. Fondo `--bg`; el nombre con `u` de 112 px, que cede si llega al testigo; el lema en Geist 500 a 38 px, en `--ink`; la tira del pie en `--papel` con Martian Mono 600 a 21 px en `--tinta`: el dominio a la izquierda y el subtítulo a la derecha. La dirección de la imagen es absoluta y sale de `dominio` en `ciudades.json`.
+`marca/<ciudad>/portada.png` es la imagen de `og:image` (con `twitter:card` en `summary_large_image`); `marca.py` pone las dos etiquetas en el bloque `marca:head` cuando el archivo existe. Se dibuja al doble (2400 × 1260) y se reduce a la mitad, con «tiny» a 88 px y el testigo a 5 px por píxel para que los dos caigan en píxeles enteros. Fondo `--bg`; el nombre con `u` de 112 px, que cede si llega al testigo; el lema en Geist 500 a 38 px, en `--ink`; la tira del pie en `--papel` con Martian Mono 600 a 21 px en `--tinta`: el dominio a la izquierda y el subtítulo a la derecha. La dirección de la imagen es absoluta y sale de `sitio` en `ciudades.json` (o de `dominio`, si no hay `sitio`); la misma va en `og:url`, en `<link rel="canonical">` y en los datos para buscadores (`application/ld+json`, un `WebSite` con nombre, dirección, descripción e idioma). En la tira de la portada se sigue leyendo el dominio corto.
 
 ## Disposición
 
@@ -195,10 +202,11 @@ Los iconos de la página (pestaña, pantalla de inicio del teléfono) son el sí
 |---|---|
 | Arriba a la izquierda | Letrero: nombre y subtítulo |
 | Arriba a la derecha | Animación, Maqueta y la hora (abre su panel debajo) |
-| Abajo a la derecha | Brújula, girar, zoom, inicio y ayuda, en columna |
+| Abajo a la derecha | Brújula, girar, zoom, buscar, inicio y ayuda, en columna |
+| Arriba al centro | El buscador, cuando se abre |
 | Abajo a la izquierda | Ficha del lugar elegido y, debajo, el crédito |
 
-Hasta 600 px de ancho los botones de arriba quedan solo con icono (la hora conserva los números), el letrero pierde el subtítulo y el nombre baja a `--u` 19 px y «tiny» a 16 px (`--u` 15 px hasta 350 px). Si la pantalla es baja (teléfono echado), la columna de herramientas se parte en dos.
+Hasta 600 px de ancho los botones de arriba quedan solo con icono (la hora conserva los números), el letrero pierde el subtítulo y el nombre baja a `--u` 19 px y «tiny» a 16 px (`--u` 15 px hasta 350 px). Si la pantalla es baja (teléfono echado), la columna de herramientas se parte en dos; a 320 × 568 con la ficha abierta, en tres.
 
 Entre 600 px y el ancho en que el letrero entero deja de caber junto a los botones con texto (≈ 715 px en Lima; depende del largo del subtítulo y de la hora que muestre el botón), `letrero()` quita el subtítulo (clase `corto`) antes de tocar el nombre: primero se va lo que menos falta hace.
 
@@ -217,7 +225,7 @@ Arequipa a 320 px queda al 44 % de su unidad, casi en el tope y en el límite de
 - **Contraste**: texto a 4.5:1 o más contra el panel y contra el papel; ver las tablas de arriba.
 - **Foco visible** en todo lo interactivo, con un color (`--foco`, `--foco-papel` en la ficha) que no se usa para ningún otro estado ni es de ningún piso.
 - **Área táctil**: 44 × 44 px como mínimo en todos los botones, incluido cerrar; el deslizador de la hora tiene 44 px de alto.
-- **Teclado**: mover, girar, acercar, la hora y todos los botones tienen atajo o se alcanzan con `Tab`. Elegir un edificio sigue siendo solo con puntero (limitación conocida); la lista está en [visor.md](visor.md#interfaz-y-controles) y en la ayuda del propio visor (`?`).
+- **Teclado**: mover, girar, acercar, la hora y todos los botones tienen atajo o se alcanzan con `Tab`. Los lugares con nombre se eligen con el buscador (`/`); un edificio sin nombre sigue siendo solo con puntero (limitación conocida). La lista está en [visor.md](visor.md#interfaz-y-controles) y en la ayuda del propio visor (`?`).
 - **Movimiento**: con `prefers-reduced-motion: reduce` la animación del mapa arranca apagada y la interfaz no usa transiciones: la pantalla de arranque se quita de golpe y su barra avanza a saltos. Sin esa preferencia, el arranque se desvanece en 420 ms (160 ms si el mapa ya estaba en caché).
 - **Gestos**: girar con dos dedos tiene siempre alternativa de un solo toque (botones de giro) y de teclado (`Q` / `E`).
 - **Nombres**: el letrero es un `<h1>` con `aria-label="Tiny Lima"`, para que el lector no lea «tiny» y «LIMA» por separado. Cada botón de icono tiene `aria-label`; los iconos llevan `aria-hidden`. El botón de la hora anuncia «Hora del mapa: Día 15:00».

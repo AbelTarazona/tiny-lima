@@ -27,12 +27,15 @@ Luego abre http://127.0.0.1:8642. La carpeta `tiles/` no viene en el repositorio
 | Girar 45° | Botones de giro | `Q` / `E` |
 | Poner el norte arriba | Brújula | — |
 | Volver al Parque Kennedy | Botón de la casa | `H` o `0` |
-| Seleccionar edificio o parque | Clic | — |
+| Buscar un lugar por nombre o por tipo | Botón de la lupa | `/` |
+| Seleccionar edificio o parque | Clic | Con el buscador (`/`) |
 | Cerrar la tarjeta | × o clic en lo mismo | `Esc` |
 | Animación (autos, gente, gatos) | Botón **Animación** | `A` |
 | Efecto maqueta | Botón **Maqueta** | `M` |
 | Día y noche (ciclo, día, noche, hora de Lima, deslizador de hora) | Botón con la hora (p. ej. **Día 15:00**) | `N` (cambia de modo) |
 | Ayuda con todos los atajos | Botón **?** | `?` |
+
+Cada lugar tiene su dirección: `…/#huaca-pucllana` abre el mapa ahí, y `&giro=90&hora=noche` le suma la vista y la hora. La barra de direcciones la va escribiendo sola, y la ficha de cada lugar tiene **Copiar enlace**. Ver [docs/visor.md](docs/visor.md#lugares-el-buscador-y-la-dirección-de-cada-uno).
 
 ## Cómo regenerar el mapa
 
@@ -74,9 +77,9 @@ tiny-lima/
 │   └── motion/            cuadros de giro cada 5° (versión chica + versión nítida por zonas)
 ├── marca.py            saca la marca de cada ciudad (acento, forma del nombre, iconos, logotipo y portada) y la escribe en index.html
 ├── marca/              la marca «Testigo» (ver docs/design-system.md)
-│   ├── ciudades.json      cota y datos de cada ciudad
+│   ├── ciudades.json      cota, dominio y datos de cada ciudad
 │   ├── fonts/             las cuatro fuentes (OFL) en woff2, reducidas a lo que usa el visor (~86 KB)
-│   ├── lima/              lo que escribe marca.py: favicons, iconos, simbolo.png, logotipo.svg, portada.png (og:image) y marca.json
+│   ├── lima/              lo que escribe marca.py: favicons, iconos, simbolo.png, logotipo.svg, portada.png (og:image), app.webmanifest y marca.json
 │   └── testigo.html       la lámina con la que se aprobó la marca
 ├── out/                imágenes de revisión (mapa completo, comparaciones; out/gem15/ queda fuera del repo)
 ├── docs/               documentación para tener a mano

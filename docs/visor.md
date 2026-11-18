@@ -25,6 +25,7 @@ Lo primero que se ve es la pantalla de arranque (`#arranque`): el símbolo, «ti
 - **`prefers-reduced-motion`**: se quita de golpe, sin fundido, y la barra avanza a saltos.
 - **Si no hay mapa**: el aviso del centro con **Reintentar** (`aviso()` no leve) quita el arranque en el acto, para que no lo tape. El aviso chico de imágenes sueltas no lo toca.
 - No bloquea nada: la carga corre igual por debajo, y al irse deja de recibir toques (`pointer-events: none`) y se borra del documento.
+- **Si la dirección trae un lugar** (`#huaca-pucllana`): antes del primer cuadro se espera a `scene.json`, que es quien sabe dónde queda, con un tope de 3 s. Así no se piden los cuadros del Parque Kennedy para tirarlos enseguida. Pasado el tope el mapa abre en el inicio y va al lugar cuando la escena llega (ver [Lugares](#lugares-el-buscador-y-la-dirección-de-cada-uno)).
 
 Lo que se esperaba en negro antes de tener esta pantalla, medido sin caché:
 
@@ -174,6 +175,44 @@ Si se gira justo después de arrastrar y todavía no hay ningún cuadro completo
 - Lo seleccionado se rellena con el color de acento y lleva un contorno del mismo color que respeta la oclusión, con un filo oscuro por debajo (`filo()`) para que se lea sobre techos claros. El color es el del piso de la ciudad: `NEON` lo lee al arrancar de la variable CSS `--accent-rgb`.
 - La tarjeta muestra el nombre, la dirección, el tipo, la altura (si no viene de OSM, con su margen y una fila **Fuente**: «≈ 24 m, más o menos 8» · «GEM-15, no una cinta métrica»), los pisos y las etiquetas útiles (horario, web, cocina…). En las [huellas de Overture](datos-osm.md#huellas-de-overture) dice de dónde sale la planta y no lleva el enlace a OpenStreetMap.
 - Para cerrar: `Esc`, la × o un clic en lo mismo. Con la ficha abierta `<body>` lleva la clase `ficha` y la variable `--cardh` con su alto: en pantallas de hasta 600 px la ficha va a lo ancho y la columna de herramientas sube encima de ella.
+- **Copiar enlace** (`#cardc`), en la ficha de todo lo que tiene dirección propia (edificios y parques; no los autos ni los surfistas): copia la dirección de ese lugar con el giro y la hora que se están viendo. No sale si el navegador no deja escribir en el portapapeles (`navigator.clipboard`, que pide `https` o `localhost`).
+
+## Lugares: el buscador y la dirección de cada uno
+
+Las dos cosas salen del mismo índice, que `indexar()` arma una vez con `scene.json` tal como llega: los edificios con nombre (484), los parques y playas (49) y las calles (193; los 759 tramos con nombre se juntan por nombre, también el mismo nombre con y sin tilde, y se apunta al punto del trazo más cercano a su centro). En total 726 lugares.
+
+### El buscador
+
+Se abre con la lupa (`#buscab`) o con `/`. Es un `<dialog>` modal (`#busca`): un campo, seis accesos por tipo (Hoteles, Restaurantes, Iglesias, Parques, Playas, Calles) que se ven mientras no se ha escrito nada, la lista y una línea al pie que dice cuántos hay.
+
+- **Cómo busca** (`buscar()`): sin tildes ni mayúsculas, y sin «de», «la», «el»… Cada palabra escrita tiene que empezar alguna palabra del nombre, del tipo o de la dirección del lugar. El plural se quita («hoteles» encuentra «Hotel»).
+- **El tipo** es el de la ficha más unos sinónimos (`SINON`): una iglesia en OSM es `place_of_worship`, y hay que encontrarla escribiendo «iglesia»; «botica» encuentra las farmacias, «gasolinera» los grifos. También la marca (`brand`).
+- **La dirección** (`addr:street` y número) cuenta solo si se escribió algo más que una palabra de vía: «larco 3» encuentra lo que queda en Larco al 300, pero «calles» da las 193 calles y no todo lo que queda en una.
+- **Orden**: primero los que empiezan con lo escrito, después los que lo tienen en el nombre, después los que salen por el tipo y al final por la dirección; dentro de cada grupo, por nombre. Se muestran 80 como mucho, y la línea del pie dice cuántos son en total.
+- **Teclado**: flechas para moverse por la lista (da la vuelta), `Enter` para ir, `Esc` para cerrar. El foco no sale del campo: la fila activa se anuncia con `aria-activedescendant`. Mientras está abierto no corren los atajos del mapa.
+- **Al elegir** (`irA()`): la vista va al lugar con la escala en que entra completo (`encuadre()`: su lado mayor ocupa el 40 % del lado menor de la pantalla, entre 0.6 y 1.75), con el centro del edificio a media altura, y abre su ficha. Las calles no tienen ficha: solo se va. Hasta 600 px de ancho el lugar queda un poco más arriba, porque la ficha tapa lo de abajo.
+- **El vuelo**: si el lugar está a menos de dos pantallas y media (medidas con el zoom del momento: en una pantalla grande y alejada eso es casi todo el mapa; de cerca, unas cuadras), la cámara vuela (de 0.42 a 0.8 s según la distancia; el zoom cambia en proporción). Más lejos, o con `prefers-reduced-motion`, salta: cruzar el mapa volando pide cuadros que nadie llega a ver. Cualquier gesto (arrastrar, rueda, girar, una tecla de mover) corta el vuelo.
+- Si `scene.json` todavía no llega, el pie dice «Cargando los lugares del mapa»; si no llegó, «No se cargaron los lugares de este mapa».
+
+### La dirección
+
+El sitio es estático y no tiene rutas, así que todo va en el fragmento:
+
+| Parte | Qué dice |
+|---|---|
+| `#<lugar>` | el edificio, parque, playa o calle en que abre: `#huaca-pucllana`, `#parque-john-f-kennedy`, `#avenida-jose-larco` |
+| `&giro=<grados>` | la vista: 45, 90… 315. En 0 no se escribe |
+| `&hora=dia`, `noche`, `lima` o `HH:MM` | la hora fijada. Con el ciclo corriendo no se escribe |
+| `v=<x>,<y>,<zoom>` | sin lugar elegido: el punto del suelo que está al centro, en metros del mundo, y la escala. En el inicio no se escribe |
+
+Por ejemplo `tinylima.com/#huaca-pucllana&giro=90&hora=noche`.
+
+- **El nombre de cada lugar** es el suyo sin tildes y con guiones. Si se repite (hay siete BBVA) lleva al final su número de OSM: `#bbva-183111784`. Una calle que se llama igual que un edificio va con `via-` delante. El nombre solo (`#bbva`) lleva al primero, y la dirección se corrige sola a la completa. Si en OSM le cambian el nombre a un lugar, un enlace viejo que termina en su número lo sigue encontrando (`lugarDe()`).
+- **Se escribe sola**: cada vez que el mapa se queda quieto (`anotar()`, 300 ms después del último gesto) la dirección pasa a decir lo que se ve, con `history.replaceState`: no suma pasos al historial, así que «atrás» sale de la página y no deshace cada arrastre. Lo que no se entiende de una dirección se borra de ella.
+- **Se lee** al abrir (`leerDir()`) y cada vez que cambia (`hashchange`: alguien la editó a mano o siguió un enlace a otro lugar).
+- **Si el lugar no existe**: el mapa abre igual y sale una nota abajo, sin botón, que se va sola a los 7 s: «Ese enlace no lleva a ningún lugar de este mapa.»
+- **Nada de esto puede dejar el mapa en negro**: leer la dirección y escribirla van dentro de `try`. Una dirección rota abre el mapa en el inicio.
+- **Al compartir**, la vista previa es la del sitio (portada y descripción generales), no la del lugar: el fragmento no viaja al servidor, y para una tarjeta por lugar haría falta una página por lugar.
 
 ## Capa viva (animación)
 
@@ -221,12 +260,13 @@ Los colores, la tipografía, los estados y los componentes están en [design-sys
 |---|---|
 | Arriba a la izquierda | Letrero con el nombre y el distrito. Si no cabe junto a los botones de arriba, `letrero()` primero quita el distrito (clase `corto`) y después achica el nombre hasta que quepa |
 | Arriba a la derecha | **Animación** (`#vida`), **Maqueta** (`#maqueta`) y la hora (`#hora`, abre `#horas`) |
-| Abajo a la derecha | Brújula (`#norte`), girar (`#rotl`, `#rotr`), zoom (`#zin`, `#zout`), inicio (`#home`) y ayuda (`#ayudab`) |
+| Abajo a la derecha | Brújula (`#norte`), girar (`#rotl`, `#rotr`), zoom (`#zin`, `#zout`), buscar (`#buscab`), inicio (`#home`) y ayuda (`#ayudab`) |
 | Abajo a la izquierda | Ficha (`#card`) y crédito de los datos |
 
 - **Brújula**: la aguja (`#needle`) apunta al norte como antes y ahora es un botón: gira por el camino corto a la vista con el norte más arriba.
 - **Zoom**: al llegar a `ZMIN` o `ZMAX` el botón queda con `aria-disabled` (`zoomEnds()`).
 - **Ayuda**: `#ayuda` es un `<dialog>` modal con la tabla de atajos y los créditos. Mientras está abierto no corren los atajos.
+- **Buscar**: `#busca`, otro `<dialog>` modal (ver [El buscador](#el-buscador)). No se abre encima de la ayuda.
 - **Hora**: `applyHour()` escribe la fase y la hora en `#horaf` y `#horat`, el `aria-label` del botón y la clase `noche` de `<body>` (panel un punto más oscuro e icono de luna) cuando la luz pasa de la mitad.
 
 | Gesto | Acción |
@@ -246,8 +286,9 @@ La tabla de la ayuda (`#ayuda`) tiene tres columnas: acción, «Mouse o dedo» y
 | `H` o `0` | Volver al Parque Kennedy |
 | `A`, `M`, `N` | Animación, maqueta y modo de la hora |
 | `C` | Mostrar u ocultar los cuadrantes (ver abajo) |
+| `/` | Buscar un lugar |
 | `?` | Abrir la ayuda |
-| `Esc` | Cierra, en este orden: la ayuda, el panel de la hora, la ficha |
+| `Esc` | Cierra, en este orden: la ayuda o el buscador, el panel de la hora, la ficha |
 
 Con el foco en el deslizador de la hora los atajos no corren (las flechas mueven el deslizador), salvo `Esc`.
 
@@ -272,6 +313,9 @@ Sirven para probar desde la consola o con automatización:
 | `seaT`, `sea()` | reloj del mar en segundos; los carriles de olas y los destellos ya preparados (`tr`, `glint`) |
 | `sel`, `pick(x, y)`, `select(s)` | selección actual; seleccionar lo que hay en el punto de pantalla (x, y) en px CSS (devuelve el nombre); seleccionar un resultado de pick |
 | `proj()` | proyector actual mundo → pantalla |
+| `lugares`, `buscar(q)` | el índice de lugares (`null` hasta que llega `scene.json`); los que salen al buscar `q`, en el orden del buscador |
+| `ir(dir)`, `dir()` | ir sin vuelo al lugar de esa dirección (`"huaca-pucllana"`) y pintar; devuelve su nombre de dirección, o `null` si no existe. La dirección de lo que se ve ahora, sin el `#` |
+| `encuadre(l)` | `[x, y, zoom]` de la vista que deja al centro un lugar del índice |
 | `tinyPpm` | umbral del dibujo de lejos en px por metro (0 = siempre el dibujo completo, para comparar) |
 | `grid(on)` | mostrar u ocultar los cuadrantes (sin argumento los alterna); devuelve si quedaron prendidos |
 | `paint()`, `outlines(on)`, `snapshot()` | forzar redibujo; ver los contornos de todo; PNG (dataURL) del mapa con la capa viva |
