@@ -33,7 +33,7 @@ Luego abre http://127.0.0.1:8642. La carpeta `tiles/` no viene en el repositorio
 | Animación (autos, gente, gatos) | Botón **Animación** | `A` |
 | Efecto maqueta | Botón **Maqueta** | `M` |
 | Día y noche (ciclo, día, noche, hora de Lima, deslizador de hora) | Botón con la hora (p. ej. **Día 15:00**) | `N` (cambia de modo) |
-| Sacar una muestra (imagen de lo que se ve, para guardar o compartir) | Botón de la muestra (debajo de la lupa) | `S` |
+| Sacar una muestra (imagen de lo que se ve, para guardar o compartir: apaisada, vertical o historia 9:16) | Botón de la muestra (debajo de la lupa): abre el panel para elegir el formato | `S` (con el último formato elegido) |
 | Ayuda con todos los atajos | Botón **?** | `?` |
 
 Cada lugar tiene su dirección: `…/#huaca-pucllana` abre el mapa ahí, y `&giro=90&hora=noche` le suma la vista y la hora. La barra de direcciones la va escribiendo sola, y la ficha de cada lugar tiene **Copiar enlace**. Ver [docs/visor.md](docs/visor.md#lugares-el-buscador-y-la-dirección-de-cada-uno).

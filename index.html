@@ -177,6 +177,16 @@
   .horas .grp .btn { flex: 1; }
   .horas label { display: flex; align-items: center; gap: var(--s2); color: var(--dim); font-size: var(--fs-s); }
   .horas input { flex: 1; min-width: 0; height: var(--tap); margin: 0; accent-color: var(--accent); cursor: pointer; }
+  /* el panel de la muestra: se abre a la izquierda de su boton (lo ubica ubicarMuestras, porque la columna de
+     herramientas sube con la ficha y puede partirse en dos) */
+  .muestras { z-index: 3; padding: 12px; display: flex; flex-direction: column; gap: var(--s2);
+    width: min(19rem, calc(100vw - var(--el) - var(--er) - var(--tap) - var(--s2))); }
+  .muestras[hidden] { display: none; }
+  .muestras .grp { box-shadow: none; }
+  .muestras .grp .btn { flex: 1; flex-direction: column; gap: 5px; height: auto; min-height: 76px; padding: 10px 4px 9px;
+    font-size: var(--fs-s); }
+  .muestras .grp .btn svg.ic { width: 24px; height: 24px; stroke-width: 1.8; }
+  .muestras small { font: 500 10px/1 var(--f-mono); color: var(--dim); }
 
   /* aviso cuando las imagenes no cargan: al centro si no hay mapa, abajo si es parcial (.leve) */
   .aviso { left: 50%; top: 50%; transform: translate(-50%, -50%); width: max-content; max-width: calc(100vw - 32px);
@@ -306,6 +316,15 @@
   </div>
   <label>Hora <input type="range" id="hslider" min="0" max="24" step="0.25" value="15"></label>
 </div>
+<div class="ui panel muestras" id="muestras" role="group" aria-labelledby="muestrast" hidden>
+  <p class="tag" id="muestrast">Muestra de lo que se ve</p>
+  <div class="grp" role="group" aria-label="Formato">
+    <button class="btn" data-fmt="apaisada" aria-pressed="false" title="3:2, para un mensaje o una publicación ancha"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5.5" width="20" height="13" rx="1"/></svg>Apaisada<small>3:2</small></button>
+    <button class="btn" data-fmt="vertical" aria-pressed="false" title="4:5, una publicación vertical"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="1"/></svg>Vertical<small>4:5</small></button>
+    <button class="btn" data-fmt="historia" aria-pressed="false" title="9:16, una historia de 1080 × 1920"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="2" width="11" height="20" rx="1"/></svg>Historia<small>9:16</small></button>
+  </div>
+  <button class="btn" id="muestrago"><svg class="ic baja" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><svg class="ic comparte" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M7.5 8.5L12 4l4.5 4.5M6 12H5v8h14v-8h-1"/></svg><span id="muestragol">Descargar</span></button>
+</div>
 <div class="ui tools">
   <button class="btn ico compass" id="norte" aria-label="Poner el norte arriba" title="Norte arriba"><i id="needle"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path class="f" d="M12 3l4.5 9h-9z"/><path d="M7.5 12L12 21l4.5-9" opacity=".5"/></svg></i></button>
   <div class="grp v" role="group" aria-label="Girar">
@@ -317,7 +336,7 @@
     <button class="btn ico" id="zout" aria-label="Alejar" title="Alejar (−)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
   </div>
   <button class="btn ico" id="buscab" aria-label="Buscar un lugar" aria-haspopup="dialog" title="Buscar un lugar (/)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5.5 5.5"/></svg></button>
-  <button class="btn ico" id="muestrab" aria-label="Sacar una muestra" title="Sacar una muestra: imagen para guardar o compartir (S)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5" opacity=".55"/><path d="M12 7.5l5 2.5-5 2.5-5-2.5z"/><path d="M7 10v4l5 2.5 5-2.5v-4"/></svg></button>
+  <button class="btn ico" id="muestrab" aria-label="Sacar una muestra" aria-expanded="false" aria-controls="muestras" title="Sacar una muestra: elegir el formato y guardarla o compartirla (S la saca directo)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5" opacity=".55"/><path d="M12 7.5l5 2.5-5 2.5-5-2.5z"/><path d="M7 10v4l5 2.5 5-2.5v-4"/></svg></button>
   <button class="btn ico" id="home" aria-label="Volver al Parque Kennedy" title="Volver al Parque Kennedy (H)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7"/><path d="M6.5 9.5V20h11V9.5"/></svg></button>
   <button class="btn ico" id="ayudab" aria-label="Ayuda y atajos" aria-haspopup="dialog" title="Ayuda y atajos (?)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9a3 3 0 1 1 4.5 2.6c-.9.6-1.5 1.2-1.5 2.4"/><path d="M12 18h.01"/></svg></button>
 </div>
@@ -346,7 +365,7 @@
     <tr><td>Animación</td><td>Botón Animación</td><td><kbd>A</kbd></td></tr>
     <tr><td>Efecto maqueta</td><td>Botón Maqueta</td><td><kbd>M</kbd></td></tr>
     <tr><td>Día y noche</td><td>Botón de la hora</td><td><kbd>N</kbd></td></tr>
-    <tr><td>Sacar una muestra (imagen para guardar o compartir)</td><td>Botón de la muestra</td><td><kbd>S</kbd></td></tr>
+    <tr><td>Sacar una muestra (imagen para guardar o compartir; el formato se elige en su botón)</td><td>Botón de la muestra</td><td><kbd>S</kbd></td></tr>
     <tr><td>Ver los cuadros del mapa</td><td>—</td><td><kbd>C</kbd></td></tr>
     <tr><td>Esta ayuda</td><td>Botón ?</td><td><kbd>?</kbd></td></tr>
   </table>
@@ -1868,6 +1887,7 @@
     if (!fijo && s && sel && s.item === sel.item) s = null;  // otro clic en lo mismo lo suelta (fijo: llegar por el buscador o por un enlace no)
     sel = s;
     showCard(s);
+    if (!$("muestras").hidden) ubicarMuestras();  // en un telefono la ficha sube las herramientas
     anotar();
     schedule();
   }
@@ -2515,8 +2535,11 @@
     return { h: bandaH + pieH, pinta(g, y0) { for (const op of ops) op(g, y0); } };
   }
   const MUESTRA_FUENTES = ["800 24px Anybody", "24px Tiny5", '500 12px "Martian Mono"', '600 12px "Martian Mono"'];
-  // la tarjeta de lo que se ve ahora: { blob, nombre, url, titulo, ancho, alto }
-  async function muestra() {
+  // los formatos de la tarjeta: proporcion (ancho / alto) y el ancho al que tiene que llegar
+  const FORMATOS = { apaisada: { r: 3 / 2, meta: 1200 }, vertical: { r: 4 / 5, meta: 1080 }, historia: { r: 9 / 16, meta: 1080 } };
+  // la tarjeta de lo que se ve ahora: { blob, nombre, url, titulo, ancho, alto, formato }. formato: apaisada,
+  // vertical, historia o auto (vertical si la pantalla es mas alta que ancha, si no apaisada)
+  async function muestra(formato = "auto") {
     for (let t = 0; (anim || vuelo) && t < 80; t++) await new Promise(r => setTimeout(r, 50));  // que termine el giro o el vuelo
     if (!shown) throw new Error("el mapa todavía no se ve");
     await Promise.all(MUESTRA_FUENTES.map(f => document.fonts.load(f)));
@@ -2549,53 +2572,103 @@
       C: { bg: v(css, "--bg"), ink: v(css, "--ink"), dim: v(css, "--dim"), acc: v(css, "--accent"),
         papel: v(papel, "--papel"), tinta: v(papel, "--tinta") },  // de noche la ficha trae su papel mas apagado
     };
-    // 3) el recorte: la proporcion de la tarjeta, lo mas grande que entre en pantalla y centrado en lo elegido.
-    // s: cuantas veces se agranda cada pixel, el entero mas chico que llegue a 1080 px de ancho (vertical) o
-    // 1200 (apaisada); asi una red social no la agranda despues con suavizado
-    const VW = cv.width, VH = cv.height, alta = VH > VW, r = alta ? 4 / 5 : 3 / 2;
-    let cw = Math.min(VW, 2560);
-    const s = Math.max(1, Math.ceil((alta ? 1080 : 1200) / cw));
-    let F = franja(cw * s, d), ch = Math.round((cw * s / r - F.h) / s);
-    if (ch > VH) {  // pantalla muy apaisada: manda el alto
-      cw = Math.min(cw, Math.floor((VH * s + F.h) * r / s));
-      F = franja(cw * s, d); ch = Math.min(VH, Math.round((cw * s / r - F.h) / s));
+    // 3) el recorte: la proporcion del formato, lo mas grande que entre en pantalla y centrado en lo elegido.
+    // s: cuantas veces se agranda cada pixel, el entero mas chico con el que la tarjeta llega al ancho del
+    // formato (1200 px la apaisada, 1080 las otras); asi una red social no la agranda despues con suavizado
+    const VW = cv.width, VH = cv.height, tope = Math.min(VW, 2560);
+    const fmt = FORMATOS[formato] ? formato : VH > VW ? "vertical" : "apaisada", { r, meta } = FORMATOS[fmt];
+    let s, cw, ch, F, H, yF;
+    if (fmt === "historia") {
+      // la historia va justo en 1080 x 1920 (si la red la achica, el pixel se emborrona) y el mapa la llena
+      // entera: la franja sube 250 px para que no la tapen los botones de Instagram, arriba y abajo
+      s = [1, 2, 3, 4, 5, 6, 8].find(n => 1080 / n <= tope && 1920 / n <= VH);
+      if (s) { cw = 1080 / s; ch = 1920 / s; }
+      else { s = 8; cw = Math.max(1, Math.min(tope, Math.floor(VH * r))); ch = Math.min(VH, Math.round(cw / r)); }  // ventana diminuta
+      F = franja(cw * s, d); H = ch * s; yF = H - Math.round(H * 250 / 1920) - F.h;
+    } else {
+      for (s = Math.max(1, Math.ceil(meta / tope)); ; s++) {
+        cw = tope; F = franja(cw * s, d);
+        // pantalla baja para la proporcion: manda el alto (la franja depende del ancho, por eso se mide de nuevo)
+        for (let i = 0; i < 8 && Math.round((cw * s / r - F.h) / s) > VH; i++) {
+          cw = Math.min(tope, Math.floor((VH * s + F.h) * r / s)); F = franja(cw * s, d);
+        }
+        ch = Math.max(1, Math.min(VH, Math.round((cw * s / r - F.h) / s)));
+        if (cw * s >= meta || s >= 8) break;  // si al achicarse no llega, cada pixel se agranda una vez mas
+      }
+      H = ch * s + F.h; yF = ch * s;
     }
-    const [cx, cy] = ve ? en : [VW / 2, VH / 2];
-    const sx = Math.round(Math.min(VW - cw, Math.max(0, cx - cw / 2))), sy = Math.round(Math.min(VH - ch, Math.max(0, cy - ch / 2)));
-    const c = document.createElement("canvas"); c.width = cw * s; c.height = ch * s + F.h;
+    // lo elegido cae al centro de lo que se ve libre: en la historia, entre el borde de arriba y la franja
+    const [cx, cy] = ve ? en : [VW / 2, VH / 2], yc = fmt === "historia" ? yF / 2 / s : ch / 2;
+    const sx = Math.round(Math.min(VW - cw, Math.max(0, cx - cw / 2))), sy = Math.round(Math.min(VH - ch, Math.max(0, cy - yc)));
+    const c = document.createElement("canvas"); c.width = cw * s; c.height = H;
     const g = c.getContext("2d");
     g.imageSmoothingEnabled = false;
     g.drawImage(full, sx, sy, cw, ch, 0, 0, cw * s, ch * s);
-    F.pinta(g, ch * s);
+    F.pinta(g, yF);
     const blob = await new Promise((ok, mal) => c.toBlob(b => b ? ok(b) : mal(new Error("toBlob no devolvió nada")), "image/png"));
     const limpio = t => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-    const nombre = `${limpio(d.tiny + " " + d.ciudad)}-${ve && l ? l.slug : "muestra"}.png`;
-    return { blob, nombre, url, titulo: titulo || `${d.tiny} ${d.ciudad}`, ancho: c.width, alto: c.height };
+    const nombre = `${limpio(d.tiny + " " + d.ciudad)}-${ve && l ? l.slug : "muestra"}${fmt === "historia" ? "-historia" : ""}.png`;
+    return { blob, nombre, url, titulo: titulo || `${d.tiny} ${d.ciudad}`, ancho: c.width, alto: c.height, formato: fmt };
   }
-  // el boton: en un telefono, al menu de compartir; si no se puede (o en una computadora), se descarga el PNG
+  // el panel: el boton de la muestra lo abre; ahi se elige el formato y se saca. El formato elegido queda para
+  // la proxima vez y para la tecla S; sin elegir, va segun la pantalla
+  const FMTS = Object.keys(FORMATOS), muestras = $("muestras"), muestrab = $("muestrab"), muestrago = $("muestrago");
+  const fmtBtns = [...muestras.querySelectorAll("[data-fmt]")];
+  let formato = null;
+  try { const f = localStorage.getItem("tinyLima.muestra"); if (FMTS.includes(f)) formato = f; } catch {}
+  const fmtAhora = () => formato || (cv.height > cv.width ? "vertical" : "apaisada");
+  const compartible = () => matchMedia("(pointer: coarse)").matches  // la misma prueba que al sacarla, con un PNG vacio
+    && !!navigator.canShare?.({ files: [new File([""], "muestra.png", { type: "image/png" })] });
+  function ubicarMuestras() {  // a la izquierda del boton, con el pie a su altura y sin salirse de la pantalla
+    const b = muestrab.getBoundingClientRect(), m = 8;
+    muestras.style.left = Math.max(m, b.left - 8 - muestras.offsetWidth) + "px";
+    muestras.style.top = Math.max(m, Math.min(innerHeight - muestras.offsetHeight - m, b.bottom - muestras.offsetHeight)) + "px";
+  }
+  function abrirMuestras(abrir) {
+    if (abrir && !$("horas").hidden) $("hora").click();  // uno a la vez: en una pantalla baja se taparian
+    muestras.hidden = !abrir;
+    muestrab.setAttribute("aria-expanded", abrir);
+    if (!abrir) return;
+    const f = fmtAhora(), co = compartible();
+    for (const b of fmtBtns) b.setAttribute("aria-pressed", b.dataset.fmt === f);
+    $("muestragol").textContent = co ? "Compartir" : "Descargar";
+    muestrago.querySelector(".baja").style.display = co ? "none" : "";
+    muestrago.querySelector(".comparte").style.display = co ? "" : "none";
+    ubicarMuestras();
+  }
+  for (const b of fmtBtns) b.onclick = () => {
+    formato = b.dataset.fmt;
+    for (const o of fmtBtns) o.setAttribute("aria-pressed", o === b);
+    try { localStorage.setItem("tinyLima.muestra", formato); } catch {}
+  };
+  muestrab.onclick = () => abrirMuestras(muestras.hidden);
+  muestrago.onclick = () => sacarMuestra();  // sin nada antes: el menu de compartir necesita el toque reciente
+  $("hora").addEventListener("click", () => { if (!muestras.hidden) abrirMuestras(false); });
+  addEventListener("resize", () => { if (!muestras.hidden) ubicarMuestras(); });
+  // sacarla: en un telefono, al menu de compartir; si no se puede (o en una computadora), se descarga el PNG
   let sacando = false;
   async function sacarMuestra() {
     if (sacando) return;
     sacando = true;
-    const b = $("muestrab");
-    b.setAttribute("aria-busy", "true");
+    for (const b of [muestrab, muestrago]) b.setAttribute("aria-busy", "true");
+    const listo = () => { if (muestras.hidden) return; abrirMuestras(false); if (muestras.contains(document.activeElement)) muestrab.focus(); };
     try {
-      const t = await muestra(), file = new File([t.blob], t.nombre, { type: "image/png" });
+      const t = await muestra(formato || "auto"), file = new File([t.blob], t.nombre, { type: "image/png" });
       if (matchMedia("(pointer: coarse)").matches && navigator.canShare?.({ files: [file] })) {
-        try { await navigator.share({ files: [file], title: t.titulo, text: t.url }); return; }
+        try { await navigator.share({ files: [file], title: t.titulo, text: t.url }); listo(); return; }
         catch (e) { if (e.name === "AbortError") return; }  // otro error (p. ej. se vencio el gesto): se descarga
       }
       const a = document.createElement("a");
       a.href = URL.createObjectURL(t.blob); a.download = t.nombre;
       document.body.append(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+      listo();
       aviso(`Muestra guardada: <code>${t.nombre}</code>`, true, true);
     } catch (e) {
       console.warn("muestra:", e);
       aviso("No se pudo sacar la muestra.", true, true);
-    } finally { sacando = false; b.removeAttribute("aria-busy"); }
+    } finally { sacando = false; for (const b of [muestrab, muestrago]) b.removeAttribute("aria-busy"); }
   }
-  $("muestrab").onclick = sacarMuestra;
   zoomEnds();
   $("maqueta").onclick = () => setMaqueta(!document.body.classList.contains("maqueta"));
   $("vida").onclick = () => setAnim(!animOn);
@@ -2604,9 +2677,10 @@
   addEventListener("keydown", e => {
     if (e.ctrlKey || e.metaKey || e.altKey || ayuda.open || busca.open) return;  // con un dialogo abierto las teclas son suyas
     const k = e.key.toLowerCase();
-    if (e.key === "Escape") {  // primero el panel de la hora, luego la ficha
+    if (e.key === "Escape") {  // primero un panel (la muestra o la hora), luego la ficha
       const h = $("horas");
-      if (!h.hidden) { $("hora").click(); $("hora").focus(); } else select(null);
+      if (!muestras.hidden) { abrirMuestras(false); muestrab.focus(); }
+      else if (!h.hidden) { $("hora").click(); $("hora").focus(); } else select(null);
       return;
     }
     if (e.target.tagName === "INPUT") return;  // el deslizador de la hora usa las flechas y las teclas de inicio

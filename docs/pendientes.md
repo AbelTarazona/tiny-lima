@@ -19,6 +19,8 @@
   - La tarjeta copia los píxeles de la pantalla. Con un zoom no entero, el visor ya los dibujó reescalados, y eso pasa tal cual: solo el agrandado de la tarjeta es entero y sin suavizado.
   - No lleva el desenfoque de la maqueta (tapa justo lo que se quiere mostrar) ni nada de la interfaz, ni la ficha.
   - Si la pantalla es muy ancha (más de 2 560 px del lienzo), el recorte toma solo 2 560 px alrededor de lo elegido (si se ve) o del centro, y se pierden los costados.
+  - La historia (9:16) deja la franja 250 px por encima del pie para que no la tapen los botones de Instagram. Es un margen aproximado: no se probó subiendo una historia de verdad, y otras redes tapan otras zonas.
+  - En una pantalla baja la historia recorta poco mapa y lo agranda mucho: en una ventana de 700 × 360, solo 360 × 640 px del lienzo, × 3. Se ve menos que en un teléfono.
 
 ## Ideas para seguir
 
