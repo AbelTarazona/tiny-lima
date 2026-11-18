@@ -130,7 +130,7 @@
   <a id="cardw" target="_blank" rel="noopener" hidden>Sitio web</a><a id="cardl" target="_blank" rel="noopener">Ver en OpenStreetMap</a>
 </div>
 <div class="ui aviso" id="aviso" role="alert" hidden></div>
-<div class="ui credit">Datos © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · alturas: <a href="https://developers.google.com/earth-engine/datasets/catalog/projects_climate-and-sustainability_assets_gem-15_v1" target="_blank" rel="noopener" title="GEM-15 v1, CC-BY 4.0">GEM-15</a> (This dataset is produced by Google)</div>
+<div class="ui credit">Datos © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · alturas: <a href="https://developers.google.com/earth-engine/datasets/catalog/projects_climate-and-sustainability_assets_gem-15_v1" target="_blank" rel="noopener" title="GEM-15 v1, CC-BY 4.0">GEM-15</a> (This dataset is produced by Google) · plantas sin OSM: Google Open Buildings vía <a href="https://overturemaps.org" target="_blank" rel="noopener" title="Overture Maps Foundation, ODbL; Google Open Buildings, CC BY 4.0">Overture Maps Foundation</a></div>
 <script>
 (async () => {
   const cv = document.getElementById("map");
@@ -1420,6 +1420,7 @@
         rows.push(["Pisos", own ? String(lv) : `≈ ${Math.max(1, Math.round((b.h - (b.b || 0)) / 3))}`]);
         rows.push(["Altura", `${fmtNum(Math.round(b.h))} m${b.src === "gem15" ? " (estimada con GEM-15)" : b.est ? " (estimada)" : ""}`]);
       }
+      if (b.ov) rows.push(["Planta", "Google Open Buildings, vía Overture Maps (no está en OpenStreetMap)"]);
       const use = useOf(t);
       if (use) rows.push(["Uso", use]);
       if (t.stars) rows.push(["Estrellas", "★".repeat(Math.min(5, parseInt(t.stars, 10) || 0)) || t.stars]);
@@ -1441,6 +1442,7 @@
     web.hidden = !/^https?:\/\//i.test(t.website || "");
     if (!web.hidden) web.href = t.website;
     $("cardl").href = `https://www.openstreetmap.org/${s.item.rel ? "relation" : "way"}/${s.item.id}`;  // rel: edificio guardado como relacion
+    $("cardl").hidden = !!s.item.ov;  // huella de Overture: no hay nada que abrir en OSM
     card.hidden = false;
   }
   function select(s) {

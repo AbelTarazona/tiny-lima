@@ -8,7 +8,7 @@ Las alturas de los edificios que OSM no trae salen de `data/gem15_heights.json`,
 
 Cada vez que se amplíe o mueva el recuadro (`BBOX` en `render.py`), se bajen datos nuevos de OSM, se agreguen edificios o pseudo-edificios, o cambie `building_height()`:
 
-1. Correr `python gem15.py` (necesita `pip install rasterio`) antes de `python render.py --all`.
+1. Si cambió `BBOX` o los datos de OSM, correr primero `python overture.py` (las huellas que OSM no tiene se filtran contra lo que hay en `data/`). Después `python gem15.py` (necesita `pip install rasterio`) antes de `python render.py --all`.
 2. Comprobar la cobertura en `tiles/scene.json`: cuántos edificios tienen `"src": "gem15"` frente al total, y revisar los que quedaron sin ella.
 3. Mencionar esa cifra en el resumen del trabajo y actualizar los números de [docs/datos-osm.md](docs/datos-osm.md#gem-15) si cambian.
 

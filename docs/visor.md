@@ -103,7 +103,7 @@ Si se gira justo después de arrastrar y todavía no hay ningún cuadro completo
 - Si el punto cae en varios polígonos a la vez (el muelle sobre la playa, una pileta dentro de un parque), gana el de menor área.
 - Al pasar el mouse sobre algo clickeable el cursor cambia a `pointer`.
 - Lo seleccionado se rellena con un tono rosado y lleva un contorno **neón** (`NEON = 255,90,165`) que respeta la oclusión.
-- La tarjeta muestra el nombre, la dirección, el tipo, la altura (con «estimada» si no viene de OSM), los pisos y las etiquetas útiles (horario, web, cocina…).
+- La tarjeta muestra el nombre, la dirección, el tipo, la altura (con «estimada» si no viene de OSM), los pisos y las etiquetas útiles (horario, web, cocina…). En las [huellas de Overture](datos-osm.md#huellas-de-overture) dice de dónde sale la planta y no lleva el enlace a OpenStreetMap.
 - Para cerrar: `Esc`, la × o un clic en lo mismo.
 
 ## Capa viva (animación)

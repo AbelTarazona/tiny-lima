@@ -29,13 +29,14 @@ import numpy as np
 from PIL import Image, ImageChops, ImageColor, ImageDraw
 
 import osm_rel
+import overture
 
 ap = argparse.ArgumentParser()
 ap.add_argument("src", nargs="?", default="data/osm_miraflores.json")
 ap.add_argument("--heading", type=int, default=0, help="rumbo en grados; al subirlo el mapa gira en sentido antihorario en pantalla")
 ap.add_argument("--all", action="store_true", help="renderiza las 8 vistas y el manifiesto comun")
 ap.add_argument("--motion", action="store_true", help="cuadro de giro: una sola imagen liviana, sin cuadros")
-ap.add_argument("--preview", type=int, metavar="ID", help="solo un recorte alrededor del way ID en out/; no toca tiles/")
+ap.add_argument("--preview", metavar="ID", help="solo un recorte alrededor del way, relacion o huella de Overture ID en out/; no toca tiles/")
 ap.add_argument("--radius", type=float, default=100, help="con --preview: medio ancho del recorte, en metros")
 ARGS = ap.parse_args()
 if ARGS.preview and (ARGS.all or ARGS.motion):
@@ -267,6 +268,10 @@ for _n in _notes:
 _clash = {e["id"] for e in RELS} & {e["id"] for e in ELEMENTS if e["type"] == "way"}
 if _clash:  # way y relacion numeran aparte; todo lo de abajo guarda por id a secas
     sys.exit(f"relaciones con el mismo id que un way del mapa: {sorted(_clash)}")
+# huellas que OSM no tiene, de Overture Maps (Google Open Buildings; las genera overture.py): edificios
+# genericos, sin tags. Su id es un texto (id GERS), asi que no choca con los numeros de OSM
+OV = overture.load(os.path.join(os.path.dirname(SRC), "overture_buildings.json"))
+GEM15_PREFIX = {"relation": "r", "overture": "o"}  # claves de gem15_heights.json para lo que no es un way
 
 
 def geom(e):
@@ -480,7 +485,7 @@ def building_height(e):
             return float(t["building:levels"]) * 3.0 + 1.0
     except ValueError:
         pass
-    g = GEM15.get(("r" if e["type"] == "relation" else "") + str(e["id"]))  # las relaciones, con prefijo
+    g = GEM15.get(GEM15_PREFIX.get(e["type"], "") + str(e["id"]))  # relaciones y Overture, con prefijo
     if g is not None:
         GEM15_USED.add(e["id"])
         return max(4.0, g)  # bajo 4 m suele ser una casa de 1-2 pisos que el pixel de 15 m mezclo con la calle
@@ -808,9 +813,9 @@ for i in range(len(CHAIN) - 1):
 # de la vista entera (el tramado del suelo se calcula con esos px para que salga igual).
 FX0 = FY0 = 0
 if ARGS.preview:
-    pe = next((e for e in ELEMENTS + RELS if e["id"] == ARGS.preview and e.get("geometry")), None)
+    pe = next((e for e in ELEMENTS + RELS + OV if str(e["id"]) == ARGS.preview and e.get("geometry")), None)
     if pe is None:
-        sys.exit(f"no encuentro el way ni la relacion {ARGS.preview} en {SRC}")
+        sys.exit(f"no encuentro el way, la relacion ni la huella de Overture {ARGS.preview} en {SRC}")
     pcx, pcy = centroid(geom(pe))
     pwx, pwy = centroid([to_w(q["lat"], q["lon"]) for q in pe["geometry"]])
     psx, psy = iso(pcx, pcy, 0.0 if on_plateau(pwx, pwy) else LOW_Z)
@@ -1013,9 +1018,9 @@ def cast_part(q):
 
 buildings = []  # (elemento, planta, altura sobre su base, cx, cy, nivel)
 PSEUDO = set()  # restaurantes de la playa mapeados sin "building" (la Rosa Nautica): se dibujan como edificio
-for e in ELEMENTS + RELS:
+for e in ELEMENTS + RELS + OV:
     t = e.get("tags", {})
-    if e["type"] != "way" and not (e["type"] == "relation" and "inner" in e):  # solo las de RELS
+    if e["type"] not in ("way", "overture") and not (e["type"] == "relation" and "inner" in e):  # solo las de RELS
         continue
     pseudo = "building" not in t and t.get("amenity") in ("restaurant", "cafe")
     huaca = e["id"] == HUACA_ID
@@ -1975,6 +1980,8 @@ if HEADING == 0:
              "t": {k: t[k] for k in KEEP if k in t}}
         if e["type"] == "relation":
             b["rel"] = 1  # el id es de una relacion de OSM, no de un way
+        elif e["type"] == "overture":
+            b["ov"] = e.get("src", "google")[0]  # huella de Overture, no de OSM: "g" = Google Open Buildings
         if e["id"] in GEM15_USED:
             b["src"] = "gem15"
         if lvl == "L":
