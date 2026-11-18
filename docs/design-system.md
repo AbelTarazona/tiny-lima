@@ -184,6 +184,8 @@ El estado activo nunca depende solo del color: lleva la raya, y el botón lo dec
 
   Hasta 600 px de ancho no pasa del 54 % del alto, para que el teclado del teléfono no tape la lista.
 - **Enlace de la ficha** (`.card .enl`): un botón con cara de enlace, en la tinta de la ficha y subrayado, al lado de «Ver en OpenStreetMap». Al copiar dice «Enlace copiado» 1.8 s.
+- **Botón de la muestra** (`#muestrab`): `.btn.ico` entre la lupa y la casa. El icono es un testigo (un bloque isométrico) dentro de las cuatro esquinas de un encuadre, que van al 55 %. Mientras arma la tarjeta lleva `aria-busy="true"`: cursor de espera e icono al 45 %, como deshabilitado pero sin perder el foco.
+- **Tarjeta de la muestra** (la imagen que sale del botón, ver [visor.md](visor.md#sacar-una-muestra)): la composición de la [portada](#portada) bajo un recorte del mapa. Una banda `--bg` con el nombre («tiny» en Tiny5 y `--accent`, la ciudad en Anybody 800 y `--ink`, con su `--wm-wdth` y `--wm-k`), y a la derecha lo elegido en Anybody 800 semiexpandida (como el título de la ficha) y una línea de datos en Martian Mono 500 con 6 % de espaciado, mayúsculas y `--dim`. Debajo, la tira de papel (`--papel`, `--tinta`; de noche la de la ficha nocturna) con Martian Mono 600: la dirección a la izquierda y el subtítulo del letrero a la derecha, o en dos filas si no caben. Las medidas van en unidades de `W / 600` redondeado; en una tarjeta de 1200 px el pie queda a 21 px, como en la portada. El ancho de la ciudad no es exacto: el lienzo solo acepta las palabras clave de `font-stretch`, así que `wdth` 147.9 sale como `extra-expanded` (150).
 - **Crédito** (`.credit`): la atribución de OpenStreetMap, GEM-15 y Overture va siempre visible, con fondo propio para que se lea sobre cualquier parte del mapa.
 
 ### Iconos
@@ -202,7 +204,7 @@ Los iconos de la página (pestaña, pantalla de inicio del teléfono) son el sí
 |---|---|
 | Arriba a la izquierda | Letrero: nombre y subtítulo |
 | Arriba a la derecha | Animación, Maqueta y la hora (abre su panel debajo) |
-| Abajo a la derecha | Brújula, girar, zoom, buscar, inicio y ayuda, en columna |
+| Abajo a la derecha | Brújula, girar, zoom, buscar, sacar una muestra, inicio y ayuda, en columna |
 | Arriba al centro | El buscador, cuando se abre |
 | Abajo a la izquierda | Ficha del lugar elegido y, debajo, el crédito |
 

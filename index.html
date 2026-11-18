@@ -130,6 +130,8 @@
     max-height: calc(100vh - var(--et) - var(--eb) - var(--tap) - 16px);
     max-height: calc(100dvh - var(--et) - var(--eb) - var(--tap) - 16px); }
   .compass { border-radius: 50%; }
+  .btn[aria-busy="true"] { cursor: progress; }
+  .btn[aria-busy="true"] svg { opacity: .45; }
   #needle { display: flex; }
   #fx { position: fixed; inset: 0; pointer-events: none; z-index: 0; }
   .credit { left: var(--el); bottom: var(--eb); max-width: calc(100vw - var(--el) - var(--er) - var(--tap) - 12px);
@@ -315,6 +317,7 @@
     <button class="btn ico" id="zout" aria-label="Alejar" title="Alejar (−)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
   </div>
   <button class="btn ico" id="buscab" aria-label="Buscar un lugar" aria-haspopup="dialog" title="Buscar un lugar (/)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5.5 5.5"/></svg></button>
+  <button class="btn ico" id="muestrab" aria-label="Sacar una muestra" title="Sacar una muestra: imagen para guardar o compartir (S)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5" opacity=".55"/><path d="M12 7.5l5 2.5-5 2.5-5-2.5z"/><path d="M7 10v4l5 2.5 5-2.5v-4"/></svg></button>
   <button class="btn ico" id="home" aria-label="Volver al Parque Kennedy" title="Volver al Parque Kennedy (H)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7"/><path d="M6.5 9.5V20h11V9.5"/></svg></button>
   <button class="btn ico" id="ayudab" aria-label="Ayuda y atajos" aria-haspopup="dialog" title="Ayuda y atajos (?)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9a3 3 0 1 1 4.5 2.6c-.9.6-1.5 1.2-1.5 2.4"/><path d="M12 18h.01"/></svg></button>
 </div>
@@ -343,6 +346,7 @@
     <tr><td>Animación</td><td>Botón Animación</td><td><kbd>A</kbd></td></tr>
     <tr><td>Efecto maqueta</td><td>Botón Maqueta</td><td><kbd>M</kbd></td></tr>
     <tr><td>Día y noche</td><td>Botón de la hora</td><td><kbd>N</kbd></td></tr>
+    <tr><td>Sacar una muestra (imagen para guardar o compartir)</td><td>Botón de la muestra</td><td><kbd>S</kbd></td></tr>
     <tr><td>Ver los cuadros del mapa</td><td>—</td><td><kbd>C</kbd></td></tr>
     <tr><td>Esta ayuda</td><td>Botón ?</td><td><kbd>?</kbd></td></tr>
   </table>
@@ -2010,8 +2014,8 @@
     } catch (e) { return { lugar: "", giro: 0, hora: "", v: null }; }  // un % suelto en la direccion: se abre el mapa sin mas
     return d;
   }
-  function dirAhora() {
-    const out = [], l = sel && deItem.get(sel.item);
+  function dirAhora(conLugar = true) {  // conLugar false: la vista aunque haya algo elegido (la muestra, si no se ve)
+    const out = [], l = conLugar && sel && deItem.get(sel.item);
     if (l) out.push(l.slug);
     else if (Math.hypot(view.wx - m.start[0], view.wy - m.start[1]) > 2 || Math.abs(view.z - 0.75) > 0.01)
       out.push(`v=${Math.round(view.wx)},${Math.round(view.wy)},${+view.z.toFixed(2)}`);
@@ -2445,6 +2449,153 @@
     b.textContent = ok ? "Enlace copiado" : "No se pudo copiar";
     setTimeout(() => { b.textContent = "Copiar enlace"; }, 1800);
   };
+  // ======== sacar una muestra ========
+  // Lo que se ve (fondo, capa viva, tinte y luces, el color de la maqueta) recortado a una tarjeta apaisada 3:2
+  // o, si la pantalla es alta, vertical 4:5; debajo, la franja de la marca como en la portada: el nombre sobre
+  // fondo oscuro con lo elegido y sus datos, y el papel con la direccion y la muestra. Los pixeles del mapa
+  // pasan tal cual o agrandados por un entero, sin suavizar; el texto se dibuja ya al tamano final.
+  const ANCHOS = [[50, "ultra-condensed"], [62.5, "extra-condensed"], [75, "condensed"], [87.5, "semi-condensed"],
+    [100, "normal"], [112.5, "semi-expanded"], [125, "expanded"], [150, "extra-expanded"], [200, "ultra-expanded"]];
+  // el lienzo no acepta un ancho variable cualquiera (wdth 147.9): va la palabra clave mas cercana
+  const anchoDe = w => ANCHOS.reduce((a, b) => Math.abs(b[0] - w) < Math.abs(a[0] - w) ? b : a)[1];
+  function aLatLon(x, y) {  // metros del mundo -> grados, con la proyeccion de render.py (to_w, al reves)
+    const [S, W, N, E] = views[0].bbox, lat0 = (S + N) / 2, lon0 = (W + E) / 2;
+    return [lat0 + y / 110574, lon0 + x / (111320 * Math.cos(lat0 * Math.PI / 180))];
+  }
+  function gms(g, pos, neg) {  // 12°07'21" S: con apostrofos, que las fuentes de la marca no traen ′ ni ″
+    const s = Math.round(Math.abs(g) * 3600), dd = n => String(n).padStart(2, "0");
+    return `${s / 3600 | 0}°${dd((s / 60 | 0) % 60)}'${dd(s % 60)}" ${g < 0 ? neg : pos}`;
+  }
+  function enUna(g, t, ancho) {  // recorta con «…» lo que no cabe en una linea
+    if (g.measureText(t).width <= ancho) return t;
+    while (t.length > 1 && g.measureText(t + "…").width > ancho) t = t.slice(0, -1);
+    return t.trimEnd() + "…";
+  }
+  // la franja de abajo para una tarjeta de W px: { h, pinta(g, y) }. Las medidas van en unidades k = W/600
+  // redondeado (2 en una tarjeta de 1200): asi «tiny» (Tiny5) siempre cae en un multiplo de 8 px
+  function franja(W, d) {
+    const k = Math.max(1, Math.round(W / 600)), u = n => Math.round(n * k), pad = u(24);
+    const F = {
+      tiny: [`${24 * k}px Tiny5`, "normal", 0],
+      ciudad: [`800 ${u(24 * d.wk)}px Anybody`, d.ancho, 0],
+      tit: [`800 ${u(17)}px Anybody`, "semi-expanded", 0],  // como el titulo de la ficha (wdth 110)
+      dat: [`500 ${u(9)}px "Martian Mono"`, "normal", u(9) * .06],
+      pie: [`600 ${u(10.5)}px "Martian Mono"`, "normal", 0],  // como el pie de la portada (21 px en 1200)
+    };
+    const m = document.createElement("canvas").getContext("2d"), ops = [];
+    const usar = (g, f) => { g.font = f[0]; g.fontStretch = f[1]; g.letterSpacing = f[2] + "px"; };
+    const medir = (f, t) => { usar(m, f); const r = m.measureText(t); return { w: r.width, a: r.actualBoundingBoxAscent, b: r.actualBoundingBoxDescent }; };
+    const corto = (f, t, w) => { usar(m, f); return enUna(m, t, w); };
+    const texto = (f, t, x, y, color, al = "left") =>
+      ops.push((g, y0) => { usar(g, f); g.fillStyle = color; g.textAlign = al; g.fillText(t, x, Math.round(y0 + y)); });
+    const caja = (y, h, color) => ops.push((g, y0) => { g.fillStyle = color; g.fillRect(0, y0 + y, W, h); });
+    // banda oscura: el nombre a la izquierda y lo elegido con sus datos a la derecha (o debajo, si no cabe al lado)
+    const ti = medir(F.tiny, d.tiny), ci = medir(F.ciudad, d.ciudad), gap = u(6), sep = u(28);
+    const wmW = ti.w + gap + ci.w, wmH = Math.max(ti.a + ti.b, ci.a + ci.b);
+    const datos = d.datos.toUpperCase(), da = medir(F.dat, datos);
+    const titulo = d.titulo.toLocaleUpperCase("es"), tA = titulo ? medir(F.tit, "HÁ").a : 0;
+    const colH = titulo ? tA + u(10) + da.a : da.a, padY = u(18);
+    const lado = wmW + sep + da.w <= W - 2 * pad;
+    const bandaH = lado ? 2 * padY + Math.max(wmH, colH) : 2 * padY + wmH + u(14) + colH;
+    const wmY = lado ? Math.round((bandaH - wmH) / 2) : padY;
+    const colY = lado ? Math.round((bandaH - colH) / 2) : padY + wmH + u(14);
+    const colX = lado ? W - pad : pad, al = lado ? "right" : "left", colW = lado ? W - 2 * pad - wmW - sep : W - 2 * pad;
+    caja(0, bandaH, d.C.bg);
+    texto(F.tiny, d.tiny, pad, wmY + ti.a, d.C.acc);
+    texto(F.ciudad, d.ciudad, Math.round(pad + ti.w + gap), wmY + ci.a, d.C.ink);
+    if (titulo) texto(F.tit, corto(F.tit, titulo, colW), colX, colY + tA, d.C.ink, al);
+    texto(F.dat, corto(F.dat, datos, colW), colX, colY + colH, d.C.dim, al);
+    // papel: la direccion a la izquierda y la muestra a la derecha; en una tarjeta angosta, una debajo de la otra
+    const sub = d.sub.toUpperCase(), cap = medir(F.pie, "M").a;
+    const una = medir(F.pie, d.enlace).w + u(24) + medir(F.pie, sub).w <= W - 2 * pad;
+    const pieH = una ? u(34) : u(54), b1 = una ? (u(34) + cap) / 2 : u(14) + cap;
+    caja(bandaH, pieH, d.C.papel);
+    texto(F.pie, corto(F.pie, d.enlace, W - 2 * pad), pad, bandaH + b1, d.C.tinta);
+    if (sub) texto(F.pie, corto(F.pie, sub, W - 2 * pad), una ? W - pad : pad, bandaH + b1 + (una ? 0 : u(20)), d.C.tinta, una ? "right" : "left");
+    return { h: bandaH + pieH, pinta(g, y0) { for (const op of ops) op(g, y0); } };
+  }
+  const MUESTRA_FUENTES = ["800 24px Anybody", "24px Tiny5", '500 12px "Martian Mono"', '600 12px "Martian Mono"'];
+  // la tarjeta de lo que se ve ahora: { blob, nombre, url, titulo, ancho, alto }
+  async function muestra() {
+    for (let t = 0; (anim || vuelo) && t < 80; t++) await new Promise(r => setTimeout(r, 50));  // que termine el giro o el vuelo
+    if (!shown) throw new Error("el mapa todavía no se ve");
+    await Promise.all(MUESTRA_FUENTES.map(f => document.fonts.load(f)));
+    paint();  // fondo, capa viva y luces del mismo instante
+    // 1) la vista entera en pixeles del lienzo, con las capas en el orden de la pantalla; el color de la
+    // maqueta va solo en el fondo y la capa viva, como en el CSS (el desenfoque no: tapa lo que se quiere mostrar)
+    const full = document.createElement("canvas"); full.width = cv.width; full.height = cv.height;
+    const fg = full.getContext("2d");
+    if (document.body.classList.contains("maqueta")) fg.filter = "saturate(1.35) contrast(1.06)";
+    fg.drawImage(cv, 0, 0); fg.drawImage(fx, 0, 0); fg.filter = "none";
+    nightOver(fg);
+    // 2) los datos: todo sale de la pagina (letrero, ficha, direccion), nada es propio de una ciudad
+    const sign = document.querySelector(".sign"), l = sel && deItem.get(sel.item);
+    // el punto de lo elegido (un surfista no tiene direccion propia pero si donde esta) y donde cae en pantalla;
+    // si quedo fuera de la vista, la tarjeta no lo nombra: solo muestra lo que se ve
+    const P = projector(), pt = l ? [l.x, l.y, l.z || 0] : sel && sel.kind === "s" ? [sel.item.x, sel.item.y, LOW_Z] : null;
+    const en = pt && P && P.p(...pt), ve = en && en[0] >= 0 && en[1] >= 0 && en[0] <= cv.width && en[1] <= cv.height;
+    const titulo = ve && !$("card").hidden ? $("cardt").textContent.trim() : "";
+    const [lat, lon] = ve ? aLatLon(pt[0], pt[1]) : aLatLon(view.wx, view.wy);
+    const raiz = document.querySelector('link[rel="canonical"]')?.href || location.href.split("#")[0];
+    const dir = dirAhora(ve), url = raiz + (dir ? "#" + dir : "");
+    const css = getComputedStyle(document.documentElement), papel = getComputedStyle($("card"));
+    const v = (s, n) => s.getPropertyValue(n).trim();
+    const d = {
+      tiny: sign.querySelector(".wm i").textContent, ciudad: sign.querySelector(".wm b").textContent.toUpperCase(),
+      sub: sign.querySelector(".tag")?.textContent.trim() || "", titulo,
+      datos: `${gms(lat, "N", "S")} · ${gms(lon, "E", "O")} · ${phaseName(hour)} ${fmtHour(hour)}`,
+      enlace: url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, ""),
+      wk: +v(css, "--wm-k") || 1, ancho: anchoDe(+v(css, "--wm-wdth") || 100),
+      C: { bg: v(css, "--bg"), ink: v(css, "--ink"), dim: v(css, "--dim"), acc: v(css, "--accent"),
+        papel: v(papel, "--papel"), tinta: v(papel, "--tinta") },  // de noche la ficha trae su papel mas apagado
+    };
+    // 3) el recorte: la proporcion de la tarjeta, lo mas grande que entre en pantalla y centrado en lo elegido.
+    // s: cuantas veces se agranda cada pixel, el entero mas chico que llegue a 1080 px de ancho (vertical) o
+    // 1200 (apaisada); asi una red social no la agranda despues con suavizado
+    const VW = cv.width, VH = cv.height, alta = VH > VW, r = alta ? 4 / 5 : 3 / 2;
+    let cw = Math.min(VW, 2560);
+    const s = Math.max(1, Math.ceil((alta ? 1080 : 1200) / cw));
+    let F = franja(cw * s, d), ch = Math.round((cw * s / r - F.h) / s);
+    if (ch > VH) {  // pantalla muy apaisada: manda el alto
+      cw = Math.min(cw, Math.floor((VH * s + F.h) * r / s));
+      F = franja(cw * s, d); ch = Math.min(VH, Math.round((cw * s / r - F.h) / s));
+    }
+    const [cx, cy] = ve ? en : [VW / 2, VH / 2];
+    const sx = Math.round(Math.min(VW - cw, Math.max(0, cx - cw / 2))), sy = Math.round(Math.min(VH - ch, Math.max(0, cy - ch / 2)));
+    const c = document.createElement("canvas"); c.width = cw * s; c.height = ch * s + F.h;
+    const g = c.getContext("2d");
+    g.imageSmoothingEnabled = false;
+    g.drawImage(full, sx, sy, cw, ch, 0, 0, cw * s, ch * s);
+    F.pinta(g, ch * s);
+    const blob = await new Promise((ok, mal) => c.toBlob(b => b ? ok(b) : mal(new Error("toBlob no devolvió nada")), "image/png"));
+    const limpio = t => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    const nombre = `${limpio(d.tiny + " " + d.ciudad)}-${ve && l ? l.slug : "muestra"}.png`;
+    return { blob, nombre, url, titulo: titulo || `${d.tiny} ${d.ciudad}`, ancho: c.width, alto: c.height };
+  }
+  // el boton: en un telefono, al menu de compartir; si no se puede (o en una computadora), se descarga el PNG
+  let sacando = false;
+  async function sacarMuestra() {
+    if (sacando) return;
+    sacando = true;
+    const b = $("muestrab");
+    b.setAttribute("aria-busy", "true");
+    try {
+      const t = await muestra(), file = new File([t.blob], t.nombre, { type: "image/png" });
+      if (matchMedia("(pointer: coarse)").matches && navigator.canShare?.({ files: [file] })) {
+        try { await navigator.share({ files: [file], title: t.titulo, text: t.url }); return; }
+        catch (e) { if (e.name === "AbortError") return; }  // otro error (p. ej. se vencio el gesto): se descarga
+      }
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(t.blob); a.download = t.nombre;
+      document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+      aviso(`Muestra guardada: <code>${t.nombre}</code>`, true, true);
+    } catch (e) {
+      console.warn("muestra:", e);
+      aviso("No se pudo sacar la muestra.", true, true);
+    } finally { sacando = false; b.removeAttribute("aria-busy"); }
+  }
+  $("muestrab").onclick = sacarMuestra;
   zoomEnds();
   $("maqueta").onclick = () => setMaqueta(!document.body.classList.contains("maqueta"));
   $("vida").onclick = () => setAnim(!animOn);
@@ -2475,6 +2626,7 @@
     else if (k === "+" || k === "=") $("zin").click();
     else if (k === "-") $("zout").click();
     else if (k === "a") $("vida").click();
+    else if (k === "s" && !e.repeat) sacarMuestra();
     else if (k === "c") { gridOn = !gridOn; paint(); }
   });
   addEventListener("resize", resize);
@@ -2528,6 +2680,7 @@
       const c = document.createElement("canvas"); c.width = cv.width; c.height = cv.height;
       const g = c.getContext("2d"); g.drawImage(cv, 0, 0); g.drawImage(fx, 0, 0); nightOver(g); return c.toDataURL();
     },
+    muestra,  // la tarjeta de «Sacar una muestra», sin descargarla: { blob, nombre, url, titulo, ancho, alto }
   };
   function paint() { const now = performance.now(); frame(now); live(now, false); }
 

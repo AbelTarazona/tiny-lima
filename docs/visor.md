@@ -258,6 +258,22 @@ Cómo se dibuja, sin regenerar ni redibujar los cuadros del mapa:
 - **De lejos** (`TINY_PPM`): las ventanas se dibujan como puntitos de 1 px, los faroles como un brillo chico (`FARL`) y los autos y buses con un solo punto de luz y sin cono; no se borran los árboles.
 - `snapshot()` incluye el tinte y las luces.
 
+## Sacar una muestra
+
+El botón de la muestra (`#muestrab`, en la columna de la derecha debajo de la lupa) o la tecla `S` arman con lo que se ve una tarjeta PNG con la franja de la marca, como la de [la portada](design-system.md#portada). Ejemplos: [apaisada, de día](muestras/tiny-lima-huaca-pucllana.png) (1280 × 853, ventana de 1280 × 800) y [vertical, de noche](muestras/tiny-lima-huaca-pucllana-telefono-noche.png) (1500 × 1875, teléfono de 375 px).
+
+**Formato.** Apaisada **3:2** (la proporción de una postal y de una foto, que entra entera en un chat o en un tuit) o, si la pantalla es más alta que ancha, vertical **4:5** (la más alta que un feed muestra sin recortar). El ancho es el de la pantalla en px del lienzo (hasta 2 560), agrandado por el entero `s` más chico que llegue a **1 080 px** (vertical) o **1 200 px** (apaisada): un teléfono de 375 px con `dpr` 2 da 750 × 2 = 1 500 px de ancho. En una pantalla baja y muy ancha manda el alto: el recorte se angosta para que la tarjeta siga en 3:2, y el ancho queda por debajo del de la pantalla × `s`. Así una red no la vuelve a agrandar con suavizado.
+
+**Qué lleva.**
+
+- Arriba, el mapa como se ve: `#map` y `#fx` con el color de la maqueta (`saturate(1.35) contrast(1.06)`, sin el desenfoque: tapa lo que se quiere mostrar), y encima el tinte y las luces de la noche (`nightOver`). El recorte va centrado en lo elegido (también un surfista, que no tiene dirección propia) o en el centro de la pantalla y se agranda con `imageSmoothingEnabled = false`.
+- Una banda oscura (`--bg`) con «tiny» (Tiny5, `--accent`) y el nombre de la ciudad (Anybody 800, `--ink`, con el ancho `--wm-wdth` y la proporción `--wm-k` del letrero) a la izquierda. A la derecha, el nombre de lo elegido (el título de la ficha) y una línea con las coordenadas, la fase y la hora («12°06'41" S · 77°02'02" O · DÍA 15:00»). Sin lugar elegido, solo la línea, con las coordenadas del centro de la vista. Lo mismo si lo elegido quedó fuera de la vista: la tarjeta muestra solo lo que se ve, y su dirección es la de la vista (`#v=…`, con `dirAhora(false)`), no la del lugar. Si no cabe al lado del nombre, va debajo.
+- El papel (`--papel`, el de la ficha, más oscuro de noche) con la dirección a la izquierda (`tinylima.com/#huaca-pucllana`, o `#v=…` si no hay lugar; sale del `<link rel="canonical">` sin `https://` ni `www.`) y el texto del letrero (`.sign .tag`, «MUESTRA 01 / 43 · MIRAFLORES · 83 M») a la derecha. Si no caben en una fila, van en dos.
+
+Todos los datos salen de la página (letrero, ficha, tokens de color de la marca, dirección): nada es propio de Lima. Las medidas de la franja van en unidades `k = round(W / 600)`, así «tiny» cae en un múltiplo de 8 px. Las coordenadas salen de `aLatLon()`, la proyección de `render.py` al revés, con el centro de `views[0].bbox`.
+
+**Salida.** En una pantalla táctil (`pointer: coarse`) que acepta archivos en `navigator.canShare`, se abre el menú de compartir del sistema con la imagen, el título y la dirección. Si se cancela no pasa nada; si falla por otra cosa, se baja. En los demás casos se baja `tiny-lima-<dirección>.png` (`tiny-lima-muestra.png` sin lugar, con un surfista o con lo elegido fuera de la vista) y sale el aviso «Muestra guardada». Mientras se compone, el botón queda con `aria-busy` y no se puede volver a pedir. Si hay un giro o un vuelo en curso, espera a que termine (hasta 4 s).
+
 ## Interfaz y controles
 
 Los colores, la tipografía, los estados y los componentes están en [design-system.md](design-system.md). Todo lo que va encima del mapa lleva la clase `.ui`.
@@ -266,7 +282,7 @@ Los colores, la tipografía, los estados y los componentes están en [design-sys
 |---|---|
 | Arriba a la izquierda | Letrero con el nombre y el distrito. Si no cabe junto a los botones de arriba, `letrero()` primero quita el distrito (clase `corto`) y después achica el nombre hasta que quepa |
 | Arriba a la derecha | **Animación** (`#vida`), **Maqueta** (`#maqueta`) y la hora (`#hora`, abre `#horas`) |
-| Abajo a la derecha | Brújula (`#norte`), girar (`#rotl`, `#rotr`), zoom (`#zin`, `#zout`), buscar (`#buscab`), inicio (`#home`) y ayuda (`#ayudab`) |
+| Abajo a la derecha | Brújula (`#norte`), girar (`#rotl`, `#rotr`), zoom (`#zin`, `#zout`), buscar (`#buscab`), sacar una muestra (`#muestrab`), inicio (`#home`) y ayuda (`#ayudab`) |
 | Abajo a la izquierda | Ficha (`#card`) y crédito de los datos |
 
 - **Brújula**: la aguja (`#needle`) apunta al norte como antes y ahora es un botón: gira por el camino corto a la vista con el norte más arriba.
@@ -293,6 +309,7 @@ La tabla de la ayuda (`#ayuda`) tiene tres columnas: acción, «Mouse o dedo» y
 | `A`, `M`, `N` | Animación, maqueta y modo de la hora |
 | `C` | Mostrar u ocultar los cuadrantes (ver abajo) |
 | `/` | Buscar un lugar |
+| `S` | Sacar una muestra (ver [Sacar una muestra](#sacar-una-muestra)) |
 | `?` | Abrir la ayuda |
 | `Esc` | Cierra, en este orden: la ayuda o el buscador, el panel de la hora, la ficha |
 
@@ -325,6 +342,7 @@ Sirven para probar desde la consola o con automatización:
 | `tinyPpm` | umbral del dibujo de lejos en px por metro (0 = siempre el dibujo completo, para comparar) |
 | `grid(on)` | mostrar u ocultar los cuadrantes (sin argumento los alterna); devuelve si quedaron prendidos |
 | `paint()`, `outlines(on)`, `snapshot()` | forzar redibujo; ver los contornos de todo; PNG (dataURL) del mapa con la capa viva |
+| `muestra()` | la tarjeta de [Sacar una muestra](#sacar-una-muestra) sin bajarla ni compartirla: promesa de `{ blob, nombre, url, titulo, ancho, alto }`. Falla si el mapa todavía no se ve |
 | `hour`, `setHour(h)` | hora actual (0–24); fijar la hora `h` y pintar (si el modo era `auto` sigue avanzando desde ahí, si no pasa a `fija`). `hour = h` hace lo mismo sin pintar |
 | `nightMode`, `setNight(m)` | modo de la hora: `auto`, `dia`, `noche`, `lima` o `fija`; cambiarlo y pintar |
 | `lightAt(h)` | la luz a la hora `h`: `{ tint: [r, g, b], level, win }` |
