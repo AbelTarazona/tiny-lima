@@ -253,6 +253,7 @@
     <tr><td>Animación</td><td>Botón Animación</td><td><kbd>A</kbd></td></tr>
     <tr><td>Efecto maqueta</td><td>Botón Maqueta</td><td><kbd>M</kbd></td></tr>
     <tr><td>Día y noche</td><td>Botón de la hora</td><td><kbd>N</kbd></td></tr>
+    <tr><td>Ver los cuadros del mapa</td><td>—</td><td><kbd>C</kbd></td></tr>
     <tr><td>Esta ayuda</td><td>Botón ?</td><td><kbd>?</kbd></td></tr>
   </table>
   <p>Mapa dibujado desde datos de <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> (ODbL). Alturas estimadas con <a href="https://developers.google.com/earth-engine/datasets/catalog/projects_climate-and-sustainability_assets_gem-15_v1" target="_blank" rel="noopener">GEM-15</a> (CC-BY 4.0): «This dataset is produced by Google». Las plantas de edificios que OSM no tiene salen de Google Open Buildings vía <a href="https://overturemaps.org" target="_blank" rel="noopener">Overture Maps Foundation</a> (CC BY 4.0).</p>
@@ -1692,6 +1693,42 @@
     fctx.lineWidth = 1; fctx.strokeStyle = "rgba(0,255,255,.9)"; fctx.stroke();
   }
 
+  // cuadrantes (tecla C): la grilla de imagenes de lo que se esta dibujando, con el archivo de cada cuadro
+  // y su estado: verde = cargado, amarillo = bajando, gris = aun no se pidio (fuera de pantalla)
+  let gridOn = false;
+  function drawGrid() {
+    const v = shown.v, T = shown.T;
+    // un cuadro de giro chico es una sola imagen; las vistas y las zonas nitidas traen su grilla
+    const tiles = v.tiles || (v.imgs || []).map(t => ({ ...t, w: v.width, h: v.height }));
+    const dir = v.dir || "motion", tw = v.tile_w, th = v.tile_h;
+    const scr = (x, y) => [T[0] * x + T[2] * y + T[4], T[1] * x + T[3] * y + T[5]];
+    const state = t => { const e = (v.imgs || []).find(e => e.file === t.file);
+      return !e ? 0 : (e.ready !== false && e.img.complete && e.img.naturalWidth) ? 2 : 1; };
+    const COL = ["rgba(170,170,170,.8)", "rgba(255,200,40,.95)", "rgba(80,230,120,.95)"];
+    const fs = Math.round(12 * dpr), pad = 3 * dpr;
+    fctx.font = `${fs}px ui-monospace, Consolas, monospace`;
+    fctx.textAlign = "center"; fctx.textBaseline = "middle";
+    for (const t of tiles) {
+      const w = t.w || tw, h = t.h || th, x = t.col * tw, y = t.row * th;
+      const P = [scr(x, y), scr(x + w, y), scr(x + w, y + h), scr(x, y + h)];
+      if (P.every(p => p[0] < 0) || P.every(p => p[0] > fx.width) || P.every(p => p[1] < 0) || P.every(p => p[1] > fx.height)) continue;
+      const s = state(t);
+      fctx.beginPath(); P.forEach((p, i) => i ? fctx.lineTo(...p) : fctx.moveTo(...p)); fctx.closePath();
+      fctx.setLineDash(s ? [] : [6 * dpr, 4 * dpr]);
+      fctx.lineWidth = 2 * dpr; fctx.strokeStyle = COL[s]; fctx.stroke();
+      // la etiqueta al centro de la parte del cuadro que cae en pantalla
+      const xs = P.map(p => p[0]), ys = P.map(p => p[1]);
+      const lx = (Math.max(0, Math.min(...xs)) + Math.min(fx.width, Math.max(...xs))) / 2;
+      const ly = (Math.max(0, Math.min(...ys)) + Math.min(fx.height, Math.max(...ys))) / 2;
+      const lines = [`${dir}/${t.file}`, `fila ${t.row} · col ${t.col}`];
+      const bw = Math.max(...lines.map(l => fctx.measureText(l).width)) + 2 * pad, bh = lines.length * (fs + pad) + pad;
+      fctx.fillStyle = "rgba(14,13,19,.8)"; fctx.fillRect(lx - bw / 2, ly - bh / 2, bw, bh);
+      fctx.fillStyle = COL[s];
+      lines.forEach((l, i) => fctx.fillText(l, lx, ly - bh / 2 + pad + (i + 0.5) * (fs + pad)));
+    }
+    fctx.setLineDash([]);
+  }
+
   // la capa viva de un cuadro: avanza la simulacion (si corresponde) y la dibuja
   function live(now, advance = true) {
     fctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -1705,6 +1742,7 @@
     drawMovers(P);
     drawNight(P, now, advance);  // tinte y luces segun la hora (dia y noche, mas abajo)
     if (debugOutlines) drawOutlines(P);
+    if (gridOn) { fctx.setTransform(1, 0, 0, 1, 0, 0); drawGrid(); }
   }
 
   const needle = document.getElementById("needle");
@@ -1974,6 +2012,7 @@
     else if (k === "+" || k === "=") $("zin").click();
     else if (k === "-") $("zout").click();
     else if (k === "a") $("vida").click();
+    else if (k === "c") { gridOn = !gridOn; paint(); }
   });
   addEventListener("resize", resize);
 
@@ -1995,6 +2034,7 @@
     get tinyPpm() { return TINY_PPM; }, set tinyPpm(v) { TINY_PPM = v; },  // umbral del dibujo de lejos
     pick(x, y) { const s = pickAt(x * dpr, y * dpr); select(s); paint(); return s && (s.item.t?.name || s.item.name || s.item.id); },
     outlines(on) { debugOutlines = on; paint(); },
+    grid(on = !gridOn) { gridOn = on; paint(); return gridOn; },
     snapshot() {  // fondo + capa viva juntos, para revisar sin requestAnimationFrame
       const c = document.createElement("canvas"); c.width = cv.width; c.height = cv.height;
       const g = c.getContext("2d"); g.drawImage(cv, 0, 0); g.drawImage(fx, 0, 0); nightOver(g); return c.toDataURL();

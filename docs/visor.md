@@ -243,10 +243,13 @@ La tabla de la ayuda (`#ayuda`) tiene tres columnas: acción, «Mouse o dedo» y
 | `Q` / `E` | Girar 45° |
 | `H` o `0` | Volver al Parque Kennedy |
 | `A`, `M`, `N` | Animación, maqueta y modo de la hora |
+| `C` | Mostrar u ocultar los cuadrantes (ver abajo) |
 | `?` | Abrir la ayuda |
 | `Esc` | Cierra, en este orden: la ayuda, el panel de la hora, la ficha |
 
 Con el foco en el deslizador de la hora los atajos no corren (las flechas mueven el deslizador), salvo `Esc`.
+
+**Cuadrantes** (`C`, o `tinyLima.grid()`): `drawGrid()` dibuja en `#fx` la grilla de imágenes de lo que se está viendo, con el archivo y la fila y columna de cada cuadro (por ejemplo `h0/2_3.webp`, fila 2 · col 3). El borde dice su estado: verde si ya cargó, amarillo si se está bajando y gris punteado si aún no se pidió porque cae fuera de pantalla. En pleno giro muestra las imágenes del cuadro de giro que se está dibujando (`motion/…`). Sirve para encontrar el archivo de un cuadro que se ve mal y revisarlo, o volver a generarlo. Va debajo del tinte de la noche y del desenfoque de la maqueta, así que se lee mejor de día y sin maqueta.
 
 ## Ganchos de prueba: `window.tinyLima`
 
@@ -268,6 +271,7 @@ Sirven para probar desde la consola o con automatización:
 | `sel`, `pick(x, y)`, `select(s)` | selección actual; seleccionar lo que hay en el punto de pantalla (x, y) en px CSS (devuelve el nombre); seleccionar un resultado de pick |
 | `proj()` | proyector actual mundo → pantalla |
 | `tinyPpm` | umbral del dibujo de lejos en px por metro (0 = siempre el dibujo completo, para comparar) |
+| `grid(on)` | mostrar u ocultar los cuadrantes (sin argumento los alterna); devuelve si quedaron prendidos |
 | `paint()`, `outlines(on)`, `snapshot()` | forzar redibujo; ver los contornos de todo; PNG (dataURL) del mapa con la capa viva |
 | `hour`, `setHour(h)` | hora actual (0–24); fijar la hora `h` y pintar (si el modo era `auto` sigue avanzando desde ahí, si no pasa a `fija`). `hour = h` hace lo mismo sin pintar |
 | `nightMode`, `setNight(m)` | modo de la hora: `auto`, `dia`, `noche`, `lima` o `fija`; cambiarlo y pintar |
