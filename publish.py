@@ -5,6 +5,10 @@ Uso:  python publish.py            sube las imagenes que falten y el build, y es
       python publish.py --prune    ademas borra del bucket lo que ya no usa ningun build que se conserva
       python publish.py --force    permite pisar el manifest.json o scene.json de un build ya publicado
       python publish.py --check    solo revisa tiles/ en local (no necesita .env ni red)
+      python publish.py --deploy   todo de una vez: sube, escribe publish.json, hace commit y push de
+                                   publish.json (eso cambia el sitio) y borra lo viejo como --prune.
+                                   --nota "texto" se agrega al mensaje del commit. Con --dry-run solo
+                                   dice que haria.
 
 Antes de subir nada revisa tiles/: si falta un archivo, una imagen no se abre, mide mal o salio negra,
 de un solo color o vacia en medio del mapa, se detiene sin tocar el bucket ni publish.json.
@@ -22,6 +26,10 @@ ahi la base. El index.html que sabe leer "blob" tiene que estar publicado antes 
 que apunte a un build asi (ver docs/operacion.md). Si tiles/ se regenero sin --all el build es el mismo,
 y el script se niega a pisar el manifiesto ya publicado salvo con --force. Antes de escribir publish.json
 comprueba que la direccion publica responde como la necesita el visor.
+
+--deploy revisa git antes de subir nada: hay que estar en main y al dia con origin/main, sin commits
+sin subir (el push no debe llevarse otro trabajo). El commit lleva solo publish.json. El borrado va
+despues del push, asi el build que estaba en el sitio queda entre los dos ultimos y se conserva.
 
 --prune conserva los dos ultimos builds, el actual y el que publica origin/main (hace git fetch antes),
 mas las imagenes de c/ que nombran sus manifiestos, y borra lo demas. Si no puede leer alguno de esos
@@ -264,7 +272,8 @@ def prune(s3, bucket, build, mine, run):
     if live is None:
         print("prune: no se borro nada (hace falta saber que build esta publicado en origin/main)")
         return
-    keep = set(with_mf[-2:]) | {build, live}
+    # el build actual cuenta entre los ultimos aunque todavia no este subido (asi --dry-run da el mismo plan)
+    keep = set(sorted(set(with_mf) | {build}, key=int)[-2:]) | {build, live}
     try:
         keep.add(str(int(json.loads((ROOT / "publish.json").read_text(encoding="utf-8"))["build"])))
     except (OSError, ValueError, KeyError):
@@ -303,8 +312,47 @@ def ctype(name):
     return TYPES.get(Path(name).suffix) or mimetypes.guess_type(name)[0] or "application/octet-stream"
 
 
+def git(*args, check=True):
+    return subprocess.run(["git", *args], cwd=ROOT, check=check, timeout=120, capture_output=True, text=True)
+
+
+def git_ready():
+    """Para --deploy: los problemas que impiden hacer commit y push solo de publish.json. Lista vacia si esta bien."""
+    try:
+        branch = git("rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
+        if branch != "main":
+            return [f"estas en la rama '{branch}'; el sitio se publica desde main"]
+        git("fetch", "-q", "origin", "main")
+        ahead = int(git("rev-list", "--count", "origin/main..HEAD").stdout)
+        behind = int(git("rev-list", "--count", "HEAD..origin/main").stdout)
+    except Exception as e:
+        return [f"no se pudo consultar git ({type(e).__name__}: {e})"]
+    bad = []
+    if ahead:
+        bad.append(f"main tiene {ahead} commit(s) sin subir: haz push primero (o revisalos), el despliegue sube solo publish.json")
+    if behind:
+        bad.append(f"main esta {behind} commit(s) atras de origin/main: haz git pull primero")
+    return bad
+
+
+def git_publish(build, nota):
+    """Commit y push de publish.json solo. Devuelve False si no habia nada que cambiar."""
+    if not git("status", "--porcelain", "--", "publish.json").stdout.strip():
+        print("publish.json ya estaba publicado con este build: no hay commit")
+        return False
+    msg = f"Publicar el build {build}" + (f" ({nota})" if nota else "")
+    git("commit", "-q", "-m", msg, "--", "publish.json")
+    r = git("push", "origin", "main", check=False)
+    if r.returncode:
+        sys.exit(f"El commit '{msg}' quedo hecho pero el push fallo; no se borro nada del bucket:\n{r.stderr.strip()}")
+    print(f"commit y push: {msg}. El sitio cambia cuando Vercel termine de publicar (un minuto, mas o menos).")
+    return True
+
+
 def main():
-    dry, do_prune = "--dry-run" in sys.argv, "--prune" in sys.argv
+    dry, deploy = "--dry-run" in sys.argv, "--deploy" in sys.argv
+    do_prune = deploy or "--prune" in sys.argv
+    nota = sys.argv[sys.argv.index("--nota") + 1] if "--nota" in sys.argv[:-1] else ""
     with open(TILES / "manifest.json", encoding="utf-8") as f:
         m = json.load(f)
     build = str(m["build"])
@@ -318,6 +366,12 @@ def main():
     print("cuadros: todos se abren, miden bien y tienen dibujo")
     if "--check" in sys.argv:
         return
+
+    if deploy:  # antes de subir nada: que el commit y el push vayan a salir
+        bad = git_ready()
+        if bad:
+            sys.exit("No se subio nada. Para --deploy:\n  - " + "\n  - ".join(bad))
+        print("git: en main y al dia con origin/main")
 
     cfg = env()
     bucket = cfg["R2_BUCKET"]
@@ -336,7 +390,11 @@ def main():
                       endpoint_url=f"https://{cfg['R2_ACCOUNT_ID']}.r2.cloudflarestorage.com",
                       aws_access_key_id=cfg["R2_ACCESS_KEY_ID"],
                       aws_secret_access_key=cfg["R2_SECRET_ACCESS_KEY"])
-    publish(s3, bucket, build, base, blobs, mine, mf_bytes, scene, dry, do_prune, "--force" in sys.argv)
+    publish(s3, bucket, build, base, blobs, mine, mf_bytes, scene, dry, do_prune and (dry or not deploy),
+            "--force" in sys.argv)
+    if deploy and not dry:
+        git_publish(build, nota)
+        prune(s3, bucket, build, mine, run=True)  # despues del push: el build anterior queda entre los dos ultimos
 
 
 def publish(s3, bucket, build, base, blobs, mine, mf_bytes, scene, dry, do_prune, force):
@@ -373,7 +431,7 @@ def publish(s3, bucket, build, base, blobs, mine, mf_bytes, scene, dry, do_prune
               else f"publish.json apunta a {now.get('base', 'nada')}; al publicar pasaria a {base}")
         if do_prune:
             prune(s3, bucket, build, mine, run=False)
-        print("dry-run: no se subio ni se borro nada, ni se toco publish.json")
+        print("dry-run: no se subio ni se borro nada, ni se toco publish.json" + (", ni se hizo commit" if "--deploy" in sys.argv else ""))
         return
     if changed and not force:
         sys.exit("No se subio nada.")

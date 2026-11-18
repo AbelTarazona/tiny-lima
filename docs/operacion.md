@@ -75,8 +75,19 @@ Cada vez que cambie el mapa:
 | subir las imágenes que falten a `c/`, el build a `<build>/` y escribir `publish.json` | `python publish.py` (necesita `pip install boto3`) |
 | probar la copia del bucket | abrir `http://127.0.0.1:8642/?publicado` |
 | publicar | commit y push de `publish.json` |
+| o, después de generar: revisar, subir, publicar y borrar lo viejo | `python publish.py --deploy` |
 
 Cada build tiene su carpeta, así que el sitio publicado no cambia hasta que se sube el `publish.json` nuevo, y volver atrás es restaurar el anterior. Si la subida se corta, se vuelve a correr y sigue donde quedó.
+
+**Todo de una vez.** Después de generar, `python publish.py --deploy` hace los pasos que siguen sin preguntar:
+
+1. Revisa los cuadros, como `--check`.
+2. Revisa git: hay que estar en `main` y al día con `origin/main`, sin commits sin subir. Si no, no sube nada.
+3. Sube lo que falte y comprueba la dirección pública, como `python publish.py`.
+4. Hace commit **solo** de `publish.json` (`Publicar el build <build>`, con `--nota "texto"` entre paréntesis) y push. Eso cambia el sitio en cuanto Vercel lo publica.
+5. Borra lo viejo del bucket, como `--prune` (ver [más abajo](#borrar-lo-viejo-del-bucket)). Va después del push, así el build que estaba en el sitio queda entre los dos últimos y se conserva para volver atrás.
+
+`python publish.py --deploy --dry-run` dice qué haría en cada paso, sin subir, borrar ni hacer commit. Si el push falla, el commit queda hecho en local y no se borra nada.
 
 ### Publicación por contenido
 
