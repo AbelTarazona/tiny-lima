@@ -631,13 +631,45 @@
   let quieto = false;  // al abrir con la direccion de un lugar: no se pinta ni se piden cuadros hasta saber donde queda
   function schedule() { if (!pending && !quieto) pending = requestAnimationFrame(tick); }
   function redraw() { baseDirty = true; schedule(); }
-  // vuelo: la camara va sola hasta un lugar (buscador, direccion del enlace); cualquier gesto lo corta
-  let vuelo = null;  // { x0, y0, z0, x1, y1, z1, t0, dur }
+  // vuelo: la camara va sola hasta un lugar (buscador, direccion del enlace); cualquier gesto lo corta.
+  // Tiene que verse como un viaje: antes cruzaba un kilometro en un tercio de segundo y parecia un salto.
+  // Ahora dura segun cuantas pantallas hay que recorrer, y si son varias se aleja a mitad de camino (k)
+  // para que el mapa no pase mas rapido de lo que se alcanza a mirar.
+  let vuelo = null;  // { x0, y0, z0, x1, y1, z1, k, u, t0, dur }
+  const VUELO_Z = 0.3, VUELO_N = 48;  // lo mas lejos que se aleja; pasos de la tabla del recorrido
+  // el zoom en el punto e (0..1): en proporcion, que se siente parejo, por la panza del alejamiento
+  // (con zooms de salida y llegada distintos el fondo de la panza cae un poco bajo VUELO_Z; nunca bajo ZMIN)
+  const vueloZ = (f, e) => Math.max(ZMIN, f.z0 * (f.z1 / f.z0) ** e * f.k ** Math.sin(Math.PI * e));
+  function vueloEn(f, e) {  // la vista en el punto e: [x, y, zoom]
+    const p = e * VUELO_N, i = Math.min(VUELO_N - 1, Math.floor(p)), u = f.u[i] + (f.u[i + 1] - f.u[i]) * (p - i);
+    return [f.x0 + (f.x1 - f.x0) * u, f.y0 + (f.y1 - f.y0) * u, vueloZ(f, e)];
+  }
+  function despegar(x, y, z) {
+    const [ax, ay] = screenToWorld(innerWidth, 0), [bx, by] = screenToWorld(0, innerHeight);
+    const d = Math.hypot(x - view.wx, y - view.wy), pant = Math.max(Math.hypot(ax, ay), Math.hypot(bx, by));
+    const s = d / pant, oct = Math.abs(Math.log2(z / view.z));  // el viaje, en pantallas y en octavas de zoom
+    if (d < 1 && oct < 0.01) return false;  // ya esta ahi
+    const f = { x0: view.wx, y0: view.wy, z0: view.z, x1: x, y1: y, z1: z, k: 1, u: [0], t0: performance.now(),
+                dur: Math.min(2800, 700 + 600 * Math.min(1, s) + 450 * Math.log2(Math.max(1, s)) + 150 * oct) };
+    // a mitad de camino, un zoom con el que todo el viaje quepa en mas o menos una pantalla
+    const zm = Math.sqrt(f.z0 * z);
+    f.k = Math.min(1, Math.max(Math.min(VUELO_Z, f.z0, z), f.z0 / Math.max(s, 1e-6)) / zm);
+    // el suelo avanza mas mientras mas lejos esta la camara (1/zoom): en pantalla va a paso parejo
+    for (let i = 1; i <= VUELO_N; i++) f.u.push(f.u[i - 1] + 0.5 / vueloZ(f, (i - 1) / VUELO_N) + 0.5 / vueloZ(f, i / VUELO_N));
+    f.u = f.u.map(a => a / f.u[VUELO_N]);
+    // los cuadros de todo el trayecto se piden al despegar (pesan poco, ~65 KB cada uno): el arranque
+    // lento les da ventaja y el mapa no se llena de huecos a medio camino
+    const v0 = [view.wx, view.wy, view.z];
+    for (let i = 0; i <= 12; i++) { [view.wx, view.wy, view.z] = vueloEn(f, i / 12); loadView(cur); }
+    [view.wx, view.wy, view.z] = v0;
+    vuelo = f;
+    return true;
+  }
   function volar(now) {
-    const f = vuelo, e = ease(Math.min(1, Math.max(0, (now - f.t0) / f.dur)));
-    view.wx = f.x0 + (f.x1 - f.x0) * e; view.wy = f.y0 + (f.y1 - f.y0) * e;
-    view.z = f.z0 * (f.z1 / f.z0) ** e;  // el zoom, en proporcion: se siente parejo
-    if (e < 1) { redraw(); return; }
+    const f = vuelo, t = Math.min(1, Math.max(0, (now - f.t0) / f.dur));
+    // arranca y frena suave, pero sin el tiron al medio de `ease`: a lo mas va 1.5 veces mas rapido que el promedio
+    if (t < 1) { [view.wx, view.wy, view.z] = vueloEn(f, smooth(0, 1, t)); redraw(); return; }
+    view.wx = f.x1; view.wy = f.y1; view.z = f.z1;
     vuelo = null;
     zoomEnds(); idleSoon(); anotar();
   }
@@ -707,6 +739,9 @@
     ctx.fillStyle = "#0e0d13";
     ctx.fillRect(0, 0, cv.width, cv.height);
     loadView(cur);  // si se arrastro o se cambio el zoom, pide los cuadros que ahora caen en pantalla
+    // readyAt solo lo reponia la llegada de un cuadro; si lo que faltaba se pidio para otro punto (el
+    // trayecto de un vuelo) y aqui ya esta todo, nadie lo reponia y el giro siguiente esperaba de mas
+    if (!cur.readyAt && viewReady(cur)) cur.readyAt = now;
     // el giro arranca cuando sus cuadros ya estan (o tras una espera corta, para no colgarse)
     if (anim && anim.t0 === null && (anim.arc.every(f => wantHi() ? hiReady(f, f.heading) : f.readyAt) ||
                                      now - anim.born > WAIT)) anim.t0 = now;
@@ -1953,12 +1988,10 @@
   const corta = () => { vuelo = null; };  // un gesto de la persona manda sobre el vuelo
   function irA(l, suave = true) {
     const [x, y, z] = encuadre(l);
-    const [ax, ay] = screenToWorld(innerWidth, 0), [bx, by] = screenToWorld(0, innerHeight);
-    const d = Math.hypot(x - view.wx, y - view.wy), pant = Math.max(Math.hypot(ax, ay), Math.hypot(bx, by));
-    // cerca se vuela; lejos se salta, que cruzar el mapa pide cuadros que nadie va a ver
-    if (suave && d < 2.5 * pant && !matchMedia("(prefers-reduced-motion: reduce)").matches)
-      vuelo = { x0: view.wx, y0: view.wy, z0: view.z, x1: x, y1: y, z1: z, t0: performance.now(), dur: 420 + 380 * Math.min(1, d / pant) };
-    else { vuelo = null; view.wx = x; view.wy = y; view.z = z; zoomEnds(); idleSoon(); }
+    // siempre se vuela, este cerca o lejos; con prefers-reduced-motion se salta, que el viaje es puro movimiento
+    if (!(suave && !matchMedia("(prefers-reduced-motion: reduce)").matches && despegar(x, y, z))) {
+      vuelo = null; view.wx = x; view.wy = y; view.z = z; zoomEnds(); idleSoon();
+    }
     redraw();
     select(l.item ? { kind: l.k, item: l.item } : null, true);
   }
@@ -2203,7 +2236,7 @@
     lv.imgs = lv.imgs.filter(e => keep.has(e.file));
   }
   function tidy() {
-    if (anim || pointers.size) return;
+    if (anim || vuelo || pointers.size) return;  // en pleno vuelo no se suelta nada: al aterrizar se vuelve a llamar
     // adelantar cuesta datos (~5 MB por posicion): solo a quien ya giro alguna vez, y primero lo que se esta viendo
     const pre = !saveData && lastArc.length > 0 && viewReady(cur);
     const hi = wantHi(), last = new Set(lastArc);
