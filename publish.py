@@ -4,7 +4,10 @@ Uso:  python publish.py            sube tiles/ a <bucket>/<build>/ y escribe pub
       python publish.py --dry-run  solo dice que subiria
       python publish.py --prune    ademas borra del bucket los builds viejos (deja el actual y el anterior)
       python publish.py --force    permite pisar archivos de un build que ya estaba en el bucket
+      python publish.py --check    solo revisa tiles/ en local (no necesita .env ni red)
 
+Antes de subir nada revisa tiles/: si falta un archivo, una imagen no se abre, mide mal o salio negra,
+de un solo color o vacia en medio del mapa, se detiene sin tocar el bucket ni publish.json.
 --dry-run tambien comprueba, solo leyendo, que la direccion publica responde con CORS y el build correcto.
 
 Cada build va a su propia carpeta: el sitio cambia de version recien cuando se sube el publish.json
@@ -70,6 +73,75 @@ def same(p, remote):
     return "-" in remote[1] or remote[1] == hashlib.md5(p.read_bytes()).hexdigest()
 
 
+BG = (14, 13, 19)  # el fondo de render.py: las esquinas fuera del mapa son de este color
+
+
+def look(job):
+    """Abre una imagen entera y dice que tiene de raro. job = (ruta, ancho, alto, holgura, en_borde)."""
+    import numpy as np
+    from PIL import Image
+    path, w, h, slack, edge = job
+    try:
+        with Image.open(path) as im:
+            im.load()  # decodifica todo: un archivo cortado falla aqui y no en el navegador
+            a = np.asarray(im.convert("RGB"))
+    except Exception as e:
+        return f"no se puede leer ({type(e).__name__}: {e})"
+    if abs(a.shape[1] - w) > slack or abs(a.shape[0] - h) > slack:
+        return f"mide {a.shape[1]}x{a.shape[0]}, se esperaba ~{w}x{h}"
+    px = a.reshape(-1, 3).astype(np.int32)
+    dark = float((px.sum(1) < 40).mean())  # el fondo suma 46: no cuenta como negro
+    if dark > 0.10:
+        return f"{dark:.0%} de pixeles negros"
+    sub = px[:: max(1, len(px) // 50000)]
+    vals, cnt = np.unique(sub[:, 0] << 16 | sub[:, 1] << 8 | sub[:, 2], return_counts=True)
+    i = int(cnt.argmax())
+    if cnt[i] / len(sub) > 0.99:  # un solo color
+        c = (int(vals[i]) >> 16, int(vals[i]) >> 8 & 255, int(vals[i]) & 255)
+        if max(abs(x - y) for x, y in zip(c, BG)) > 3:
+            return f"es de un solo color {c}"
+        if not edge:
+            return "esta vacio (solo fondo) y no es de la orilla del mapa"
+    return None
+
+
+def check_local():
+    """Revisa tiles/ antes de subir nada: que esten todos los archivos que pide el visor, que cada imagen
+    se pueda abrir entera, que mida lo que dice el manifiesto y que no haya salido negra, de un color o
+    vacia en medio del mapa. Devuelve la lista de problemas."""
+    from concurrent.futures import ProcessPoolExecutor
+    bad, jobs = [], []
+    try:
+        m = json.loads((TILES / "manifest.json").read_text(encoding="utf-8"))
+        json.loads((TILES / "scene.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        return [f"manifest.json o scene.json no se pueden leer ({type(e).__name__}: {e})"]
+
+    def grid(folder, tiles, tw, th, slack):
+        last_r, last_c = max(t["row"] for t in tiles), max(t["col"] for t in tiles)
+        for t in tiles:
+            edge = t["row"] in (0, last_r) or t["col"] in (0, last_c)
+            jobs.append((folder / t["file"], tw, th, slack, edge))
+
+    for v in m["views"]:
+        s, b = v.get("scale", 1), v.get("bleed", 0)
+        grid(TILES / v["dir"], v["tiles"], round(v["tile_w"] / s), round(v["tile_h"] / s), 2 * b + 6)
+    for mo in m["motion"]:
+        jobs.append((TILES / "motion" / mo["file"], mo["width"], mo["height"], 2, True))
+        if mo.get("hi"):
+            grid(TILES / "motion", mo["hi"]["tiles"], mo["hi"]["tile_w"], mo["hi"]["tile_h"], 8)
+
+    missing = [j for j in jobs if not j[0].is_file()]
+    bad += [f"falta {j[0].relative_to(TILES).as_posix()}" for j in missing]
+    jobs = [j for j in jobs if j not in missing]
+    with ProcessPoolExecutor() as ex:
+        for j, why in zip(jobs, ex.map(look, jobs, chunksize=16)):
+            if why:
+                bad.append(f"{j[0].relative_to(TILES).as_posix()}: {why}")
+    print(f"revisadas {len(jobs)} imagenes de {len(m['views'])} vistas y {len(m['motion'])} cuadros de giro")
+    return bad
+
+
 def check_public(base, build):
     """Lee manifest.json por la direccion publica, como lo hara el visor. Devuelve la lista de problemas."""
     url = base + "manifest.json"
@@ -96,6 +168,16 @@ def main():
     files = sorted(p for p in TILES.rglob("*") if p.is_file())
     total = sum(p.stat().st_size for p in files)
     print(f"build {build}: {len(files)} archivos, {total / 1048576:.1f} MB")
+
+    # primero lo local: un cuadro roto no debe llegar al bucket ni al sitio
+    bad = check_local()
+    if bad:
+        print(f"PROBLEMAS en tiles/ ({len(bad)}):\n  - " + "\n  - ".join(bad[:30])
+              + (f"\n  ... y {len(bad) - 30} mas" if len(bad) > 30 else ""))
+        sys.exit("No se subio nada. Revisa esos cuadros o vuelve a correr 'python render.py --all'.")
+    print("cuadros: todos se abren, miden bien y tienen dibujo")
+    if "--check" in sys.argv:
+        return
 
     cfg = env()
     bucket = cfg["R2_BUCKET"]

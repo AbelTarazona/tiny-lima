@@ -70,6 +70,7 @@ Cada vez que cambie el mapa:
 | Paso | Comando |
 |---|---|
 | generar | `python render.py --all` |
+| revisar los cuadros (solo local, sin `.env`) | `python publish.py --check` (~20 s) |
 | ver qué se subiría | `python publish.py --dry-run` |
 | subir `tiles/` a `<bucket>/<build>/` y escribir `publish.json` | `python publish.py` (necesita `pip install boto3`) |
 | probar la copia del bucket | abrir `http://127.0.0.1:8642/?publicado` |
@@ -77,7 +78,9 @@ Cada vez que cambie el mapa:
 
 Cada build va a su carpeta, así que el sitio publicado no cambia hasta que se sube el `publish.json` nuevo, y volver atrás es restaurar el anterior. Si la subida se corta, se vuelve a correr y sigue donde quedó.
 
-`publish.py` compara cada archivo con el del bucket por tamaño y contenido (MD5), y tiene dos seguros:
+`publish.py` compara cada archivo con el del bucket por tamaño y contenido (MD5), y tiene tres seguros:
+
+- **Revisa `tiles/` antes de subir nada** (también con `--dry-run`, y solo eso con `--check`). Tienen que estar todos los archivos que pide `manifest.json` (los cuadros de las 8 vistas y los de giro) y `scene.json` tiene que leerse. Cada imagen tiene que abrirse entera y medir lo que dice el manifiesto (con unos píxeles de holgura por el sangrado). Además, ninguna puede tener más de un 10 % de píxeles negros ni ser de un solo color. La excepción es el color de fondo `(14, 13, 19)`: un cuadro solo de fondo vale únicamente en la orilla de la grilla, donde caen las esquinas fuera del mapa (hoy hay 383 así). Si algo falla, lista los problemas y no toca el bucket ni `publish.json`.
 
 - **No pisa un build ya publicado.** Si `tiles/` se regeneró sin `--all`, el `build` es el mismo y los archivos cambiados caerían en una carpeta que los navegadores guardan un año como inmutable: los visitantes verían una mezcla. El script lo dice y no sube nada; lo normal es correr `python render.py --all`, y `--force` queda para cuando de verdad se quiera pisar.
 - **Lee la dirección pública antes de escribir `publish.json`**: `manifest.json` tiene que responder, con CORS y con el build correcto (si la caché no es la esperada solo avisa). Si no, la subida queda hecha pero `publish.json` no se toca. `--dry-run` hace la misma comprobación (solo lee) cuando el build ya está completo en el bucket, y dice a qué base apunta hoy `publish.json`.
