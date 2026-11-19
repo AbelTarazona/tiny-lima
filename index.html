@@ -2181,11 +2181,14 @@
       base: slugOf(name), id: item ? slugOf(item.id) : "", pn: palabras(name), nom: palabras(name).join(" "),
       pt: palabras(tipo + " " + extra), pd: palabras(calle) });
     const metroIds = new Set((sc.metro || []).flatMap(st => st.mods.map(q => q[0])));
+    // las estaciones cuyos modulos no traen name en OSM: el nombre va en el primer modulo, una sola vez
+    const metroNom = new Map((sc.metro || []).filter(st => st.name && !st.mods.some(q =>
+      (sc.buildings.find(b => b.id === q[0])?.t || {}).name)).map(st => [st.mods[0][0], `Estación ${st.name}`]));
     for (const b of sc.buildings) {
       const t = b.t || {}, tipo = metroIds.has(b.id) ? "Metropolitano" : TYPE[t.building] || "Edificio", uso = useOf(t);
       const calle = [t["addr:street"], t["addr:housenumber"]].filter(Boolean).join(" ");
       const sin = ["amenity", "shop", "tourism", "office", "leisure", "building"].map(k => SINON[t[k]] || "").join(" ");
-      pon("b", b, t.name || "", uso || (tipo === "Edificio" ? "" : tipo), calle,
+      pon("b", b, t.name || metroNom.get(b.id) || "", uso || (tipo === "Edificio" ? "" : tipo), calle,
         `${tipo} ${sin} ${t.brand || ""}`, caja(b.p), (b.z || 0) + b.h / 2, b.h);
     }
     for (const pk of sc.parks) {

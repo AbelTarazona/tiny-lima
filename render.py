@@ -1500,8 +1500,11 @@ for e in ELEMENTS:
     elif hw in PATH_W:
         roads.append((PATH_W[hw] * 0.5, pts, hw, lvl, e["id"]))  # dibujadas primero, bajo las pistas
 
+# Tramos que OSM no marca pero que unen un carril marcado con el cruce siguiente: el ultimo
+# trozo de Benavides (hacia el este) antes de Larco, entre 406007411 y el cruce.
+BUS_LANE_EXTRA = {406007422}
 BUS_LANE_IDS = {e["id"] for e in ELEMENTS if e["type"] == "way" and e.get("tags", {}).get("highway") in ROAD_W
-                and bus_lane(e["tags"])}
+                and (bus_lane(e["tags"]) or e["id"] in BUS_LANE_EXTRA)}
 
 # trafico: ya no se dibuja en la imagen; el visor lo anima encima (ver scene.json)
 LANE_ROADS = {"motorway", "trunk", "primary", "secondary", "tertiary", "residential", "unclassified",
@@ -2363,6 +2366,12 @@ STATION_EAVE = 0.6  # lo que vuela el techo fuera del anden
 STATION_CONC, STATION_FLOOR, STATION_EDGE = (170, 168, 162), (198, 196, 190), (236, 198, 52)
 STATION_POST, STATION_GLASS = (78, 88, 102), (150, 196, 222, 96)
 STATION_TOP, STATION_FASCIA = (222, 224, 228), (52, 92, 152)
+# Nombres de las estaciones cuyos modulos no traen name en data/: salen de los nodos
+# public_transport=station de OSM (consulta a Overpass del 2026-11-18), no de la memoria.
+STATION_NAMES = {
+    1409596918: "Domingo Orué",  # nodo 14152588720
+    1555355017: "Angamos",       # nodo 4437312807
+}
 
 
 def offset_poly(pts, dist):
@@ -2864,7 +2873,8 @@ if HEADING == 0:
         groups.append(sum(near, []) + [m])
     scene["metro"] = []
     for g in sorted(groups, key=lambda g: -min(o[2] for o in g)):  # de norte a sur
-        name = next((o[3].replace("Estación ", "") for o in g if o[3]), "")
+        name = next((o[3].replace("Estación ", "") for o in g if o[3]), "") or next(
+            (STATION_NAMES[o[0]] for o in g if o[0] in STATION_NAMES), "")
         scene["metro"].append({"name": name, "mods": [o[:3] for o in sorted(g, key=lambda o: -o[2])]})
     for ae in ELEMENTS:  # muelles que en OSM son una linea: la misma franja de 3 m que dibuja thick_line
         t = ae.get("tags", {})
