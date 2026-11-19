@@ -1231,7 +1231,9 @@
   }
   // la silueta de la meseta: su contorno, menos los huecos de la quebrada, mas los tableros de los puentes.
   // Se pinta con "nonzero", asi que cada anillo va orientado: igual que la meseta suma, al reves resta
+  let platDe = null, platRs = null, platS = null;  // se arman una vez por escena (cambian solo si cambia TERR)
   function platRings() {
+    if (platDe === TERR) return platRs;
     const out = [];
     for (const t of TERR) {  // los huecos de cada zona se orientan contra su propia meseta
       const s = Math.sign(area2(t.plat));
@@ -1239,17 +1241,62 @@
       for (const r of t.holes) out.push([r.p, Math.sign(area2(r.p)) !== s]);
       for (const r of t.decks) out.push([r.p, false]);
     }
-    return out;
+    platDe = TERR; platS = null;
+    return platRs = out;
   }
-  function silPlat(g, P) {
-    for (const [ring, neg] of platRings()) {
-      let pts = [];
-      for (let i = 0; i < ring.length; i += 2) pts.push(P.p(ring[i], ring[i + 1], 0));
-      let a = 0;
-      for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) a += pts[j][0] * pts[i][1] - pts[i][0] * pts[j][1];
-      if ((a < 0) !== neg) pts = pts.reverse();
-      g.moveTo(pts[0][0], pts[0][1]);
-      for (let i = 1; i < pts.length; i++) g.lineTo(pts[i][0], pts[i][1]);
+  // Los anillos de la meseta ya proyectados (a z = 0), con su caja en pantalla: se rehacen solo cuando cambia el
+  // proyector, o sea una vez por cuadro y no una por cada movil de abajo. Quedan orientados en pantalla como los de
+  // addPoly (area positiva) para que sumen con los edificios: si el proyector voltea el plano, van al reves
+  function platScreen(P) {
+    const rs = platRings(), G = P.G;
+    let s = platS;
+    if (!s) {
+      let n = 0;
+      for (const [r] of rs) n += r.length;
+      s = platS = { xy: new Float64Array(n), bb: new Float64Array(4 * rs.length), k: [],
+        inv: rs.map(([r, neg]) => (area2(r) < 0) !== neg) };
+    }
+    const k = s.k;
+    if (k[0] === G[0] && k[1] === G[1] && k[2] === G[2] && k[3] === G[3] && k[4] === P.ex && k[5] === P.ey) return s;
+    s.k = [G[0], G[1], G[2], G[3], P.ex, P.ey];
+    const flip = G[0] * G[3] - G[1] * G[2] < 0, xy = s.xy, bb = s.bb, ex = P.ex, ey = P.ey;
+    let o = 0;
+    for (let q = 0; q < rs.length; q++) {
+      const ring = rs[q][0], n = ring.length, inv = s.inv[q] !== flip;
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (let j = 0; j < n; j += 2) {
+        const i = inv ? n - 2 - j : j;
+        const x = G[0] * ring[i] + G[2] * ring[i + 1] + ex, y = G[1] * ring[i] + G[3] * ring[i + 1] + ey;
+        xy[o + j] = x; xy[o + j + 1] = y;
+        if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+      }
+      bb[4 * q] = x0; bb[4 * q + 1] = y0; bb[4 * q + 2] = x1; bb[4 * q + 3] = y1;
+      o += n;
+    }
+    return s;
+  }
+  // La silueta de la meseta, pero solo lo que importa dentro de la caja (en pantalla) de lo que se va a tapar. La
+  // meseta entera son ~10 000 puntos y casi todos caen lejos: armarla y rellenarla completa por cada auto de la
+  // Costa Verde o de la quebrada costaba ~6 ms por auto. Se saltan los anillos que no tocan la caja, y de los que
+  // si, cada tramo de vertices seguidos que queda entero a un mismo lado de la caja se reemplaza por su cuerda. No
+  // se crea ningun vertice nuevo y la cuerda queda de ese mismo lado, asi que dentro de la caja la figura es la misma
+  function silPlat(g, P, box) {
+    const s = platScreen(P), xy = s.xy, bb = s.bb, rs = platRs;
+    const x0 = box[0] - 2, y0 = box[1] - 2, x1 = box[2] + 2, y1 = box[3] + 2;  // 2 px de margen por el suavizado
+    const lado = (x, y) => (x < x0 ? 1 : x > x1 ? 2 : 0) | (y < y0 ? 4 : y > y1 ? 8 : 0);
+    let o = 0;
+    for (let q = 0; q < rs.length; q++) {
+      const a = o, n = rs[q][0].length;
+      o += n;
+      if (bb[4 * q] > x1 || bb[4 * q + 2] < x0 || bb[4 * q + 1] > y1 || bb[4 * q + 3] < y0) continue;
+      g.moveTo(xy[a], xy[a + 1]);
+      const c0 = lado(xy[a], xy[a + 1]);
+      let cp = c0, cc = n > 2 ? lado(xy[a + 2], xy[a + 3]) : 0;  // el ultimo que se quedo, este, y el que sigue
+      for (let j = 2; j < n; j += 2) {
+        const cn = j + 2 < n ? lado(xy[a + j + 2], xy[a + j + 3]) : c0;
+        if (!(cp & cc & cn)) { g.lineTo(xy[a + j], xy[a + j + 1]); cp = cc; }
+        cc = cn;
+      }
       g.closePath();
     }
   }
@@ -1293,7 +1340,8 @@
     mg.shadowBlur = 0; mg.shadowColor = "transparent"; mg.globalAlpha = 1;
     mg.globalCompositeOperation = "destination-out";
     mg.beginPath();
-    for (const o of occ) o.kind === "t" ? silTree(mg, P, o) : o.kind === "plat" ? silPlat(mg, P) : silBuilding(mg, P, o);
+    const caja = [bx, by, bx + bw, by + bh];
+    for (const o of occ) o.kind === "t" ? silTree(mg, P, o) : o.kind === "plat" ? silPlat(mg, P, caja) : silBuilding(mg, P, o);
     mg.fillStyle = "#000";
     mg.fill("nonzero");
     mg.globalCompositeOperation = "source-over";
