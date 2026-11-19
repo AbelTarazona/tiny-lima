@@ -192,6 +192,7 @@ MARK = (232, 226, 200)
 FOOT = (214, 205, 186)
 PLAZA = (206, 194, 170)
 CYCLE = (176, 92, 80)
+BUS_LANE = (112, 72, 72)       # carril exclusivo de buses: asfalto tenido de rojo
 GRASS = (104, 156, 76)
 GRASS_DARK = (84, 134, 64)
 GRASS_LIGHT = (128, 176, 90)
@@ -521,6 +522,20 @@ ROAD_W = {
     "secondary": 11, "secondary_link": 6, "tertiary": 9, "busway": 7,
     "residential": 7, "unclassified": 6, "service": 4.5, "living_street": 5,
 }
+BUS_LANE_W = 3.5  # el carril exclusivo de buses, pegado al borde derecho
+
+
+def bus_lane(t):
+    """Si la calle (de un solo sentido) tiene carril exclusivo de buses a la derecha: busway:right=lane
+    o el ultimo carril de bus:lanes (que van de izquierda a derecha) en yes o designated."""
+    if t.get("oneway") not in ("yes", "1", "true"):
+        return False
+    if t.get("busway:right") == "lane" or t.get("busway") == "lane":
+        return True
+    bl = t.get("bus:lanes") or t.get("psv:lanes")
+    return bool(bl) and bl.split("|")[-1] in ("yes", "designated")
+
+
 PATH_W = {"footway": 2.2, "pedestrian": 5, "cycleway": 2, "steps": 2, "path": 1.8, "corridor": 1.5}
 
 # ---- relieve: la meseta de Miraflores, el acantilado de la Costa Verde y el mar -----------
@@ -1412,6 +1427,25 @@ def dashed(pts, color, dash=4.0, gap=4.0, d=None):
                 left = dash if on else gap
 
 
+def shift_line(pts, d):
+    """La linea corrida d metros a su derecha (a la izquierda si d < 0), con las esquinas en inglete."""
+    segs = []
+    for (x1, y1), (x2, y2) in zip(pts, pts[1:]):
+        n = math.hypot(x2 - x1, y2 - y1)
+        segs.append(((y2 - y1) / n, (x1 - x2) / n) if n else None)
+    out = []
+    for i, (x, y) in enumerate(pts):
+        a = next((segs[j] for j in range(i - 1, -1, -1) if segs[j]), None)
+        b = next((segs[j] for j in range(i, len(segs)) if segs[j]), None)
+        a, b = a or b, b or a
+        if a is None:
+            return list(pts)
+        mx, my = a[0] + b[0], a[1] + b[1]
+        k = max(0.5, mx * a[0] + my * a[1])  # el inglete, como mucho al doble
+        out.append((x + mx / k * d, y + my / k * d))
+    return out
+
+
 def level_of(x, y):
     """'U' si el punto (ya girado) esta sobre la meseta, 'L' si esta abajo, en la Costa Verde."""
     return "U" if on_plateau(*unrot(x, y)) else "L"
@@ -1465,6 +1499,9 @@ for e in ELEMENTS:
         roads.append((ROAD_W[hw], pts, hw, lvl, e["id"]))
     elif hw in PATH_W:
         roads.append((PATH_W[hw] * 0.5, pts, hw, lvl, e["id"]))  # dibujadas primero, bajo las pistas
+
+BUS_LANE_IDS = {e["id"] for e in ELEMENTS if e["type"] == "way" and e.get("tags", {}).get("highway") in ROAD_W
+                and bus_lane(e["tags"])}
 
 # trafico: ya no se dibuja en la imagen; el visor lo anima encima (ver scene.json)
 LANE_ROADS = {"motorway", "trunk", "primary", "secondary", "tertiary", "residential", "unclassified",
@@ -1838,8 +1875,16 @@ def paint_ground(lvl):
     for w, pts, hw, _, _ in rds:
         if hw in ROAD_W:
             thick_line(pts, w, ASPHALT if w >= 6 else ASPHALT_LIGHT)
-    for w, pts, hw, _, _ in rds:
-        if hw in ROAD_W and w >= 9:
+    # carril exclusivo de buses: tenido y con linea continua; la discontinua va entre los carriles de autos
+    for w, pts, hw, _, wid in rds:
+        if hw in ROAD_W and wid in BUS_LANE_IDS:
+            thick_line(shift_line(pts, (w - BUS_LANE_W) / 2), BUS_LANE_W, BUS_LANE)
+    for w, pts, hw, _, wid in rds:
+        if hw in ROAD_W and wid in BUS_LANE_IDS:
+            gd.line([P(*q) for q in shift_line(pts, w / 2 - BUS_LANE_W)], fill=MARK, width=1)
+            if w >= 9:
+                dashed(shift_line(pts, -BUS_LANE_W / 2), MARK)
+        elif hw in ROAD_W and w >= 9:
             dashed(pts, MARK)
     # cruces peatonales en cebra: rayas cada 1.6 m, pintadas solo donde hay pista
     zebra = Image.new("L", (W, H), 0)
@@ -1860,7 +1905,7 @@ def paint_ground(lvl):
                 k += 1.6
     ga = np.array(gimg)
     gk = rgb_key(ga)
-    on_road = (gk == ckey(ASPHALT)) | (gk == ckey(ASPHALT_LIGHT)) | (gk == ckey(MARK))
+    on_road = (gk == ckey(ASPHALT)) | (gk == ckey(ASPHALT_LIGHT)) | (gk == ckey(MARK)) | (gk == ckey(BUS_LANE))
     del gk
     ga[(np.array(zebra) > 0) & on_road] = MARK
     del zebra, on_road
@@ -2311,11 +2356,77 @@ def draw_patios(e, pts, h, z0):
         d.line([P(x, y, h) for x, y in hp], fill=edge)  # el parapeto de la azotea hacia el patio
 
 
+# ---- las estaciones del Metropolitano: anden con techo sobre pilares, abiertas a los lados ----
+STATION_PLAT = 1.0  # el anden: una losa de 1 m sobre el fondo de la zanja, a la altura de la puerta del bus
+STATION_ROOF = 0.5  # el espesor del techo
+STATION_EAVE = 0.6  # lo que vuela el techo fuera del anden
+STATION_CONC, STATION_FLOOR, STATION_EDGE = (170, 168, 162), (198, 196, 190), (236, 198, 52)
+STATION_POST, STATION_GLASS = (78, 88, 102), (150, 196, 222, 96)
+STATION_TOP, STATION_FASCIA = (222, 224, 228), (52, 92, 152)
+
+
+def offset_poly(pts, dist):
+    """La planta (sin repetir el primer punto) corrida dist metros hacia afuera (o hacia adentro si es
+    negativo), con las esquinas a inglete; el inglete se corta en 2 veces la distancia."""
+    n = len(pts)
+    sg = 1 if signed_area(pts + pts[:1]) > 0 else -1
+    nrm = []
+    for i in range(n):
+        (x1, y1), (x2, y2) = pts[i], pts[(i + 1) % n]
+        L = math.hypot(x2 - x1, y2 - y1) or 1.0
+        nrm.append((sg * (y2 - y1) / L, -sg * (x2 - x1) / L))
+    out = []
+    for i in range(n):
+        ax, ay = nrm[i - 1]
+        bx, by = nrm[i]
+        mx, my = ax + bx, ay + by
+        m = math.hypot(mx, my)
+        if m < 1e-6:
+            mx, my, k = bx, by, 1.0
+        else:
+            mx, my = mx / m, my / m
+            k = min(2.0, 1.0 / max(0.5, mx * bx + my * by))
+        out.append((pts[i][0] + mx * dist * k, pts[i][1] + my * dist * k))
+    return out
+
+
+def station_roof(pts):
+    return offset_poly(pts[:-1] if pts[0] == pts[-1] else pts, STATION_EAVE)
+
+
+def draw_station(e, pts, h):
+    """Un modulo de estacion del Metropolitano: el anden con su borde amarillo, pilares, mamparas de
+    vidrio a la altura de las puertas y el techo volado con su faja azul. Debajo del techo se ve el anden."""
+    base = pts[:-1] if pts[0] == pts[-1] else pts
+    zr = h - STATION_ROOF
+    draw_prism(base, 0, STATION_PLAT, STATION_CONC, top=STATION_FLOOR, edge=False)
+    top = [P(x, y, STATION_PLAT) for x, y in base]
+    d.line(top + top[:1], fill=STATION_EDGE, width=1)  # la franja podotactil del borde
+    posts = []  # pilares en las esquinas, sin amontonarlos
+    for x, y in offset_poly(base, -0.4):
+        if all(math.hypot(x - a, y - b) > 2.5 for a, b in posts):
+            posts.append((x, y))
+    walls = visible_walls(base)
+    for x, y in sorted(posts, key=lambda q: -(q[0] + q[1])):
+        d.line([P(x, y, STATION_PLAT), P(x, y, zr)], fill=STATION_POST, width=1)
+    glass = ImageDraw.Draw(img, "RGBA")  # mamparas: se ve el anden detras
+    for x1, y1, x2, y2, nx, ny, L in walls:
+        za, zb = STATION_PLAT, STATION_PLAT + 1.9
+        glass.polygon([P(x1, y1, za), P(x2, y2, za), P(x2, y2, zb), P(x1, y1, zb)], fill=STATION_GLASS)
+        d.line([P(x1, y1, zb), P(x2, y2, zb)], fill=shade(STATION_POST, 1.3), width=1)
+    roof = station_roof(pts)
+    draw_prism(roof, zr, h, STATION_FASCIA, top=STATION_TOP)
+    rp = [P(x, y, h) for x, y in roof]
+    d.line(rp + rp[:1], fill=shade(STATION_TOP, 1.06), width=1)
+
+
 def draw_any(e, pts, h):
     if e["id"] == CHURCH_ID:
         draw_church(e, pts)
     elif e["id"] in LANDMARK_DRAW:
         LANDMARK_DRAW[e["id"]](e, pts, h)
+    elif e["id"] in ZANJA_BLDS:
+        draw_station(e, pts, h)
     else:
         if h:  # con h 0 el edificio es solo sus partes
             draw_patios(e, pts, h, base_z(e, h)) if holes_of(e) else draw_building(e, pts, h, base_z(e, h))
@@ -2663,6 +2774,9 @@ if HEADING == 0:
             b["z"] = round(BLD_Z[e["id"]], 1)
         if base_z(e, h):
             b["b"] = round(base_z(e, h), 1)  # empieza en el aire (min_height de OSM)
+        if e["id"] in ZANJA_BLDS:  # estacion: tapan el anden y el techo; entre los dos se ve lo de atras
+            b["nave"] = STATION_PLAT
+            b["x"] = [{"p": flat(station_roof(pts)), "z0": round(h - STATION_ROOF, 1), "z1": round(h, 1)}]
         if e["id"] == CHURCH_ID:
             tx, ty, ddx, ddy, _, _ = church_tower(pts)
             b["h"] = CHURCH_TOWER_H
@@ -2734,6 +2848,24 @@ if HEADING == 0:
             if lvl == "L":
                 fo["z"] = LOW_Z
             scene["fountains"].append(fo)
+    # las estaciones del Metropolitano: los modulos (edificios entre las calzadas de la zanja) agrupados
+    # en estaciones; el visor hace parar ahi a los articulados
+    mods = []
+    for b in scene["buildings"]:
+        if b["id"] in ZANJA_BLDS:
+            n = len(b["p"]) // 2
+            mods.append([b["id"], round(sum(b["p"][0::2]) / n, 1), round(sum(b["p"][1::2]) / n, 1),
+                         (b.get("t") or {}).get("name", "")])
+    groups = []
+    for m in mods:  # junta los modulos a menos de 150 m de alguno del grupo
+        near = [g for g in groups if any(math.hypot(m[1] - o[1], m[2] - o[2]) < 150 for o in g)]
+        for g in near:
+            groups.remove(g)
+        groups.append(sum(near, []) + [m])
+    scene["metro"] = []
+    for g in sorted(groups, key=lambda g: -min(o[2] for o in g)):  # de norte a sur
+        name = next((o[3].replace("Estación ", "") for o in g if o[3]), "")
+        scene["metro"].append({"name": name, "mods": [o[:3] for o in sorted(g, key=lambda o: -o[2])]})
     for ae in ELEMENTS:  # muelles que en OSM son una linea: la misma franja de 3 m que dibuja thick_line
         t = ae.get("tags", {})
         if ae["type"] != "way" or t.get("man_made") != "pier" or closed(geom(ae)) or len(geom(ae)) < 2:
@@ -2763,6 +2895,8 @@ if HEADING == 0:
                 ow = -1 if ow == "-1" else 1 if ow in ("yes", "1", "true") or hw.startswith("motorway") \
                     or t.get("junction") in ("roundabout", "circular") else 0
                 item.update({"w": ROAD_W.get(hw, 6), "hw": hw, "ow": ow, "n": t.get("name", "")})
+                if e["id"] in BUS_LANE_IDS:
+                    item["bl"] = BUS_LANE_W  # carril exclusivo de buses a la derecha
                 scene["roads"].append(item)
             elif hw in PATH_W and hw not in ("cycleway", "corridor"):
                 if HUACA_BASE_W and any(pip(x, y, HUACA_BASE_W) for x, y in p2):
