@@ -8,21 +8,29 @@ El HTML, el CSS y el núcleo del JS están en `index.html`, en un `<script type=
 |---|---|
 | `visor/proyeccion.js` | El álgebra de la proyección (las fórmulas de [proyeccion.md](proyeccion.md)). No lee estado. |
 | `visor/idioma.js` | El idioma elegido (`EN`) y `T(es, en)`. |
-| `visor/util.js` | Utilidades puras: `rgb`, `rnd`, `hash01`, `inPoly`, `lift`. |
+| `visor/util.js` | Utilidades puras: `rgb`, `rnd`, `hash01`, `inPoly`, `lift`, y sortear con pesos (`pickW`, `sampler`). |
 | `visor/lienzos.js` | Los canvas `#map` y `#fx`, el color de selección, `filo()` y `$(id)`. |
-| `visor/estado.js` | Estado que cruza entre módulos: `dpr`, `ISO_S`, `ISO_SZ`, `LOW_Z`, `TINY_PPM`, `animOn`, `sel`, el giro y el vuelo en curso (`anim`, `free`, `vuelo`), lo último pintado (`shown`, `lastLive`) y la escena (`scene`, `PLAT`, `metroSt`). |
+| `visor/estado.js` | Estado que cruza entre módulos: `dpr`, `ISO_S`, `ISO_SZ`, `LOW_Z`, `TINY_PPM`, `animOn`, `sel`, el giro y el vuelo en curso (`anim`, `free`, `vuelo`), lo último pintado (`shown`, `lastLive`) la escena (`scene`, `PLAT`, `metroSt`) y la vista elegida (`cur`). |
 | `visor/mar.js`, `visor/piletas.js`, `visor/partido.js` | El mar con sus surfistas, las piletas y el partido del Estadio Nacional. |
 | `visor/caminar.js` | La persona que se maneja por las calles, con la cámara detrás. |
 | `visor/noche.js` | Día y noche: la hora y su modo, el tinte, las luces y los controles de la hora. |
 | `visor/muestra.js` | Sacar una muestra: la tarjeta con la franja de la marca y el menú de formatos. |
+| `visor/terreno.js` | El terreno de la escena: la meseta, la quebrada y sus puentes (`onPlat`, `onGround`), y el techo más alto (`maxTop`). |
+| `visor/siluetas.js` | Geometría (`rayPrism`), la rejilla del mundo (`gridQuery`) y las siluetas con que se borra lo que queda detrás de un edificio o un árbol (`drawOccluded`). |
+| `visor/transito.js` | La escena viva: `setupScene()`, el grafo de calles, autos, buses, gente y gatos, el Metropolitano y `simulate()`. |
+| `visor/moviles.js` | El dibujo de lo que se mueve, de cerca y de lejos (`drawMovers`), y qué lo tapa (`occluders`). |
+| `visor/etiquetas.js` | Cómo se llama cada etiqueta de OSM en castellano y en inglés (`TYPE`, `useOf`, `tipoParque`). Lo usan la ficha y el índice de lugares. |
+| `visor/ficha.js` | La selección y la ficha: `pickAt()`, `hover()`, `drawSelection()`, `showCard()` y `select()`. |
+| `visor/lugares.js` | El índice de lugares: `indexar()`, `lugarDe()` y `buscar()`. |
+| `visor/buscador.js` | El diálogo del buscador. |
 
 Tres reglas al tocar esto:
 
-- Un módulo no puede reasignar lo que importa. El estado compartido se lee importándolo (el `import` siempre ve el valor actual) y se cambia con su función: `setSel(s)`, no `sel = s`.
-- Los módulos usan funciones que siguen en `index.html` (la cámara, el pintado, la oclusión de la capa viva, los avisos). No las pueden importar, así que `index.html` se las pasa una vez con `conectarMar()`, `conectarPartido()`, `conectarCaminar()`, `conectarNoche()` y `conectarMuestra()`.
-- Un módulo no engancha botones ni teclas al cargarse: lo hace en su `iniciarNoche()` o `iniciarMuestras()`, que `index.html` llama justo después de conectarlo. Así los escuchas quedan en el mismo orden que antes y nada corre sin lo que necesita. Los ganchos de prueba de `window.tinyLima` se arman en `index.html`.
+- Un módulo no puede reasignar lo que importa. El estado compartido se lee importándolo (el `import` siempre ve el valor actual) y se cambia con su función: `setSel(s)`, no `sel = s`. Lo que es de un solo módulo se queda en él, también con su función (`setSinLugares()`, `subeTope()`).
+- Los módulos usan funciones que siguen en `index.html` (la cámara, el pintado, la dirección de la página, los avisos). No las pueden importar, así que `index.html` se las pasa una vez con `conectarTransito()`, `conectarFicha()`, `conectarBuscador()`, `conectarCaminar()`, `conectarNoche()` y `conectarMuestra()`. Entre módulos sí se importan.
+- Un módulo no engancha botones ni teclas al cargarse: lo hace en su `iniciarBuscador()`, `iniciarNoche()` o `iniciarMuestras()`, que `index.html` llama justo después de conectarlo. Así los escuchas quedan en el mismo orden que antes y nada corre sin lo que necesita. Los ganchos de prueba de `window.tinyLima` se arman en `index.html`.
 
-El resto de `index.html` (carga, cámara y giro, pintado, capa viva, selección, ficha, lugares y buscador) sigue en un solo bloque; es lo que falta separar, y está enredado entre sí.
+En `index.html` queda el núcleo, unas 1340 líneas de JS: la carga de `manifest.json` y de las imágenes, la cámara con el giro y los gestos, el pintado de cada cuadro (`frame()`, `live()`), el encuadre y el vuelo a un lugar (`encuadre()`, `irA()`), la dirección de la página y el cableado de botones y teclas. Va junto a propósito: todo eso lee y escribe el mismo estado de cámara (`vi`, `hAim`, `twist`, `view`), y la carga espera a `manifest.json` antes de seguir, así que partirlo sería pasar ese estado de un lado a otro sin ganar nada.
 
 ## Capas
 

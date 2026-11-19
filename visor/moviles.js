@@ -1,0 +1,242 @@
+// El dibujo de lo que se mueve: autos, buses, articulados, gente y gatos, de cerca y de lejos. Ver docs/visor.md.
+import { ART, METRO_SIDE, METRO_SKIRT, METRO_TOP, cars, cats, refrescarVivas, viva, walkers } from "./transito.js";
+import { EST, drawPublico, estTapa, jugadores, drawBall } from "./partido.js";
+import { ISO_S, PLAT, TINY_PPM, dpr } from "./estado.js";
+import { PLATO, maxTop, onGround, onPlat } from "./terreno.js";
+import { clamp01, lift, rgb } from "./util.js";
+import { drawFountain, drawFountainTiny, fountainBox, fountains } from "./piletas.js";
+import { drawOccluded, gridQuery, overlap, rayPrism, treeBox } from "./siluetas.js";
+import { drawSurferTiny, surfers, drawSurfer } from "./mar.js";
+import { drawYo, yo } from "./caminar.js";
+import { fctx, fx } from "./lienzos.js";
+
+const LIGHT = [-0.35 / Math.hypot(0.35, 0.55), 0.55 / Math.hypot(0.35, 0.55)];  // hacia el sol, en el mundo
+const SUNV = [0.35, -0.55];  // metros de sombra por metro de altura
+
+// ---- dibujo de los moviles ----
+export function boxPts(x, y, ca, sa, L, W, off = 0) {
+  const cx = x + ca * off, cy = y + sa * off, lx = ca * L / 2, ly = sa * L / 2, wx = -sa * W / 2, wy = ca * W / 2;
+  return [cx - lx - wx, cy - ly - wy, cx + lx - wx, cy + ly - wy, cx + lx + wx, cy + ly + wy, cx - lx + wx, cy - ly + wy];  // antihorario
+}
+// caja con sus caras visibles iluminadas segun el sol, y tapa; band = franjas pintadas en los costados
+export function drawBox(g, P, p, z0, z1, top, side, bands) {
+  const base = [], up = [];
+  for (let i = 0; i < 8; i += 2) { base.push(P.p(p[i], p[i + 1], z0)); up.push(P.p(p[i], p[i + 1], z1)); }
+  for (let i = 0; i < 4; i++) {
+    const j = (i + 1) % 4, dx = p[2 * j] - p[2 * i], dy = p[2 * j + 1] - p[2 * i + 1], l = Math.hypot(dx, dy) || 1;
+    const nx = dy / l, ny = -dx / l;
+    if (!P.facing(nx, ny)) continue;
+    const k = 0.7 + 0.22 * clamp01((nx * LIGHT[0] + ny * LIGHT[1]) / 0.45) + (P.side(nx, ny) ? 0.08 : 0);
+    g.fillStyle = rgb(side, k);
+    g.beginPath(); g.moveTo(...base[i]); g.lineTo(...base[j]); g.lineTo(...up[j]); g.lineTo(...up[i]); g.fill();
+    for (const [za, zb, col, inset] of bands || []) {
+      const q = (t, z) => P.p(p[2 * i] + dx * t, p[2 * i + 1] + dy * t, z), t0 = inset / l, t1 = 1 - inset / l;
+      g.fillStyle = rgb(col, k);
+      g.beginPath(); g.moveTo(...q(t0, za)); g.lineTo(...q(t1, za)); g.lineTo(...q(t1, zb)); g.lineTo(...q(t0, zb)); g.fill();
+    }
+  }
+  g.fillStyle = typeof top === "string" ? top : rgb(top);
+  g.beginPath(); g.moveTo(...up[0]); for (let i = 1; i < 4; i++) g.lineTo(...up[i]); g.fill();
+}
+function shadow(g, P, p, h) {
+  // sombra: la planta y su copia corrida por el sol, unidas (envolvente convexa)
+  const pts = [];
+  for (let i = 0; i < p.length; i += 2) { pts.push([p[i], p[i + 1]]); pts.push([p[i] + SUNV[0] * h, p[i + 1] + SUNV[1] * h]); }
+  pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lo = [], hi = [];
+  for (const q of pts) { while (lo.length > 1 && cross(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop(); lo.push(q); }
+  for (const q of pts.slice().reverse()) { while (hi.length > 1 && cross(hi[hi.length - 2], hi[hi.length - 1], q) <= 0) hi.pop(); hi.push(q); }
+  const hull = lo.slice(0, -1).concat(hi.slice(0, -1));
+  g.fillStyle = "rgba(0,0,0,.28)";
+  g.beginPath();
+  hull.forEach(([x, y], i) => { const [sx, sy] = P.p(x, y, 0); i ? g.lineTo(sx, sy) : g.moveTo(sx, sy); });
+  g.fill();
+}
+function drawArticulated(g, P, c) {
+  const h = c.head, fa = Math.cos(c.ang), fs = Math.sin(c.ang), ra = Math.cos(c.rang), rs = Math.sin(c.rang);
+  const front = boxPts(h.x, h.y, fa, fs, ART.front, c.wid), rear = boxPts(c.rx, c.ry, ra, rs, ART.rear, c.wid);
+  // el fuelle, entre la cola del frente y la trompa del de atras, girado a medias
+  const jx = (h.x - fa * ART.front / 2 + c.rx + ra * ART.rear / 2) / 2, jy = (h.y - fs * ART.front / 2 + c.ry + rs * ART.rear / 2) / 2;
+  const ja = Math.atan2(fs + rs, fa + ra);
+  shadow(g, P, front, 3.2); shadow(g, P, rear, 3.2);
+  const body = (p, x, y, ca, sa, L) => () => {
+    drawBox(g, P, boxPts(x, y, ca, sa, L - 0.8, c.wid - 0.3), 0.05, 0.35, [24, 24, 28], [24, 24, 28]);
+    drawBox(g, P, p, 0.35, 3.2, METRO_TOP, METRO_SIDE, [[1.7, 2.8, [52, 64, 78], 0.35], [0.35, 1.0, METRO_SKIRT, 0]]);
+  };
+  const parts = [
+    [P.depth(c.rx, c.ry), body(rear, c.rx, c.ry, ra, rs, ART.rear)],
+    [P.depth(jx, jy), () => drawBox(g, P, boxPts(jx, jy, Math.cos(ja), Math.sin(ja), ART.gap + 0.4, c.wid - 0.4), 0.4, 3.0,
+                                    [70, 72, 78], [56, 58, 64])],
+    [P.depth(h.x, h.y), body(front, h.x, h.y, fa, fs, ART.front)],
+  ];
+  parts.sort((a, b) => b[0] - a[0]);  // de atras hacia adelante
+  for (const [, fn] of parts) fn();
+}
+function drawCar(g, P, c) {
+  const ca = Math.cos(c.ang), sa = Math.sin(c.ang);
+  if (c.metro) return drawArticulated(g, P, c);
+  if (c.bus) {
+    const body = boxPts(c.x, c.y, ca, sa, c.len, c.wid);
+    shadow(g, P, body, 3.2);
+    drawBox(g, P, boxPts(c.x, c.y, ca, sa, c.len - 1, c.wid - 0.3), 0.05, 0.35, [24, 24, 28], [24, 24, 28]);
+    drawBox(g, P, body, 0.35, 3.2, [214, 216, 222], [232, 234, 238],
+            [[1.75, 2.75, [52, 64, 78], 0.5], [0.9, 1.2, [40, 96, 160], 0.2]]);
+    return;
+  }
+  const body = boxPts(c.x, c.y, ca, sa, c.len, c.wid);
+  shadow(g, P, body, 1.5);
+  drawBox(g, P, boxPts(c.x, c.y, ca, sa, c.len - 0.4, c.wid - 0.15), 0.05, 0.3, [26, 26, 30], [26, 26, 30]);
+  drawBox(g, P, body, 0.3, 1.0, c.color, c.color);
+  drawBox(g, P, boxPts(c.x, c.y, ca, sa, 2.2, 1.6, -0.2), 1.0, 1.55, rgb(c.color, 0.95), [52, 64, 78]);
+}
+export function drawWalker(g, P, w) {
+  const big = w.big || 1.4;  // figuritas un poco mas grandes que la escala, como en una maqueta (la que se maneja, mas)
+  const [bx, by] = P.p(w.x, w.y, 0), u = P.unit, hz = -P.hy * big;  // px por metro de altura
+  const half = Math.max(0.6, 0.24 * ISO_S * u * big);
+  const bob = w.wait > 0 ? 0 : Math.abs(Math.sin(w.phase)) * 0.05 * hz;
+  const [sx, sy] = P.p(w.x + SUNV[0] * 0.9, w.y + SUNV[1] * 0.9, 0);
+  g.fillStyle = "rgba(0,0,0,.25)";
+  g.beginPath(); g.ellipse((bx + sx) / 2, (by + sy) / 2, half * 1.6, half * 0.7, 0, 0, Math.PI * 2); g.fill();
+  // piernas que se alternan al caminar
+  const step = w.wait > 0 ? 0 : Math.sin(w.phase) * 0.12 * hz;
+  g.fillStyle = rgb(w.pants);
+  g.fillRect(bx - half, by - 0.85 * hz + Math.max(0, step), half * 0.9, 0.85 * hz - Math.max(0, step));
+  g.fillRect(bx + half * 0.1, by - 0.85 * hz + Math.max(0, -step), half * 0.9, 0.85 * hz - Math.max(0, -step));
+  g.fillStyle = rgb(w.shirt);
+  g.fillRect(bx - half * 1.1, by - 1.45 * hz - bob, half * 2.2, 0.62 * hz);
+  g.fillStyle = rgb(w.skin);
+  g.beginPath(); g.arc(bx, by - 1.62 * hz - bob, Math.max(0.6, 0.15 * hz), 0, Math.PI * 2); g.fill();
+}
+function drawCat(g, P, c) {
+  const big = 1.6, ca = Math.cos(c.ang), sa = Math.sin(c.ang);
+  const body = boxPts(c.x, c.y, ca, sa, 0.5 * big, 0.2 * big);
+  shadow(g, P, body, 0.3 * big);
+  const sit = c.wait > 0;
+  drawBox(g, P, body, 0.08 * big, (sit ? 0.26 : 0.3) * big, c.color, c.color);
+  drawBox(g, P, boxPts(c.x, c.y, ca, sa, 0.17 * big, 0.17 * big, 0.3 * big), (sit ? 0.24 : 0.2) * big, (sit ? 0.42 : 0.38) * big, c.color, c.color);
+  // cola
+  const [tx, ty] = P.p(c.x - ca * 0.3 * big, c.y - sa * 0.3 * big, 0.25 * big), [ux, uy] = P.p(c.x - ca * 0.42 * big, c.y - sa * 0.42 * big, 0.5 * big);
+  g.strokeStyle = rgb(c.color, 0.85); g.lineWidth = Math.max(0.6, 0.05 * ISO_S * P.unit * big);
+  g.beginPath(); g.moveTo(tx, ty); g.lineTo(ux, uy); g.stroke();
+}
+
+function samples(o) {
+  if (o.fountain) return o.samp;
+  if (!o.car) return [[o.x, o.y]];
+  const ca = Math.cos(o.ang) * o.len * 0.42, sa = Math.sin(o.ang) * o.len * 0.42;
+  return [[o.x, o.y], [o.x + ca, o.y + sa], [o.x - ca, o.y - sa]];
+}
+// lo que tapa a un movil: edificios que cruza su rayo de vista y arboles por delante que se le superponen
+// abajo = en la Costa Verde o bajando, fuera de la meseta: ahi tambien lo tapa el borde de la meseta
+export const isLow = (z, x, y) => z < -0.5 && !onGround(x, y);  // bajo un tablero tambien es abajo
+export function occluders(P, o, bb, d) {
+  const oz = o.z || 0, low = isLow(oz, o.x, o.y);
+  const out = low && PLAT ? [PLATO] : [], [dx, dy] = P.dir, zp = o.zp + oz, pts = samples(o);
+  const T = Math.max(0, (maxTop - zp) / 1.2);
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const [x, y] of pts) for (const t of [0, T]) {
+    const X = x + dx * t, Y = y + dy * t;
+    x0 = Math.min(x0, X); x1 = Math.max(x1, X); y0 = Math.min(y0, Y); y1 = Math.max(y1, Y);
+  }
+  gridQuery(x0 - 5, y0 - 5, x1 + 5, y1 + 5, b => {
+    if (b.kind === "t") {
+      if (P.depth(b.x, b.y) < d && (low || b.z > -1) && overlap(treeBox(P, b), bb)) out.push(b);
+      return;
+    }
+    if (b.top <= zp || (!low && b.z0 < -1) || (o.est && b.id === EST.id)) return;  // el estadio: ya lo vio estTapa
+    for (const pr of b.prisms) for (const [x, y] of pts) if (rayPrism(x, y, zp, pr, dx, dy) >= 0) { out.push(b); return; }
+  });
+  return out;
+}
+export function moverBox(P, o) {
+  if (o.fountain) return fountainBox(P, o);
+  const r = o.persona ? 3.4 : (o.len || 1) / 2 + 1.2, top = o.persona ? 5.2 : o.bus ? 3.4 : o.car ? 1.7 : o.walker || o.surfer ? 2.6 : 1, z0 = o.z || 0;
+  const pad = o.persona ? 8 * dpr : 2;  // su anillo tiene un minimo en pixeles
+  let a = Infinity, c = Infinity, e = -Infinity, f = -Infinity;
+  for (const [x, y] of [[o.x - r, o.y - r], [o.x + r, o.y - r], [o.x - r, o.y + r], [o.x + r, o.y + r]]) for (const z of [z0, z0 + top]) {
+    const [sx, sy] = P.p(x, y, z);
+    a = Math.min(a, sx); c = Math.min(c, sy); e = Math.max(e, sx); f = Math.max(f, sy);
+  }
+  return [a - pad, c - pad, e + pad, f + pad];
+}
+// ---- de lejos: con el mapa entero a la vista un auto mide ~2 px y una persona ~1 px ----
+// por debajo de TINY_PPM pixeles por metro se dibujan simplificados y la oclusion se prueba en un solo punto
+// (su centro) en vez de recortar con siluetas en un lienzo aparte; personas y gatos ocupan al menos 1 px para no perderse
+export function hiddenTiny(P, o, d) {
+  const oz = o.z || 0, low = isLow(oz, o.x, o.y), [dx, dy] = P.dir, zp = o.zp + oz;
+  if (low && PLAT) { const t = -zp / 1.2; if (onPlat(o.x + dx * t, o.y + dy * t)) return true; }
+  const T = Math.max(0, (maxTop - zp) / 1.2), ex = o.x + dx * T, ey = o.y + dy * T;
+  const [sx, sy] = P.p(o.x, o.y, zp);
+  let hit = false;
+  gridQuery(Math.min(o.x, ex) - 5, Math.min(o.y, ey) - 5, Math.max(o.x, ex) + 5, Math.max(o.y, ey) + 5, b => {
+    if (hit) return;
+    if (b.kind === "t") {
+      if (!(low || b.z > -1) || P.depth(b.x, b.y) >= d) return;
+      const [cx, cy] = P.p(b.x, b.y, b.z + b.h), rx = b.r * ISO_S * P.unit + 0.5, ry = rx * 0.85;
+      if (((sx - cx) / rx) ** 2 + ((sy - cy) / ry) ** 2 < 1) hit = true;
+      return;
+    }
+    if (b.top <= zp || (!low && b.z0 < -1) || (o.est && b.id === EST.id)) return;
+    for (const pr of b.prisms) if (rayPrism(o.x, o.y, zp, pr, dx, dy) >= 0) { hit = true; return; }
+  });
+  return hit;
+}
+function drawTiny(g, P, o) {
+  if (o.persona) return;  // de lejos es el punto de guia()
+  if (o.surfer) return drawSurferTiny(g, P, o);
+  if (o.fountain) return drawFountainTiny(g, P, o);
+  if (o.ball) { const [bx, by] = P.p(o.x, o.y, o.zp); g.fillStyle = "rgb(250,250,246)"; g.fillRect(Math.round(bx - 0.5), Math.round(by - 0.5), 1, 1); return; }
+  if (o.walker) {
+    const [bx, by] = P.p(o.x, o.y, 0), hz = -P.hy * 1.4, half = Math.max(0.6, 0.24 * ISO_S * P.unit * 1.4);
+    const lh = Math.max(1, 0.85 * hz), th = Math.max(1, 0.75 * hz);
+    g.fillStyle = rgb(o.pants); g.fillRect(Math.round(bx - half), Math.round(by - lh), Math.max(1, Math.round(half * 2)), lh);
+    g.fillStyle = rgb(o.shirt); g.fillRect(Math.round(bx - half), Math.round(by - lh - th), Math.max(1, Math.round(half * 2)), th);
+    return;
+  }
+  if (o.cat) {
+    const [cx, cy] = P.p(o.x, o.y, o.zp);
+    g.fillStyle = rgb(o.color); g.fillRect(Math.round(cx - 0.5), Math.round(cy - 0.5), 1, 1);
+    return;
+  }
+  const ca = Math.cos(o.ang), sa = Math.sin(o.ang), body = boxPts(o.x, o.y, ca, sa, o.len, o.wid);
+  if (o.metro) {
+    drawBox(g, P, boxPts(o.rx, o.ry, Math.cos(o.rang), Math.sin(o.rang), ART.rear, o.wid), 0, 3.2, METRO_TOP, METRO_SIDE);
+    drawBox(g, P, boxPts(o.head.x, o.head.y, ca, sa, ART.front, o.wid), 0, 3.2, METRO_TOP, METRO_SIDE);
+  } else if (o.bus) drawBox(g, P, body, 0, 3.2, [214, 216, 222], [232, 234, 238]);
+  else drawBox(g, P, body, 0, 1.3, o.color, o.color);
+}
+export function drawMovers(P) {
+  const W = fx.width, H = fx.height, list = [], tiny = ISO_S * P.unit < TINY_PPM;
+  for (const f of fountains) f._vis = false;
+  refrescarVivas();
+  drawPublico(P);  // antes que los jugadores: esta en las gradas, detras de la cancha
+  for (const arr of [cars, walkers, cats, surfers, fountains, jugadores]) for (const o of arr) {
+    if (!viva(o)) continue;
+    const bb = moverBox(P, o);
+    if (bb[2] < 0 || bb[0] > W || bb[3] < 0 || bb[1] > H) continue;
+    list.push({ o, bb, d: P.depth(o.x, o.y) });
+  }
+  yo._vis = false;
+  if (yo.on && yo.st) {  // la persona que se maneja: una mas en la lista, para que la tapen los edificios
+    const bb = moverBox(P, yo);
+    if (!(bb[2] < 0 || bb[0] > W || bb[3] < 0 || bb[1] > H)) list.push({ o: yo, bb, d: P.depth(yo.x, yo.y) });
+  }
+  list.sort((a, b) => b.d - a.d);  // de atras hacia adelante, como el render
+  if (tiny) {
+    for (const { o, d } of list) if (!(o.est && estTapa(P, o)) && !hiddenTiny(P, o, d)) drawTiny(fctx, lift(P, o.z || 0), o);
+    return;
+  }
+  const draw = o => g => {
+    const Q = lift(P, o.z || 0);
+    o.persona ? drawYo(g, Q, o) : o.car ? drawCar(g, Q, o) : o.walker ? drawWalker(g, Q, o) : o.ball ? drawBall(g, Q, o) : o.surfer ? drawSurfer(g, Q, o)
+      : o.fountain ? drawFountain(g, Q, o, false) : drawCat(g, Q, o);
+  };
+  for (const { o, bb, d } of list) {
+    if (o.est && estTapa(P, o)) continue;  // dentro del estadio: lo tapan las gradas o el techo
+    const occ = occluders(P, o, bb, d);
+    if (o.fountain || o.persona) { o._vis = true; o._bb = bb; o._occ = occ; }  // de noche drawBeams la vuelve a dibujar con luz
+    if (occ.length) drawOccluded(P, bb, occ, draw(o));
+    else draw(o)(fctx);
+  }
+}

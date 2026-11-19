@@ -1,0 +1,186 @@
+// La seleccion y la ficha: que hay bajo el cursor, su contorno encendido y la tarjeta con sus datos. Ver docs/visor.md.
+import { T } from "./idioma.js";
+import { $, NEON, cv, fctx, filo, fx } from "./lienzos.js";
+import { LOW_Z, PLAT, animOn, dpr, metroSt, scene, sel, setSel } from "./estado.js";
+import { PLATO, maxTop, onPlat } from "./terreno.js";
+import { SURF_STATE, drawSurferSel, pickSurfer } from "./mar.js";
+import { TYPE, tipoParque, useOf } from "./etiquetas.js";
+import { app, invL } from "./proyeccion.js";
+import { area2, drawOccluded, gridQuery, overlap, prismPts, rayPrism, sbox, treeBox } from "./siluetas.js";
+import { deItem } from "./lugares.js";
+import { inPoly } from "./util.js";
+import { ubicarMuestras } from "./muestra.js";
+
+// lo que viene de index.html (la proyeccion del cuadro, la direccion de la pagina y el bucle): se conecta una vez, al cargar
+let projector, anotar, schedule;
+export function conectarFicha(d) {
+  ({ projector, anotar, schedule } = d);
+}
+
+// seleccion
+export function drawSelection(P, now, out = fctx) {  // out: de noche tambien se copia encima del tinte
+  if (sel.kind === "s") return drawSurferSel(P, now, out);
+  const pulse = animOn ? 0.82 + 0.18 * Math.sin(now / 280) : 1;
+  const W = fx.width, H = fx.height, glow = 10 * dpr;
+  if (sel.kind === "p") {
+    const p = sel.item.p, pts = [], pz = sel.item.z || 0, low = pz < -0.5;
+    for (let i = 0; i < p.length; i += 2) pts.push(P.p(p[i], p[i + 1], pz));
+    let bb = [Infinity, Infinity, -Infinity, -Infinity];
+    for (const [x, y] of pts) bb = [Math.min(bb[0], x), Math.min(bb[1], y), Math.max(bb[2], x), Math.max(bb[3], y)];
+    bb = [Math.max(0, bb[0] - glow), Math.max(0, bb[1] - glow), Math.min(W, bb[2] + glow), Math.min(H, bb[3] + glow)];
+    // el suelo del parque: lo tapa todo lo que tenga altura encima
+    const occ = scene.buildings.filter(b => (low || b.z0 > -1) && overlap(sbox(P, b), bb))
+      .concat(scene.trees.filter(t => (low || t.z > -1) && overlap(treeBox(P, t), bb)));
+    if (low && PLAT) occ.push(PLATO);
+    drawOccluded(P, bb, occ, g => {
+      g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath();
+      g.fillStyle = `rgba(${NEON},${0.26 * pulse})`; g.fill();
+      g.lineJoin = "round"; filo(g, 2 * dpr);
+      g.lineWidth = 2 * dpr; g.strokeStyle = `rgba(${NEON},${0.95 * pulse})`;
+      g.shadowColor = `rgba(${NEON},.9)`; g.shadowBlur = glow; g.stroke();
+    }, out);
+    return;
+  }
+  const b = sel.item, d = P.depth(b.cx, b.cy), low = b.z0 < -1;
+  let bb = sbox(P, b);
+  bb = [Math.max(0, bb[0] - glow), Math.max(0, bb[1] - glow), Math.min(W, bb[2] + glow), Math.min(H, bb[3] + glow)];
+  if (bb[2] <= bb[0] || bb[3] <= bb[1]) return;
+  // lo que el render pinto despues y se le superpone: lo de delante en su nivel; si esta abajo, ademas
+  // todo lo de la meseta, que se pinta encima
+  const after = (z, dd) => low ? (z > -1 || dd < d) : (z > -1 && dd < d);
+  const occ = scene.buildings.filter(o => o !== b && after(o.z0, P.depth(o.cx, o.cy)) && overlap(sbox(P, o), bb))
+    .concat(scene.trees.filter(t => after(t.z, P.depth(t.x, t.y)) && overlap(treeBox(P, t), bb)));
+  if (low && PLAT) occ.push(PLATO);
+  drawOccluded(P, bb, occ, g => {
+    const faces = [], roofs = [];
+    for (const pr of b.prisms) {
+      const { base, top, apex, n } = prismPts(P, pr), p = pr.p;
+      for (let i = 0; i < n; i++) {
+        const j = (i + 1) % n, dx = p[2 * j] - p[2 * i], dy = p[2 * j + 1] - p[2 * i + 1];
+        const nx = pr.ccw ? dy : -dy, ny = pr.ccw ? -dx : dx;
+        if (!apex && !P.facing(nx, ny)) continue;
+        faces.push(apex ? [base[i], base[j], apex] : [base[i], base[j], top[j], top[i]]);
+      }
+      if (!apex) roofs.push(top);
+    }
+    const path = list => { g.beginPath(); for (const q of list) { q.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); } };
+    g.lineJoin = "round";
+    path(faces); g.fillStyle = `rgba(${NEON},${0.24 * pulse})`; g.fill();
+    path(roofs); g.fillStyle = `rgba(${NEON},${0.38 * pulse})`; g.fill();
+    path(faces.concat(roofs));
+    filo(g, 1.6 * dpr);
+    g.lineWidth = 1.6 * dpr; g.strokeStyle = `rgba(${NEON},${0.95 * pulse})`;
+    g.shadowColor = `rgba(${NEON},.9)`; g.shadowBlur = glow; g.stroke();
+  }, out);
+}
+
+// que hay bajo un punto de la pantalla: el edificio que el rayo de vista toca primero, si no, el parque
+export function pickAt(sx, sy) {
+  const P = projector();
+  if (!P || !scene) return null;
+  const sf = pickSurfer(P, sx, sy);
+  if (sf) return sf;
+  const [gx, gy] = app(invL(P.G), sx - P.ex, sy - P.ey), [dx, dy] = P.dir;
+  // el rayo de vista sale del suelo de abajo (LOW_Z) y sube hacia la camara; (gx,gy) es donde cruza z = 0
+  const t0 = LOW_Z / 1.2, lx = gx + dx * t0, ly = gy + dy * t0, T = (maxTop - LOW_Z) / 1.2;
+  const up = onPlat(gx, gy);  // si ahi se ve la meseta, lo de abajo queda tapado
+  let best = null, bt = -1;
+  gridQuery(Math.min(lx, lx + dx * T) - 1, Math.min(ly, ly + dy * T) - 1, Math.max(lx, lx + dx * T) + 1, Math.max(ly, ly + dy * T) + 1, b => {
+    if (b.kind !== "b" || (up && b.z0 < -1)) return;
+    for (const pr of b.prisms) { const t = rayPrism(lx, ly, LOW_Z, pr, dx, dy); if (t > bt) { bt = t; best = b; } }
+  });
+  if (best) return { kind: "b", item: best };
+  // si hay varios (un muelle sobre la playa, una pileta en un parque) gana el más chico
+  let pk = null, pa = Infinity;
+  for (const q of scene.parks) {
+    if (up ? q.z || !inPoly(q.p, gx, gy) : !q.z || !inPoly(q.p, lx, ly)) continue;
+    const a = q.area ??= Math.abs(area2(q.p));
+    if (a < pa) { pa = a; pk = q; }
+  }
+  return pk ? { kind: "p", item: pk } : null;
+}
+let hoverOn = false;
+export function setHoverOn(v) { hoverOn = v; }
+export function hover(x, y) {
+  const on = !!pickAt(x * dpr, y * dpr);
+  if (on !== hoverOn) { hoverOn = on; cv.style.cursor = on ? "pointer" : ""; }
+}
+
+// ficha
+const fmtNum = n => n.toLocaleString(T("es-PE", "en-US"));
+export function showCard(s) {
+  const card = $("card");
+  document.body.classList.toggle("ficha", !!s);
+  if (!s) { card.hidden = true; return; }
+  const t = s.item.t || {}, rows = [];
+  let title, kind;
+  if (s.kind === "s") {
+    title = T("Surfista", "Surfer"); kind = "Costa Verde";
+    rows.push([T("Ahora", "Now"), SURF_STATE[s.item.state]], [T("Playa", "Beach"), s.item.spot],
+      [T("Tabla", "Board"), `${(2.1 * 3.28).toFixed(0)} ${T("pies", "ft")}`]);
+  } else if (s.kind === "p") {
+    title = s.item.name || t.name || T("Parque", "Park");
+    kind = tipoParque(t);
+    const a = Math.abs(area2(s.item.p)) / 2;
+    rows.push([T("Área", "Area"), a >= 10000 ? `${fmtNum(Math.round(a / 1000) / 10)} ha` : `${fmtNum(Math.round(a / 10) * 10)} m²`]);
+  } else {
+    const b = s.item;
+    const st = metroSt.find(m => m.mods.some(q => q[0] === b.id));  // modulo de una estacion del Metropolitano
+    kind = st ? "Metropolitano" : TYPE[t.building] || TYPE.yes;
+    title = st ? (st.name ? T(`Estación ${st.name}`, `${st.name} Station`) : T("Estación del Metropolitano", "Metropolitano station"))
+      : t.name || t.brand || kind;
+    if (title === kind) kind = "";
+    const lv = parseInt(t["building:levels"], 10);
+    if (t.building === "huaca" || t.building === "stadium") {  // la piramide y las tribunas no tienen pisos; el area es la del sitio entero
+      const gem = b.src === "gem15";  // el estadio: lo alto de la tribuna sale de GEM-15
+      rows.push([T("Altura", "Height"), `≈ ${fmtNum(Math.round(b.h))} m${gem ? T(", más o menos 8", ", give or take 8") : ""}`]);
+      if (gem) rows.push([T("Fuente", "Source"), T("GEM-15, no una cinta métrica", "GEM-15, not a tape measure")]);
+      rows.push([T("Área", "Area"), `${fmtNum(Math.round(Math.abs(area2(b.p)) / 2000) / 10)} ha`]);
+    } else {
+      // si la altura sale de una parte mas alta que el cuerpo, los pisos de OSM son los del cuerpo: se estiman;
+      // con base elevada cuentan solo los metros construidos
+      const own = lv > 0 && (st || !(b.x && b.h > (b.nave ?? b.h) + 0.5));  // la estacion: el techo no es otra parte
+      rows.push([T("Pisos", "Floors"), own ? String(lv) : `≈ ${Math.max(1, Math.round((b.h - (b.b || 0)) / 3))}`]);
+      // una altura estimada se dice con su margen y con de donde sale (los ± son los de docs/datos-osm.md)
+      const gem = b.src === "gem15", est = gem || b.est;
+      rows.push([T("Altura", "Height"), `${est ? "≈ " : ""}${fmtNum(Math.round(b.h))} m${est ? `, ${T("más o menos", "give or take")} ${gem ? 8 : 14}` : ""}`]);
+      if (est) rows.push([T("Fuente", "Source"), gem ? T("GEM-15, no una cinta métrica", "GEM-15, not a tape measure")
+        : T("Estimada por tipo de edificio, no medida", "Estimated from the building type, not measured")]);
+    }
+    if (b.ov) rows.push([T("Planta", "Footprint"), T("Google Open Buildings, vía Overture Maps (no está en OpenStreetMap)",
+      "Google Open Buildings, via Overture Maps (not in OpenStreetMap)")]);
+    const use = useOf(t);
+    if (use) rows.push([T("Uso", "Use"), use]);
+    if (t.stars) rows.push([T("Estrellas", "Stars"), "★".repeat(Math.min(5, parseInt(t.stars, 10) || 0)) || t.stars]);
+  }
+  const street = t["addr:street"], num = t["addr:housenumber"];
+  if (street || num) rows.unshift([T("Dirección", "Address"), [street, num].filter(Boolean).join(" ")]);
+  if (t.opening_hours) rows.push([T("Horario", "Hours"), t.opening_hours === "24/7" ? T("Abierto las 24 horas", "Open 24 hours") : t.opening_hours]);
+  $("cardk").textContent = kind;
+  $("cardk").hidden = !kind;
+  $("cardt").textContent = title;
+  const dl = $("cardd");
+  dl.replaceChildren();
+  for (const [k, v] of rows) {
+    const dt = document.createElement("dt"), dd = document.createElement("dd");
+    dt.textContent = k; dd.textContent = v;
+    dl.append(dt, dd);
+  }
+  const web = $("cardw");
+  web.hidden = !/^https?:\/\//i.test(t.website || "");
+  if (!web.hidden) web.href = t.website;
+  $("cardl").href = `https://www.openstreetmap.org/${s.item.rel ? "relation" : "way"}/${s.item.id}`;  // rel: edificio guardado como relacion
+  $("cardl").hidden = !!s.item.ov;  // huella de Overture: no hay nada que abrir en OSM
+  $("cardc").hidden = !navigator.clipboard || !deItem.has(s.item);  // un surfista no tiene dirección propia
+  card.hidden = false;
+  document.body.style.setProperty("--credh", document.querySelector(".credit").offsetHeight + "px");  // la etiqueta va encima del crédito, que en pantallas angostas ocupa dos o tres líneas
+  document.body.style.setProperty("--cardh", card.offsetHeight + "px");  // en pantallas angostas las herramientas suben
+}
+export function select(s, fijo) {
+  if (!fijo && s && sel && s.item === sel.item) s = null;  // otro clic en lo mismo lo suelta (fijo: llegar por el buscador o por un enlace no)
+  setSel(s);
+  showCard(s);
+  if (!$("muestras").hidden) ubicarMuestras();  // en un telefono la ficha sube las herramientas
+  anotar();
+  schedule();
+}

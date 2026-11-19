@@ -6,11 +6,15 @@ import { dpr, ISO_S, TINY_PPM, animOn, sel, anim, free, scene, PLAT, metroSt } f
 import { fountains, drawFountain } from "./piletas.js";
 import { EST } from "./partido.js";
 import { yoDeNoche } from "./caminar.js";
+import { ART, bbIn, cars, viva } from "./transito.js";
+import { drawOccluded, gridQuery, platRings } from "./siluetas.js";
+import { drawSelection } from "./ficha.js";
+import { hiddenTiny, isLow } from "./moviles.js";
 
-// lo que viene de index.html (el bucle, la capa viva, la escena ya armada): se conecta una vez, al cargar
-let schedule, anotar, hiddenTiny, drawOccluded, drawSelection, gridQuery, platRings, isLow, bbIn, viva, cars, ART;
+// lo que viene de index.html (el bucle y la direccion de la pagina): se conecta una vez, al cargar
+let schedule, anotar;
 export function conectarNoche(d) {
-  ({ schedule, anotar, hiddenTiny, drawOccluded, drawSelection, gridQuery, platRings, isLow, bbIn, viva, cars, ART } = d);
+  ({ schedule, anotar } = d);
 }
 
 // ======== dia y noche ========

@@ -17,3 +17,19 @@ export function inPoly(p, x, y) {
 export const lift = (P, z) => z ? { ...P, p: (x, y, zz = 0) => P.p(x, y, zz + z) } : P;
 // tonos de piel de la gente
 export const SKIN = [[214, 168, 130], [180, 128, 92], [140, 96, 66], [232, 196, 166]];
+
+// sorteos con peso: uno suelto, y un sorteador que se arma una vez para muchos
+export function pickW(arr, w) {
+  let tot = 0; const ws = arr.map(x => (tot += w(x), tot));
+  const r = Math.random() * tot;
+  return arr[ws.findIndex(c => c >= r)] ?? arr[arr.length - 1];
+}
+export function sampler(list, w) {
+  const cum = []; let t = 0;
+  for (const e of list) cum.push(t += w(e));
+  return () => {
+    const r = Math.random() * t; let lo = 0, hi = cum.length - 1;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (cum[mid] < r) lo = mid + 1; else hi = mid; }
+    return list[lo];
+  };
+}

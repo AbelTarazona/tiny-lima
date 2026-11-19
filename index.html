@@ -420,21 +420,24 @@
   <p class="tag" id="bn" aria-live="polite"></p>
 </dialog>
 <script type="module">
-import { IDIOMAS, idioma, EN, T } from "./visor/idioma.js";
+import { idioma, EN, T } from "./visor/idioma.js";
 import { rad, linDe, mul, invL, app, fwd, det } from "./visor/proyeccion.js";
-import { rgb, rnd, clamp01, hash01, inPoly, lift, SKIN } from "./visor/util.js";
-import { $, cv, ctx, fx, fctx, NEON, filo } from "./visor/lienzos.js";
-import { dpr, setDpr, ISO_S, ISO_SZ, setEscala, LOW_Z, setLowZ, TINY_PPM, setTinyPpm, animOn, setAnimOn, sel, setSel,
-  TACTIL, LIVE_MS, anim, setAnimGiro, free, setFree, vuelo, setVuelo, lastLive, setLastLive, shown, setShown,
-  scene, setScene, PLAT, setPlat, metroSt, setMetroSt } from "./visor/estado.js";
-import { fountains, avanzarPiletas, setupFountains, fountainBox, drawFountain, drawFountainTiny } from "./visor/piletas.js";
-import { conectarPartido, jugadores, EST, partido, publico, setupPartido, simPartido, simPublico, estTapa, drawBall, drawPublico } from "./visor/partido.js";
-import { conectarMar, seaT, seaData, surfers, SURF_STATE, setupSea, simSea, drawSea, drawSurfer, drawSurferTiny, pickSurfer, drawSurferSel } from "./visor/mar.js";
-import { conectarCaminar, yo, teclas, sueltaTeclas, andando, setCaminar, pasear, caminar, drawYo, guia, yoDeNoche,
-  setCorre, setPalanca, setMandoFijo } from "./visor/caminar.js";
-import { conectarNoche, iniciarNoche, NIGHT_FIX, nightMode, hour, fijarHora, setNightMode, setHour, lightAt, phaseName, fmtHour,
-  drawNight, nightOver, lamps, gk } from "./visor/noche.js";
-import { conectarMuestra, iniciarMuestras, muestra, muestras, muestrab, abrirMuestras, ubicarMuestras, sacarMuestra } from "./visor/muestra.js";
+import { rgb } from "./visor/util.js";
+import { $, cv, ctx, fx, fctx } from "./visor/lienzos.js";
+import { dpr, setDpr, ISO_S, ISO_SZ, LOW_Z, TINY_PPM, setTinyPpm, animOn, setAnimOn, sel, TACTIL, LIVE_MS,
+  anim, setAnimGiro, free, setFree, vuelo, setVuelo, lastLive, setLastLive, shown, setShown, scene, cur, setCur } from "./visor/estado.js";
+import { fountains } from "./visor/piletas.js";
+import { jugadores, partido, publico } from "./visor/partido.js";
+import { seaT, seaData, surfers, drawSea } from "./visor/mar.js";
+import { conectarCaminar, yo, teclas, sueltaTeclas, andando, setCaminar, pasear, caminar, guia, setCorre, setPalanca, setMandoFijo } from "./visor/caminar.js";
+import { conectarNoche, iniciarNoche, NIGHT_FIX, nightMode, hour, fijarHora, setNightMode,
+  setHour, lightAt, fmtHour, drawNight, nightOver, lamps, gk } from "./visor/noche.js";
+import { conectarMuestra, iniciarMuestras, muestra, muestras, muestrab, abrirMuestras, sacarMuestra } from "./visor/muestra.js";
+import { conectarTransito, cars, walkers, cats, bbIn, BBS, viva, setupScene, simulate } from "./visor/transito.js";
+import { drawMovers } from "./visor/moviles.js";
+import { conectarFicha, drawSelection, pickAt, hover, setHoverOn, select } from "./visor/ficha.js";
+import { lugares, sinLugares, setSinLugares, deItem, indexar, lugarDe, buscar } from "./visor/lugares.js";
+import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./visor/buscador.js";
 (async () => {
   // ---- idioma: el HTML va en castellano (es lo que escribe marca.py y lo que leen los buscadores) y en
   // ingles se reemplaza al abrir, antes del primer cuadro. Se elige con ?lang=es|en (se guarda y se quita de
@@ -672,7 +675,7 @@ import { conectarMuestra, iniciarMuestras, muestra, muestras, muestrab, abrirMue
   }
   // los cuadros de zona de f que caen en pantalla con rumbo h (un cuadro de giro se mide por su version nitida)
   const zonasDe = (f, h) => (f.zs || []).filter(z => visibleTiles(z.motion ? z.hi : z, h, VIEW_PAD).length > 0);
-  let vi = 0, cur = views[0];
+  let vi = 0; setCur(views[0]);
   let relleno = null;  // cuadro de giro chico que tapa un cuadro fallado de la vista quieta (drawSteady)
 
   // nada se baja hasta que hace falta: la vista inicial al abrir, el resto al girar hacia alla
@@ -1094,44 +1097,7 @@ import { conectarMuestra, iniciarMuestras, muestra, muestras, muestrab, abrirMue
   // Todo se dibuja en #fx con la proyeccion del cuadro que se esta viendo (quieto o girando), y lo que
   // queda detras de un edificio o arbol se borra con su silueta: asi parece parte de la imagen.
   let debugOutlines = false;
-  let maxTop = 0, lastNow = 0;
-  // dos niveles de suelo: la meseta (z = 0) y la Costa Verde abajo (z = LOW_Z); PLAT = contorno de la meseta
-  // con zonas (zonas.py) hay una meseta por zona: TERR = [{ plat, holes, decks }]; PLAT queda como la de Miraflores
-  let PLATS = [], TERR = [];
-  // la quebrada de la Bajada Balta: HOLES = contornos donde la meseta esta abierta (con las islas que quedan
-  // arriba adentro) y DECKS = los tableros de los puentes que la cruzan, que siguen siendo meseta
-  let HOLES = [], DECKS = [];
-  const PLATO = { kind: "plat" };  // la meseta como "algo que tapa" lo de abajo
-  const ringBox = p => {
-    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-    for (let i = 0; i < p.length; i += 2) { x0 = Math.min(x0, p[i]); x1 = Math.max(x1, p[i]); y0 = Math.min(y0, p[i + 1]); y1 = Math.max(y1, p[i + 1]); }
-    return { p, x0, y0, x1, y1 };
-  };
-  const inRings = (rs, x, y) => {  // par/impar: un punto en una isla dentro de un hueco no esta en el hueco
-    let n = 0;
-    for (const r of rs) if (x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1 && inPoly(r.p, x, y)) n++;
-    return n;
-  };
-  const onGround = (x, y) => !PLAT || (PLATS.some(q => inPoly(q, x, y)) && !(inRings(HOLES, x, y) & 1));  // el suelo de la meseta
-  const onPlat = (x, y) => onGround(x, y) || inRings(DECKS, x, y) > 0;  // lo que se ve a z = 0: suelo o tablero
-  const cars = [], walkers = [], cats = [];
-  const LIGHT = [-0.35 / Math.hypot(0.35, 0.55), 0.55 / Math.hypot(0.35, 0.55)];  // hacia el sol, en el mundo
-  const SUNV = [0.35, -0.55];  // metros de sombra por metro de altura
-  function pickW(arr, w) {
-    let tot = 0; const ws = arr.map(x => (tot += w(x), tot));
-    const r = Math.random() * tot;
-    return arr[ws.findIndex(c => c >= r)] ?? arr[arr.length - 1];
-  }
-  function sampler(list, w) {
-    const cum = []; let t = 0;
-    for (const e of list) cum.push(t += w(e));
-    return () => {
-      const r = Math.random() * t; let lo = 0, hi = cum.length - 1;
-      while (lo < hi) { const mid = (lo + hi) >> 1; if (cum[mid] < r) lo = mid + 1; else hi = mid; }
-      return list[lo];
-    };
-  }
-
+  let lastNow = 0;
   // proyeccion mundo (m, z en m) -> px del lienzo, con la imagen y la transformacion que se pintaron
   function projector() {
     if (!shown) return null;
@@ -1152,1144 +1118,19 @@ import { conectarMuestra, iniciarMuestras, muestra, muestras, muestrab, abrirMue
     };
   }
 
-  // ---- geometria ----
-  const area2 = p => { let a = 0; for (let i = 0, n = p.length, j = n - 2; i < n; j = i, i += 2) a += p[j] * p[i + 1] - p[i] * p[j + 1]; return a; };
-  // el rayo de vista que pasa por el punto (qx,qy) a la altura zp: el mayor t (lo mas cercano a la camara)
-  // en que ese rayo esta dentro del prisma, o -1 si no lo toca
-  function rayPrism(qx, qy, zp, pr, dx, dy) {
-    const t0 = Math.max(0, (pr.z0 - zp) / 1.2), t1 = (pr.z1 - zp) / 1.2;
-    if (t1 < t0) return -1;
-    const ax = qx + dx * t0, ay = qy + dy * t0, bx = qx + dx * t1, by = qy + dy * t1, p = pr.p;
-    if (inPoly(p, bx, by)) return t1;
-    const ux = bx - ax, uy = by - ay;
-    let best = -1;
-    for (let i = 0, n = p.length, j = n - 2; i < n; j = i, i += 2) {
-      const ex = p[i] - p[j], ey = p[i + 1] - p[j + 1], den = ux * ey - uy * ex;
-      if (Math.abs(den) < 1e-12) continue;
-      const wx = p[j] - ax, wy = p[j + 1] - ay;
-      const u = (wx * ey - wy * ex) / den, s = (wx * uy - wy * ux) / den;
-      if (u >= 0 && u <= 1 && s >= 0 && s <= 1 && u > best) best = u;
-    }
-    return best < 0 ? -1 : t0 + best * (t1 - t0);
-  }
+  // la capa viva vive en visor/transito.js y visor/moviles.js; de aca usa solo que imagenes hay a la vista
+  conectarTransito({ visibleTiles, VIEW_PAD, zonas, zonasDe });
 
-  // rejilla del mundo para encontrar rapido los edificios y arboles cerca de un punto
-  const CELL = 24;
-  let grid = [], GX0 = 0, GY0 = 0, GNX = 1, GNY = 1, stamp = 0;
-  const gcx = x => Math.max(0, Math.min(GNX - 1, Math.floor((x - GX0) / CELL)));
-  const gcy = y => Math.max(0, Math.min(GNY - 1, Math.floor((y - GY0) / CELL)));
-  function gridAdd(o, x0, y0, x1, y1) {
-    for (let j = gcy(y0); j <= gcy(y1); j++) for (let i = gcx(x0); i <= gcx(x1); i++) grid[j * GNX + i].push(o);
-  }
-  function gridQuery(x0, y0, x1, y1, fn) {
-    stamp++;
-    for (let j = gcy(y0); j <= gcy(y1); j++) for (let i = gcx(x0); i <= gcx(x1); i++)
-      for (const o of grid[j * GNX + i]) if (o._s !== stamp) { o._s = stamp; fn(o); }
-  }
+  // la seleccion y la ficha viven en visor/ficha.js; de aca usan la proyeccion del cuadro, la direccion y el bucle
+  conectarFicha({ projector, anotar, schedule });
 
-  // ---- siluetas (para borrar lo que tapan) ----
-  function addPoly(g, pts) {
-    let a = 0;
-    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) a += pts[j][0] * pts[i][1] - pts[i][0] * pts[j][1];
-    if (a < 0) pts = pts.slice().reverse();  // todas igual orientadas: con "nonzero" se suman, nunca se anulan
-    g.moveTo(pts[0][0], pts[0][1]);
-    for (let i = 1; i < pts.length; i++) g.lineTo(pts[i][0], pts[i][1]);
-    g.closePath();
-  }
-  function prismPts(P, pr) {
-    const p = pr.p, n = p.length / 2, base = [], top = [];
-    let cx = 0, cy = 0;
-    for (let i = 0; i < n; i++) { base.push(P.p(p[2 * i], p[2 * i + 1], pr.z0)); cx += p[2 * i] / n; cy += p[2 * i + 1] / n; }
-    const apex = pr.apex ? P.p(cx, cy, pr.z1) : null;
-    if (!apex) for (let i = 0; i < n; i++) top.push(P.p(p[2 * i], p[2 * i + 1], pr.z1));
-    return { base, top, apex, n };
-  }
-  function silBuilding(g, P, b) {
-    for (const pr of b.prisms) {
-      const { base, top, apex, n } = prismPts(P, pr);
-      addPoly(g, base);
-      if (!apex) addPoly(g, top);
-      for (let i = 0; i < n; i++) {
-        const j = (i + 1) % n;
-        addPoly(g, apex ? [base[i], base[j], apex] : [base[i], base[j], top[j], top[i]]);
-      }
-    }
-  }
-  // la silueta de la meseta: su contorno, menos los huecos de la quebrada, mas los tableros de los puentes.
-  // Se pinta con "nonzero", asi que cada anillo va orientado: igual que la meseta suma, al reves resta
-  let platDe = null, platRs = null, platS = null;  // se arman una vez por escena (cambian solo si cambia TERR)
-  function platRings() {
-    if (platDe === TERR) return platRs;
-    const out = [];
-    for (const t of TERR) {  // los huecos de cada zona se orientan contra su propia meseta
-      const s = Math.sign(area2(t.plat));
-      out.push([t.plat, false]);
-      for (const r of t.holes) out.push([r.p, Math.sign(area2(r.p)) !== s]);
-      for (const r of t.decks) out.push([r.p, false]);
-    }
-    platDe = TERR; platS = null;
-    return platRs = out;
-  }
-  // Los anillos de la meseta ya proyectados (a z = 0), con su caja en pantalla: se rehacen solo cuando cambia el
-  // proyector, o sea una vez por cuadro y no una por cada movil de abajo. Quedan orientados en pantalla como los de
-  // addPoly (area positiva) para que sumen con los edificios: si el proyector voltea el plano, van al reves
-  function platScreen(P) {
-    const rs = platRings(), G = P.G;
-    let s = platS;
-    if (!s) {
-      let n = 0;
-      for (const [r] of rs) n += r.length;
-      s = platS = { xy: new Float64Array(n), bb: new Float64Array(4 * rs.length), k: [],
-        inv: rs.map(([r, neg]) => (area2(r) < 0) !== neg) };
-    }
-    const k = s.k;
-    if (k[0] === G[0] && k[1] === G[1] && k[2] === G[2] && k[3] === G[3] && k[4] === P.ex && k[5] === P.ey) return s;
-    s.k = [G[0], G[1], G[2], G[3], P.ex, P.ey];
-    const flip = G[0] * G[3] - G[1] * G[2] < 0, xy = s.xy, bb = s.bb, ex = P.ex, ey = P.ey;
-    let o = 0;
-    for (let q = 0; q < rs.length; q++) {
-      const ring = rs[q][0], n = ring.length, inv = s.inv[q] !== flip;
-      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-      for (let j = 0; j < n; j += 2) {
-        const i = inv ? n - 2 - j : j;
-        const x = G[0] * ring[i] + G[2] * ring[i + 1] + ex, y = G[1] * ring[i] + G[3] * ring[i + 1] + ey;
-        xy[o + j] = x; xy[o + j + 1] = y;
-        if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
-      }
-      bb[4 * q] = x0; bb[4 * q + 1] = y0; bb[4 * q + 2] = x1; bb[4 * q + 3] = y1;
-      o += n;
-    }
-    return s;
-  }
-  // La silueta de la meseta, pero solo lo que importa dentro de la caja (en pantalla) de lo que se va a tapar. La
-  // meseta entera son ~10 000 puntos y casi todos caen lejos: armarla y rellenarla completa por cada auto de la
-  // Costa Verde o de la quebrada costaba ~6 ms por auto. Se saltan los anillos que no tocan la caja, y de los que
-  // si, cada tramo de vertices seguidos que queda entero a un mismo lado de la caja se reemplaza por su cuerda. No
-  // se crea ningun vertice nuevo y la cuerda queda de ese mismo lado, asi que dentro de la caja la figura es la misma
-  function silPlat(g, P, box) {
-    const s = platScreen(P), xy = s.xy, bb = s.bb, rs = platRs;
-    const x0 = box[0] - 2, y0 = box[1] - 2, x1 = box[2] + 2, y1 = box[3] + 2;  // 2 px de margen por el suavizado
-    const lado = (x, y) => (x < x0 ? 1 : x > x1 ? 2 : 0) | (y < y0 ? 4 : y > y1 ? 8 : 0);
-    let o = 0;
-    for (let q = 0; q < rs.length; q++) {
-      const a = o, n = rs[q][0].length;
-      o += n;
-      if (bb[4 * q] > x1 || bb[4 * q + 2] < x0 || bb[4 * q + 1] > y1 || bb[4 * q + 3] < y0) continue;
-      g.moveTo(xy[a], xy[a + 1]);
-      const c0 = lado(xy[a], xy[a + 1]);
-      let cp = c0, cc = n > 2 ? lado(xy[a + 2], xy[a + 3]) : 0;  // el ultimo que se quedo, este, y el que sigue
-      for (let j = 2; j < n; j += 2) {
-        const cn = j + 2 < n ? lado(xy[a + j + 2], xy[a + j + 3]) : c0;
-        if (!(cp & cc & cn)) { g.lineTo(xy[a + j], xy[a + j + 1]); cp = cc; }
-        cc = cn;
-      }
-      g.closePath();
-    }
-  }
-  function treeBox(P, t) {
-    const [cx, cy] = P.p(t.x, t.y, t.z + t.h), rx = t.r * ISO_S * P.unit + 1, ry = rx * 0.85, by = P.p(t.x, t.y, t.z)[1];
-    return [cx - rx, cy - ry, cx + rx, Math.max(cy + ry, by)];
-  }
-  function silTree(g, P, t) {
-    const [cx, cy] = P.p(t.x, t.y, t.z + t.h), rx = t.r * ISO_S * P.unit + 0.5, ry = rx * 0.85;
-    g.moveTo(cx + rx, cy);
-    g.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
-    const [bx, by] = P.p(t.x, t.y, t.z), tw = Math.max(1, 0.25 * ISO_S * P.unit);
-    addPoly(g, [[bx - tw, by], [bx + tw, by], [bx + tw, cy], [bx - tw, cy]]);
-  }
-  function sbox(P, b) {
-    const [x0, y0, x1, y1] = b.bb;
-    let a = Infinity, c = Infinity, e = -Infinity, f = -Infinity;
-    for (const [x, y] of [[x0, y0], [x1, y0], [x0, y1], [x1, y1]]) for (const z of [b.z0, b.top]) {
-      const [sx, sy] = P.p(x, y, z);
-      a = Math.min(a, sx); c = Math.min(c, sy); e = Math.max(e, sx); f = Math.max(f, sy);
-    }
-    return [a, c, e, f];
-  }
-  const overlap = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
-
-  // dibuja algo en un lienzo aparte, le borra lo que tiene delante y lo pega en #fx
-  const mc = document.createElement("canvas");
-  let mg = mc.getContext("2d");
-  function drawOccluded(P, bb, occ, draw, out = fctx) {
-    const bx = Math.floor(bb[0]), by = Math.floor(bb[1]);
-    const bw = Math.min(fx.width, Math.ceil(bb[2]) - bx + 1), bh = Math.min(fx.height, Math.ceil(bb[3]) - by + 1);
-    if (bw <= 0 || bh <= 0) return;
-    if (mc.width < bw || mc.height < bh) {
-      mc.width = Math.max(mc.width, bw); mc.height = Math.max(mc.height, bh); mg = mc.getContext("2d");
-    }
-    mg.setTransform(1, 0, 0, 1, 0, 0);
-    mg.globalCompositeOperation = "source-over";
-    mg.clearRect(0, 0, bw, bh);
-    mg.setTransform(1, 0, 0, 1, -bx, -by);
-    draw(mg);
-    mg.shadowBlur = 0; mg.shadowColor = "transparent"; mg.globalAlpha = 1;
-    mg.globalCompositeOperation = "destination-out";
-    mg.beginPath();
-    const caja = [bx, by, bx + bw, by + bh];
-    for (const o of occ) o.kind === "t" ? silTree(mg, P, o) : o.kind === "plat" ? silPlat(mg, P, caja) : silBuilding(mg, P, o);
-    mg.fillStyle = "#000";
-    mg.fill("nonzero");
-    mg.globalCompositeOperation = "source-over";
-    out.drawImage(mc, 0, 0, bw, bh, bx, by, bw, bh);
-  }
-
-  // ---- escena ----
-  const SPEED = { motorway: 15, motorway_link: 9, trunk: 13, primary: 11, primary_link: 8, secondary: 10,
-    secondary_link: 8, tertiary: 9, tertiary_link: 7, residential: 7, unclassified: 7, living_street: 4, busway: 15 };
-  const RANK = { motorway: 4, trunk: 4, primary: 3.5, busway: 3, secondary: 3, tertiary: 2, primary_link: 1.5,
-    secondary_link: 1.5, tertiary_link: 1.2, motorway_link: 1.5 };
-  const BUSROAD = new Set(["primary", "secondary", "trunk"]);
-  const CAR_COLORS = [[236, 236, 236], [236, 236, 236], [190, 194, 200], [190, 194, 200], [70, 72, 80], [40, 42, 48],
-    [176, 48, 44], [44, 82, 150], [226, 186, 52], [226, 186, 52], [120, 130, 90]];
-  const SHIRTS = [[220, 70, 70], [60, 110, 190], [240, 240, 236], [250, 200, 60], [70, 150, 100], [40, 40, 48],
-    [230, 120, 170], [150, 90, 180], [240, 140, 60]];
-  const PANTS = [[40, 46, 70], [34, 34, 38], [70, 80, 110], [150, 130, 100], [60, 60, 66]];
-  const CAT_COLORS = [[214, 130, 52], [214, 130, 52], [34, 32, 36], [236, 232, 226], [128, 128, 136]];
-  let kennedy = null, bbIn = null;
-  // con zonas: el recuadro de cada una (0 = Miraflores) y cuales caen ahora en pantalla. Los autos, buses y gente
-  // de una zona que no se ve se quedan quietos y no se pintan: asi una zona mas no encarece el cuadro de las otras
-  let BBS = [], vivas = null;
-  const zonaDe = o => { for (let k = 0; k < BBS.length; k++) { const b = BBS[k]; if (o.x >= b[0] && o.x <= b[2] && o.y >= b[1] && o.y <= b[3]) return k; } return 0; };
-  const viva = o => !vivas || vivas[zonaDe(o)];
-  function zonasVivas() {
-    if (BBS.length < 2) return null;
-    const out = [visibleTiles(cur, cur.heading, VIEW_PAD).length > 0];
-    const zs = zonasDe(cur, cur.heading);
-    for (const z of zonas) out.push(zs.some(c => c.dir.startsWith(z.dir)));
-    return out;
-  }
-
-  function graph(lines, isRoad) {
-    const nodes = new Map(), out = [];
-    const node = (x, y, z) => {
-      const k = x + "," + y;
-      let n = nodes.get(k);
-      if (!n) nodes.set(k, n = { x, y, z, out: [], ins: bbIn(x, y) });
-      return n;
-    };
-    for (const L of lines) {
-      const p = L.p, ow = isRoad ? L.ow : 0, zl = L.z;  // z: altura de cada punto (bajadas y Costa Verde)
-      let a = node(p[0], p[1], zl ? zl[0] : 0);
-      for (let i = 2; i < p.length; i += 2) {
-        const b = node(p[i], p[i + 1], zl ? zl[i / 2] : 0);
-        if (a === b) continue;
-        const len = Math.hypot(b.x - a.x, b.y - a.y);
-        const mk = (u, v) => {
-          const e = { a: u, b: v, len, ux: (v.x - u.x) / len, uy: (v.y - u.y) / len, L, ok: u.ins && v.ins };
-          u.out.push(e); out.push(e); return e;
-        };
-        const f = ow >= 0 ? mk(a, b) : null, r = ow <= 0 ? mk(b, a) : null;
-        if (f && r) { f.rev = r; r.rev = f; }
-        a = b;
-      }
-    }
-    return out.filter(e => e.ok);
-  }
-
-  function setupScene(sc) {
-    setEscala(sc.S, sc.SZ);
-    // con zonas, la escena junta varios recuadros (unirZonas): adentro es estar en alguno; la grilla los cubre a todos
-    const bbs = sc.bboxes || [sc.bbox], nz = bbs.length;
-    BBS = bbs;
-    bbIn = (x, y) => bbs.some(([X0, Y0, X1, Y1]) => x > X0 + 3 && x < X1 - 3 && y > Y0 + 3 && y < Y1 - 3);
-    const X0 = Math.min(...bbs.map(b => b[0])), Y0 = Math.min(...bbs.map(b => b[1]));
-    const X1 = Math.max(...bbs.map(b => b[2])), Y1 = Math.max(...bbs.map(b => b[3]));
-    GX0 = X0 - 150; GY0 = Y0 - 150;
-    GNX = Math.ceil((X1 - X0 + 300) / CELL); GNY = Math.ceil((Y1 - Y0 + 300) / CELL);
-    grid = Array.from({ length: GNX * GNY }, () => []);
-    for (const b of sc.buildings) {
-      b.kind = "b";
-      const p = b.p, n = p.length / 2;
-      let sx = 0, sy = 0, x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-      for (let i = 0; i < p.length; i += 2) {
-        sx += p[i]; sy += p[i + 1];
-        x0 = Math.min(x0, p[i]); x1 = Math.max(x1, p[i]); y0 = Math.min(y0, p[i + 1]); y1 = Math.max(y1, p[i + 1]);
-      }
-      b.cx = sx / n; b.cy = sy / n; b.bb = [x0, y0, x1, y1];
-      b.z0 = b.z || 0;  // los de la Costa Verde estan abajo
-      b.prisms = [{ p, z0: b.z0 + (b.b || 0), z1: b.z0 + (b.nave ?? b.h) }, ...(b.x || []).map(q => ({ ...q, z0: q.z0 + b.z0, z1: q.z1 + b.z0 }))];
-      for (const pr of b.prisms) pr.ccw = area2(pr.p) > 0;
-      b.top = Math.max(...b.prisms.map(q => q.z1));
-      maxTop = Math.max(maxTop, b.top);
-      gridAdd(b, x0, y0, x1, y1);
-    }
-    const ters = (sc.terrains || [sc.terrain]).filter(t => t && t.plateau);
-    if (ters.length) {
-      setLowZ(ters[0].z);
-      TERR = ters.map(t => ({ plat: t.plateau, holes: (t.holes || []).map(ringBox), decks: (t.decks || []).map(ringBox) }));
-      PLATS = TERR.map(t => t.plat); setPlat(PLATS[0]);
-      HOLES = TERR.flatMap(t => t.holes); DECKS = TERR.flatMap(t => t.decks);
-    }
-    sc.trees = sc.trees.map(([x, y, r, h, z = 0]) => {
-      const t = { kind: "t", x, y, r, h, z };
-      gridAdd(t, x - r, y - r, x + r, y + r);
-      return t;
-    });
-    for (const pk of sc.parks) pk.kind = "p";
-    kennedy = sc.parks.find(pk => /Kennedy/.test(pk.name));
-
-    // trafico: autos por todas las calles, buses por las avenidas; el carril del Metropolitano es solo de sus articulados
-    const allRoads = graph(sc.roads, true), roads = allRoads.filter(e => e.L.hw !== "busway");
-    const total = roads.reduce((s, e) => s + e.len, 0);
-    const anyRoad = sampler(roads, e => e.len * (RANK[e.L.hw] || 1));
-    const busRoads = roads.filter(e => BUSROAD.has(e.L.hw));
-    const anyBus = busRoads.length ? sampler(busRoads, e => e.len) : anyRoad;
-    const nCars = Math.round(Math.max(40, Math.min(150 * nz, total / 75)));
-    for (let i = 0; i < nCars; i++) {
-      cars.push(spawn({ car: true, len: 4.2, wid: 1.8, zp: 0.6, color: CAR_COLORS[i % CAR_COLORS.length],
-                        vf: rnd(0.85, 1.12), pick: anyRoad }));
-    }
-    for (let i = 0; i < 7 * nz; i++) {
-      cars.push(spawn({ car: true, bus: true, len: 12, wid: 2.5, zp: 1.4, vf: rnd(0.9, 1.05), pick: anyBus, laneSign: 1 }));
-    }
-    setupMetro(sc, allRoads.filter(e => e.L.hw === "busway"));
-    // gente: casi toda en los senderos de los parques, algo en las veredas
-    const walks = graph(sc.walks, false);
-    const inPark = walks.filter(e => e.L.pk), other = walks.filter(e => !e.L.pk);
-    const parkW = inPark.length ? sampler(inPark, e => e.len) : null, otherW = other.length ? sampler(other, e => e.len) : null;
-    const pickWalk = () => (parkW && (Math.random() < 0.7 || !otherW) ? parkW : otherW)();
-    if (parkW || otherW) for (let i = 0; i < 110 * nz; i++) {
-      walkers.push(spawn({ walker: true, len: 0.5, zp: 0.9, side: rnd(-0.6, 0.6), vf: rnd(0.75, 1.25), pick: pickWalk,
-        shirt: SHIRTS[(Math.random() * SHIRTS.length) | 0], pants: PANTS[(Math.random() * PANTS.length) | 0],
-        skin: SKIN[(Math.random() * SKIN.length) | 0], phase: Math.random() * 9 }));
-    }
-    // los gatos del Parque Kennedy
-    if (kennedy) for (let i = 0; i < 10; i++) {
-      const [x, y] = parkPoint(kennedy);
-      const c = { cat: true, x, y, ang: rnd(-Math.PI, Math.PI), v: rnd(0.4, 0.8), zp: 0.25, len: 0.9,
-                  color: CAT_COLORS[i % CAT_COLORS.length], wait: rnd(0, 8) };
-      [c.tx, c.ty] = parkPoint(kennedy, c);
-      cats.push(c);
-    }
-    setupSea(sc);
-    setupFountains(sc);
-    setupPartido(sc);
-    if (yo.on) setCaminar(false);
-    yo.M = null;  // las calles por las que se camina se arman de nuevo con la escena
-    document.getElementById("caminar").setAttribute("aria-disabled", "false");
-    setScene(sc);
-    lastNow = performance.now();
-    schedule();
-  }
-
-  // ---- el Metropolitano: articulados que van solo por su carril y paran en las estaciones ----
-  // cada estacion son varios modulos entre las dos calzadas (scene.metro, de render.py); en cada una el bus
-  // para junto a uno de sus modulos, o se la salta como un expreso. Entra por un extremo del carril y sale por el otro.
-  const ART = { front: 9.6, gap: 0.6, rear: 7.8 };  // largo del cuerpo de adelante, del fuelle y del de atras
-  ART.len = ART.front + ART.gap + ART.rear;
-  const METRO_SIDE = [232, 234, 238], METRO_TOP = [214, 216, 222], METRO_SKIRT = [34, 78, 150];
-  function setupMetro(sc, edges) {
-    setMetroSt(sc.metro || []);
-    if (!edges.length) return;
-    for (const e of edges) {  // las paradas de cada tramo: los modulos a su lado, proyectados sobre el
-      e.stops = [];
-      metroSt.forEach((st, cl) => {
-        for (const [id, x, y] of st.mods) {
-          const t = (x - e.a.x) * e.ux + (y - e.a.y) * e.uy, d = Math.abs((x - e.a.x) * e.uy - (y - e.a.y) * e.ux);
-          if (t >= 0 && t < e.len && d < 12) e.stops.push({ s: t, cl, id });
-        }
-      });
-    }
-    // las entradas: tramos a cuyo inicio no llega ningun otro tramo del carril (vienen de fuera del mapa)
-    const entries = edges.filter(e => !edges.some(f => f.b === e.a && f !== e.rev));
-    const anyEdge = sampler(edges, e => e.len), anyEntry = entries.length ? sampler(entries, () => 1) : anyEdge;
-    for (let i = 0; i < 8; i++) {
-      const c = spawn({ car: true, bus: true, metro: true, len: ART.len, wid: 2.55, zp: 1.4, vf: rnd(0.95, 1.05),
-                        pick: anyEdge, laneSign: 1 });
-      c.pick = anyEntry; c.fromStart = true;  // al terminar el recorrido vuelve a entrar por un extremo
-      cars.push(c);
-    }
-  }
-  function metroTrip(o) {  // un recorrido nuevo: en que modulo de cada estacion va a parar
-    o.head = {}; o.trail = []; o.od = 0; o.done = new Set(); o.plan = new Map();
-    metroSt.forEach((st, cl) => {
-      if (Math.random() < 0.85) o.plan.set(cl, st.mods[(Math.random() * st.mods.length) | 0][0]);
-    });
-  }
-  function nextStop(c, rest) {
-    const want = st => c.plan.get(st.cl) === st.id && !c.done.has(st.cl);
-    let best = null;
-    for (const st of c.e.stops || []) {
-      if (want(st) && st.s > c.s - 0.5 && (!best || st.s - c.s < best.d)) best = { d: st.s - c.s, cl: st.cl };
-    }
-    if (!best && c.next) for (const st of c.next.stops || []) {
-      if (want(st) && (!best || rest + st.s < best.d)) best = { d: rest + st.s, cl: st.cl };
-    }
-    return best;
-  }
-  // el articulado: el cuerpo de adelante va por la calle y el de atras pisa por donde paso (su rastro)
-  function moveMetro(o, dt) {
-    const h = o.head;
-    h.e = o.e; h.s = o.s; h.lane = o.lane;
-    follow(h, dt);
-    o.od += o.v * dt;
-    const tr = o.trail, last = tr[tr.length - 1];
-    if (!last || o.od - last.d > 0.5) tr.push({ x: h.x, y: h.y, d: o.od });
-    while (tr.length > 2 && tr[1].d < o.od - 20) tr.shift();
-    const at = back => {  // el punto del rastro que quedo back metros atras del centro del frente
-      const D = o.od - back;
-      let n = { x: h.x, y: h.y, d: o.od };
-      for (let i = tr.length - 1; i >= 0; i--) {
-        const p = tr[i];
-        if (p.d <= D) {
-          const k = n.d > p.d ? (D - p.d) / (n.d - p.d) : 0;
-          return [p.x + (n.x - p.x) * k, p.y + (n.y - p.y) * k];
-        }
-        n = p;
-      }
-      // recien aparecido: todavia no hay rastro, sigue derecho hacia atras
-      const ca = Math.cos(h.ang), sa = Math.sin(h.ang), r = n.d - D;
-      return [n.x - ca * r, n.y - sa * r];
-    };
-    const A = at(ART.front / 2 + ART.gap), B = at(ART.front / 2 + ART.gap + ART.rear);
-    o.rx = (A[0] + B[0]) / 2; o.ry = (A[1] + B[1]) / 2; o.rang = Math.atan2(A[1] - B[1], A[0] - B[0]);
-    o.ang = h.ang; o.z = h.z;
-    // el centro del conjunto (de la trompa a la cola), para ordenarlo y recortarlo como a los demas
-    o.x = (h.x + Math.cos(h.ang) * ART.front / 2 + B[0]) / 2;
-    o.y = (h.y + Math.sin(h.ang) * ART.front / 2 + B[1]) / 2;
-  }
-  const move = (o, dt) => o.metro ? moveMetro(o, dt) : follow(o, dt);
-
-  function parkPoint(pk, near) {
-    const p = pk.p;
-    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-    for (let i = 0; i < p.length; i += 2) { x0 = Math.min(x0, p[i]); x1 = Math.max(x1, p[i]); y0 = Math.min(y0, p[i + 1]); y1 = Math.max(y1, p[i + 1]); }
-    for (let k = 0; k < 200; k++) {
-      let x = rnd(x0, x1), y = rnd(y0, y1);
-      if (near && k < 150) { x = near.x + rnd(-20, 20); y = near.y + rnd(-20, 20); }
-      if (!inPoly(p, x, y)) continue;
-      let inside = false;
-      gridQuery(x, y, x, y, o => { if (o.kind === "b" && inPoly(o.p, x, y)) inside = true; });
-      if (!inside) return [x, y];
-    }
-    return near ? [near.x, near.y] : [(x0 + x1) / 2, (y0 + y1) / 2];
-  }
-
-  // ---- simulacion ----
-  function laneFor(o, e) {
-    if (o.walker) return o.side;
-    const w = e.L.w || 6, bl = e.L.bl;
-    if (bl) {  // carril exclusivo a la derecha: los buses van en el, los autos en los dos de su izquierda
-      if (o.bus) return (w - bl) / 2;
-      if (!o.laneSign) o.laneSign = Math.random() < 0.5 ? 1 : -1;
-      return o.laneSign > 0 ? w / 2 - bl - (w - bl) / 4 : -w / 2 + (w - bl) / 4;
-    }
-    if (e.L.ow === 0) return w / 4;  // doble sentido: por la derecha
-    if (w < 9) return 0;
-    if (!o.laneSign) o.laneSign = Math.random() < 0.5 ? 1 : -1;
-    return o.laneSign * w / 4;
-  }
-  function chooseNext(o, e) {
-    // el carril del Metropolitano solo para sus buses, y ellos sin dar media vuelta
-    const opts = e.b.out.filter(n => n.ok && n !== e.rev && (n.L.hw === "busway") === !!o.metro
-                                     && (!o.metro || e.ux * n.ux + e.uy * n.uy > 0));
-    if (!opts.length) return !o.metro && e.rev && e.rev.ok ? e.rev : null;  // calle sin salida: media vuelta
-    return pickW(opts, n => {
-      const straight = Math.max(0, e.ux * n.ux + e.uy * n.uy);
-      if (o.walker) return (n.L.pk ? 4 : 1) * (0.4 + straight);
-      let w = (0.4 + 3 * straight * straight) * (RANK[n.L.hw] || 1);
-      if (o.bus) {
-        if (n.L.n && n.L.n === e.L.n) w *= 10;
-        if (n.L.bl) w *= 3;  // y si hay carril exclusivo, por ahi
-        if (!BUSROAD.has(n.L.hw)) w *= 0.03;
-      }
-      return w;
-    });
-  }
-  function enter(o, e) {
-    o.e = e;
-    o.lane = laneFor(o, e);
-    o.vmax = o.walker ? 1.3 * o.vf : (SPEED[e.L.hw] || 7) * o.vf * (o.bus && !o.metro ? 0.8 : 1) * 0.8;
-    o.next = chooseNext(o, e);
-  }
-  function spawn(o) {
-    for (let k = 0; k < 8; k++) {
-      const e = o.pick();
-      const s = o.fromStart ? 0 : rnd(0, e.len);
-      // que no aparezca encima de otro
-      const clash = cars.some(c => c !== o && c.e === e && Math.abs(c.s - s) < (c.len + (o.len || 4)) / 2 + 2);
-      if (!clash || k === 7) { enter(o, e); o.s = s; break; }
-    }
-    o.v = o.walker ? o.vmax : o.vmax * rnd(0.5, 1);
-    o.stuck = 0; o.wait = 0;
-    o.x = undefined;
-    if (o.metro) metroTrip(o);
-    move(o, 0);
-    return o;
-  }
-  function place(o) {
-    const e = o.e, z = e.a.z + (e.b.z - e.a.z) * clamp01(o.s / e.len);
-    return [e.a.x + e.ux * o.s + e.uy * o.lane, e.a.y + e.uy * o.s - e.ux * o.lane, z];
-  }
-  function follow(o, dt) {
-    const [x, y, z] = place(o), a = Math.atan2(o.e.uy, o.e.ux);
-    if (o.x === undefined) { o.x = x; o.y = y; o.z = z; o.ang = a; return; }
-    const k = 1 - Math.exp(-dt * (o.walker ? 6 : 10));
-    o.x += (x - o.x) * k; o.y += (y - o.y) * k; o.z += (z - o.z) * k;
-    turnTo(o, a, dt * (o.walker ? 8 : 6));
-  }
-  function turnTo(o, a, r) {
-    const d = ((a - o.ang + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
-    o.ang += d * (1 - Math.exp(-r));
-  }
-
-  function simulate(dt) {
-    if (!scene || dt <= 0) return;
-    avanzarPiletas(dt);
-    vivas = zonasVivas();
-    const byEdge = new Map();
-    for (const c of cars) { let l = byEdge.get(c.e); if (!l) byEdge.set(c.e, l = []); l.push(c); }
-    for (const c of cars) {
-      if (!viva(c)) continue;
-      if (c.wait > 0) { c.wait -= dt; c.v = 0; move(c, dt); continue; }  // el articulado en la estacion
-      // sigue al de adelante en su carril (en su tramo o en el siguiente)
-      let gap = Infinity;
-      for (const o of byEdge.get(c.e)) {
-        if (o !== c && o.s > c.s && Math.abs(o.lane - c.lane) < 1.2) gap = Math.min(gap, o.s - c.s - (o.len + c.len) / 2);
-      }
-      const rest = c.e.len - c.s;
-      if (gap === Infinity && c.next && rest < 25) {
-        for (const o of byEdge.get(c.next) || []) if (o !== c) gap = Math.min(gap, rest + o.s - (o.len + c.len) / 2);
-      }
-      let want = gap < 1.5 ? 0 : Math.min(c.vmax, (gap - 1.5) * 1.1);
-      const st = c.metro && nextStop(c, rest);
-      if (st) {  // frena suave hasta su modulo y espera que suba y baje la gente
-        if (st.d < 0.6 && c.v < 1) { c.wait = rnd(12, 22); c.v = 0; c.done.add(st.cl); move(c, dt); continue; }
-        want = Math.min(want, Math.sqrt(2 * 1.6 * Math.max(0, st.d - 0.3)));
-      }
-      c.v = Math.max(0, c.v + Math.max(-9 * dt, Math.min(2.5 * dt, want - c.v)));
-      c.stuck = c.v < 0.2 ? c.stuck + dt : 0;
-      if (c.stuck > (c.metro ? 60 : 25)) { spawn(c); continue; }  // trabado mucho rato: aparece en otra calle
-      c.s += c.v * dt;
-      let gone = false;
-      while (c.s >= c.e.len) {
-        c.s -= c.e.len;
-        if (!c.next) { spawn(c); gone = true; break; }
-        enter(c, c.next);
-      }
-      if (!gone) move(c, dt);
-    }
-    for (const w of walkers) {
-      if (!viva(w)) continue;
-      w.phase += dt * 7 * (w.wait > 0 ? 0 : 1);
-      if (w.wait > 0) { w.wait -= dt; continue; }
-      w.s += w.vmax * dt;
-      let gone = false;
-      while (w.s >= w.e.len) {
-        w.s -= w.e.len;
-        if (!w.next) { spawn(w); gone = true; break; }
-        enter(w, w.next);
-        if (Math.random() < 0.05) w.wait = rnd(1.5, 7);  // se para a mirar algo
-      }
-      if (!gone) follow(w, dt);
-    }
-    for (const c of cats) {
-      if (c.wait > 0) { c.wait -= dt; continue; }
-      const dx = c.tx - c.x, dy = c.ty - c.y, d = Math.hypot(dx, dy);
-      if (d < 0.15) { c.wait = rnd(2, 14); [c.tx, c.ty] = parkPoint(kennedy, c); continue; }
-      const s = Math.min(d, c.v * dt);
-      c.x += dx / d * s; c.y += dy / d * s;
-      turnTo(c, Math.atan2(dy, dx), dt * 8);
-    }
-    simPartido(dt);
-    simPublico(dt);
-    simSea(dt);
-  }
-
-  // ---- dibujo de los moviles ----
-  function boxPts(x, y, ca, sa, L, W, off = 0) {
-    const cx = x + ca * off, cy = y + sa * off, lx = ca * L / 2, ly = sa * L / 2, wx = -sa * W / 2, wy = ca * W / 2;
-    return [cx - lx - wx, cy - ly - wy, cx + lx - wx, cy + ly - wy, cx + lx + wx, cy + ly + wy, cx - lx + wx, cy - ly + wy];  // antihorario
-  }
-  // caja con sus caras visibles iluminadas segun el sol, y tapa; band = franjas pintadas en los costados
-  function drawBox(g, P, p, z0, z1, top, side, bands) {
-    const base = [], up = [];
-    for (let i = 0; i < 8; i += 2) { base.push(P.p(p[i], p[i + 1], z0)); up.push(P.p(p[i], p[i + 1], z1)); }
-    for (let i = 0; i < 4; i++) {
-      const j = (i + 1) % 4, dx = p[2 * j] - p[2 * i], dy = p[2 * j + 1] - p[2 * i + 1], l = Math.hypot(dx, dy) || 1;
-      const nx = dy / l, ny = -dx / l;
-      if (!P.facing(nx, ny)) continue;
-      const k = 0.7 + 0.22 * clamp01((nx * LIGHT[0] + ny * LIGHT[1]) / 0.45) + (P.side(nx, ny) ? 0.08 : 0);
-      g.fillStyle = rgb(side, k);
-      g.beginPath(); g.moveTo(...base[i]); g.lineTo(...base[j]); g.lineTo(...up[j]); g.lineTo(...up[i]); g.fill();
-      for (const [za, zb, col, inset] of bands || []) {
-        const q = (t, z) => P.p(p[2 * i] + dx * t, p[2 * i + 1] + dy * t, z), t0 = inset / l, t1 = 1 - inset / l;
-        g.fillStyle = rgb(col, k);
-        g.beginPath(); g.moveTo(...q(t0, za)); g.lineTo(...q(t1, za)); g.lineTo(...q(t1, zb)); g.lineTo(...q(t0, zb)); g.fill();
-      }
-    }
-    g.fillStyle = typeof top === "string" ? top : rgb(top);
-    g.beginPath(); g.moveTo(...up[0]); for (let i = 1; i < 4; i++) g.lineTo(...up[i]); g.fill();
-  }
-  function shadow(g, P, p, h) {
-    // sombra: la planta y su copia corrida por el sol, unidas (envolvente convexa)
-    const pts = [];
-    for (let i = 0; i < p.length; i += 2) { pts.push([p[i], p[i + 1]]); pts.push([p[i] + SUNV[0] * h, p[i + 1] + SUNV[1] * h]); }
-    pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-    const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
-    const lo = [], hi = [];
-    for (const q of pts) { while (lo.length > 1 && cross(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop(); lo.push(q); }
-    for (const q of pts.slice().reverse()) { while (hi.length > 1 && cross(hi[hi.length - 2], hi[hi.length - 1], q) <= 0) hi.pop(); hi.push(q); }
-    const hull = lo.slice(0, -1).concat(hi.slice(0, -1));
-    g.fillStyle = "rgba(0,0,0,.28)";
-    g.beginPath();
-    hull.forEach(([x, y], i) => { const [sx, sy] = P.p(x, y, 0); i ? g.lineTo(sx, sy) : g.moveTo(sx, sy); });
-    g.fill();
-  }
-  function drawArticulated(g, P, c) {
-    const h = c.head, fa = Math.cos(c.ang), fs = Math.sin(c.ang), ra = Math.cos(c.rang), rs = Math.sin(c.rang);
-    const front = boxPts(h.x, h.y, fa, fs, ART.front, c.wid), rear = boxPts(c.rx, c.ry, ra, rs, ART.rear, c.wid);
-    // el fuelle, entre la cola del frente y la trompa del de atras, girado a medias
-    const jx = (h.x - fa * ART.front / 2 + c.rx + ra * ART.rear / 2) / 2, jy = (h.y - fs * ART.front / 2 + c.ry + rs * ART.rear / 2) / 2;
-    const ja = Math.atan2(fs + rs, fa + ra);
-    shadow(g, P, front, 3.2); shadow(g, P, rear, 3.2);
-    const body = (p, x, y, ca, sa, L) => () => {
-      drawBox(g, P, boxPts(x, y, ca, sa, L - 0.8, c.wid - 0.3), 0.05, 0.35, [24, 24, 28], [24, 24, 28]);
-      drawBox(g, P, p, 0.35, 3.2, METRO_TOP, METRO_SIDE, [[1.7, 2.8, [52, 64, 78], 0.35], [0.35, 1.0, METRO_SKIRT, 0]]);
-    };
-    const parts = [
-      [P.depth(c.rx, c.ry), body(rear, c.rx, c.ry, ra, rs, ART.rear)],
-      [P.depth(jx, jy), () => drawBox(g, P, boxPts(jx, jy, Math.cos(ja), Math.sin(ja), ART.gap + 0.4, c.wid - 0.4), 0.4, 3.0,
-                                      [70, 72, 78], [56, 58, 64])],
-      [P.depth(h.x, h.y), body(front, h.x, h.y, fa, fs, ART.front)],
-    ];
-    parts.sort((a, b) => b[0] - a[0]);  // de atras hacia adelante
-    for (const [, fn] of parts) fn();
-  }
-  function drawCar(g, P, c) {
-    const ca = Math.cos(c.ang), sa = Math.sin(c.ang);
-    if (c.metro) return drawArticulated(g, P, c);
-    if (c.bus) {
-      const body = boxPts(c.x, c.y, ca, sa, c.len, c.wid);
-      shadow(g, P, body, 3.2);
-      drawBox(g, P, boxPts(c.x, c.y, ca, sa, c.len - 1, c.wid - 0.3), 0.05, 0.35, [24, 24, 28], [24, 24, 28]);
-      drawBox(g, P, body, 0.35, 3.2, [214, 216, 222], [232, 234, 238],
-              [[1.75, 2.75, [52, 64, 78], 0.5], [0.9, 1.2, [40, 96, 160], 0.2]]);
-      return;
-    }
-    const body = boxPts(c.x, c.y, ca, sa, c.len, c.wid);
-    shadow(g, P, body, 1.5);
-    drawBox(g, P, boxPts(c.x, c.y, ca, sa, c.len - 0.4, c.wid - 0.15), 0.05, 0.3, [26, 26, 30], [26, 26, 30]);
-    drawBox(g, P, body, 0.3, 1.0, c.color, c.color);
-    drawBox(g, P, boxPts(c.x, c.y, ca, sa, 2.2, 1.6, -0.2), 1.0, 1.55, rgb(c.color, 0.95), [52, 64, 78]);
-  }
-  function drawWalker(g, P, w) {
-    const big = w.big || 1.4;  // figuritas un poco mas grandes que la escala, como en una maqueta (la que se maneja, mas)
-    const [bx, by] = P.p(w.x, w.y, 0), u = P.unit, hz = -P.hy * big;  // px por metro de altura
-    const half = Math.max(0.6, 0.24 * ISO_S * u * big);
-    const bob = w.wait > 0 ? 0 : Math.abs(Math.sin(w.phase)) * 0.05 * hz;
-    const [sx, sy] = P.p(w.x + SUNV[0] * 0.9, w.y + SUNV[1] * 0.9, 0);
-    g.fillStyle = "rgba(0,0,0,.25)";
-    g.beginPath(); g.ellipse((bx + sx) / 2, (by + sy) / 2, half * 1.6, half * 0.7, 0, 0, Math.PI * 2); g.fill();
-    // piernas que se alternan al caminar
-    const step = w.wait > 0 ? 0 : Math.sin(w.phase) * 0.12 * hz;
-    g.fillStyle = rgb(w.pants);
-    g.fillRect(bx - half, by - 0.85 * hz + Math.max(0, step), half * 0.9, 0.85 * hz - Math.max(0, step));
-    g.fillRect(bx + half * 0.1, by - 0.85 * hz + Math.max(0, -step), half * 0.9, 0.85 * hz - Math.max(0, -step));
-    g.fillStyle = rgb(w.shirt);
-    g.fillRect(bx - half * 1.1, by - 1.45 * hz - bob, half * 2.2, 0.62 * hz);
-    g.fillStyle = rgb(w.skin);
-    g.beginPath(); g.arc(bx, by - 1.62 * hz - bob, Math.max(0.6, 0.15 * hz), 0, Math.PI * 2); g.fill();
-  }
-  function drawCat(g, P, c) {
-    const big = 1.6, ca = Math.cos(c.ang), sa = Math.sin(c.ang);
-    const body = boxPts(c.x, c.y, ca, sa, 0.5 * big, 0.2 * big);
-    shadow(g, P, body, 0.3 * big);
-    const sit = c.wait > 0;
-    drawBox(g, P, body, 0.08 * big, (sit ? 0.26 : 0.3) * big, c.color, c.color);
-    drawBox(g, P, boxPts(c.x, c.y, ca, sa, 0.17 * big, 0.17 * big, 0.3 * big), (sit ? 0.24 : 0.2) * big, (sit ? 0.42 : 0.38) * big, c.color, c.color);
-    // cola
-    const [tx, ty] = P.p(c.x - ca * 0.3 * big, c.y - sa * 0.3 * big, 0.25 * big), [ux, uy] = P.p(c.x - ca * 0.42 * big, c.y - sa * 0.42 * big, 0.5 * big);
-    g.strokeStyle = rgb(c.color, 0.85); g.lineWidth = Math.max(0.6, 0.05 * ISO_S * P.unit * big);
-    g.beginPath(); g.moveTo(tx, ty); g.lineTo(ux, uy); g.stroke();
-  }
-
-  function samples(o) {
-    if (o.fountain) return o.samp;
-    if (!o.car) return [[o.x, o.y]];
-    const ca = Math.cos(o.ang) * o.len * 0.42, sa = Math.sin(o.ang) * o.len * 0.42;
-    return [[o.x, o.y], [o.x + ca, o.y + sa], [o.x - ca, o.y - sa]];
-  }
-  // lo que tapa a un movil: edificios que cruza su rayo de vista y arboles por delante que se le superponen
-  // abajo = en la Costa Verde o bajando, fuera de la meseta: ahi tambien lo tapa el borde de la meseta
-  const isLow = (z, x, y) => z < -0.5 && !onGround(x, y);  // bajo un tablero tambien es abajo
-  function occluders(P, o, bb, d) {
-    const oz = o.z || 0, low = isLow(oz, o.x, o.y);
-    const out = low && PLAT ? [PLATO] : [], [dx, dy] = P.dir, zp = o.zp + oz, pts = samples(o);
-    const T = Math.max(0, (maxTop - zp) / 1.2);
-    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-    for (const [x, y] of pts) for (const t of [0, T]) {
-      const X = x + dx * t, Y = y + dy * t;
-      x0 = Math.min(x0, X); x1 = Math.max(x1, X); y0 = Math.min(y0, Y); y1 = Math.max(y1, Y);
-    }
-    gridQuery(x0 - 5, y0 - 5, x1 + 5, y1 + 5, b => {
-      if (b.kind === "t") {
-        if (P.depth(b.x, b.y) < d && (low || b.z > -1) && overlap(treeBox(P, b), bb)) out.push(b);
-        return;
-      }
-      if (b.top <= zp || (!low && b.z0 < -1) || (o.est && b.id === EST.id)) return;  // el estadio: ya lo vio estTapa
-      for (const pr of b.prisms) for (const [x, y] of pts) if (rayPrism(x, y, zp, pr, dx, dy) >= 0) { out.push(b); return; }
-    });
-    return out;
-  }
-  function moverBox(P, o) {
-    if (o.fountain) return fountainBox(P, o);
-    const r = o.persona ? 3.4 : (o.len || 1) / 2 + 1.2, top = o.persona ? 5.2 : o.bus ? 3.4 : o.car ? 1.7 : o.walker || o.surfer ? 2.6 : 1, z0 = o.z || 0;
-    const pad = o.persona ? 8 * dpr : 2;  // su anillo tiene un minimo en pixeles
-    let a = Infinity, c = Infinity, e = -Infinity, f = -Infinity;
-    for (const [x, y] of [[o.x - r, o.y - r], [o.x + r, o.y - r], [o.x - r, o.y + r], [o.x + r, o.y + r]]) for (const z of [z0, z0 + top]) {
-      const [sx, sy] = P.p(x, y, z);
-      a = Math.min(a, sx); c = Math.min(c, sy); e = Math.max(e, sx); f = Math.max(f, sy);
-    }
-    return [a - pad, c - pad, e + pad, f + pad];
-  }
-  // ---- de lejos: con el mapa entero a la vista un auto mide ~2 px y una persona ~1 px ----
-  // por debajo de TINY_PPM pixeles por metro se dibujan simplificados y la oclusion se prueba en un solo punto
-  // (su centro) en vez de recortar con siluetas en un lienzo aparte; personas y gatos ocupan al menos 1 px para no perderse
-  function hiddenTiny(P, o, d) {
-    const oz = o.z || 0, low = isLow(oz, o.x, o.y), [dx, dy] = P.dir, zp = o.zp + oz;
-    if (low && PLAT) { const t = -zp / 1.2; if (onPlat(o.x + dx * t, o.y + dy * t)) return true; }
-    const T = Math.max(0, (maxTop - zp) / 1.2), ex = o.x + dx * T, ey = o.y + dy * T;
-    const [sx, sy] = P.p(o.x, o.y, zp);
-    let hit = false;
-    gridQuery(Math.min(o.x, ex) - 5, Math.min(o.y, ey) - 5, Math.max(o.x, ex) + 5, Math.max(o.y, ey) + 5, b => {
-      if (hit) return;
-      if (b.kind === "t") {
-        if (!(low || b.z > -1) || P.depth(b.x, b.y) >= d) return;
-        const [cx, cy] = P.p(b.x, b.y, b.z + b.h), rx = b.r * ISO_S * P.unit + 0.5, ry = rx * 0.85;
-        if (((sx - cx) / rx) ** 2 + ((sy - cy) / ry) ** 2 < 1) hit = true;
-        return;
-      }
-      if (b.top <= zp || (!low && b.z0 < -1) || (o.est && b.id === EST.id)) return;
-      for (const pr of b.prisms) if (rayPrism(o.x, o.y, zp, pr, dx, dy) >= 0) { hit = true; return; }
-    });
-    return hit;
-  }
-  function drawTiny(g, P, o) {
-    if (o.persona) return;  // de lejos es el punto de guia()
-    if (o.surfer) return drawSurferTiny(g, P, o);
-    if (o.fountain) return drawFountainTiny(g, P, o);
-    if (o.ball) { const [bx, by] = P.p(o.x, o.y, o.zp); g.fillStyle = "rgb(250,250,246)"; g.fillRect(Math.round(bx - 0.5), Math.round(by - 0.5), 1, 1); return; }
-    if (o.walker) {
-      const [bx, by] = P.p(o.x, o.y, 0), hz = -P.hy * 1.4, half = Math.max(0.6, 0.24 * ISO_S * P.unit * 1.4);
-      const lh = Math.max(1, 0.85 * hz), th = Math.max(1, 0.75 * hz);
-      g.fillStyle = rgb(o.pants); g.fillRect(Math.round(bx - half), Math.round(by - lh), Math.max(1, Math.round(half * 2)), lh);
-      g.fillStyle = rgb(o.shirt); g.fillRect(Math.round(bx - half), Math.round(by - lh - th), Math.max(1, Math.round(half * 2)), th);
-      return;
-    }
-    if (o.cat) {
-      const [cx, cy] = P.p(o.x, o.y, o.zp);
-      g.fillStyle = rgb(o.color); g.fillRect(Math.round(cx - 0.5), Math.round(cy - 0.5), 1, 1);
-      return;
-    }
-    const ca = Math.cos(o.ang), sa = Math.sin(o.ang), body = boxPts(o.x, o.y, ca, sa, o.len, o.wid);
-    if (o.metro) {
-      drawBox(g, P, boxPts(o.rx, o.ry, Math.cos(o.rang), Math.sin(o.rang), ART.rear, o.wid), 0, 3.2, METRO_TOP, METRO_SIDE);
-      drawBox(g, P, boxPts(o.head.x, o.head.y, ca, sa, ART.front, o.wid), 0, 3.2, METRO_TOP, METRO_SIDE);
-    } else if (o.bus) drawBox(g, P, body, 0, 3.2, [214, 216, 222], [232, 234, 238]);
-    else drawBox(g, P, body, 0, 1.3, o.color, o.color);
-  }
-  function drawMovers(P) {
-    const W = fx.width, H = fx.height, list = [], tiny = ISO_S * P.unit < TINY_PPM;
-    for (const f of fountains) f._vis = false;
-    vivas = zonasVivas();
-    drawPublico(P);  // antes que los jugadores: esta en las gradas, detras de la cancha
-    for (const arr of [cars, walkers, cats, surfers, fountains, jugadores]) for (const o of arr) {
-      if (!viva(o)) continue;
-      const bb = moverBox(P, o);
-      if (bb[2] < 0 || bb[0] > W || bb[3] < 0 || bb[1] > H) continue;
-      list.push({ o, bb, d: P.depth(o.x, o.y) });
-    }
-    yo._vis = false;
-    if (yo.on && yo.st) {  // la persona que se maneja: una mas en la lista, para que la tapen los edificios
-      const bb = moverBox(P, yo);
-      if (!(bb[2] < 0 || bb[0] > W || bb[3] < 0 || bb[1] > H)) list.push({ o: yo, bb, d: P.depth(yo.x, yo.y) });
-    }
-    list.sort((a, b) => b.d - a.d);  // de atras hacia adelante, como el render
-    if (tiny) {
-      for (const { o, d } of list) if (!(o.est && estTapa(P, o)) && !hiddenTiny(P, o, d)) drawTiny(fctx, lift(P, o.z || 0), o);
-      return;
-    }
-    const draw = o => g => {
-      const Q = lift(P, o.z || 0);
-      o.persona ? drawYo(g, Q, o) : o.car ? drawCar(g, Q, o) : o.walker ? drawWalker(g, Q, o) : o.ball ? drawBall(g, Q, o) : o.surfer ? drawSurfer(g, Q, o)
-        : o.fountain ? drawFountain(g, Q, o, false) : drawCat(g, Q, o);
-    };
-    for (const { o, bb, d } of list) {
-      if (o.est && estTapa(P, o)) continue;  // dentro del estadio: lo tapan las gradas o el techo
-      const occ = occluders(P, o, bb, d);
-      if (o.fountain || o.persona) { o._vis = true; o._bb = bb; o._occ = occ; }  // de noche drawBeams la vuelve a dibujar con luz
-      if (occ.length) drawOccluded(P, bb, occ, draw(o));
-      else draw(o)(fctx);
-    }
-  }
-
-  // el mar, las piletas y el partido viven en visor/mar.js, visor/piletas.js y visor/partido.js; lo que usan de
-  // esta capa (oclusion, cajas, zonas vivas) se les pasa aca, una vez
-  conectarMar({ hiddenTiny, drawBox, boxPts, drawOccluded, moverBox, occluders, turnTo });
-  conectarPartido({ viva });
-
-  // ---- seleccion ----
-  function drawSelection(P, now, out = fctx) {  // out: de noche tambien se copia encima del tinte
-    if (sel.kind === "s") return drawSurferSel(P, now, out);
-    const pulse = animOn ? 0.82 + 0.18 * Math.sin(now / 280) : 1;
-    const W = fx.width, H = fx.height, glow = 10 * dpr;
-    if (sel.kind === "p") {
-      const p = sel.item.p, pts = [], pz = sel.item.z || 0, low = pz < -0.5;
-      for (let i = 0; i < p.length; i += 2) pts.push(P.p(p[i], p[i + 1], pz));
-      let bb = [Infinity, Infinity, -Infinity, -Infinity];
-      for (const [x, y] of pts) bb = [Math.min(bb[0], x), Math.min(bb[1], y), Math.max(bb[2], x), Math.max(bb[3], y)];
-      bb = [Math.max(0, bb[0] - glow), Math.max(0, bb[1] - glow), Math.min(W, bb[2] + glow), Math.min(H, bb[3] + glow)];
-      // el suelo del parque: lo tapa todo lo que tenga altura encima
-      const occ = scene.buildings.filter(b => (low || b.z0 > -1) && overlap(sbox(P, b), bb))
-        .concat(scene.trees.filter(t => (low || t.z > -1) && overlap(treeBox(P, t), bb)));
-      if (low && PLAT) occ.push(PLATO);
-      drawOccluded(P, bb, occ, g => {
-        g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath();
-        g.fillStyle = `rgba(${NEON},${0.26 * pulse})`; g.fill();
-        g.lineJoin = "round"; filo(g, 2 * dpr);
-        g.lineWidth = 2 * dpr; g.strokeStyle = `rgba(${NEON},${0.95 * pulse})`;
-        g.shadowColor = `rgba(${NEON},.9)`; g.shadowBlur = glow; g.stroke();
-      }, out);
-      return;
-    }
-    const b = sel.item, d = P.depth(b.cx, b.cy), low = b.z0 < -1;
-    let bb = sbox(P, b);
-    bb = [Math.max(0, bb[0] - glow), Math.max(0, bb[1] - glow), Math.min(W, bb[2] + glow), Math.min(H, bb[3] + glow)];
-    if (bb[2] <= bb[0] || bb[3] <= bb[1]) return;
-    // lo que el render pinto despues y se le superpone: lo de delante en su nivel; si esta abajo, ademas
-    // todo lo de la meseta, que se pinta encima
-    const after = (z, dd) => low ? (z > -1 || dd < d) : (z > -1 && dd < d);
-    const occ = scene.buildings.filter(o => o !== b && after(o.z0, P.depth(o.cx, o.cy)) && overlap(sbox(P, o), bb))
-      .concat(scene.trees.filter(t => after(t.z, P.depth(t.x, t.y)) && overlap(treeBox(P, t), bb)));
-    if (low && PLAT) occ.push(PLATO);
-    drawOccluded(P, bb, occ, g => {
-      const faces = [], roofs = [];
-      for (const pr of b.prisms) {
-        const { base, top, apex, n } = prismPts(P, pr), p = pr.p;
-        for (let i = 0; i < n; i++) {
-          const j = (i + 1) % n, dx = p[2 * j] - p[2 * i], dy = p[2 * j + 1] - p[2 * i + 1];
-          const nx = pr.ccw ? dy : -dy, ny = pr.ccw ? -dx : dx;
-          if (!apex && !P.facing(nx, ny)) continue;
-          faces.push(apex ? [base[i], base[j], apex] : [base[i], base[j], top[j], top[i]]);
-        }
-        if (!apex) roofs.push(top);
-      }
-      const path = list => { g.beginPath(); for (const q of list) { q.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); } };
-      g.lineJoin = "round";
-      path(faces); g.fillStyle = `rgba(${NEON},${0.24 * pulse})`; g.fill();
-      path(roofs); g.fillStyle = `rgba(${NEON},${0.38 * pulse})`; g.fill();
-      path(faces.concat(roofs));
-      filo(g, 1.6 * dpr);
-      g.lineWidth = 1.6 * dpr; g.strokeStyle = `rgba(${NEON},${0.95 * pulse})`;
-      g.shadowColor = `rgba(${NEON},.9)`; g.shadowBlur = glow; g.stroke();
-    }, out);
-  }
-
-  // que hay bajo un punto de la pantalla: el edificio que el rayo de vista toca primero, si no, el parque
-  function pickAt(sx, sy) {
-    const P = projector();
-    if (!P || !scene) return null;
-    const sf = pickSurfer(P, sx, sy);
-    if (sf) return sf;
-    const [gx, gy] = app(invL(P.G), sx - P.ex, sy - P.ey), [dx, dy] = P.dir;
-    // el rayo de vista sale del suelo de abajo (LOW_Z) y sube hacia la camara; (gx,gy) es donde cruza z = 0
-    const t0 = LOW_Z / 1.2, lx = gx + dx * t0, ly = gy + dy * t0, T = (maxTop - LOW_Z) / 1.2;
-    const up = onPlat(gx, gy);  // si ahi se ve la meseta, lo de abajo queda tapado
-    let best = null, bt = -1;
-    gridQuery(Math.min(lx, lx + dx * T) - 1, Math.min(ly, ly + dy * T) - 1, Math.max(lx, lx + dx * T) + 1, Math.max(ly, ly + dy * T) + 1, b => {
-      if (b.kind !== "b" || (up && b.z0 < -1)) return;
-      for (const pr of b.prisms) { const t = rayPrism(lx, ly, LOW_Z, pr, dx, dy); if (t > bt) { bt = t; best = b; } }
-    });
-    if (best) return { kind: "b", item: best };
-    // si hay varios (un muelle sobre la playa, una pileta en un parque) gana el más chico
-    let pk = null, pa = Infinity;
-    for (const q of scene.parks) {
-      if (up ? q.z || !inPoly(q.p, gx, gy) : !q.z || !inPoly(q.p, lx, ly)) continue;
-      const a = q.area ??= Math.abs(area2(q.p));
-      if (a < pa) { pa = a; pk = q; }
-    }
-    return pk ? { kind: "p", item: pk } : null;
-  }
-  let hoverOn = false;
-  function hover(x, y) {
-    const on = !!pickAt(x * dpr, y * dpr);
-    if (on !== hoverOn) { hoverOn = on; cv.style.cursor = on ? "pointer" : ""; }
-  }
-
-  // ---- ficha ----
-  const TYPE_ES = { yes: "Edificio", apartments: "Edificio de departamentos", residential: "Edificio residencial",
-    house: "Casa", detached: "Casa", commercial: "Edificio comercial", retail: "Local comercial", office: "Oficinas",
-    hotel: "Hotel", church: "Iglesia", cathedral: "Catedral", chapel: "Capilla", school: "Colegio",
-    university: "Universidad", college: "Instituto", hospital: "Hospital", clinic: "Clínica", garage: "Cochera",
-    garages: "Cocheras", parking: "Estacionamiento", industrial: "Industria", warehouse: "Almacén",
-    construction: "En construcción", public: "Edificio público", government: "Gobierno", civic: "Edificio cívico",
-    kiosk: "Quiosco", roof: "Techado", supermarket: "Supermercado", train_station: "Estación", service: "Servicio",
-    huaca: "Sitio arqueológico", stadium: "Estadio" };
-  const USE_ES = { restaurant: "Restaurante", cafe: "Café", fast_food: "Comida rápida", bar: "Bar", pub: "Bar",
-    bank: "Banco", atm: "Cajero", pharmacy: "Farmacia", hospital: "Hospital", clinic: "Clínica", doctors: "Consultorio",
-    dentist: "Dentista", school: "Colegio", university: "Universidad", college: "Instituto", kindergarten: "Nido",
-    library: "Biblioteca", cinema: "Cine", theatre: "Teatro", arts_centre: "Centro cultural",
-    place_of_worship: "Templo", police: "Comisaría", fire_station: "Bomberos", townhall: "Municipalidad",
-    post_office: "Correo", fuel: "Grifo", parking: "Estacionamiento", marketplace: "Mercado", ice_cream: "Heladería",
-    nightclub: "Discoteca", casino: "Casino", bureau_de_change: "Casa de cambio", community_centre: "Centro comunal",
-    hotel: "Hotel", hostel: "Hostal", guest_house: "Hospedaje", apartment: "Departamentos", museum: "Museo",
-    gallery: "Galería", attraction: "Atractivo", supermarket: "Supermercado", mall: "Centro comercial",
-    convenience: "Minimarket", clothes: "Ropa", shoes: "Zapatería", bakery: "Panadería", books: "Librería",
-    computer: "Computación", electronics: "Electrónica", mobile_phone: "Celulares", optician: "Óptica",
-    hairdresser: "Peluquería", beauty: "Belleza", jewelry: "Joyería", gift: "Regalos", department_store: "Tienda por departamentos",
-    travel_agency: "Agencia de viajes", furniture: "Muebles", car: "Autos", variety_store: "Bazar", chemist: "Botica",
-    company: "Empresa", government: "Gobierno", insurance: "Seguros", lawyer: "Abogados", estate_agent: "Inmobiliaria",
-    coworking: "Coworking", ngo: "ONG", park: "Parque", playground: "Juegos para niños" };
-  const CUISINE_ES = { peruvian: "peruana", pizza: "pizza", chicken: "pollo", burger: "hamburguesas", italian: "italiana",
-    japanese: "japonesa", chinese: "chifa", sushi: "sushi", coffee_shop: "café", seafood: "pescados y mariscos",
-    ice_cream: "helados", mexican: "mexicana", sandwich: "sánguches", regional: "regional", international: "internacional" };
-  // en ingles: lo que no esta aqui cae al castellano (o al valor de OSM)
-  const TYPE_EN = { yes: "Building", apartments: "Apartment building", residential: "Residential building",
-    house: "House", detached: "House", commercial: "Commercial building", retail: "Shop", office: "Offices",
-    hotel: "Hotel", church: "Church", cathedral: "Cathedral", chapel: "Chapel", school: "School",
-    university: "University", college: "College", hospital: "Hospital", clinic: "Clinic", garage: "Garage",
-    garages: "Garages", parking: "Parking", industrial: "Industrial", warehouse: "Warehouse",
-    construction: "Under construction", public: "Public building", government: "Government", civic: "Civic building",
-    kiosk: "Kiosk", roof: "Roof", supermarket: "Supermarket", train_station: "Station", service: "Service",
-    huaca: "Archaeological site", stadium: "Stadium" };
-  const USE_EN = { restaurant: "Restaurant", cafe: "Café", fast_food: "Fast food", bar: "Bar", pub: "Pub",
-    bank: "Bank", atm: "ATM", pharmacy: "Pharmacy", hospital: "Hospital", clinic: "Clinic", doctors: "Doctor's office",
-    dentist: "Dentist", school: "School", university: "University", college: "College", kindergarten: "Kindergarten",
-    library: "Library", cinema: "Cinema", theatre: "Theatre", arts_centre: "Arts centre",
-    place_of_worship: "Place of worship", police: "Police station", fire_station: "Fire station", townhall: "Town hall",
-    post_office: "Post office", fuel: "Gas station", parking: "Parking", marketplace: "Market", ice_cream: "Ice cream",
-    nightclub: "Nightclub", casino: "Casino", bureau_de_change: "Currency exchange", community_centre: "Community centre",
-    hotel: "Hotel", hostel: "Hostel", guest_house: "Guest house", apartment: "Apartments", museum: "Museum",
-    gallery: "Gallery", attraction: "Attraction", supermarket: "Supermarket", mall: "Shopping mall",
-    convenience: "Convenience store", clothes: "Clothes", shoes: "Shoes", bakery: "Bakery", books: "Bookshop",
-    computer: "Computers", electronics: "Electronics", mobile_phone: "Mobile phones", optician: "Optician",
-    hairdresser: "Hairdresser", beauty: "Beauty", jewelry: "Jewelry", gift: "Gifts", department_store: "Department store",
-    travel_agency: "Travel agency", furniture: "Furniture", car: "Cars", variety_store: "Variety store", chemist: "Drugstore",
-    company: "Company", government: "Government", insurance: "Insurance", lawyer: "Lawyers", estate_agent: "Real estate",
-    coworking: "Coworking", ngo: "NGO", park: "Park", playground: "Playground" };
-  const CUISINE_EN = { peruvian: "Peruvian", pizza: "pizza", chicken: "chicken", burger: "burgers", italian: "Italian",
-    japanese: "Japanese", chinese: "Chinese-Peruvian (chifa)", sushi: "sushi", coffee_shop: "coffee", seafood: "seafood",
-    ice_cream: "ice cream", mexican: "Mexican", sandwich: "sandwiches", regional: "regional", international: "international" };
-  const TYPE = EN ? { ...TYPE_ES, ...TYPE_EN } : TYPE_ES, USE = EN ? { ...USE_ES, ...USE_EN } : USE_ES;
-  const CUISINE = EN ? { ...CUISINE_ES, ...CUISINE_EN } : CUISINE_ES;
-  const nice = s => s.replace(/_/g, " ");
-  const useOf = t => {
-    const out = [];
-    for (const k of ["amenity", "shop", "tourism", "office", "leisure"]) {
-      if (!t[k] || t[k] === "yes") continue;
-      out.push(USE[t[k]] || (k === "shop" ? `${T("Tienda", "Shop")} (${nice(t[k])})` : nice(t[k])));
-    }
-    if (t.cuisine) out.push(T("cocina ", "cuisine: ") + t.cuisine.split(";").map(c => CUISINE[c] || nice(c)).join(", "));
-    return out.join(" · ");
-  };
-  const fmtNum = n => n.toLocaleString(T("es-PE", "en-US"));
-  const PARQUE = { playa: ["Playa", "Beach"], muelle: ["Muelle", "Pier"], parque: ["Parque", "Park"], verde: ["Área verde", "Green area"] };
-  const claveParque = t => t.natural === "beach" ? "playa" : t.man_made === "pier" || t.man_made === "breakwater" ? "muelle"
-    : t.leisure === "park" ? "parque" : "verde";
-  const tipoParque = t => T(...PARQUE[claveParque(t)]);
-  function showCard(s) {
-    const card = $("card");
-    document.body.classList.toggle("ficha", !!s);
-    if (!s) { card.hidden = true; return; }
-    const t = s.item.t || {}, rows = [];
-    let title, kind;
-    if (s.kind === "s") {
-      title = T("Surfista", "Surfer"); kind = "Costa Verde";
-      rows.push([T("Ahora", "Now"), SURF_STATE[s.item.state]], [T("Playa", "Beach"), s.item.spot],
-        [T("Tabla", "Board"), `${(2.1 * 3.28).toFixed(0)} ${T("pies", "ft")}`]);
-    } else if (s.kind === "p") {
-      title = s.item.name || t.name || T("Parque", "Park");
-      kind = tipoParque(t);
-      const a = Math.abs(area2(s.item.p)) / 2;
-      rows.push([T("Área", "Area"), a >= 10000 ? `${fmtNum(Math.round(a / 1000) / 10)} ha` : `${fmtNum(Math.round(a / 10) * 10)} m²`]);
-    } else {
-      const b = s.item;
-      const st = metroSt.find(m => m.mods.some(q => q[0] === b.id));  // modulo de una estacion del Metropolitano
-      kind = st ? "Metropolitano" : TYPE[t.building] || TYPE.yes;
-      title = st ? (st.name ? T(`Estación ${st.name}`, `${st.name} Station`) : T("Estación del Metropolitano", "Metropolitano station"))
-        : t.name || t.brand || kind;
-      if (title === kind) kind = "";
-      const lv = parseInt(t["building:levels"], 10);
-      if (t.building === "huaca" || t.building === "stadium") {  // la piramide y las tribunas no tienen pisos; el area es la del sitio entero
-        const gem = b.src === "gem15";  // el estadio: lo alto de la tribuna sale de GEM-15
-        rows.push([T("Altura", "Height"), `≈ ${fmtNum(Math.round(b.h))} m${gem ? T(", más o menos 8", ", give or take 8") : ""}`]);
-        if (gem) rows.push([T("Fuente", "Source"), T("GEM-15, no una cinta métrica", "GEM-15, not a tape measure")]);
-        rows.push([T("Área", "Area"), `${fmtNum(Math.round(Math.abs(area2(b.p)) / 2000) / 10)} ha`]);
-      } else {
-        // si la altura sale de una parte mas alta que el cuerpo, los pisos de OSM son los del cuerpo: se estiman;
-        // con base elevada cuentan solo los metros construidos
-        const own = lv > 0 && (st || !(b.x && b.h > (b.nave ?? b.h) + 0.5));  // la estacion: el techo no es otra parte
-        rows.push([T("Pisos", "Floors"), own ? String(lv) : `≈ ${Math.max(1, Math.round((b.h - (b.b || 0)) / 3))}`]);
-        // una altura estimada se dice con su margen y con de donde sale (los ± son los de docs/datos-osm.md)
-        const gem = b.src === "gem15", est = gem || b.est;
-        rows.push([T("Altura", "Height"), `${est ? "≈ " : ""}${fmtNum(Math.round(b.h))} m${est ? `, ${T("más o menos", "give or take")} ${gem ? 8 : 14}` : ""}`]);
-        if (est) rows.push([T("Fuente", "Source"), gem ? T("GEM-15, no una cinta métrica", "GEM-15, not a tape measure")
-          : T("Estimada por tipo de edificio, no medida", "Estimated from the building type, not measured")]);
-      }
-      if (b.ov) rows.push([T("Planta", "Footprint"), T("Google Open Buildings, vía Overture Maps (no está en OpenStreetMap)",
-        "Google Open Buildings, via Overture Maps (not in OpenStreetMap)")]);
-      const use = useOf(t);
-      if (use) rows.push([T("Uso", "Use"), use]);
-      if (t.stars) rows.push([T("Estrellas", "Stars"), "★".repeat(Math.min(5, parseInt(t.stars, 10) || 0)) || t.stars]);
-    }
-    const street = t["addr:street"], num = t["addr:housenumber"];
-    if (street || num) rows.unshift([T("Dirección", "Address"), [street, num].filter(Boolean).join(" ")]);
-    if (t.opening_hours) rows.push([T("Horario", "Hours"), t.opening_hours === "24/7" ? T("Abierto las 24 horas", "Open 24 hours") : t.opening_hours]);
-    $("cardk").textContent = kind;
-    $("cardk").hidden = !kind;
-    $("cardt").textContent = title;
-    const dl = $("cardd");
-    dl.replaceChildren();
-    for (const [k, v] of rows) {
-      const dt = document.createElement("dt"), dd = document.createElement("dd");
-      dt.textContent = k; dd.textContent = v;
-      dl.append(dt, dd);
-    }
-    const web = $("cardw");
-    web.hidden = !/^https?:\/\//i.test(t.website || "");
-    if (!web.hidden) web.href = t.website;
-    $("cardl").href = `https://www.openstreetmap.org/${s.item.rel ? "relation" : "way"}/${s.item.id}`;  // rel: edificio guardado como relacion
-    $("cardl").hidden = !!s.item.ov;  // huella de Overture: no hay nada que abrir en OSM
-    $("cardc").hidden = !navigator.clipboard || !deItem.has(s.item);  // un surfista no tiene dirección propia
-    card.hidden = false;
-    document.body.style.setProperty("--credh", document.querySelector(".credit").offsetHeight + "px");  // la etiqueta va encima del crédito, que en pantallas angostas ocupa dos o tres líneas
-    document.body.style.setProperty("--cardh", card.offsetHeight + "px");  // en pantallas angostas las herramientas suben
-  }
-  function select(s, fijo) {
-    if (!fijo && s && sel && s.item === sel.item) s = null;  // otro clic en lo mismo lo suelta (fijo: llegar por el buscador o por un enlace no)
-    setSel(s);
-    showCard(s);
-    if (!$("muestras").hidden) ubicarMuestras();  // en un telefono la ficha sube las herramientas
-    anotar();
-    schedule();
-  }
-
-  // ---- lugares: el indice del buscador y la direccion propia de cada uno (tinylima.com/#huaca-pucllana) ----
-  // Todo sale de scene.json. La direccion va en el fragmento (#...): el sitio es estatico y no hay rutas.
+  // ---- lugares: la direccion propia de cada uno (tinylima.com/#huaca-pucllana); el indice vive en visor/lugares.js ----
+  // La direccion va en el fragmento (#...): el sitio es estatico y no hay rutas.
   //   #<lugar>            abre el mapa en ese edificio, parque, playa o calle
   //   &giro=<grados>      la vista (0, 45, ... 315); no se escribe en 0
   //   &hora=ciclo|dia|noche|HH:MM  la hora; con la del dispositivo (lo normal) no se escribe. «lima» y
   //                                «ahora» de direcciones viejas abren con la del dispositivo
   //   v=<x>,<y>,<zoom>    sin lugar elegido, el punto del suelo al centro (metros) y la escala
-  const norm = s => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-  const palabras = s => norm(s).split(/[^a-z0-9]+/).filter(Boolean);
-  const slugOf = s => palabras(s).join("-");
-  // como busca la gente lo que la ficha llama de otro modo
-  const SINON = { place_of_worship: "iglesia capilla", church: "templo", cathedral: "iglesia templo", chapel: "iglesia templo",
-    hostel: "hotel hospedaje", guest_house: "hotel hostal", fuel: "gasolinera estacion", pharmacy: "botica", chemist: "farmacia",
-    fast_food: "restaurante", cafe: "cafeteria", atm: "banco", convenience: "tienda bodega", supermarket: "mercado",
-    townhall: "municipio", police: "policia", kindergarten: "colegio inicial", doctors: "medico", clinic: "medico",
-    hospital: "clinica medico", nightclub: "bar", mall: "tiendas", huaca: "huaca ruinas", stadium: "estadio futbol" };
-  const SINON_EN = { place_of_worship: "church chapel temple", church: "temple", cathedral: "church", chapel: "church",
-    hostel: "hotel lodging", guest_house: "hotel hostel", fuel: "petrol station", pharmacy: "drugstore chemist", chemist: "pharmacy",
-    fast_food: "restaurant food", cafe: "coffee", atm: "bank cash", convenience: "store shop", supermarket: "market grocery",
-    restaurant: "food", townhall: "city hall municipality", police: "station", doctors: "doctor medical", clinic: "doctor medical",
-    hospital: "clinic medical", nightclub: "bar club", mall: "shops shopping", huaca: "ruins pyramid", stadium: "soccer football",
-    apartments: "flats", house: "home", detached: "home" };
-  let lugares = null, sinLugares = false;  // lo que se puede buscar: edificios con nombre, parques, playas y calles
-  const porSlug = new Map(), porId = new Map(), deItem = new Map();
-  // corre sobre scene.json tal como llega (antes de setupScene), para poder abrir en un lugar desde el primer cuadro
-  function indexar(sc) {
-    if (lugares) return;
-    const caja = (p, c = [Infinity, Infinity, -Infinity, -Infinity]) => {
-      for (let i = 0; i < p.length; i += 2) { c[0] = Math.min(c[0], p[i]); c[1] = Math.min(c[1], p[i + 1]); c[2] = Math.max(c[2], p[i]); c[3] = Math.max(c[3], p[i + 1]); }
-      return c;
-    };
-    const lista = [];
-    const pon = (k, item, name, tipo, calle, extra, c, z, alto) => lista.push({ k, item, name, z,
-      sub: [tipo, calle].filter(Boolean).join(" · "),
-      x: (c[0] + c[2]) / 2, y: (c[1] + c[3]) / 2, ext: Math.max(c[2] - c[0], c[3] - c[1], alto * 0.85),
-      base: slugOf(name), id: item ? slugOf(item.id) : "", pn: palabras(name), nom: palabras(name).join(" "),
-      pt: palabras(tipo + " " + extra), pd: palabras(calle) });
-    const metroIds = new Set((sc.metro || []).flatMap(st => st.mods.map(q => q[0])));
-    // las estaciones cuyos modulos no traen name en OSM: el nombre va en el primer modulo, una sola vez
-    const metroNom = new Map((sc.metro || []).filter(st => st.name && !st.mods.some(q =>
-      (sc.buildings.find(b => b.id === q[0])?.t || {}).name)).map(st => [st.mods[0][0], `Estación ${st.name}`]));
-    for (const b of sc.buildings) {
-      const t = b.t || {}, tipo = metroIds.has(b.id) ? "Metropolitano" : TYPE[t.building] || TYPE.yes, uso = useOf(t);
-      const calle = [t["addr:street"], t["addr:housenumber"]].filter(Boolean).join(" ");
-      const sin = ["amenity", "shop", "tourism", "office", "leisure", "building"].map(k => [SINON, SINON_EN, USE_ES, USE_EN]
-        .map(d => d[t[k]] || "").join(" ") + " " + (k === "building" ? `${TYPE_ES[t[k]] || ""} ${TYPE_EN[t[k]] || ""}` : "")).join(" ");
-      pon("b", b, t.name || metroNom.get(b.id) || "", uso || (tipo === TYPE.yes ? "" : tipo), calle,
-        `${tipo} ${sin} ${t.brand || ""}`, caja(b.p), (b.z || 0) + b.h / 2, b.h);
-    }
-    for (const pk of sc.parks) {
-      const t = pk.t || {}, clave = claveParque(t);
-      pon("p", pk, pk.name || t.name || "", tipoParque(t), "", PARQUE[clave].join(" ") + (clave === "playa" ? " costa verde mar sea coast" : ""),
-        caja(pk.p), pk.z || 0, 0);
-    }
-    // una calle son muchos tramos, y a veces el mismo nombre con y sin tilde: van juntos y se apunta al medio
-    const vias = new Map();
-    for (const r of sc.roads) {
-      if (!r.n) continue;
-      const key = slugOf(r.n);
-      if (!vias.has(key)) vias.set(key, { n: new Map(), rs: [] });
-      const v = vias.get(key);
-      v.n.set(r.n, (v.n.get(r.n) || 0) + 1); v.rs.push(r);
-    }
-    const tilde = s => norm(s) !== s.toLowerCase();
-    for (const v of vias.values()) {
-      const name = [...v.n].sort((a, b) => tilde(b[0]) - tilde(a[0]) || b[1] - a[1])[0][0];
-      const c = [Infinity, Infinity, -Infinity, -Infinity];
-      let sx = 0, sy = 0, n = 0;
-      for (const r of v.rs) { caja(r.p, c); for (let i = 0; i < r.p.length; i += 2) { sx += r.p[i]; sy += r.p[i + 1]; n++; } }
-      let best = Infinity, x = 0, y = 0, z = 0;
-      for (const r of v.rs) for (let i = 0; i < r.p.length; i += 2) {
-        const d = (r.p[i] - sx / n) ** 2 + (r.p[i + 1] - sy / n) ** 2;
-        if (d < best) { best = d; x = r.p[i]; y = r.p[i + 1]; z = (r.z && r.z[i / 2]) || 0; }
-      }
-      pon("c", null, name, T("Vía", "Street"), "", "via calle street road avenue", [x, y, x, y], z, Math.min(260, Math.max(c[2] - c[0], c[3] - c[1])) / 0.85);
-    }
-    // cada zona como un lugar: queda lejos y entre medio esta negro, asi que se llega buscandola
-    for (const z of zonas) if (z.start) pon("z", null, z.nombre, T("Zona del mapa", "Map area"), "", "zona barrio area neighborhood district", [...z.start, ...z.start], 0, 500);
-    // la direccion de cada uno: su nombre; si se repite (siete BBVA), con su numero de OSM; sin nombre, solo el numero
-    const veces = new Map();
-    for (const l of lista) if (l.base) veces.set(l.base, (veces.get(l.base) || 0) + 1);
-    for (const l of lista) {
-      l.slug = !l.base ? `lugar-${l.id}` : veces.get(l.base) < 2 ? l.base : l.item ? `${l.base}-${l.id}` : `via-${l.base}`;
-      if (!porSlug.has(l.slug)) porSlug.set(l.slug, l);
-      if (l.base && !porSlug.has(l.base)) porSlug.set(l.base, l);  // el nombre solo lleva al primero
-      if (l.item) { deItem.set(l.item, l); if (!porId.has(l.id)) porId.set(l.id, l); }
-    }
-    lugares = lista.filter(l => l.base);
-  }
-  // el lugar de una direccion: por su nombre o, si lo renombraron en OSM, por el numero con que termina
-  function lugarDe(tok) {
-    const p = palabras(tok);
-    let l = porSlug.get(p.join("-"));
-    for (let i = 0; !l && i < p.length; i++) l = porId.get(p.slice(i).join("-"));
-    return l || null;
-  }
-  const PARADA = new Set(["de", "del", "la", "las", "el", "los", "en", "y", "the", "of", "and", "in"]);
-  const DE_VIA = ["calle", "avenida", "jiron", "pasaje", "malecon", "street", "avenue", "road"];
-  // cada palabra escrita tiene que empezar alguna del nombre, del tipo o de la direccion («hoteles», «iglesia», «larco 3»)
-  function buscar(q) {
-    if (!lugares) return [];
-    const escritas = palabras(q);
-    const raiz = escritas.map(t => t.length > 4 && t.endsWith("es") ? t.slice(0, -2) : t.length > 3 && t.endsWith("s") ? t.slice(0, -1) : t);
-    let toks = raiz;
-    if (toks.some(t => !PARADA.has(t))) toks = toks.filter(t => !PARADA.has(t));
-    if (!toks.length) return [];
-    // «calles» pide las calles, no todo lo que queda en una: la direccion cuenta si se escribio algo mas
-    const conDir = toks.some(t => !DE_VIA.some(v => v.startsWith(t)));
-    const frase = escritas.join(" "), frase2 = raiz.join(" "), out = [];
-    for (const l of lugares) {
-      let r = 0;  // 0: el nombre empieza asi; 1: esta en el nombre; 2: sale por el tipo; 3: por la direccion
-      for (const t of toks) {
-        if (l.pn.some(w => w.startsWith(t))) continue;
-        if (l.pt.some(w => w.startsWith(t))) { r = Math.max(r, 2); continue; }
-        if (conDir && l.pd.some(w => w.startsWith(t))) { r = 3; continue; }
-        r = -1; break;
-      }
-      if (r < 0) continue;
-      if (!r && !l.nom.startsWith(frase) && !l.nom.startsWith(frase2)) r = 1;
-      out.push([r, l]);
-    }
-    return out.sort((a, b) => a[0] - b[0] || a[1].name.localeCompare(b[1].name, "es")).map(e => e[1]);
-  }
-
   // a donde hay que poner la vista para que el lugar quede al centro, y con que escala entra completo
   function encuadre(l) {
     const z = Math.min(1.75, Math.max(0.6, 0.4 * Math.min(innerWidth, innerHeight) / (Math.sqrt(det(L0)) * Math.max(l.ext, 1))));
@@ -2346,7 +1187,7 @@ import { conectarMuestra, iniciarMuestras, muestra, muestras, muestrab, abrirMue
   function ponerGiro(g, cargar) {
     const i = views.findIndex(v => v.heading === ((g % 360) + 360) % 360);
     if (i < 0 || (i === vi && !anim && free === null)) return;
-    vi = i; cur = views[i]; hAim = cur.heading; setAnimGiro(null); setFree(null); twist = null;
+    vi = i; setCur(views[i]); hAim = cur.heading; setAnimGiro(null); setFree(null); twist = null;
     if (cargar) { load(cur); redraw(); }
   }
   function ponerHora(val) {
@@ -2461,7 +1302,7 @@ import { conectarMuestra, iniciarMuestras, muestra, muestras, muestrab, abrirMue
     if (free !== null) { setFree(null); twist = null; }  // un boton o tecla en pleno gesto: manda el boton
     hAim += step * STEP;
     vi = (vi + step + N) % N;
-    cur = views[vi];
+    setCur(views[vi]);
     load(cur);
     const arc = arcFrames(h0, hAim);
     if (hAim < h0) arc.reverse();  // se piden en el orden en que se van a ver
@@ -2523,7 +1364,7 @@ import { conectarMuestra, iniciarMuestras, muestra, muestras, muestrab, abrirMue
     setFree(null);
     hAim = k * STEP;
     vi = ((k % N) + N) % N;
-    cur = views[vi];
+    setCur(views[vi]);
     load(cur);
     const arc = arcFrames(h0, hAim);
     if (hAim < h0) arc.reverse();
@@ -2640,7 +1481,7 @@ import { conectarMuestra, iniciarMuestras, muestra, muestras, muestrab, abrirMue
     try { cv.setPointerCapture(e.pointerId); } catch (err) { /* puntero que ya no existe: se sigue sin captura */ }
     press = pointers.size ? null : { x: e.clientX, y: e.clientY };
     corta();
-    cv.style.cursor = ""; hoverOn = false;
+    cv.style.cursor = ""; setHoverOn(false);
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     cv.classList.add("drag");
   });
@@ -2719,73 +1560,11 @@ import { conectarMuestra, iniciarMuestras, muestra, muestras, muestrab, abrirMue
     const r = ayuda.getBoundingClientRect();
     if (e.target === ayuda && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) ayuda.close();
   });
-  // ---- buscador: el indice de lo que hay en el testigo ----
-  const busca = $("busca"), bq = $("bq"), bl = $("bl"), BMAX = 80;
-  // caminar vive en visor/caminar.js: lo que usa de aca (la camara, la capa viva, los avisos, los dialogos) se le pasa una vez
-  conectarCaminar({ view, projector, screenToWorld, pointers, despegar, zoomEnds, idleSoon, tidy, redraw, anotar, aviso, avisoEl, ayuda, busca, isLow, onPlat, drawOccluded, drawWalker });
-  let hallados = [], bi = -1;
-  function marcar(i) {
-    const n = Math.min(hallados.length, BMAX);
-    if (bl.children[bi]) bl.children[bi].setAttribute("aria-selected", "false");
-    bi = n ? (i + n) % n : -1;
-    const li = bl.children[bi];
-    if (li) { li.setAttribute("aria-selected", "true"); li.scrollIntoView({ block: "nearest" }); bq.setAttribute("aria-activedescendant", li.id); }
-    else bq.removeAttribute("aria-activedescendant");
-  }
-  function listar() {
-    const q = bq.value.trim(), cuenta = k => lugares.filter(l => l.k === k).length;
-    hallados = q ? buscar(q) : [];
-    $("bchips").hidden = !!q || !lugares;
-    bl.replaceChildren();
-    hallados.slice(0, BMAX).forEach((l, i) => {
-      const li = document.createElement("li"), nom = document.createElement("b"), sub = document.createElement("span");
-      li.id = "bo" + i; li.dataset.i = i; li.setAttribute("role", "option"); li.setAttribute("aria-selected", "false");
-      nom.textContent = l.name; sub.textContent = l.sub;
-      li.append(nom, sub); bl.append(li);
-    });
-    bl.hidden = !hallados.length;
-    bq.setAttribute("aria-expanded", !!hallados.length);
-    const n = hallados.length;
-    $("bn").textContent = sinLugares ? T("No se cargaron los lugares de este mapa", "This map's places didn't load")
-      : !lugares ? T("Cargando los lugares del mapa", "Loading the map's places")
-      : !q ? T(`${cuenta("b")} edificios con nombre · ${cuenta("p")} parques y playas · ${cuenta("c")} calles`,
-        `${cuenta("b")} named buildings · ${cuenta("p")} parks and beaches · ${cuenta("c")} streets`)
-      : !n ? T("Nada con ese nombre en este mapa", "Nothing by that name on this map")
-      : n > BMAX ? T(`${n} lugares · aquí los primeros ${BMAX}`, `${n} places · the first ${BMAX} here`)
-      : n === 1 ? T("1 lugar", "1 place") : T(`${n} lugares`, `${n} places`);
-    bi = -1;
-    marcar(n ? 0 : -1);
-  }
-  function abrirBusca() {
-    if (busca.open || ayuda.open) return;
-    sueltaTeclas();
-    listar();
-    busca.showModal();
-    bq.select();
-  }
-  function elegir(i) {
-    const l = hallados[i];
-    if (!l) return;
-    busca.close();
-    irA(l);
-  }
-  $("buscab").onclick = abrirBusca;
-  $("buscax").onclick = () => busca.close();
-  bq.oninput = listar;
-  bq.addEventListener("keydown", e => {
-    if (e.isComposing) return;
-    if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); marcar(bi + (e.key === "ArrowDown" ? 1 : -1)); }
-    else if (e.key === "Enter") { e.preventDefault(); elegir(bi); }
-  });
-  bl.addEventListener("click", e => { const li = e.target.closest("li"); if (li) elegir(+li.dataset.i); });
-  $("bchips").addEventListener("click", e => {  // «Hoteles» escribe la busqueda: lo mismo que teclearla
-    const b = e.target.closest("button");
-    if (b) { bq.value = b.dataset.q; listar(); bq.focus(); }
-  });
-  busca.addEventListener("click", e => {  // clic en el fondo (fuera del recuadro)
-    const r = busca.getBoundingClientRect();
-    if (e.target === busca && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) busca.close();
-  });
+  // el buscador vive en visor/buscador.js: de aca usa el dialogo de ayuda y el vuelo hasta un lugar
+  conectarBuscador({ ayuda, irA });
+  iniciarBuscador();
+  // caminar vive en visor/caminar.js: lo que usa de aca (la camara, los avisos, el dialogo de ayuda) se le pasa una vez
+  conectarCaminar({ view, projector, screenToWorld, pointers, despegar, zoomEnds, idleSoon, tidy, redraw, anotar, aviso, avisoEl, ayuda });
   // la direccion de lo elegido, para quien no tiene la barra a la vista (telefono, app instalada)
   $("cardc").onclick = async () => {
     const b = $("cardc");
@@ -2794,8 +1573,8 @@ import { conectarMuestra, iniciarMuestras, muestra, muestras, muestrab, abrirMue
     b.textContent = ok ? T("Enlace copiado", "Link copied") : T("No se pudo copiar", "Couldn't copy");
     setTimeout(() => { b.textContent = T("Copiar enlace", "Copy link"); }, 1800);
   };
-  // sacar una muestra vive en visor/muestra.js; lo que usa de aca (la camara, el pintado, los lugares) se le pasa una vez
-  conectarMuestra({ view, views, projector, paint, aviso, dirAhora, deItem });
+  // sacar una muestra vive en visor/muestra.js; lo que usa de aca (la camara, el pintado, la direccion) se le pasa una vez
+  conectarMuestra({ view, views, projector, paint, aviso, dirAhora });
   iniciarMuestras();
   zoomEnds();
   $("maqueta").onclick = () => setMaqueta(!document.body.classList.contains("maqueta"));
@@ -2927,9 +1706,8 @@ import { conectarMuestra, iniciarMuestras, muestra, muestras, muestrab, abrirMue
   };
   function paint() { const now = performance.now(); frame(now); live(now, false); }
 
-  // dia y noche vive en visor/noche.js; lo que usa de aca (el bucle, la capa viva, la escena armada) se le pasa una vez.
-  // bbIn se arma con la escena: va envuelta para que siempre se lea la de ahora
-  conectarNoche({ schedule, anotar, hiddenTiny, drawOccluded, drawSelection, gridQuery, platRings, isLow, bbIn: (x, y) => bbIn(x, y), viva, cars, ART });
+  // dia y noche vive en visor/noche.js; lo que usa de aca (el bucle, la direccion) se le pasa una vez
+  conectarNoche({ schedule, anotar });
   iniciarNoche();
   Object.defineProperties(window.tinyLima, {
     hour: { get: () => hour, set: setHour, enumerable: true },
@@ -2970,7 +1748,7 @@ import { conectarMuestra, iniciarMuestras, muestra, muestras, muestrab, abrirMue
     const sc = await Promise.race([escena.catch(() => null), new Promise(r => setTimeout(r, 3000, null))]);
     quieto = false;
     try {
-      if (sc) { indexar(sc); const l = lugarDe(pendiente); if (l) [view.wx, view.wy, view.z] = encuadre(l); }
+      if (sc) { indexar(sc, zonas); const l = lugarDe(pendiente); if (l) [view.wx, view.wy, view.z] = encuadre(l); }
     } catch (e) { console.error("lugares", e); }
   } else {
     try {
@@ -2982,12 +1760,12 @@ import { conectarMuestra, iniciarMuestras, muestra, muestras, muestrab, abrirMue
   load(cur);
   anotar();  // la direccion queda como el visor la entendio (sin lo que sobraba)
   escena.then(sc => {
-    try { indexar(sc); } catch (e) { sinLugares = true; console.error("lugares", e); }  // sin indice no hay buscador, pero si autos y fichas
-    setupScene(sc);
+    try { indexar(sc, zonas); } catch (e) { setSinLugares(true); console.error("lugares", e); }  // sin indice no hay buscador, pero si autos y fichas
+    setupScene(sc); lastNow = performance.now(); schedule();
     irPendiente(false);
     if (busca.open) listar();
   }).catch(e => {
-    pendiente = ""; sinLugares = !lugares;
+    pendiente = ""; setSinLugares(!lugares);
     if (busca.open) listar();
     console.error("escena", e);
     aviso(T("No se cargaron los datos de edificios y calles: el mapa se ve, pero sin autos ni fichas.",

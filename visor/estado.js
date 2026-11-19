@@ -54,3 +54,7 @@ export function setPlat(p) { PLAT = p; }
 // estaciones del Metropolitano
 export let metroSt = [];
 export function setMetroSt(m) { metroSt = m; }
+
+// la vista elegida (una de las del manifiesto): la que se ve cuando el mapa no esta girando
+export let cur = null;
+export function setCur(v) { cur = v; }

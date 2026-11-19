@@ -2,10 +2,7 @@
 import { rgb, rnd, inPoly, SKIN } from "./util.js";
 import { fx, fctx } from "./lienzos.js";
 import { ISO_S } from "./estado.js";
-
-// de la capa viva (todavia en index.html): si la zona de un movil esta a la vista
-let viva;
-export function conectarPartido(d) { ({ viva } = d); }
+import { viva } from "./transito.js";
 
 // ======== el partido en el Estadio Nacional ========
 // 22 jugadores, el arbitro y la pelota sobre la cancha que dibuja render.py (scene.estadio, de la zona del

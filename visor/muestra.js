@@ -3,11 +3,12 @@ import { T } from "./idioma.js";
 import { $, cv, fx } from "./lienzos.js";
 import { LOW_Z, sel, anim, vuelo, shown } from "./estado.js";
 import { hour, phaseName, fmtHour, nightOver } from "./noche.js";
+import { deItem } from "./lugares.js";
 
-// lo que viene de index.html (la camara, el pintado y los lugares): se conecta una vez, al cargar
-let view, views, projector, paint, aviso, dirAhora, deItem;
+// lo que viene de index.html (la camara, el pintado y la direccion): se conecta una vez, al cargar
+let view, views, projector, paint, aviso, dirAhora;
 export function conectarMuestra(d) {
-  ({ view, views, projector, paint, aviso, dirAhora, deItem } = d);
+  ({ view, views, projector, paint, aviso, dirAhora } = d);
 }
 
 // ======== sacar una muestra ========

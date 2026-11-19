@@ -1,0 +1,375 @@
+// La escena viva: las calles como grafo, los autos, buses, gente y gatos que las recorren, y el Metropolitano. Ver docs/visor.md.
+import { SKIN, clamp01, inPoly, pickW, rnd, sampler } from "./util.js";
+import { area2, armarRejilla, gridAdd, gridQuery } from "./siluetas.js";
+import { avanzarPiletas, setupFountains } from "./piletas.js";
+import { cur, metroSt, scene, setEscala, setMetroSt, setScene } from "./estado.js";
+import { ponerTerreno, subeTope } from "./terreno.js";
+import { setCaminar, yo } from "./caminar.js";
+import { setupPartido, simPartido, simPublico } from "./partido.js";
+import { setupSea, simSea } from "./mar.js";
+
+// lo que viene de index.html (que imagenes hay a la vista y de que zona): se conecta una vez, al cargar
+let visibleTiles, VIEW_PAD, zonas, zonasDe;
+export function conectarTransito(d) {
+  ({ visibleTiles, VIEW_PAD, zonas, zonasDe } = d);
+}
+
+// ---- escena ----
+// todo lo que se mueve por tierra: lo arma setupScene() y lo avanza simulate()
+export const cars = [], walkers = [], cats = [];
+const SPEED = { motorway: 15, motorway_link: 9, trunk: 13, primary: 11, primary_link: 8, secondary: 10,
+  secondary_link: 8, tertiary: 9, tertiary_link: 7, residential: 7, unclassified: 7, living_street: 4, busway: 15 };
+const RANK = { motorway: 4, trunk: 4, primary: 3.5, busway: 3, secondary: 3, tertiary: 2, primary_link: 1.5,
+  secondary_link: 1.5, tertiary_link: 1.2, motorway_link: 1.5 };
+const BUSROAD = new Set(["primary", "secondary", "trunk"]);
+const CAR_COLORS = [[236, 236, 236], [236, 236, 236], [190, 194, 200], [190, 194, 200], [70, 72, 80], [40, 42, 48],
+  [176, 48, 44], [44, 82, 150], [226, 186, 52], [226, 186, 52], [120, 130, 90]];
+const SHIRTS = [[220, 70, 70], [60, 110, 190], [240, 240, 236], [250, 200, 60], [70, 150, 100], [40, 40, 48],
+  [230, 120, 170], [150, 90, 180], [240, 140, 60]];
+const PANTS = [[40, 46, 70], [34, 34, 38], [70, 80, 110], [150, 130, 100], [60, 60, 66]];
+const CAT_COLORS = [[214, 130, 52], [214, 130, 52], [34, 32, 36], [236, 232, 226], [128, 128, 136]];
+let kennedy = null;
+export let bbIn = null;
+// con zonas: el recuadro de cada una (0 = Miraflores) y cuales caen ahora en pantalla. Los autos, buses y gente
+// de una zona que no se ve se quedan quietos y no se pintan: asi una zona mas no encarece el cuadro de las otras
+export let BBS = [], vivas = null;
+const zonaDe = o => { for (let k = 0; k < BBS.length; k++) { const b = BBS[k]; if (o.x >= b[0] && o.x <= b[2] && o.y >= b[1] && o.y <= b[3]) return k; } return 0; };
+export const viva = o => !vivas || vivas[zonaDe(o)];
+export function refrescarVivas() { vivas = zonasVivas(); }
+function zonasVivas() {
+  if (BBS.length < 2) return null;
+  const out = [visibleTiles(cur, cur.heading, VIEW_PAD).length > 0];
+  const zs = zonasDe(cur, cur.heading);
+  for (const z of zonas) out.push(zs.some(c => c.dir.startsWith(z.dir)));
+  return out;
+}
+
+function graph(lines, isRoad) {
+  const nodes = new Map(), out = [];
+  const node = (x, y, z) => {
+    const k = x + "," + y;
+    let n = nodes.get(k);
+    if (!n) nodes.set(k, n = { x, y, z, out: [], ins: bbIn(x, y) });
+    return n;
+  };
+  for (const L of lines) {
+    const p = L.p, ow = isRoad ? L.ow : 0, zl = L.z;  // z: altura de cada punto (bajadas y Costa Verde)
+    let a = node(p[0], p[1], zl ? zl[0] : 0);
+    for (let i = 2; i < p.length; i += 2) {
+      const b = node(p[i], p[i + 1], zl ? zl[i / 2] : 0);
+      if (a === b) continue;
+      const len = Math.hypot(b.x - a.x, b.y - a.y);
+      const mk = (u, v) => {
+        const e = { a: u, b: v, len, ux: (v.x - u.x) / len, uy: (v.y - u.y) / len, L, ok: u.ins && v.ins };
+        u.out.push(e); out.push(e); return e;
+      };
+      const f = ow >= 0 ? mk(a, b) : null, r = ow <= 0 ? mk(b, a) : null;
+      if (f && r) { f.rev = r; r.rev = f; }
+      a = b;
+    }
+  }
+  return out.filter(e => e.ok);
+}
+
+export function setupScene(sc) {
+  setEscala(sc.S, sc.SZ);
+  // con zonas, la escena junta varios recuadros (unirZonas): adentro es estar en alguno; la grilla los cubre a todos
+  const bbs = sc.bboxes || [sc.bbox], nz = bbs.length;
+  BBS = bbs;
+  bbIn = (x, y) => bbs.some(([X0, Y0, X1, Y1]) => x > X0 + 3 && x < X1 - 3 && y > Y0 + 3 && y < Y1 - 3);
+  const X0 = Math.min(...bbs.map(b => b[0])), Y0 = Math.min(...bbs.map(b => b[1]));
+  const X1 = Math.max(...bbs.map(b => b[2])), Y1 = Math.max(...bbs.map(b => b[3]));
+  armarRejilla(X0, Y0, X1, Y1);
+  for (const b of sc.buildings) {
+    b.kind = "b";
+    const p = b.p, n = p.length / 2;
+    let sx = 0, sy = 0, x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (let i = 0; i < p.length; i += 2) {
+      sx += p[i]; sy += p[i + 1];
+      x0 = Math.min(x0, p[i]); x1 = Math.max(x1, p[i]); y0 = Math.min(y0, p[i + 1]); y1 = Math.max(y1, p[i + 1]);
+    }
+    b.cx = sx / n; b.cy = sy / n; b.bb = [x0, y0, x1, y1];
+    b.z0 = b.z || 0;  // los de la Costa Verde estan abajo
+    b.prisms = [{ p, z0: b.z0 + (b.b || 0), z1: b.z0 + (b.nave ?? b.h) }, ...(b.x || []).map(q => ({ ...q, z0: q.z0 + b.z0, z1: q.z1 + b.z0 }))];
+    for (const pr of b.prisms) pr.ccw = area2(pr.p) > 0;
+    b.top = Math.max(...b.prisms.map(q => q.z1));
+    subeTope(b.top);
+    gridAdd(b, x0, y0, x1, y1);
+  }
+  const ters = (sc.terrains || [sc.terrain]).filter(t => t && t.plateau);
+  if (ters.length) {
+    ponerTerreno(ters);
+  }
+  sc.trees = sc.trees.map(([x, y, r, h, z = 0]) => {
+    const t = { kind: "t", x, y, r, h, z };
+    gridAdd(t, x - r, y - r, x + r, y + r);
+    return t;
+  });
+  for (const pk of sc.parks) pk.kind = "p";
+  kennedy = sc.parks.find(pk => /Kennedy/.test(pk.name));
+
+  // trafico: autos por todas las calles, buses por las avenidas; el carril del Metropolitano es solo de sus articulados
+  const allRoads = graph(sc.roads, true), roads = allRoads.filter(e => e.L.hw !== "busway");
+  const total = roads.reduce((s, e) => s + e.len, 0);
+  const anyRoad = sampler(roads, e => e.len * (RANK[e.L.hw] || 1));
+  const busRoads = roads.filter(e => BUSROAD.has(e.L.hw));
+  const anyBus = busRoads.length ? sampler(busRoads, e => e.len) : anyRoad;
+  const nCars = Math.round(Math.max(40, Math.min(150 * nz, total / 75)));
+  for (let i = 0; i < nCars; i++) {
+    cars.push(spawn({ car: true, len: 4.2, wid: 1.8, zp: 0.6, color: CAR_COLORS[i % CAR_COLORS.length],
+                      vf: rnd(0.85, 1.12), pick: anyRoad }));
+  }
+  for (let i = 0; i < 7 * nz; i++) {
+    cars.push(spawn({ car: true, bus: true, len: 12, wid: 2.5, zp: 1.4, vf: rnd(0.9, 1.05), pick: anyBus, laneSign: 1 }));
+  }
+  setupMetro(sc, allRoads.filter(e => e.L.hw === "busway"));
+  // gente: casi toda en los senderos de los parques, algo en las veredas
+  const walks = graph(sc.walks, false);
+  const inPark = walks.filter(e => e.L.pk), other = walks.filter(e => !e.L.pk);
+  const parkW = inPark.length ? sampler(inPark, e => e.len) : null, otherW = other.length ? sampler(other, e => e.len) : null;
+  const pickWalk = () => (parkW && (Math.random() < 0.7 || !otherW) ? parkW : otherW)();
+  if (parkW || otherW) for (let i = 0; i < 110 * nz; i++) {
+    walkers.push(spawn({ walker: true, len: 0.5, zp: 0.9, side: rnd(-0.6, 0.6), vf: rnd(0.75, 1.25), pick: pickWalk,
+      shirt: SHIRTS[(Math.random() * SHIRTS.length) | 0], pants: PANTS[(Math.random() * PANTS.length) | 0],
+      skin: SKIN[(Math.random() * SKIN.length) | 0], phase: Math.random() * 9 }));
+  }
+  // los gatos del Parque Kennedy
+  if (kennedy) for (let i = 0; i < 10; i++) {
+    const [x, y] = parkPoint(kennedy);
+    const c = { cat: true, x, y, ang: rnd(-Math.PI, Math.PI), v: rnd(0.4, 0.8), zp: 0.25, len: 0.9,
+                color: CAT_COLORS[i % CAT_COLORS.length], wait: rnd(0, 8) };
+    [c.tx, c.ty] = parkPoint(kennedy, c);
+    cats.push(c);
+  }
+  setupSea(sc);
+  setupFountains(sc);
+  setupPartido(sc);
+  if (yo.on) setCaminar(false);
+  yo.M = null;  // las calles por las que se camina se arman de nuevo con la escena
+  document.getElementById("caminar").setAttribute("aria-disabled", "false");
+  setScene(sc);
+}
+
+// ---- el Metropolitano: articulados que van solo por su carril y paran en las estaciones ----
+// cada estacion son varios modulos entre las dos calzadas (scene.metro, de render.py); en cada una el bus
+// para junto a uno de sus modulos, o se la salta como un expreso. Entra por un extremo del carril y sale por el otro.
+export const ART = { front: 9.6, gap: 0.6, rear: 7.8 };  // largo del cuerpo de adelante, del fuelle y del de atras
+ART.len = ART.front + ART.gap + ART.rear;
+export const METRO_SIDE = [232, 234, 238], METRO_TOP = [214, 216, 222], METRO_SKIRT = [34, 78, 150];
+function setupMetro(sc, edges) {
+  setMetroSt(sc.metro || []);
+  if (!edges.length) return;
+  for (const e of edges) {  // las paradas de cada tramo: los modulos a su lado, proyectados sobre el
+    e.stops = [];
+    metroSt.forEach((st, cl) => {
+      for (const [id, x, y] of st.mods) {
+        const t = (x - e.a.x) * e.ux + (y - e.a.y) * e.uy, d = Math.abs((x - e.a.x) * e.uy - (y - e.a.y) * e.ux);
+        if (t >= 0 && t < e.len && d < 12) e.stops.push({ s: t, cl, id });
+      }
+    });
+  }
+  // las entradas: tramos a cuyo inicio no llega ningun otro tramo del carril (vienen de fuera del mapa)
+  const entries = edges.filter(e => !edges.some(f => f.b === e.a && f !== e.rev));
+  const anyEdge = sampler(edges, e => e.len), anyEntry = entries.length ? sampler(entries, () => 1) : anyEdge;
+  for (let i = 0; i < 8; i++) {
+    const c = spawn({ car: true, bus: true, metro: true, len: ART.len, wid: 2.55, zp: 1.4, vf: rnd(0.95, 1.05),
+                      pick: anyEdge, laneSign: 1 });
+    c.pick = anyEntry; c.fromStart = true;  // al terminar el recorrido vuelve a entrar por un extremo
+    cars.push(c);
+  }
+}
+function metroTrip(o) {  // un recorrido nuevo: en que modulo de cada estacion va a parar
+  o.head = {}; o.trail = []; o.od = 0; o.done = new Set(); o.plan = new Map();
+  metroSt.forEach((st, cl) => {
+    if (Math.random() < 0.85) o.plan.set(cl, st.mods[(Math.random() * st.mods.length) | 0][0]);
+  });
+}
+function nextStop(c, rest) {
+  const want = st => c.plan.get(st.cl) === st.id && !c.done.has(st.cl);
+  let best = null;
+  for (const st of c.e.stops || []) {
+    if (want(st) && st.s > c.s - 0.5 && (!best || st.s - c.s < best.d)) best = { d: st.s - c.s, cl: st.cl };
+  }
+  if (!best && c.next) for (const st of c.next.stops || []) {
+    if (want(st) && (!best || rest + st.s < best.d)) best = { d: rest + st.s, cl: st.cl };
+  }
+  return best;
+}
+// el articulado: el cuerpo de adelante va por la calle y el de atras pisa por donde paso (su rastro)
+function moveMetro(o, dt) {
+  const h = o.head;
+  h.e = o.e; h.s = o.s; h.lane = o.lane;
+  follow(h, dt);
+  o.od += o.v * dt;
+  const tr = o.trail, last = tr[tr.length - 1];
+  if (!last || o.od - last.d > 0.5) tr.push({ x: h.x, y: h.y, d: o.od });
+  while (tr.length > 2 && tr[1].d < o.od - 20) tr.shift();
+  const at = back => {  // el punto del rastro que quedo back metros atras del centro del frente
+    const D = o.od - back;
+    let n = { x: h.x, y: h.y, d: o.od };
+    for (let i = tr.length - 1; i >= 0; i--) {
+      const p = tr[i];
+      if (p.d <= D) {
+        const k = n.d > p.d ? (D - p.d) / (n.d - p.d) : 0;
+        return [p.x + (n.x - p.x) * k, p.y + (n.y - p.y) * k];
+      }
+      n = p;
+    }
+    // recien aparecido: todavia no hay rastro, sigue derecho hacia atras
+    const ca = Math.cos(h.ang), sa = Math.sin(h.ang), r = n.d - D;
+    return [n.x - ca * r, n.y - sa * r];
+  };
+  const A = at(ART.front / 2 + ART.gap), B = at(ART.front / 2 + ART.gap + ART.rear);
+  o.rx = (A[0] + B[0]) / 2; o.ry = (A[1] + B[1]) / 2; o.rang = Math.atan2(A[1] - B[1], A[0] - B[0]);
+  o.ang = h.ang; o.z = h.z;
+  // el centro del conjunto (de la trompa a la cola), para ordenarlo y recortarlo como a los demas
+  o.x = (h.x + Math.cos(h.ang) * ART.front / 2 + B[0]) / 2;
+  o.y = (h.y + Math.sin(h.ang) * ART.front / 2 + B[1]) / 2;
+}
+const move = (o, dt) => o.metro ? moveMetro(o, dt) : follow(o, dt);
+
+function parkPoint(pk, near) {
+  const p = pk.p;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (let i = 0; i < p.length; i += 2) { x0 = Math.min(x0, p[i]); x1 = Math.max(x1, p[i]); y0 = Math.min(y0, p[i + 1]); y1 = Math.max(y1, p[i + 1]); }
+  for (let k = 0; k < 200; k++) {
+    let x = rnd(x0, x1), y = rnd(y0, y1);
+    if (near && k < 150) { x = near.x + rnd(-20, 20); y = near.y + rnd(-20, 20); }
+    if (!inPoly(p, x, y)) continue;
+    let inside = false;
+    gridQuery(x, y, x, y, o => { if (o.kind === "b" && inPoly(o.p, x, y)) inside = true; });
+    if (!inside) return [x, y];
+  }
+  return near ? [near.x, near.y] : [(x0 + x1) / 2, (y0 + y1) / 2];
+}
+
+// ---- simulacion ----
+function laneFor(o, e) {
+  if (o.walker) return o.side;
+  const w = e.L.w || 6, bl = e.L.bl;
+  if (bl) {  // carril exclusivo a la derecha: los buses van en el, los autos en los dos de su izquierda
+    if (o.bus) return (w - bl) / 2;
+    if (!o.laneSign) o.laneSign = Math.random() < 0.5 ? 1 : -1;
+    return o.laneSign > 0 ? w / 2 - bl - (w - bl) / 4 : -w / 2 + (w - bl) / 4;
+  }
+  if (e.L.ow === 0) return w / 4;  // doble sentido: por la derecha
+  if (w < 9) return 0;
+  if (!o.laneSign) o.laneSign = Math.random() < 0.5 ? 1 : -1;
+  return o.laneSign * w / 4;
+}
+function chooseNext(o, e) {
+  // el carril del Metropolitano solo para sus buses, y ellos sin dar media vuelta
+  const opts = e.b.out.filter(n => n.ok && n !== e.rev && (n.L.hw === "busway") === !!o.metro
+                                   && (!o.metro || e.ux * n.ux + e.uy * n.uy > 0));
+  if (!opts.length) return !o.metro && e.rev && e.rev.ok ? e.rev : null;  // calle sin salida: media vuelta
+  return pickW(opts, n => {
+    const straight = Math.max(0, e.ux * n.ux + e.uy * n.uy);
+    if (o.walker) return (n.L.pk ? 4 : 1) * (0.4 + straight);
+    let w = (0.4 + 3 * straight * straight) * (RANK[n.L.hw] || 1);
+    if (o.bus) {
+      if (n.L.n && n.L.n === e.L.n) w *= 10;
+      if (n.L.bl) w *= 3;  // y si hay carril exclusivo, por ahi
+      if (!BUSROAD.has(n.L.hw)) w *= 0.03;
+    }
+    return w;
+  });
+}
+function enter(o, e) {
+  o.e = e;
+  o.lane = laneFor(o, e);
+  o.vmax = o.walker ? 1.3 * o.vf : (SPEED[e.L.hw] || 7) * o.vf * (o.bus && !o.metro ? 0.8 : 1) * 0.8;
+  o.next = chooseNext(o, e);
+}
+function spawn(o) {
+  for (let k = 0; k < 8; k++) {
+    const e = o.pick();
+    const s = o.fromStart ? 0 : rnd(0, e.len);
+    // que no aparezca encima de otro
+    const clash = cars.some(c => c !== o && c.e === e && Math.abs(c.s - s) < (c.len + (o.len || 4)) / 2 + 2);
+    if (!clash || k === 7) { enter(o, e); o.s = s; break; }
+  }
+  o.v = o.walker ? o.vmax : o.vmax * rnd(0.5, 1);
+  o.stuck = 0; o.wait = 0;
+  o.x = undefined;
+  if (o.metro) metroTrip(o);
+  move(o, 0);
+  return o;
+}
+function place(o) {
+  const e = o.e, z = e.a.z + (e.b.z - e.a.z) * clamp01(o.s / e.len);
+  return [e.a.x + e.ux * o.s + e.uy * o.lane, e.a.y + e.uy * o.s - e.ux * o.lane, z];
+}
+function follow(o, dt) {
+  const [x, y, z] = place(o), a = Math.atan2(o.e.uy, o.e.ux);
+  if (o.x === undefined) { o.x = x; o.y = y; o.z = z; o.ang = a; return; }
+  const k = 1 - Math.exp(-dt * (o.walker ? 6 : 10));
+  o.x += (x - o.x) * k; o.y += (y - o.y) * k; o.z += (z - o.z) * k;
+  turnTo(o, a, dt * (o.walker ? 8 : 6));
+}
+export function turnTo(o, a, r) {
+  const d = ((a - o.ang + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+  o.ang += d * (1 - Math.exp(-r));
+}
+
+export function simulate(dt) {
+  if (!scene || dt <= 0) return;
+  avanzarPiletas(dt);
+  vivas = zonasVivas();
+  const byEdge = new Map();
+  for (const c of cars) { let l = byEdge.get(c.e); if (!l) byEdge.set(c.e, l = []); l.push(c); }
+  for (const c of cars) {
+    if (!viva(c)) continue;
+    if (c.wait > 0) { c.wait -= dt; c.v = 0; move(c, dt); continue; }  // el articulado en la estacion
+    // sigue al de adelante en su carril (en su tramo o en el siguiente)
+    let gap = Infinity;
+    for (const o of byEdge.get(c.e)) {
+      if (o !== c && o.s > c.s && Math.abs(o.lane - c.lane) < 1.2) gap = Math.min(gap, o.s - c.s - (o.len + c.len) / 2);
+    }
+    const rest = c.e.len - c.s;
+    if (gap === Infinity && c.next && rest < 25) {
+      for (const o of byEdge.get(c.next) || []) if (o !== c) gap = Math.min(gap, rest + o.s - (o.len + c.len) / 2);
+    }
+    let want = gap < 1.5 ? 0 : Math.min(c.vmax, (gap - 1.5) * 1.1);
+    const st = c.metro && nextStop(c, rest);
+    if (st) {  // frena suave hasta su modulo y espera que suba y baje la gente
+      if (st.d < 0.6 && c.v < 1) { c.wait = rnd(12, 22); c.v = 0; c.done.add(st.cl); move(c, dt); continue; }
+      want = Math.min(want, Math.sqrt(2 * 1.6 * Math.max(0, st.d - 0.3)));
+    }
+    c.v = Math.max(0, c.v + Math.max(-9 * dt, Math.min(2.5 * dt, want - c.v)));
+    c.stuck = c.v < 0.2 ? c.stuck + dt : 0;
+    if (c.stuck > (c.metro ? 60 : 25)) { spawn(c); continue; }  // trabado mucho rato: aparece en otra calle
+    c.s += c.v * dt;
+    let gone = false;
+    while (c.s >= c.e.len) {
+      c.s -= c.e.len;
+      if (!c.next) { spawn(c); gone = true; break; }
+      enter(c, c.next);
+    }
+    if (!gone) move(c, dt);
+  }
+  for (const w of walkers) {
+    if (!viva(w)) continue;
+    w.phase += dt * 7 * (w.wait > 0 ? 0 : 1);
+    if (w.wait > 0) { w.wait -= dt; continue; }
+    w.s += w.vmax * dt;
+    let gone = false;
+    while (w.s >= w.e.len) {
+      w.s -= w.e.len;
+      if (!w.next) { spawn(w); gone = true; break; }
+      enter(w, w.next);
+      if (Math.random() < 0.05) w.wait = rnd(1.5, 7);  // se para a mirar algo
+    }
+    if (!gone) follow(w, dt);
+  }
+  for (const c of cats) {
+    if (c.wait > 0) { c.wait -= dt; continue; }
+    const dx = c.tx - c.x, dy = c.ty - c.y, d = Math.hypot(dx, dy);
+    if (d < 0.15) { c.wait = rnd(2, 14); [c.tx, c.ty] = parkPoint(kennedy, c); continue; }
+    const s = Math.min(d, c.v * dt);
+    c.x += dx / d * s; c.y += dy / d * s;
+    turnTo(c, Math.atan2(dy, dx), dt * 8);
+  }
+  simPartido(dt);
+  simPublico(dt);
+  simSea(dt);
+}

@@ -3,11 +3,15 @@ import { T } from "./idioma.js";
 import { lift } from "./util.js";
 import { fx, fctx, NEON, filo } from "./lienzos.js";
 import { dpr, ISO_S, LOW_Z, TINY_PPM, animOn, TACTIL, LIVE_MS, setLastLive, vuelo, setVuelo, shown, scene, PLAT } from "./estado.js";
+import { busca } from "./buscador.js";
+import { drawOccluded } from "./siluetas.js";
+import { drawWalker, isLow } from "./moviles.js";
+import { onPlat } from "./terreno.js";
 
-// lo que viene de index.html (la camara, la capa viva, los avisos y los dialogos): se conecta una vez, al cargar
-let view, projector, screenToWorld, pointers, despegar, zoomEnds, idleSoon, tidy, redraw, anotar, aviso, avisoEl, ayuda, busca, isLow, onPlat, drawOccluded, drawWalker;
+// lo que viene de index.html (la camara, los avisos y el dialogo de ayuda): se conecta una vez, al cargar
+let view, projector, screenToWorld, pointers, despegar, zoomEnds, idleSoon, tidy, redraw, anotar, aviso, avisoEl, ayuda;
 export function conectarCaminar(d) {
-  ({ view, projector, screenToWorld, pointers, despegar, zoomEnds, idleSoon, tidy, redraw, anotar, aviso, avisoEl, ayuda, busca, isLow, onPlat, drawOccluded, drawWalker } = d);
+  ({ view, projector, screenToWorld, pointers, despegar, zoomEnds, idleSoon, tidy, redraw, anotar, aviso, avisoEl, ayuda } = d);
 }
 
 // ======== caminar: una persona que se maneja por las calles ========

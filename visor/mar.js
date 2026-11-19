@@ -3,10 +3,9 @@ import { EN, T } from "./idioma.js";
 import { rgb, rnd, hash01, lift, SKIN } from "./util.js";
 import { fx, fctx, NEON, filo } from "./lienzos.js";
 import { dpr, ISO_S, LOW_Z, TINY_PPM, animOn, sel } from "./estado.js";
-
-// lo que viene de la capa viva (todavia en index.html): se conecta una vez, antes de armar la escena
-let hiddenTiny, drawBox, boxPts, drawOccluded, moverBox, occluders, turnTo;
-export function conectarMar(d) { ({ hiddenTiny, drawBox, boxPts, drawOccluded, moverBox, occluders, turnTo } = d); }
+import { boxPts, drawBox, hiddenTiny, moverBox, occluders } from "./moviles.js";
+import { drawOccluded } from "./siluetas.js";
+import { turnTo } from "./transito.js";
 
 // ======== el mar vivo: olas que llegan a la orilla, destellos del sol y surfistas ========
 // scene.terrain.sea (de render.py): tracks = [x, y, nx, ny, run] cada ~8 m de la orilla, con la normal hacia
