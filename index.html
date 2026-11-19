@@ -1040,10 +1040,10 @@
 
   // ---- escena ----
   const SPEED = { motorway: 15, motorway_link: 9, trunk: 13, primary: 11, primary_link: 8, secondary: 10,
-    secondary_link: 8, tertiary: 9, tertiary_link: 7, residential: 7, unclassified: 7, living_street: 4, busway: 11 };
+    secondary_link: 8, tertiary: 9, tertiary_link: 7, residential: 7, unclassified: 7, living_street: 4, busway: 15 };
   const RANK = { motorway: 4, trunk: 4, primary: 3.5, busway: 3, secondary: 3, tertiary: 2, primary_link: 1.5,
     secondary_link: 1.5, tertiary_link: 1.2, motorway_link: 1.5 };
-  const BUSROAD = new Set(["primary", "secondary", "trunk", "busway"]);
+  const BUSROAD = new Set(["primary", "secondary", "trunk"]);
   const CAR_COLORS = [[236, 236, 236], [236, 236, 236], [190, 194, 200], [190, 194, 200], [70, 72, 80], [40, 42, 48],
     [176, 48, 44], [44, 82, 150], [226, 186, 52], [226, 186, 52], [120, 130, 90]];
   const SHIRTS = [[220, 70, 70], [60, 110, 190], [240, 240, 236], [250, 200, 60], [70, 150, 100], [40, 40, 48],
@@ -1115,8 +1115,8 @@
     for (const pk of sc.parks) pk.kind = "p";
     kennedy = sc.parks.find(pk => /Kennedy/.test(pk.name));
 
-    // trafico: autos por todas las calles, buses por las avenidas
-    const roads = graph(sc.roads, true);
+    // trafico: autos por todas las calles, buses por las avenidas; el carril del Metropolitano es solo de sus articulados
+    const allRoads = graph(sc.roads, true), roads = allRoads.filter(e => e.L.hw !== "busway");
     const total = roads.reduce((s, e) => s + e.len, 0);
     const anyRoad = sampler(roads, e => e.len * (RANK[e.L.hw] || 1));
     const busRoads = roads.filter(e => BUSROAD.has(e.L.hw));
@@ -1127,10 +1127,9 @@
                         vf: rnd(0.85, 1.12), pick: anyRoad }));
     }
     for (let i = 0; i < 7; i++) {
-      const c = spawn({ car: true, bus: true, len: 12, wid: 2.5, zp: 1.4, vf: rnd(0.9, 1.05), pick: anyBus, laneSign: 1 });
-      if (c.e.L.hw === "busway") c.len = 18;
-      cars.push(c);
+      cars.push(spawn({ car: true, bus: true, len: 12, wid: 2.5, zp: 1.4, vf: rnd(0.9, 1.05), pick: anyBus, laneSign: 1 }));
     }
+    setupMetro(sc, allRoads.filter(e => e.L.hw === "busway"));
     // gente: casi toda en los senderos de los parques, algo en las veredas
     const walks = graph(sc.walks, false);
     const inPark = walks.filter(e => e.L.pk), other = walks.filter(e => !e.L.pk);
@@ -1156,6 +1155,85 @@
     schedule();
   }
 
+  // ---- el Metropolitano: articulados que van solo por su carril y paran en las estaciones ----
+  // cada estacion son varios modulos entre las dos calzadas (scene.metro, de render.py); en cada una el bus
+  // para junto a uno de sus modulos, o se la salta como un expreso. Entra por un extremo del carril y sale por el otro.
+  const ART = { front: 9.6, gap: 0.6, rear: 7.8 };  // largo del cuerpo de adelante, del fuelle y del de atras
+  ART.len = ART.front + ART.gap + ART.rear;
+  const METRO_SIDE = [232, 234, 238], METRO_TOP = [214, 216, 222], METRO_SKIRT = [34, 78, 150];
+  let metroSt = [];
+  function setupMetro(sc, edges) {
+    metroSt = sc.metro || [];
+    if (!edges.length) return;
+    for (const e of edges) {  // las paradas de cada tramo: los modulos a su lado, proyectados sobre el
+      e.stops = [];
+      metroSt.forEach((st, cl) => {
+        for (const [id, x, y] of st.mods) {
+          const t = (x - e.a.x) * e.ux + (y - e.a.y) * e.uy, d = Math.abs((x - e.a.x) * e.uy - (y - e.a.y) * e.ux);
+          if (t >= 0 && t < e.len && d < 12) e.stops.push({ s: t, cl, id });
+        }
+      });
+    }
+    // las entradas: tramos a cuyo inicio no llega ningun otro tramo del carril (vienen de fuera del mapa)
+    const entries = edges.filter(e => !edges.some(f => f.b === e.a && f !== e.rev));
+    const anyEdge = sampler(edges, e => e.len), anyEntry = entries.length ? sampler(entries, () => 1) : anyEdge;
+    for (let i = 0; i < 8; i++) {
+      const c = spawn({ car: true, bus: true, metro: true, len: ART.len, wid: 2.55, zp: 1.4, vf: rnd(0.95, 1.05),
+                        pick: anyEdge, laneSign: 1 });
+      c.pick = anyEntry; c.fromStart = true;  // al terminar el recorrido vuelve a entrar por un extremo
+      cars.push(c);
+    }
+  }
+  function metroTrip(o) {  // un recorrido nuevo: en que modulo de cada estacion va a parar
+    o.head = {}; o.trail = []; o.od = 0; o.done = new Set(); o.plan = new Map();
+    metroSt.forEach((st, cl) => {
+      if (Math.random() < 0.85) o.plan.set(cl, st.mods[(Math.random() * st.mods.length) | 0][0]);
+    });
+  }
+  function nextStop(c, rest) {
+    const want = st => c.plan.get(st.cl) === st.id && !c.done.has(st.cl);
+    let best = null;
+    for (const st of c.e.stops || []) {
+      if (want(st) && st.s > c.s - 0.5 && (!best || st.s - c.s < best.d)) best = { d: st.s - c.s, cl: st.cl };
+    }
+    if (!best && c.next) for (const st of c.next.stops || []) {
+      if (want(st) && (!best || rest + st.s < best.d)) best = { d: rest + st.s, cl: st.cl };
+    }
+    return best;
+  }
+  // el articulado: el cuerpo de adelante va por la calle y el de atras pisa por donde paso (su rastro)
+  function moveMetro(o, dt) {
+    const h = o.head;
+    h.e = o.e; h.s = o.s; h.lane = o.lane;
+    follow(h, dt);
+    o.od += o.v * dt;
+    const tr = o.trail, last = tr[tr.length - 1];
+    if (!last || o.od - last.d > 0.5) tr.push({ x: h.x, y: h.y, d: o.od });
+    while (tr.length > 2 && tr[1].d < o.od - 20) tr.shift();
+    const at = back => {  // el punto del rastro que quedo back metros atras del centro del frente
+      const D = o.od - back;
+      let n = { x: h.x, y: h.y, d: o.od };
+      for (let i = tr.length - 1; i >= 0; i--) {
+        const p = tr[i];
+        if (p.d <= D) {
+          const k = n.d > p.d ? (D - p.d) / (n.d - p.d) : 0;
+          return [p.x + (n.x - p.x) * k, p.y + (n.y - p.y) * k];
+        }
+        n = p;
+      }
+      // recien aparecido: todavia no hay rastro, sigue derecho hacia atras
+      const ca = Math.cos(h.ang), sa = Math.sin(h.ang), r = n.d - D;
+      return [n.x - ca * r, n.y - sa * r];
+    };
+    const A = at(ART.front / 2 + ART.gap), B = at(ART.front / 2 + ART.gap + ART.rear);
+    o.rx = (A[0] + B[0]) / 2; o.ry = (A[1] + B[1]) / 2; o.rang = Math.atan2(A[1] - B[1], A[0] - B[0]);
+    o.ang = h.ang; o.z = h.z;
+    // el centro del conjunto (de la trompa a la cola), para ordenarlo y recortarlo como a los demas
+    o.x = (h.x + Math.cos(h.ang) * ART.front / 2 + B[0]) / 2;
+    o.y = (h.y + Math.sin(h.ang) * ART.front / 2 + B[1]) / 2;
+  }
+  const move = (o, dt) => o.metro ? moveMetro(o, dt) : follow(o, dt);
+
   function parkPoint(pk, near) {
     const p = pk.p;
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -1174,21 +1252,29 @@
   // ---- simulacion ----
   function laneFor(o, e) {
     if (o.walker) return o.side;
-    const w = e.L.w || 6;
+    const w = e.L.w || 6, bl = e.L.bl;
+    if (bl) {  // carril exclusivo a la derecha: los buses van en el, los autos en los dos de su izquierda
+      if (o.bus) return (w - bl) / 2;
+      if (!o.laneSign) o.laneSign = Math.random() < 0.5 ? 1 : -1;
+      return o.laneSign > 0 ? w / 2 - bl - (w - bl) / 4 : -w / 2 + (w - bl) / 4;
+    }
     if (e.L.ow === 0) return w / 4;  // doble sentido: por la derecha
     if (w < 9) return 0;
     if (!o.laneSign) o.laneSign = Math.random() < 0.5 ? 1 : -1;
     return o.laneSign * w / 4;
   }
   function chooseNext(o, e) {
-    const opts = e.b.out.filter(n => n.ok && n !== e.rev);
-    if (!opts.length) return e.rev && e.rev.ok ? e.rev : null;  // calle sin salida: media vuelta
+    // el carril del Metropolitano solo para sus buses, y ellos sin dar media vuelta
+    const opts = e.b.out.filter(n => n.ok && n !== e.rev && (n.L.hw === "busway") === !!o.metro
+                                     && (!o.metro || e.ux * n.ux + e.uy * n.uy > 0));
+    if (!opts.length) return !o.metro && e.rev && e.rev.ok ? e.rev : null;  // calle sin salida: media vuelta
     return pickW(opts, n => {
       const straight = Math.max(0, e.ux * n.ux + e.uy * n.uy);
       if (o.walker) return (n.L.pk ? 4 : 1) * (0.4 + straight);
       let w = (0.4 + 3 * straight * straight) * (RANK[n.L.hw] || 1);
       if (o.bus) {
         if (n.L.n && n.L.n === e.L.n) w *= 10;
+        if (n.L.bl) w *= 3;  // y si hay carril exclusivo, por ahi
         if (!BUSROAD.has(n.L.hw)) w *= 0.03;
       }
       return w;
@@ -1197,13 +1283,13 @@
   function enter(o, e) {
     o.e = e;
     o.lane = laneFor(o, e);
-    o.vmax = o.walker ? 1.3 * o.vf : (SPEED[e.L.hw] || 7) * o.vf * (o.bus ? 0.8 : 1) * 0.8;
+    o.vmax = o.walker ? 1.3 * o.vf : (SPEED[e.L.hw] || 7) * o.vf * (o.bus && !o.metro ? 0.8 : 1) * 0.8;
     o.next = chooseNext(o, e);
   }
   function spawn(o) {
     for (let k = 0; k < 8; k++) {
       const e = o.pick();
-      const s = rnd(0, e.len);
+      const s = o.fromStart ? 0 : rnd(0, e.len);
       // que no aparezca encima de otro
       const clash = cars.some(c => c !== o && c.e === e && Math.abs(c.s - s) < (c.len + (o.len || 4)) / 2 + 2);
       if (!clash || k === 7) { enter(o, e); o.s = s; break; }
@@ -1211,7 +1297,8 @@
     o.v = o.walker ? o.vmax : o.vmax * rnd(0.5, 1);
     o.stuck = 0; o.wait = 0;
     o.x = undefined;
-    follow(o, 0);
+    if (o.metro) metroTrip(o);
+    move(o, 0);
     return o;
   }
   function place(o) {
@@ -1236,6 +1323,7 @@
     const byEdge = new Map();
     for (const c of cars) { let l = byEdge.get(c.e); if (!l) byEdge.set(c.e, l = []); l.push(c); }
     for (const c of cars) {
+      if (c.wait > 0) { c.wait -= dt; c.v = 0; move(c, dt); continue; }  // el articulado en la estacion
       // sigue al de adelante en su carril (en su tramo o en el siguiente)
       let gap = Infinity;
       for (const o of byEdge.get(c.e)) {
@@ -1245,10 +1333,15 @@
       if (gap === Infinity && c.next && rest < 25) {
         for (const o of byEdge.get(c.next) || []) if (o !== c) gap = Math.min(gap, rest + o.s - (o.len + c.len) / 2);
       }
-      const want = gap < 1.5 ? 0 : Math.min(c.vmax, (gap - 1.5) * 1.1);
+      let want = gap < 1.5 ? 0 : Math.min(c.vmax, (gap - 1.5) * 1.1);
+      const st = c.metro && nextStop(c, rest);
+      if (st) {  // frena suave hasta su modulo y espera que suba y baje la gente
+        if (st.d < 0.6 && c.v < 1) { c.wait = rnd(12, 22); c.v = 0; c.done.add(st.cl); move(c, dt); continue; }
+        want = Math.min(want, Math.sqrt(2 * 1.6 * Math.max(0, st.d - 0.3)));
+      }
       c.v = Math.max(0, c.v + Math.max(-9 * dt, Math.min(2.5 * dt, want - c.v)));
       c.stuck = c.v < 0.2 ? c.stuck + dt : 0;
-      if (c.stuck > 25) { spawn(c); continue; }  // trabado mucho rato: aparece en otra calle
+      if (c.stuck > (c.metro ? 60 : 25)) { spawn(c); continue; }  // trabado mucho rato: aparece en otra calle
       c.s += c.v * dt;
       let gone = false;
       while (c.s >= c.e.len) {
@@ -1256,7 +1349,7 @@
         if (!c.next) { spawn(c); gone = true; break; }
         enter(c, c.next);
       }
-      if (!gone) follow(c, dt);
+      if (!gone) move(c, dt);
     }
     for (const w of walkers) {
       w.phase += dt * 7 * (w.wait > 0 ? 0 : 1);
@@ -1322,8 +1415,29 @@
     hull.forEach(([x, y], i) => { const [sx, sy] = P.p(x, y, 0); i ? g.lineTo(sx, sy) : g.moveTo(sx, sy); });
     g.fill();
   }
+  function drawArticulated(g, P, c) {
+    const h = c.head, fa = Math.cos(c.ang), fs = Math.sin(c.ang), ra = Math.cos(c.rang), rs = Math.sin(c.rang);
+    const front = boxPts(h.x, h.y, fa, fs, ART.front, c.wid), rear = boxPts(c.rx, c.ry, ra, rs, ART.rear, c.wid);
+    // el fuelle, entre la cola del frente y la trompa del de atras, girado a medias
+    const jx = (h.x - fa * ART.front / 2 + c.rx + ra * ART.rear / 2) / 2, jy = (h.y - fs * ART.front / 2 + c.ry + rs * ART.rear / 2) / 2;
+    const ja = Math.atan2(fs + rs, fa + ra);
+    shadow(g, P, front, 3.2); shadow(g, P, rear, 3.2);
+    const body = (p, x, y, ca, sa, L) => () => {
+      drawBox(g, P, boxPts(x, y, ca, sa, L - 0.8, c.wid - 0.3), 0.05, 0.35, [24, 24, 28], [24, 24, 28]);
+      drawBox(g, P, p, 0.35, 3.2, METRO_TOP, METRO_SIDE, [[1.7, 2.8, [52, 64, 78], 0.35], [0.35, 1.0, METRO_SKIRT, 0]]);
+    };
+    const parts = [
+      [P.depth(c.rx, c.ry), body(rear, c.rx, c.ry, ra, rs, ART.rear)],
+      [P.depth(jx, jy), () => drawBox(g, P, boxPts(jx, jy, Math.cos(ja), Math.sin(ja), ART.gap + 0.4, c.wid - 0.4), 0.4, 3.0,
+                                      [70, 72, 78], [56, 58, 64])],
+      [P.depth(h.x, h.y), body(front, h.x, h.y, fa, fs, ART.front)],
+    ];
+    parts.sort((a, b) => b[0] - a[0]);  // de atras hacia adelante
+    for (const [, fn] of parts) fn();
+  }
   function drawCar(g, P, c) {
     const ca = Math.cos(c.ang), sa = Math.sin(c.ang);
+    if (c.metro) return drawArticulated(g, P, c);
     if (c.bus) {
       const body = boxPts(c.x, c.y, ca, sa, c.len, c.wid);
       shadow(g, P, body, 3.2);
@@ -1446,7 +1560,10 @@
       return;
     }
     const ca = Math.cos(o.ang), sa = Math.sin(o.ang), body = boxPts(o.x, o.y, ca, sa, o.len, o.wid);
-    if (o.bus) drawBox(g, P, body, 0, 3.2, [214, 216, 222], [232, 234, 238]);
+    if (o.metro) {
+      drawBox(g, P, boxPts(o.rx, o.ry, Math.cos(o.rang), Math.sin(o.rang), ART.rear, o.wid), 0, 3.2, METRO_TOP, METRO_SIDE);
+      drawBox(g, P, boxPts(o.head.x, o.head.y, ca, sa, ART.front, o.wid), 0, 3.2, METRO_TOP, METRO_SIDE);
+    } else if (o.bus) drawBox(g, P, body, 0, 3.2, [214, 216, 222], [232, 234, 238]);
     else drawBox(g, P, body, 0, 1.3, o.color, o.color);
   }
   function drawMovers(P) {
@@ -1978,8 +2095,9 @@
       rows.push(["Área", a >= 10000 ? `${fmtNum(Math.round(a / 1000) / 10)} ha` : `${fmtNum(Math.round(a / 10) * 10)} m²`]);
     } else {
       const b = s.item;
-      kind = TYPE[t.building] || "Edificio";
-      title = t.name || t.brand || kind;
+      const st = metroSt.find(m => m.mods.some(q => q[0] === b.id));  // modulo de una estacion del Metropolitano
+      kind = st ? "Metropolitano" : TYPE[t.building] || "Edificio";
+      title = st ? (st.name ? `Estación ${st.name}` : "Estación del Metropolitano") : t.name || t.brand || kind;
       if (title === kind) kind = "";
       const lv = parseInt(t["building:levels"], 10);
       if (t.building === "huaca") {  // la piramide no tiene pisos; el area es la del sitio entero
@@ -1988,7 +2106,7 @@
       } else {
         // si la altura sale de una parte mas alta que el cuerpo, los pisos de OSM son los del cuerpo: se estiman;
         // con base elevada cuentan solo los metros construidos
-        const own = lv > 0 && !(b.x && b.h > (b.nave ?? b.h) + 0.5);
+        const own = lv > 0 && (st || !(b.x && b.h > (b.nave ?? b.h) + 0.5));  // la estacion: el techo no es otra parte
         rows.push(["Pisos", own ? String(lv) : `≈ ${Math.max(1, Math.round((b.h - (b.b || 0)) / 3))}`]);
         // una altura estimada se dice con su margen y con de donde sale (los ± son los de docs/datos-osm.md)
         const gem = b.src === "gem15", est = gem || b.est;
@@ -2062,8 +2180,9 @@
       x: (c[0] + c[2]) / 2, y: (c[1] + c[3]) / 2, ext: Math.max(c[2] - c[0], c[3] - c[1], alto * 0.85),
       base: slugOf(name), id: item ? slugOf(item.id) : "", pn: palabras(name), nom: palabras(name).join(" "),
       pt: palabras(tipo + " " + extra), pd: palabras(calle) });
+    const metroIds = new Set((sc.metro || []).flatMap(st => st.mods.map(q => q[0])));
     for (const b of sc.buildings) {
-      const t = b.t || {}, tipo = TYPE[t.building] || "Edificio", uso = useOf(t);
+      const t = b.t || {}, tipo = metroIds.has(b.id) ? "Metropolitano" : TYPE[t.building] || "Edificio", uso = useOf(t);
       const calle = [t["addr:street"], t["addr:housenumber"]].filter(Boolean).join(" ");
       const sin = ["amenity", "shop", "tourism", "office", "leisure", "building"].map(k => SINON[t[k]] || "").join(" ");
       pon("b", b, t.name || "", uso || (tipo === "Edificio" ? "" : tipo), calle,
@@ -3025,6 +3144,14 @@
     scene.buildings.forEach(prepWindows);
     lamps = [];
     const seen = new Set();
+    // las estaciones del Metropolitano: un tubo de luz fria bajo el techo de cada modulo, sobre el anden
+    const byId = new Map(scene.buildings.map(b => [b.id, b]));
+    for (const st of metroSt) for (const [id, x, y] of st.mods) {
+      const b = byId.get(id);
+      if (!b) continue;
+      seen.add(Math.round(x / 9) + "," + Math.round(y / 9));
+      lamps.push({ kind: "l", x, y, z: b.z0 + (b.nave || 0), low: b.z0 < -1, st: true });
+    }
     const put = (x, y, z) => {
       const key = Math.round(x / 9) + "," + Math.round(y / 9);
       if (seen.has(key) || !bbIn(x, y)) return;
@@ -3058,6 +3185,7 @@
   }
   const POOL = sprite(64, [[0, "rgba(255,206,130,.5)"], [0.45, "rgba(255,190,110,.2)"], [1, "rgba(255,180,100,0)"]]);
   const HEAD = sprite(16, [[0, "rgba(255,250,228,1)"], [0.35, "rgba(255,226,160,.8)"], [1, "rgba(255,200,120,0)"]]);
+  const STPOOL = sprite(64, [[0, "rgba(226,240,255,.65)"], [0.5, "rgba(206,228,255,.28)"], [1, "rgba(196,220,255,0)"]]);
   const FARL = sprite(32, [[0, "rgba(255,240,200,1)"], [0.12, "rgba(255,214,150,.75)"], [0.4, "rgba(255,190,110,.25)"], [1, "rgba(255,180,100,0)"]]);
   const CONE = (() => {  // haz de los faros en el suelo, hacia +x
     const c = document.createElement("canvas"); c.width = 64; c.height = 32;
@@ -3096,7 +3224,7 @@
     for (const o of lamps) {
       const sx = X(o.x, o.y, o.z) - M, sy = Y(o.x, o.y, o.z) - M;
       if (!inC(sx - lr, sy - lr - 7 * pxm, sx + lr, sy + lr)) continue;
-      o._d = P.depth(o.x, o.y); (o.low ? low : up).push(o);
+      o._d = P.depth(o.x, o.y) - (o.st ? 12 : 0); (o.low ? low : up).push(o);  // la estacion: despues de su techo
     }
     if (!tiny) for (const o of scene.trees) {
       const sx = X(o.x, o.y, o.z + o.h) - M, sy = Y(o.x, o.y, o.z + o.h) - M, r = o.r * pxm + 1;
@@ -3165,8 +3293,9 @@
       const sx = X(o.x, o.y, o.z), sy = Y(o.x, o.y, o.z);
       if (tiny) { g.drawImage(FARL, sx - rw, sy - rh, 2 * rw, 2 * rh); return; }
       g.setTransform(a * R, b * R, c * R, d * R, sx, sy);  // el charco de luz, un circulo de 9 m en el suelo
-      g.drawImage(POOL, -32, -32);
+      g.drawImage(o.st ? STPOOL : POOL, -32, -32);
       g.setTransform(1, 0, 0, 1, 0, 0);
+      if (o.st) return;  // la de la estacion va bajo el techo: sin foco a la vista
       g.drawImage(HEAD, X(o.x, o.y, o.z + 6) - hs, Y(o.x, o.y, o.z + 6) - hs, 2 * hs, 2 * hs);
     };
     const tree = o => {
@@ -3235,28 +3364,34 @@
     for (const o of cars) {
       const z = o.z || 0, [sx, sy] = P.p(o.x, o.y, z);
       if (sx < -m || sx > W + m || sy < -m || sy > H + m || hiddenTiny(P, o, P.depth(o.x, o.y))) continue;
-      const ca = Math.cos(o.ang), sa = Math.sin(o.ang), hl = o.len / 2, hw = o.wid / 2 - 0.3, lz = z + (o.bus ? 0.9 : 0.65);
-      // el haz en el suelo, 16 m hacia adelante y 7 de ancho al final; si algo tapa la punta (o la mitad)
-      // se acorta (o no se dibuja)
-      const reach = tiny ? 0 : coneSeen(P, o.x + ca * (hl + 14), o.y + sa * (hl + 14), z) ? 1
-        : coneSeen(P, o.x + ca * (hl + 6), o.y + sa * (hl + 6), z) ? 0.5 : 0;
-      if (reach) {
-        const [qx, qy] = P.p(o.x + ca * hl, o.y + sa * hl, z), U = 16 / 64 * reach, V = 7 / 32 * (0.4 + 0.6 * reach);
-        g.globalCompositeOperation = "lighter";
-        g.setTransform((a * ca + c * sa) * U, (b * ca + d * sa) * U, (c * ca - a * sa) * V, (d * ca - b * sa) * V, qx, qy);
-        g.drawImage(CONE, 0, -16);
-        g.setTransform(1, 0, 0, 1, 0, 0);
-      }
-      const front = P.facing(ca, sa), back = P.facing(-ca, -sa);
-      for (const s of tiny ? [0] : [-1, 1]) {
-        if (front) fronts.push(P.p(o.x + ca * hl - sa * hw * s, o.y + sa * hl + ca * hw * s, lz));
-        if (back) tails.push(P.p(o.x - ca * hl - sa * hw * s, o.y - sa * hl + ca * hw * s, lz));
-      }
-      if (o.bus && !tiny) for (const s of [-1, 1]) {  // la franja de ventanas del costado que se ve
-        if (!P.facing(-sa * s, ca * s)) continue;
-        const ox = -sa * s * o.wid / 2, oy = ca * s * o.wid / 2, L2 = hl - 0.6;
-        bands.push([P.p(o.x - ca * L2 + ox, o.y - sa * L2 + oy, z + 1.8), P.p(o.x + ca * L2 + ox, o.y + sa * L2 + oy, z + 1.8),
-                    P.p(o.x + ca * L2 + ox, o.y + sa * L2 + oy, z + 2.7), P.p(o.x - ca * L2 + ox, o.y - sa * L2 + oy, z + 2.7)]);
+      const lz = z + (o.bus ? 0.9 : 0.65), hw = o.wid / 2 - 0.3;
+      // cada cuerpo: [x, y, angulo, largo, lleva faros, lleva luces traseras]; el articulado tiene dos
+      const parts = o.metro ? [[o.head.x, o.head.y, o.ang, ART.front, true, false], [o.rx, o.ry, o.rang, ART.rear, false, true]]
+        : [[o.x, o.y, o.ang, o.len, true, true]];
+      for (const [x, y, ang, len, hasFront, hasBack] of parts) {
+        const ca = Math.cos(ang), sa = Math.sin(ang), hl = len / 2;
+        // el haz en el suelo, 16 m hacia adelante y 7 de ancho al final; si algo tapa la punta (o la mitad)
+        // se acorta (o no se dibuja)
+        const reach = tiny || !hasFront ? 0 : coneSeen(P, x + ca * (hl + 14), y + sa * (hl + 14), z) ? 1
+          : coneSeen(P, x + ca * (hl + 6), y + sa * (hl + 6), z) ? 0.5 : 0;
+        if (reach) {
+          const [qx, qy] = P.p(x + ca * hl, y + sa * hl, z), U = 16 / 64 * reach, V = 7 / 32 * (0.4 + 0.6 * reach);
+          g.globalCompositeOperation = "lighter";
+          g.setTransform((a * ca + c * sa) * U, (b * ca + d * sa) * U, (c * ca - a * sa) * V, (d * ca - b * sa) * V, qx, qy);
+          g.drawImage(CONE, 0, -16);
+          g.setTransform(1, 0, 0, 1, 0, 0);
+        }
+        const front = hasFront && P.facing(ca, sa), back = hasBack && P.facing(-ca, -sa);
+        for (const s of tiny ? [0] : [-1, 1]) {
+          if (front) fronts.push(P.p(x + ca * hl - sa * hw * s, y + sa * hl + ca * hw * s, lz));
+          if (back) tails.push(P.p(x - ca * hl - sa * hw * s, y - sa * hl + ca * hw * s, lz));
+        }
+        if (o.bus && !tiny) for (const s of [-1, 1]) {  // la franja de ventanas del costado que se ve
+          if (!P.facing(-sa * s, ca * s)) continue;
+          const ox = -sa * s * o.wid / 2, oy = ca * s * o.wid / 2, L2 = hl - 0.6;
+          bands.push([P.p(x - ca * L2 + ox, y - sa * L2 + oy, z + 1.8), P.p(x + ca * L2 + ox, y + sa * L2 + oy, z + 1.8),
+                      P.p(x + ca * L2 + ox, y + sa * L2 + oy, z + 2.7), P.p(x - ca * L2 + ox, y - sa * L2 + oy, z + 2.7)]);
+        }
       }
     }
     g.globalCompositeOperation = "source-over";

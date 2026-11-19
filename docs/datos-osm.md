@@ -176,6 +176,10 @@ Quedan **889 huellas** (10.8 ha, mediana 97 m²). Se dibujan como edificios gen�
 
 Hay que volver a correr `python overture.py` cada vez que cambie `BBOX` o se bajen datos nuevos de OSM (el filtro compara con lo que hay en `data/`), y después `python gem15.py`. Overture borra las releases viejas a los pocos meses: si `2026-10-21.0` ya no está, se pasa la última con `--release`.
 
+## Carriles exclusivos de buses
+
+Una calle de un solo sentido lleva carril exclusivo si tiene `busway:right=lane` (o `busway=lane`) o si el último carril de `bus:lanes` (o `psv:lanes`), que van de izquierda a derecha, es `yes` o `designated` (`bus_lane()` en `render.py`). Hoy son 22 tramos: 14 de Larco, 4 de Benavides, 3 de Armendáriz y 1 del Malecón de la Reserva. `render.py` pinta un carril de 3.5 m pegado al borde derecho en asfalto rojizo (`BUS_LANE`), con una línea continua que lo separa, y corre la línea discontinua al medio de los carriles de autos. En `scene.json` esas calles llevan `bl`. Si OSM marca otra calle, sale sola; no se leen los carriles de doble sentido (`busway:left`, `bus:lanes:backward`) porque en Miraflores no hay.
+
 ## Etiquetas que se conservan en `scene.json`
 
 `name`, `addr:street`, `addr:housenumber`, `building`, `building:levels`, `height`, `amenity`, `shop`, `tourism`, `office`, `cuisine`, `brand`, `website`, `opening_hours`, `stars`, `leisure`, `natural`, `man_made`, `sport`, `surface`. La lista está en `KEEP`, en `render.py`.
@@ -201,17 +205,20 @@ Hay que volver a correr `python overture.py` cada vez que cambie `BBOX` o se baj
       "ov": "g",  // solo si la planta es de Overture (Google Open Buildings) y no de OSM; el id es un texto
       "z": -55,   // solo si esta abajo, en la Costa Verde
       "b": 14,    // solo si empieza en el aire (min_height de OSM): altura de la base
-      // solo los dibujados a mano (iglesia, Marriott, Rosa Náutica, Huaca) y los que OSM describe por partes:
+      // solo los dibujados a mano (iglesia, Marriott, Rosa Náutica, Huaca), las estaciones del Metropolitano
+      // (nave = el andén, x = el techo) y los que OSM describe por partes:
       "x": [{ "p": [...], "z0": 0, "z1": 30 }, ..., { "p": [...], "z0": 35, "z1": 42, "apex": 1 }],
       // w: 1 si la parte lleva ventanas de noche (la torre del Marriott)
       "nave": 14 }
   ],
   "parks":  [{ "id": 1, "name": "Parque Kennedy", "p": [...], "t": {...}, "z": -55 }],  // parques, playas y muelles; z solo abajo
   "roads":  [{ "p": [...], "w": 7, "hw": "residential", "ow": 0, "n": "Calle ...",
-              "z": [z0, z1, ...] }],                       // ow: 1 sentido, -1 inverso, 0 doble; z por punto si no es 0
+              "z": [z0, z1, ...], "bl": 3.5 }],             // ow: 1 sentido, -1 inverso, 0 doble; z por punto si no es 0
+                                                           // bl: ancho del carril exclusivo de buses, a la derecha
   "walks":  [{ "p": [...], "pk": true, "z": [...] }],      // pk: dentro de un parque
   "trees":  [[x, y, radio, alto, z], ...],
-  "fountains": [{ "id": 654086952, "p": [...], "z": -55 }]  // amenity=fountain: el visor les pone chorros; z solo abajo
+  "fountains": [{ "id": 654086952, "p": [...], "z": -55 }],  // amenity=fountain: el visor les pone chorros; z solo abajo
+  "metro": [{ "name": "Ricardo Palma", "mods": [[id, x, y], ...] }]  // estaciones del Metropolitano, de norte a sur
 }
 ```
 
