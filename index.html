@@ -380,6 +380,7 @@
     <tr><td>Esta ayuda</td><td>Botón ?</td><td><kbd>?</kbd></td></tr>
   </table>
   <p>Mapa dibujado desde datos de <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> (ODbL). Alturas estimadas con <a href="https://developers.google.com/earth-engine/datasets/catalog/projects_climate-and-sustainability_assets_gem-15_v1" target="_blank" rel="noopener">GEM-15</a> (CC-BY 4.0): «This dataset is produced by Google». Las plantas de edificios que OSM no tiene salen de Google Open Buildings vía <a href="https://overturemaps.org" target="_blank" rel="noopener">Overture Maps Foundation</a> (CC BY 4.0).</p>
+  <p><a href="about/">Acerca del proyecto: qué es y cómo se hace</a></p>
 </dialog>
 <dialog class="ayuda busca" id="busca" aria-label="Buscar un lugar">
   <div class="bcab">
@@ -836,6 +837,51 @@
     if (hi || !f.readyAt) warpedOne(g, f.hi, h);
   }
 
+  // ======== malla gris sobre lo que aun no esta dibujado ========
+  // Entre zona y zona (y en las esquinas de los cuadros) queda el fondo negro. Encima va una malla en metros del
+  // mundo, para que se lea como "aqui vendra mas mapa"; gira y se acerca con el mapa. Va a la altura del fondo
+  // de la maqueta (BASE_Z de render.py), no a la del suelo: asi es la mesa en que se apoya y el canto de tierra
+  // la toca. Las lineas parten de la esquina del recuadro de Miraflores, asi salen del pie de sus bordes.
+  // Se pinta despues de los cuadros con "lighten": solo aclara lo que es mas oscuro que la linea, que es el
+  // fondo (#0e0d13). Lo dibujado es mas claro en casi todos sus pixeles (menos de 0.3% bajo la linea) y queda igual.
+  const MALLA = ["rgb(40, 40, 52)", "rgb(66, 66, 82)"];  // linea comun y la marcada (cada 5)
+  const MALLA_Z = -66;  // BASE_Z de render.py: LOW_Z - 11
+  function malla(g, h) {
+    const L = lin(h).map(x => x * view.z * dpr), Li = invL(L), w2 = cv.width / 2, h2 = cv.height / 2;
+    // el paso: el menor cuyas lineas quedan a 20 px o mas en pantalla
+    const pxm = Math.sqrt(det(L));
+    const paso = [10, 20, 50, 100, 200, 500, 1000, 2000].find(s => s * pxm >= 20 * dpr) || 5000;
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const [sx, sy] of [[-w2, -h2], [w2, -h2], [-w2, h2], [w2, h2]]) {
+      const [dx, dy] = app(Li, sx, sy);
+      x0 = Math.min(x0, view.wx + dx); x1 = Math.max(x1, view.wx + dx);
+      y0 = Math.min(y0, view.wy + dy); y1 = Math.max(y1, view.wy + dy);
+    }
+    // bajar z metros corre la pantalla hacia abajo (ISO_SZ px por cada ISO_S px de suelo); lo que se ve del piso
+    // de la malla esta mas arriba en el mundo, asi que el recuadro se alarga hacia el fondo
+    const dz = -MALLA_Z * pxm * ISO_SZ / ISO_S, [ox, oy] = BBS[0] || [0, 0];
+    for (const [sx, sy] of [[-w2, -h2 - dz], [w2, -h2 - dz]]) {
+      const [dx, dy] = app(Li, sx, sy);
+      x0 = Math.min(x0, view.wx + dx); x1 = Math.max(x1, view.wx + dx);
+      y0 = Math.min(y0, view.wy + dy); y1 = Math.max(y1, view.wy + dy);
+    }
+    const S = (x, y) => { const [u, v] = app(L, x - view.wx, y - view.wy); return [w2 + u, h2 + v + dz]; };
+    const i0 = Math.floor((x0 - ox) / paso), i1 = Math.ceil((x1 - ox) / paso);
+    const j0 = Math.floor((y0 - oy) / paso), j1 = Math.ceil((y1 - oy) / paso);
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.globalAlpha = 1;
+    g.globalCompositeOperation = "lighten";
+    g.lineWidth = dpr;
+    for (const mayor of [false, true]) {
+      g.beginPath();
+      for (let i = i0; i <= i1; i++) if ((i % 5 === 0) === mayor) { g.moveTo(...S(ox + i * paso, y0)); g.lineTo(...S(ox + i * paso, y1)); }
+      for (let j = j0; j <= j1; j++) if ((j % 5 === 0) === mayor) { g.moveTo(...S(x0, oy + j * paso)); g.lineTo(...S(x1, oy + j * paso)); }
+      g.strokeStyle = MALLA[+mayor];
+      g.stroke();
+    }
+    g.globalCompositeOperation = "source-over";
+  }
+
   function frame(now) {
     if (vuelo) volar(now);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -891,6 +937,7 @@
       if (anim) redraw();
       else drawSteady(ctx, cur);
     }
+    malla(ctx, h);
     setNeedle(h);
     if (!anim) idleSoon();
     if (arranqueOn) avance();
@@ -1245,6 +1292,7 @@
     }
     setupSea(sc);
     setupFountains(sc);
+    setupPartido(sc);
     scene = sc;
     lastNow = performance.now();
     schedule();
@@ -1470,6 +1518,7 @@
       c.x += dx / d * s; c.y += dy / d * s;
       turnTo(c, Math.atan2(dy, dx), dt * 8);
     }
+    simPartido(dt);
     simSea(dt);
   }
 
@@ -1604,7 +1653,7 @@
         if (P.depth(b.x, b.y) < d && (low || b.z > -1) && overlap(treeBox(P, b), bb)) out.push(b);
         return;
       }
-      if (b.top <= zp || (!low && b.z0 < -1)) return;
+      if (b.top <= zp || (!low && b.z0 < -1) || (o.est && b.id === EST.id)) return;  // el estadio: ya lo vio estTapa
       for (const pr of b.prisms) for (const [x, y] of pts) if (rayPrism(x, y, zp, pr, dx, dy) >= 0) { out.push(b); return; }
     });
     return out;
@@ -1637,7 +1686,7 @@
         if (((sx - cx) / rx) ** 2 + ((sy - cy) / ry) ** 2 < 1) hit = true;
         return;
       }
-      if (b.top <= zp || (!low && b.z0 < -1)) return;
+      if (b.top <= zp || (!low && b.z0 < -1) || (o.est && b.id === EST.id)) return;
       for (const pr of b.prisms) if (rayPrism(o.x, o.y, zp, pr, dx, dy) >= 0) { hit = true; return; }
     });
     return hit;
@@ -1645,6 +1694,7 @@
   function drawTiny(g, P, o) {
     if (o.surfer) return drawSurferTiny(g, P, o);
     if (o.fountain) return drawFountainTiny(g, P, o);
+    if (o.ball) { const [bx, by] = P.p(o.x, o.y, o.zp); g.fillStyle = "rgb(250,250,246)"; g.fillRect(Math.round(bx - 0.5), Math.round(by - 0.5), 1, 1); return; }
     if (o.walker) {
       const [bx, by] = P.p(o.x, o.y, 0), hz = -P.hy * 1.4, half = Math.max(0.6, 0.24 * ISO_S * P.unit * 1.4);
       const lh = Math.max(1, 0.85 * hz), th = Math.max(1, 0.75 * hz);
@@ -1668,7 +1718,7 @@
     const W = fx.width, H = fx.height, list = [], tiny = ISO_S * P.unit < TINY_PPM;
     for (const f of fountains) f._vis = false;
     vivas = zonasVivas();
-    for (const arr of [cars, walkers, cats, surfers, fountains]) for (const o of arr) {
+    for (const arr of [cars, walkers, cats, surfers, fountains, jugadores]) for (const o of arr) {
       if (!viva(o)) continue;
       const bb = moverBox(P, o);
       if (bb[2] < 0 || bb[0] > W || bb[3] < 0 || bb[1] > H) continue;
@@ -1676,20 +1726,243 @@
     }
     list.sort((a, b) => b.d - a.d);  // de atras hacia adelante, como el render
     if (tiny) {
-      for (const { o, d } of list) if (!hiddenTiny(P, o, d)) drawTiny(fctx, lift(P, o.z || 0), o);
+      for (const { o, d } of list) if (!(o.est && estTapa(P, o)) && !hiddenTiny(P, o, d)) drawTiny(fctx, lift(P, o.z || 0), o);
       return;
     }
     const draw = o => g => {
       const Q = lift(P, o.z || 0);
-      o.car ? drawCar(g, Q, o) : o.walker ? drawWalker(g, Q, o) : o.surfer ? drawSurfer(g, Q, o)
+      o.car ? drawCar(g, Q, o) : o.walker ? drawWalker(g, Q, o) : o.ball ? drawBall(g, Q, o) : o.surfer ? drawSurfer(g, Q, o)
         : o.fountain ? drawFountain(g, Q, o, false) : drawCat(g, Q, o);
     };
     for (const { o, bb, d } of list) {
+      if (o.est && estTapa(P, o)) continue;  // dentro del estadio: lo tapan las gradas o el techo
       const occ = occluders(P, o, bb, d);
       if (o.fountain) { o._vis = true; o._bb = bb; o._occ = occ; }  // de noche drawBeams la vuelve a dibujar con luz
       if (occ.length) drawOccluded(P, bb, occ, draw(o));
       else draw(o)(fctx);
     }
+  }
+
+  // ======== el partido en el Estadio Nacional ========
+  // 22 jugadores, el arbitro y la pelota sobre la cancha que dibuja render.py (scene.estadio, de la zona del
+  // estadio). Se juega en coordenadas de la cancha: u a lo largo (los arcos en u = ±hl) y v a lo ancho.
+  // Un 4-4-2 que se corre con la pelota, el mas cercano de cada equipo va a buscarla, el que la tiene avanza y
+  // la pasa o patea al arco; el arquero ataja o es gol, y se vuelve a sacar del medio.
+  // Lo que tapa a un jugador no es el bloque de 34 m del estadio sino las gradas y el techo (estTapa).
+  const jugadores = [];
+  let EST = null, partido = null;
+  const EQUIPOS = [  // camiseta, short y la del arquero
+    { shirt: [206, 38, 46], pants: [240, 240, 236], gk: [250, 200, 60] },
+    { shirt: [92, 164, 226], pants: [28, 36, 70], gk: [70, 170, 90] },
+  ];
+  const FORMA = [[-0.93, 0], [-0.62, -0.62], [-0.66, -0.22], [-0.66, 0.22], [-0.62, 0.62],
+    [-0.28, -0.64], [-0.32, -0.2], [-0.32, 0.2], [-0.28, 0.64], [0.02, -0.22], [0.0, 0.24]];  // 4-4-2, el que defiende u < 0
+  const enCancha = (u, v) => [EST.cx + EST.ax * u - EST.ay * v, EST.cy + EST.ay * u + EST.ax * v];
+  function setupPartido(sc) {
+    jugadores.length = 0; EST = null; partido = null;
+    const e = sc.estadio;
+    if (!e) return;
+    const [cx, cy, ax, ay, hl, hw] = e.pitch;
+    EST = { id: e.id, cx, cy, ax, ay, hl, hw, rings: e.rings, zs: e.zs, roof: e.roof, roofZ: e.roof_z };
+    for (let t = 0; t < 2; t++) FORMA.forEach(([fu, fv], i) => {
+      const E = EQUIPOS[t], s = t ? -1 : 1;  // el equipo 1 defiende el otro arco
+      jugadores.push({ walker: true, jug: true, est: true, t, gk: i === 0, fu: fu * s, fv: fv * s, u: fu * s * hl, v: fv * s * hw,
+        x: 0, y: 0, zp: 0.9, len: 0.5, phase: Math.random() * 9, wait: 0, vmax: rnd(6, 7.2),
+        shirt: i === 0 ? E.gk : E.shirt, pants: E.pants, skin: SKIN[(Math.random() * SKIN.length) | 0] });
+    });
+    jugadores.push({ walker: true, jug: true, est: true, ref: true, u: 0, v: -8, x: 0, y: 0, zp: 0.9, len: 0.5, phase: 0, wait: 0, vmax: 5.5,
+      shirt: [30, 30, 34], pants: [30, 30, 34], skin: SKIN[1] });
+    const pelota = { ball: true, est: true, u: 0, v: 0, h: 0, vu: 0, vv: 0, vh: 0, x: 0, y: 0, zp: 0.11, len: 0.3 };
+    jugadores.push(pelota);
+    partido = { pelota, dueno: null, ultimo: 0, reloj: 0, pausa: 1.5, gol: null };
+    saqueDelMedio(0);
+    for (const o of jugadores) [o.x, o.y] = enCancha(o.u, o.v);
+  }
+  function saqueDelMedio(t) {  // saca el equipo t, cada uno a su lado de la cancha
+    const p = partido, b = p.pelota;
+    Object.assign(b, { u: 0, v: 0, h: 0, vu: 0, vv: 0, vh: 0 });
+    for (const j of jugadores) if (j.jug && !j.ref) {
+      j.u = j.t ? Math.max(1, j.fu * EST.hl) : Math.min(-1, j.fu * EST.hl); j.v = j.fv * EST.hw;
+      j.wait = 0;
+    }
+    const k = jugadores.find(j => j.t === t && !j.gk && Math.abs(j.fu) < 0.1);
+    k.u = t ? 0.6 : -0.6; k.v = 0;
+    p.dueno = k; p.ultimo = t; p.reloj = rnd(0.6, 1.2); p.pausa = 2;
+  }
+  // a donde mira cada equipo: el arco que ataca
+  const ataca = t => t ? -1 : 1;
+  function patear(j, tu, tv, vel, alto, para = null) {
+    const p = partido, b = p.pelota, du = tu - b.u, dv = tv - b.v, d = Math.hypot(du, dv) || 1;
+    b.vu = du / d * vel; b.vv = dv / d * vel; b.vh = alto; b.h = Math.max(b.h, 0.1);
+    // mientras viaja solo la toma a quien va (o un arquero); un tiro al arco, cualquiera apenas sale del pie
+    p.dueno = null; p.ultimo = j.t; p.libre = para ? Math.min(1.5, d / vel * 0.8) : 0.25;
+    p.para = para; p.pateo = j; p.vencido = false;
+  }
+  function decidir(j) {  // el que tiene la pelota: patea al arco, pasa o sigue
+    const p = partido, s = ataca(j.t), gu = s * EST.hl, dGoal = Math.hypot(gu - j.u, j.v);
+    if (dGoal < 32 && Math.random() < 0.75) return patear(j, gu, rnd(-3.4, 3.4), rnd(23, 29), rnd(0.2, 2.2));
+    const mates = jugadores.filter(o => o.jug && !o.ref && o.t === j.t && o !== j && !o.gk);
+    let best = null, bs = -Infinity;
+    for (const o of mates) {
+      const d = Math.hypot(o.u - j.u, o.v - j.v);
+      if (d < 6 || d > 45) continue;
+      let libre = 99;
+      for (const r of jugadores) if (r.jug && !r.ref && r.t !== j.t) libre = Math.min(libre, Math.hypot(r.u - o.u, r.v - o.v));
+      const sc = (o.u - j.u) * s * 1.6 + Math.min(libre, 10) * 1.2 - d * 0.1 + rnd(0, 8);
+      if (sc > bs) { bs = sc; best = o; }
+    }
+    if (!best) { p.reloj = rnd(0.5, 1); return; }
+    const d = Math.hypot(best.u - j.u, best.v - j.v), lead = d / 16;  // al pie, adelantandose a donde va
+    const tu = best.u + s * 1.5 * lead, tv = best.v;
+    patear(j, tu, tv, Math.min(24, 8 + d * 0.45), d > 28 ? rnd(5, 8) : rnd(0, 1.2), best);
+  }
+  function simPartido(dt) {
+    const p = partido;
+    if (!p || !viva(p.pelota)) return;
+    const b = p.pelota, { hl, hw } = EST;
+    if (p.gol !== null) {  // festejan un rato y se saca del medio
+      p.pausa -= dt;
+      b.vu *= Math.exp(-3 * dt); b.vv *= Math.exp(-3 * dt);
+      b.u += b.vu * dt; b.v += b.vv * dt;
+      if (p.pausa <= 0) { const t = p.gol; p.gol = null; saqueDelMedio(1 - t); }
+    } else if (p.pausa > 0) p.pausa -= dt;
+    // la pelota: con dueno va delante de sus pies; suelta, rueda o vuela con gravedad y rebote
+    if (p.dueno && p.gol === null) {
+      const j = p.dueno, s = ataca(j.t);
+      b.u = j.u + s * 0.55; b.v = j.v; b.h = 0; b.vu = b.vv = b.vh = 0;
+      if (p.pausa <= 0) {
+        // apurado si tiene un rival encima: la suelta antes
+        // y si tiene campo libre adelante, la lleva mas tiempo
+        let apuro = 0.35;
+        for (const r of jugadores) if (r.jug && !r.ref && r.t !== j.t) {
+          const du = (r.u - j.u) * s, d = Math.hypot(r.u - j.u, r.v - j.v);
+          if (d < 3) { apuro = 3; break; }
+          if (du > 0 && d < 8) apuro = 1;
+        }
+        p.reloj -= dt * apuro;
+        if (p.reloj <= 0) decidir(j);
+      }
+    } else if (p.gol === null) {
+      b.u += b.vu * dt; b.v += b.vv * dt;
+      if (b.h > 0 || b.vh > 0) {
+        b.vh -= 9.8 * dt; b.h += b.vh * dt;
+        if (b.h <= 0) { b.h = 0; b.vh = Math.abs(b.vh) > 2 ? -b.vh * 0.45 : 0; b.vu *= 0.8; b.vv *= 0.8; }
+      } else { const f = Math.exp(-0.9 * dt); b.vu *= f; b.vv *= f; }
+      p.libre = Math.max(0, (p.libre || 0) - dt);
+      // al arco: gol si entra bajo el travesano, si no sale
+      if (Math.abs(b.u) > hl) {
+        const lado = Math.sign(b.u);
+        if (Math.abs(b.v) < 3.66 && b.h < 2.44) {
+          p.gol = lado > 0 ? 0 : 1;  // el que ataca ese arco
+          p.pausa = 3.5; b.u = lado * (hl + 0.8);
+          for (const j of jugadores) if (j.jug && !j.ref) j.festeja = j.t === p.gol;
+        } else saque(lado * hl, Math.max(-hw, Math.min(hw, b.v)), true);
+      } else if (Math.abs(b.v) > hw) saque(b.u, Math.sign(b.v) * hw, false);
+    }
+    // los jugadores: cada uno a su puesto (el equipo se corre con la pelota); el mas cercano de cada
+    // equipo va por la pelota suelta, o a marcar al que la tiene
+    const cerca = [null, null], dc = [Infinity, Infinity];
+    if (p.gol === null) for (const j of jugadores) if (j.jug && !j.ref && !j.gk && j !== p.dueno) {
+      const d = Math.hypot(j.u - b.u, j.v - b.v);
+      if (d < dc[j.t]) { dc[j.t] = d; cerca[j.t] = j; }
+    }
+    for (const j of jugadores) {
+      if (!j.jug) continue;
+      let tu, tv, vel = j.vmax * 0.7;
+      const s = j.t ? -1 : 1;
+      if (j.ref) { tu = b.u * 0.8; tv = b.v > 0 ? b.v - 12 : b.v + 12; vel = j.vmax * 0.7; }
+      else if (p.gol !== null) {
+        if (j.festeja) { tu = b.u - Math.sign(b.u) * 6 + j.fv * 4; tv = Math.sign(b.v || 1) * (hw - 6) + j.fu * 5; vel = j.vmax * 0.8; }
+        else { tu = j.fu * hl * 0.6; tv = j.fv * hw; vel = 1.5; }
+      } else if (j.gk) {
+        tu = s * -(hl - 1.2); tv = Math.max(-3.4, Math.min(3.4, b.v * 0.4)); vel = j.vmax * 0.8;
+        if (!p.dueno && Math.sign(b.u) === -s && Math.abs(b.u) > hl - 18) {  // la pelota viene a su arco
+          tv = Math.max(-3.6, Math.min(3.6, b.v + b.vv * Math.max(0, (hl - Math.abs(b.u)) / Math.max(1, Math.abs(b.vu))))); vel = j.vmax;
+        }
+      } else if (j === p.dueno) {
+        tu = j.u + s * 10; tv = j.v * 0.92; vel = j.vmax * 0.75;
+      } else if (!p.dueno && j === p.para) {  // le pasaron: va a recibirla
+        tu = b.u + b.vu * 0.4; tv = b.v + b.vv * 0.4; vel = j.vmax * 0.8;
+      } else if (j === cerca[j.t] && (!p.dueno || p.dueno.t !== j.t)) {
+        tu = b.u + b.vu * 0.3; tv = b.v + b.vv * 0.3; vel = j.vmax;
+      } else {
+        // el bloque sigue a la pelota: el que ataca se adelanta (los de punta quedan delante de ella), el otro se repliega
+        const ataque = (p.dueno ? p.dueno.t : p.ultimo) === j.t;
+        tu = b.u * 0.6 + j.fu * hl * 0.6 + s * hl * (ataque ? 0.35 : -0.05);
+        tu = Math.max(-hl + 4, Math.min(hl - 4, tu)); tv = j.fv * hw * 0.9 + b.v * 0.25;
+      }
+      tu = Math.max(-hl - 2, Math.min(hl + 2, tu)); tv = Math.max(-hw - 2, Math.min(hw + 2, tv));
+      const du = tu - j.u, dv = tv - j.v, d = Math.hypot(du, dv);
+      const paso = Math.min(d, vel * dt);
+      if (d > 0.05) { j.u += du / d * paso; j.v += dv / d * paso; }
+      j.wait = d < 0.3 ? 1 : 0;  // parado: sin pasos
+      if (!j.wait) j.phase += dt * (6 + paso / dt * 1.6);
+      // toma la pelota suelta que le llega a los pies (o el arquero, en el aire, dentro del area)
+      if (!j.ref && !p.dueno && p.gol === null && !(p.libre > 0 && (j === p.pateo || !j.gk && j !== p.para))) {
+        const r = Math.hypot(j.u - b.u, j.v - b.v);
+        // a un tiro fuerte el arquero llega, pero no siempre lo ataja: si se le pasa, ya no la vuelve a agarrar
+        const fuerte = j.gk && !p.para && Math.hypot(b.vu, b.vv) > 9;
+        if (r < (j.gk ? 1.6 : 0.9) && b.h < (j.gk ? 2.6 : 1.2) && !(fuerte && p.vencido) &&
+            !(fuerte && Math.random() < 0.55 && (p.vencido = true))) {
+          p.dueno = j; p.reloj = j.gk ? rnd(1.5, 2.5) : rnd(0.8, 2.6); p.ultimo = j.t; p.inmune = 0.8;
+        }
+      }
+    }
+    // quite: un rival pegado al que la tiene se la puede sacar
+    p.inmune = Math.max(0, (p.inmune || 0) - dt);
+    if (p.dueno && p.gol === null && p.pausa <= 0 && !p.inmune) {
+      for (const r of jugadores) if (r.jug && !r.ref && r.t !== p.dueno.t && Math.hypot(r.u - p.dueno.u, r.v - p.dueno.v) < 1.1) {
+        if (Math.random() < dt * 0.6) { p.dueno = r; p.reloj = rnd(0.3, 1); p.ultimo = r.t; p.inmune = 1.5; }
+        break;
+      }
+    }
+    for (const o of jugadores) {
+      const [x, y] = enCancha(o.u, o.v);
+      o.x = x; o.y = y;
+      if (o.ball) o.zp = 0.11 + o.h;
+    }
+  }
+  function saque(u, v, fondo) {  // la pelota salio: la saca el otro equipo desde donde salio
+    const p = partido, b = p.pelota, t = 1 - p.ultimo;
+    Object.assign(b, { u, v, h: 0, vu: 0, vv: 0, vh: 0 });
+    let k = null, dk = Infinity;
+    for (const j of jugadores) if (j.jug && !j.ref && j.t === t && (fondo ? j.gk === (Math.sign(u) === -ataca(t)) : !j.gk)) {
+      const d = Math.hypot(j.u - u, j.v - v);
+      if (d < dk) { dk = d; k = j; }
+    }
+    if (!k) return;
+    k.u = u - Math.sign(u) * (fondo ? 1 : 0); k.v = v - Math.sign(v) * (fondo ? 0 : 0.5);
+    p.dueno = k; p.ultimo = t; p.reloj = rnd(0.8, 1.6); p.pausa = 1;
+  }
+  // lo que tapa a algo dentro del estadio: el rayo hacia la camara sale de cada anillo de las gradas mas
+  // bajo que ese escalon, o pasa por el techo (entre su borde de adentro y el de afuera)
+  function rayExit(p, x, y, dx, dy) {
+    let best = Infinity;
+    for (let i = 0, n = p.length, j = n - 2; i < n; j = i, i += 2) {
+      const ex = p[i] - p[j], ey = p[i + 1] - p[j + 1], den = dx * ey - dy * ex;
+      if (Math.abs(den) < 1e-12) continue;
+      const wx = p[j] - x, wy = p[j + 1] - y;
+      const t = (wx * ey - wy * ex) / den, s = (wx * dy - wy * dx) / den;
+      if (t > 0 && s >= 0 && s <= 1 && t < best) best = t;
+    }
+    return best;
+  }
+  function estTapa(P, o) {
+    const [dx, dy] = P.dir, zp = o.zp + (o.z || 0);
+    for (let k = 0; k < EST.rings.length; k++) {
+      const t = rayExit(EST.rings[k], o.x, o.y, dx, dy);
+      if (t < Infinity && zp + 1.2 * t < EST.zs[k]) return true;
+    }
+    const t = (EST.roofZ - zp) / 1.2, X = o.x + dx * t, Y = o.y + dy * t;
+    return !inPoly(EST.roof[0], X, Y) && inPoly(EST.roof[1], X, Y);
+  }
+  function drawBall(g, P, o) {
+    const r = Math.max(0.8, 0.3 * ISO_S * P.unit);
+    const [sx, sy] = P.p(o.x, o.y, 0), [bx, by] = P.p(o.x, o.y, o.zp);
+    g.fillStyle = "rgba(0,0,0,.3)";
+    g.beginPath(); g.ellipse(sx, sy, r * 1.1, r * 0.5, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = "rgb(250,250,246)";
+    g.beginPath(); g.arc(bx, by - r * 0.5, r, 0, Math.PI * 2); g.fill();
   }
 
   // ======== las piletas: chorros animados encima del agua que dibuja render.py ========
@@ -2147,7 +2420,7 @@
     garages: "Cocheras", parking: "Estacionamiento", industrial: "Industria", warehouse: "Almacén",
     construction: "En construcción", public: "Edificio público", government: "Gobierno", civic: "Edificio cívico",
     kiosk: "Quiosco", roof: "Techado", supermarket: "Supermercado", train_station: "Estación", service: "Servicio",
-    huaca: "Sitio arqueológico" };
+    huaca: "Sitio arqueológico", stadium: "Estadio" };
   const USE = { restaurant: "Restaurante", cafe: "Café", fast_food: "Comida rápida", bar: "Bar", pub: "Bar",
     bank: "Banco", atm: "Cajero", pharmacy: "Farmacia", hospital: "Hospital", clinic: "Clínica", doctors: "Consultorio",
     dentist: "Dentista", school: "Colegio", university: "Universidad", college: "Instituto", kindergarten: "Nido",
@@ -2200,8 +2473,10 @@
       title = st ? (st.name ? `Estación ${st.name}` : "Estación del Metropolitano") : t.name || t.brand || kind;
       if (title === kind) kind = "";
       const lv = parseInt(t["building:levels"], 10);
-      if (t.building === "huaca") {  // la piramide no tiene pisos; el area es la del sitio entero
-        rows.push(["Altura", `≈ ${fmtNum(Math.round(b.h))} m`]);
+      if (t.building === "huaca" || t.building === "stadium") {  // la piramide y las tribunas no tienen pisos; el area es la del sitio entero
+        const gem = b.src === "gem15";  // el estadio: lo alto de la tribuna sale de GEM-15
+        rows.push(["Altura", `≈ ${fmtNum(Math.round(b.h))} m${gem ? ", más o menos 8" : ""}`]);
+        if (gem) rows.push(["Fuente", "GEM-15, no una cinta métrica"]);
         rows.push(["Área", `${fmtNum(Math.round(Math.abs(area2(b.p)) / 2000) / 10)} ha`]);
       } else {
         // si la altura sale de una parte mas alta que el cuerpo, los pisos de OSM son los del cuerpo: se estiman;
@@ -2264,7 +2539,7 @@
     hostel: "hotel hospedaje", guest_house: "hotel hostal", fuel: "gasolinera estacion", pharmacy: "botica", chemist: "farmacia",
     fast_food: "restaurante", cafe: "cafeteria", atm: "banco", convenience: "tienda bodega", supermarket: "mercado",
     townhall: "municipio", police: "policia", kindergarten: "colegio inicial", doctors: "medico", clinic: "medico",
-    hospital: "clinica medico", nightclub: "bar", mall: "tiendas", huaca: "huaca ruinas" };
+    hospital: "clinica medico", nightclub: "bar", mall: "tiendas", huaca: "huaca ruinas", stadium: "estadio futbol" };
   let lugares = null, sinLugares = false;  // lo que se puede buscar: edificios con nombre, parques, playas y calles
   const porSlug = new Map(), porId = new Map(), deItem = new Map();
   // corre sobre scene.json tal como llega (antes de setupScene), para poder abrir en un lugar desde el primer cuadro
@@ -3116,7 +3391,7 @@
       return !anim;
     },
     // capa viva
-    get scene() { return scene; }, get sel() { return sel; }, cars, walkers, cats, surfers, fountains,
+    get scene() { return scene; }, get sel() { return sel; }, cars, walkers, cats, surfers, fountains, jugadores, get partido() { return partido; },
     get seaT() { return seaT; }, sea: () => seaData,
     step(sec, dt = 1 / 30) { for (let t = 0; t < sec; t += dt) simulate(dt); paint(); },
     paint, setAnim, select, proj: () => projector(),
@@ -3232,6 +3507,7 @@
   // Ademas del cuerpo base, las partes con "w" (la torre de una ficha) tambien llevan ventanas; sus caras
   // siguen numeradas despues de las del cuerpo (pr.wo es el primer numero de cada prisma)
   function prepWindows(b, i) {
+    if (b.t && b.t.building === "stadium") return;  // las tribunas no tienen pisos de ventanas
     const edges = [], list = [];
     let ne = 0;
     b.prisms.forEach((pr, q) => {
@@ -3582,6 +3858,7 @@
   function unirZonas(sc, zs) {
     sc.bboxes = [sc.bbox, ...zs.map(z => z.bbox)];
     sc.terrains = [sc.terrain, ...zs.map(z => z.terrain)];
+    for (const z of zs) if (z.estadio && !sc.estadio) sc.estadio = z.estadio;  // la cancha donde se juega el partido
     for (const z of zs) for (const k of ["buildings", "parks", "roads", "walks", "trees", "fountains", "metro"]) {
       const a = z[k] || [];
       if (!sc[k]) sc[k] = [];

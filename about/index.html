@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Acerca de Tiny Lima · Miraflores en pixel art isométrico</title>
+<meta name="description" content="Qué es Tiny Lima, hacia dónde va (toda Lima y después el Perú), cómo se dibuja por código desde OpenStreetMap y cómo contactar o apoyar el proyecto.">
+<link rel="canonical" href="https://www.tinylima.com/about/">
+<meta name="theme-color" content="#0e0d13">
+<link rel="icon" type="image/png" sizes="32x32" href="../marca/lima/favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="../marca/lima/favicon-16.png">
+<link rel="apple-touch-icon" href="../marca/lima/icono-180.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Tiny Lima">
+<meta property="og:locale" content="es_PE">
+<meta property="og:title" content="Acerca de Tiny Lima">
+<meta property="og:description" content="Qué es Tiny Lima, hacia dónde va (toda Lima y después el Perú), cómo se dibuja por código desde OpenStreetMap y cómo contactar o apoyar el proyecto.">
+<meta property="og:url" content="https://www.tinylima.com/about/">
+<meta property="og:image" content="https://www.tinylima.com/marca/lima/portada.png">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+  /* Marca «Testigo»: mismos valores que index.html (ver docs/design-system.md).
+     El acento y la forma del nombre los escribe marca.py solo en index.html; si cambian, copiarlos aquí. */
+  @font-face { font-family: "Anybody"; src: url(../marca/fonts/anybody.woff2?v=43ffe76f) format("woff2"); font-weight: 800; font-stretch: 50% 150%; font-display: swap; }
+  @font-face { font-family: "Tiny5"; src: url(../marca/fonts/tiny5.woff2?v=f18570f0) format("woff2"); font-weight: 400; font-display: swap; }
+  @font-face { font-family: "Martian Mono"; src: url(../marca/fonts/martian-mono.woff2?v=4deef4d2) format("woff2"); font-weight: 400 800; font-display: swap; }
+  @font-face { font-family: "Geist"; src: url(../marca/fonts/geist.woff2?v=54603ce4) format("woff2"); font-weight: 400 700; font-display: swap; }
+  :root {
+    --bg: #0e0d13; --bg-2: #22212c; --panel-solid: #17161f;
+    --ink: #ece8de; --dim: #a7a3b3; --border: #75718a; --line: #363442;
+    --foco: #b9a2ff; --hover: rgba(236, 232, 222, .08);
+    --papel: #ebe5d4; --papel-2: #d8d1bd; --tinta: #16141b; --tinta-2: #55505f; --foco-papel: #4b2fb8;
+    --f-ui: Geist, system-ui, -apple-system, "Segoe UI", sans-serif;
+    --f-mono: "Martian Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+    --f-px: Tiny5, ui-monospace, "Cascadia Mono", Consolas, monospace;
+    --tiny: 24px;
+    --r: 4px; --r-s: 3px; --tap: 44px;
+    --accent: #8ec5d6; --press: rgba(142, 197, 214, .2);
+    --wm-wdth: 147.9; --wm-k: 1.031; --f-marca: Anybody, "Arial Black", "Segoe UI Black", system-ui, sans-serif;
+    --m: max(16px, env(safe-area-inset-left));
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--bg); color-scheme: dark; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.6 var(--f-ui); -webkit-font-smoothing: antialiased; }
+  a { color: var(--accent); text-underline-offset: 3px; }
+  a:hover { color: var(--ink); }
+  :focus-visible { outline: 2px solid var(--foco); outline-offset: 2px; }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 0 var(--m); }
+
+  /* la barra de arriba queda fija al bajar: mismo fondo que la página, con una línea al borde */
+  header.top { position: sticky; top: 0; z-index: 10; background: rgba(14, 13, 19, .92);
+    -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line);
+    padding-top: env(safe-area-inset-top); }
+  header.top .in { display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    max-width: 1100px; margin: 0 auto; padding: 10px var(--m); }
+  [id] { scroll-margin-top: 84px; }
+  .wm { --u: 24px; display: inline-flex; align-items: flex-start; gap: 6px; margin: 0; white-space: nowrap; color: var(--ink); text-decoration: none; }
+  .wm i { margin-top: -1px; font: normal 400 var(--tiny)/.8 var(--f-px); color: var(--accent); }
+  .wm b { font: 800 calc(var(--u) * var(--wm-k))/.74 var(--f-marca);
+    font-variation-settings: "wdth" var(--wm-wdth), "wght" 800; text-transform: uppercase; letter-spacing: -.005em; }
+  .wm:hover { color: var(--ink); }
+  .btn { display: inline-flex; align-items: center; gap: 8px; min-height: var(--tap); padding: 0 14px;
+    border: 1px solid var(--border); border-radius: var(--r-s); background: var(--panel-solid); color: var(--ink);
+    font: 600 14px/1 var(--f-ui); text-decoration: none; white-space: nowrap; }
+  .btn:hover { border-color: var(--accent); color: var(--ink); background-image: linear-gradient(var(--hover), var(--hover)); }
+  .btn:active { background-image: linear-gradient(var(--press), var(--press)); }
+  .btn.pri { border-color: var(--accent); box-shadow: inset 0 -3px 0 var(--accent); }
+  .btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; }
+
+  .tag { font: 500 11px/1.4 var(--f-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--dim); margin: 0; }
+  .hero { padding: 56px 0 28px; }
+  .hero .wm { --u: 64px; gap: 12px; margin: 18px 0 22px; }
+  .hero .wm i { --tiny: 48px; font-size: 48px; }
+  .hero .lema { font-size: 21px; line-height: 1.4; margin: 0 0 26px; max-width: 34ch; }
+  @media (max-width: 520px) {
+    .hero { padding-top: 36px; }
+    .hero .wm { --u: 44px; } .hero .wm i { font-size: 32px; }
+    .hero .lema { font-size: 18px; }
+  }
+
+  figure.foto { margin: 0 auto; max-width: 1100px; padding: 0 var(--m); }
+  figure.foto img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: var(--r); }
+  figure.foto figcaption { margin-top: 8px; }
+
+  section { padding: 44px 0 0; }
+  h2 { font: 800 22px/1.15 var(--f-marca); font-variation-settings: "wdth" var(--wm-wdth), "wght" 800;
+    text-transform: uppercase; letter-spacing: .01em; margin: 6px 0 14px; }
+  p { margin: 0 0 14px; }
+  .dim { color: var(--dim); }
+
+  /* la ficha: tinta sobre papel, como la etiqueta de un testigo */
+  .ficha { background: var(--papel); color: var(--tinta); border-radius: var(--r); padding: 18px 20px 6px;
+    box-shadow: inset 0 -3px 0 var(--accent); }
+  .ficha .tag { color: var(--tinta-2); }
+  .ficha dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 4px 20px; margin: 12px 0 0; }
+  .ficha dl div { border-top: 1px solid var(--papel-2); padding: 10px 0 12px; }
+  .ficha dt { font: 500 11px/1.3 var(--f-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--tinta-2); }
+  .ficha dd { margin: 4px 0 0; font: 600 20px/1.2 var(--f-mono); }
+  .ficha dd small { font: 400 13px/1.3 var(--f-ui); color: var(--tinta-2); display: block; margin-top: 2px; }
+  .ficha a { color: var(--foco-papel); }
+
+  ol.pasos { list-style: none; counter-reset: p; padding: 0; margin: 0; display: grid; gap: 10px; }
+  ol.pasos li { counter-increment: p; display: grid; grid-template-columns: 44px 1fr; gap: 12px; align-items: start;
+    background: var(--panel-solid); border: 1px solid var(--line); border-radius: var(--r); padding: 14px 16px; }
+  ol.pasos li::before { content: counter(p, decimal-leading-zero); font: 400 24px/1 var(--f-px); color: var(--accent); padding-top: 2px; }
+  ol.pasos b { display: block; margin-bottom: 2px; }
+  ol.pasos span { color: var(--dim); font-size: 15px; }
+  code { font: 13px/1 var(--f-mono); background: var(--bg-2); padding: 2px 5px; border-radius: var(--r-s); }
+
+  .dos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  @media (max-width: 620px) { .dos { grid-template-columns: 1fr; } }
+  .caja { border: 1px solid var(--line); border-radius: var(--r); padding: 14px 16px; }
+  .caja h3 { font: 600 15px/1.3 var(--f-ui); margin: 0 0 8px; }
+  .caja ul { margin: 0; padding-left: 18px; color: var(--dim); font-size: 15px; }
+  .caja li + li { margin-top: 4px; }
+
+  ol.rumbo { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  @media (max-width: 620px) { ol.rumbo { grid-template-columns: 1fr 1fr; } }
+  ol.rumbo li { display: grid; gap: 4px; align-content: start; border: 1px solid var(--line); border-radius: var(--r); padding: 12px 14px; font-size: 14px; }
+  ol.rumbo li b { font-size: 16px; }
+  ol.rumbo li.ya { border-color: var(--accent); box-shadow: inset 0 -3px 0 var(--accent); }
+  ol.rumbo li.ya .tag, ol.rumbo li.pronto .tag { color: var(--accent); }
+
+  .contacto { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  @media (max-width: 720px) { .contacto { grid-template-columns: 1fr; } }
+  .contacto .caja p { margin: 0 0 12px; color: var(--dim); font-size: 15px; }
+  .contacto .caja { display: flex; flex-direction: column; align-items: flex-start; }
+  .contacto .caja .btn { margin-top: auto; }
+  .creditos { font-size: 15px; }
+  .creditos li { margin-bottom: 8px; }
+  footer { margin-top: 56px; border-top: 1px solid var(--line); padding: 22px 0 40px; }
+  footer .wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
+</style>
+</head>
+<body>
+<header class="top"><div class="in">
+  <a class="wm" href="../" aria-label="Tiny Lima, volver al mapa"><i>tiny</i><b>Lima</b></a>
+  <a class="btn" href="../"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Volver al mapa</a>
+</div></header>
+
+<main>
+  <div class="wrap hero">
+    <p class="tag">Muestra 01 / 43 · Miraflores · 83 m</p>
+    <h1 class="wm"><i>tiny</i><b>Lima</b></h1>
+    <p class="lema">Ciudades enteras, tamaño muestra. Lima, y después el Perú, en mapas isométricos de pixel art dibujados por código.</p>
+    <a class="btn pri" href="../">Abrir el mapa<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+  </div>
+
+  <figure class="foto">
+    <img src="../marca/lima-visor.webp" width="1400" height="800" alt="Vista isométrica de Miraflores: cuadras de edificios, parques, el malecón, el acantilado y la Costa Verde junto al mar.">
+    <figcaption class="tag">Del malecón a la Costa Verde, tal como sale del visor</figcaption>
+  </figure>
+
+  <div class="wrap">
+    <section aria-labelledby="que">
+      <p class="tag">El proyecto</p>
+      <h2 id="que">Qué es</h2>
+      <p>Tiny Lima convierte la ciudad en una maqueta que se puede recorrer. Empieza por Miraflores: de la Huaca Pucllana al mar, pasando por el Parque Kennedy y el malecón, bajando por el acantilado hasta las playas y los muelles de la Costa Verde.</p>
+      <p>El mapa se gira en 8 vistas, tiene efecto maqueta, ciclo de día y noche, y al hacer clic en un edificio o un parque muestra sus datos. Encima circulan autos, buses, peatones y gatos.</p>
+    </section>
+
+    <section aria-labelledby="rumbo">
+      <p class="tag">Hacia dónde va</p>
+      <h2 id="rumbo">De Miraflores al Perú</h2>
+      <p>Miraflores es la primera muestra, no la última. La idea es sumar distrito por distrito hasta tener Lima entera, y después llevar el mismo método a otras ciudades del país, cada una con su propio dominio y su propia marca.</p>
+      <ol class="rumbo">
+        <li class="ya"><span class="tag">Ahora</span><b>Miraflores</b><span class="dim">La primera muestra de Lima.</span></li>
+        <li><span class="tag">Sigue</span><b>Toda Lima</b><span class="dim">Distrito por distrito.</span></li>
+        <li class="pronto"><span class="tag">Pronto</span><b>Tiny Cusco</b><span class="dim">La primera ciudad fuera de Lima, a unos 3 400 m.</span></li>
+        <li><span class="tag">Después</span><b>Todo el Perú</b><span class="dim">Ciudades enteras, tamaño muestra.</span></li>
+      </ol>
+    </section>
+
+    <section aria-labelledby="ficha">
+      <div class="ficha">
+        <p class="tag" id="ficha">Ficha de la muestra</p>
+        <dl>
+          <div><dt>Área</dt><dd>2.2 × 2.9 km<small>Miraflores, Lima</small></dd></div>
+          <div><dt>Edificios</dt><dd>≈ 6 300<small>cada uno con su altura</small></dd></div>
+          <div><dt>Árboles</dt><dd>≈ 3 500<small>en calles y parques</small></dd></div>
+          <div><dt>Vistas</dt><dd>8<small>con 64 cuadros de giro entre ellas</small></dd></div>
+          <div><dt>Cota</dt><dd>83 m<small>terreno en el Parque Kennedy</small></dd></div>
+          <div><dt>Posición</dt><dd>12°07′ S<small>77°02′ O</small></dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <section aria-labelledby="como">
+      <p class="tag">El método</p>
+      <h2 id="como">Cómo se hace</h2>
+      <p>Nada se dibuja a mano ni con IA. Un programa en Python lee los datos de la ciudad y pinta cada edificio, calle y árbol, píxel por píxel.</p>
+      <ol class="pasos">
+        <li><div><b>Los datos</b><span>Calles, edificios, parques y árboles salen de OpenStreetMap. Las plantas que OSM no tiene se completan con Google Open Buildings.</span></div></li>
+        <li><div><b>Las alturas</b><span>Cuando OSM no dice cuántos pisos tiene un edificio, la altura se mide en GEM-15, un modelo de elevación de Google. Así salen casi 9 de cada 10.</span></div></li>
+        <li><div><b>El dibujo</b><span><code>render.py</code> proyecta todo en isométrico y lo pinta como una sola imagen por vista, con fachadas, azoteas, sombras y el acantilado.</span></div></li>
+        <li><div><b>Los cuadros</b><span>Cada vista se corta en cuadros WebP. Como vienen de un mismo dibujo, calzan entre sí sin costuras.</span></div></li>
+        <li><div><b>El visor</b><span>Un solo archivo HTML, sin dependencias, arma el mapa, lo gira y anima el tráfico encima.</span></div></li>
+      </ol>
+    </section>
+
+    <section aria-labelledby="porque">
+      <p class="tag">Las decisiones</p>
+      <h2 id="porque">Por qué por código</h2>
+      <p>La idea viene de <a href="https://tinylasvegas.com" target="_blank" rel="noopener">Tiny Las Vegas</a>, donde una IA redibuja como pixel art cada cuadro del modelo 3D de Google. Aquí se eligió otro camino.</p>
+      <div class="dos">
+        <div class="caja">
+          <h3>Lo que se gana</h3>
+          <ul>
+            <li>Costo cero: los datos son abiertos y el dibujo corre en una computadora común.</li>
+            <li>Los cuadros calzan por construcción.</li>
+            <li>La misma entrada da siempre el mismo mapa: se regenera al cambiar el estilo o los datos.</li>
+            <li>Se conoce la geometría exacta, así que cada edificio se puede tocar.</li>
+          </ul>
+        </div>
+        <div class="caja">
+          <h3>Lo que se pierde</h3>
+          <ul>
+            <li>El detalle artesanal de cada edificio: aquí son prismas con fachadas generadas.</li>
+            <li>La exactitud de las alturas: GEM-15 no es una cinta métrica, y el error ronda los 8 m.</li>
+            <li>Lo que falta en OpenStreetMap, falta en el mapa.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section aria-labelledby="marca">
+      <p class="tag">La marca</p>
+      <h2 id="marca">Un testigo</h2>
+      <p>Un testigo es el cilindro de suelo que saca un geólogo para ver de qué está hecho un lugar. Cada ciudad del proyecto es eso: una muestra chica y exacta de una ciudad entera.</p>
+      <p>La marca sale de los datos. La altura de la ciudad sobre el mar decide la forma del nombre, y su piso altitudinal decide el color: Lima, a 83 m, está en la Chala, y por eso su «tiny» es celeste. Una ciudad más alta tendrá letras más angostas y otro color.</p>
+    </section>
+
+    <section aria-labelledby="autor">
+      <p class="tag">Quién lo hace</p>
+      <h2 id="autor">Contacto y apoyo</h2>
+      <p>Tiny Lima lo crea <a href="https://abeltarazona.com/" target="_blank" rel="noopener">Abel Tarazona</a>. Es un proyecto personal y gratuito: no tiene publicidad ni cobra por entrar.</p>
+      <div class="contacto">
+        <div class="caja">
+          <h3>El autor</h3>
+          <p>Otros proyectos y trabajos de Abel.</p>
+          <a class="btn" href="https://abeltarazona.com/" target="_blank" rel="noopener">abeltarazona.com</a>
+        </div>
+        <div class="caja">
+          <h3>Donaciones</h3>
+          <p>Si quieres que lleguen más distritos y más ciudades, escribe por WhatsApp al +51 970 080 498.</p>
+          <a class="btn pri" href="https://wa.me/51970080498" target="_blank" rel="noopener">WhatsApp</a>
+        </div>
+        <div class="caja">
+          <h3>Sugerencias y consultas</h3>
+          <p>Un error en el mapa, una idea o una pregunta.</p>
+          <a class="btn" href="mailto:abeljosetr15@gmail.com">abeljosetr15@gmail.com</a>
+        </div>
+      </div>
+    </section>
+
+    <section aria-labelledby="creditos">
+      <p class="tag">Fuentes</p>
+      <h2 id="creditos">Datos y créditos</h2>
+      <ul class="creditos">
+        <li>Datos del mapa © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">colaboradores de OpenStreetMap</a>, bajo licencia ODbL.</li>
+        <li>Alturas estimadas con <a href="https://developers.google.com/earth-engine/datasets/catalog/projects_climate-and-sustainability_assets_gem-15_v1" target="_blank" rel="noopener">GEM-15</a> (CC-BY 4.0): «This dataset is produced by Google».</li>
+        <li>Plantas de edificios que OSM no tiene: Google Open Buildings vía <a href="https://overturemaps.org" target="_blank" rel="noopener">Overture Maps Foundation</a> (CC BY 4.0).</li>
+        <li>Tipografías Anybody, Tiny5, Martian Mono y Geist, bajo licencia OFL.</li>
+      </ul>
+      <p class="dim">¿Falta un edificio o tiene mal la altura? Se corrige en OpenStreetMap, y la próxima vez que se genere el mapa aparece aquí.</p>
+    </section>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <a class="wm" href="../" aria-label="Tiny Lima, volver al mapa"><i>tiny</i><b>Lima</b></a>
+    <p class="tag">Ciudades enteras, tamaño muestra. Por <a href="https://abeltarazona.com/" target="_blank" rel="noopener">Abel Tarazona</a></p>
+  </div>
+</footer>
+</body>
+</html>
