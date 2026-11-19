@@ -184,8 +184,8 @@ def rnd(key, salt=""):
 
 # ---- paleta ------------------------------------------------------------------------------
 BG = (14, 13, 19)
-GROUND = (196, 186, 168)        # vereda / concreto limeño
-GROUND_DARK = (180, 170, 152)
+GROUND = (200, 188, 165)        # vereda / concreto limeño
+GROUND_DARK = (178, 166, 146)
 ASPHALT = (74, 74, 86)
 ASPHALT_LIGHT = (92, 92, 104)
 MARK = (232, 226, 200)
@@ -237,6 +237,15 @@ FACADES = [
     (206, 188, 162),  # beige
     (196, 206, 182),  # verde agua palido
 ]
+
+
+def vivid(c, sat=1.14, con=1.06, mid=150):
+    """Un poco mas de saturacion y de contraste: las fachadas se leian algo deslavadas."""
+    m = sum(c) / 3
+    return tuple(max(0, min(255, round(mid + (m + (v - m) * sat - mid) * con))) for v in c)
+
+
+FACADES = [vivid(c) for c in FACADES]
 GLASS = (110, 150, 176)
 ROOFS = [(170, 164, 156), (186, 180, 170), (156, 150, 146), (176, 128, 104), (150, 144, 140)]
 WIN_DAY = (60, 78, 96)
@@ -245,6 +254,8 @@ AWNINGS = [(196, 64, 58), (44, 108, 140), (58, 128, 88), (214, 158, 58), (120, 7
 CAR_COLORS = [(236, 236, 236), (236, 236, 236), (190, 194, 200), (190, 194, 200), (70, 72, 80),
               (40, 42, 48), (176, 48, 44), (44, 82, 150), (226, 186, 52), (226, 186, 52), (120, 130, 90)]
 CHURCH_ID = 245447349  # Iglesia Matriz Virgen Milagrosa
+CLOTHES = [(240, 240, 236), (196, 64, 58), (58, 108, 170), (226, 186, 52), (120, 176, 120), (232, 150, 170)]
+PALM = (64, 120, 58)
 
 
 def save(im, path, **kw):
@@ -257,6 +268,11 @@ def save(im, path, **kw):
             if i == 5:
                 raise
             time.sleep(0.5 * (i + 1))
+
+
+def deep(c):
+    """El contorno de la silueta: el mismo tono muy oscurecido y algo azulado, nunca negro."""
+    return (int(c[0] * 0.36 + 10), int(c[1] * 0.36 + 10), int(c[2] * 0.36 + 22))
 
 
 def shade(c, k):
@@ -1732,11 +1748,24 @@ def parts_of(e, pts):
 
 # los filtros se hacen en el mundo sin girar: asi el redondeo del giro no cambia que arboles entran
 trees_w = []  # (x, y, id, nivel) sin girar
+TREE_KIND = {}  # id -> palma / pino / calle / ficus / copa (lo que no esta, copa)
 for e in ELEMENTS:
     if e["type"] == "node" and e.get("tags", {}).get("natural") == "tree":
         x, y = to_w(e["lat"], e["lon"])
         if inb(x, y):
             trees_w.append((x, y, e["id"], "U" if on_plateau(x, y) else "L"))
+            t = e["tags"]
+            if (t.get("leaf_type") == "palm" or t.get("taxon:family") == "Arecaceae"
+                    or t.get("species", "").split(" ")[0] in ("Phoenix", "Washingtonia", "Cocos", "Roystonea")):
+                TREE_KIND[e["id"]] = "palma"
+            elif t.get("leaf_type") == "needleleaved":
+                TREE_KIND[e["id"]] = "pino"
+            elif t.get("denotation") in ("urban", "avenue"):
+                TREE_KIND[e["id"]] = "calle"
+            elif "leaf_type" not in t and on_plateau(x, y) and chain_dist(x, y) < 35 and rnd(e["id"], "k") < 0.45:
+                TREE_KIND[e["id"]] = "palma"  # el malecon: sin especie en OSM, la mitad van como palmeras
+            elif rnd(e["id"], "k") < 0.15:
+                TREE_KIND[e["id"]] = "ficus"
 # los parques sin arboles mapeados reciben algunos, en lugares estables
 # (se eligen en el mundo sin girar, para que sean los mismos arboles en todas las vistas)
 for _, _, color, ae, lvl in areas:
@@ -1751,7 +1780,22 @@ for _, _, color, ae, lvl in areas:
         if not pip(x, y, pts) or on_plateau(x, y) != (lvl == "U"):
             continue
         if inb(x, y) and all(math.hypot(x - tx, y - ty) > 4 for tx, ty, _, _ in trees_w[-40:]):
-            trees_w.append((x, y, f"p{i}{xs[0]}", lvl))
+            tid = f"p{i}{xs[0]}"
+            # en el malecon, palmeras; tierra adentro, alguno grande y oscuro o un pino
+            u = rnd(tid, "k")
+            kind = ("palma" if lvl == "U" and chain_dist(x, y) < 35 and u < 0.5
+                    else "ficus" if u < 0.12 else "pino" if u < 0.2 else "copa")
+            trees_w.append((x, y, tid, lvl))
+            TREE_KIND[tid] = kind
+            # y de a dos o tres: un arbol suelto en el pasto se ve plantado a mano
+            for j in range(int(rnd(tid, "g") * 3)):
+                a = rnd(tid, f"ga{j}") * 2 * math.pi
+                dist = 3.2 + rnd(tid, f"gd{j}") * 1.6
+                qx, qy = x + dist * math.cos(a), y + dist * math.sin(a)
+                if (inb(qx, qy) and pip(qx, qy, pts) and on_plateau(qx, qy) == (lvl == "U")
+                        and all(math.hypot(qx - tx, qy - ty) > 2.8 for tx, ty, _, _ in trees_w[-40:])):
+                    trees_w.append((qx, qy, f"{tid}g{j}", lvl))
+                    TREE_KIND[f"{tid}g{j}"] = "copa" if kind == "ficus" else kind
 # ni sobre la piramide de la Huaca (en OSM hay arboles mapeados en su contorno)
 _he = next((e for e in ELEMENTS if e["id"] == HUACA_ID and e["type"] == "way"), None)
 if _he:
@@ -1767,6 +1811,171 @@ for x, y, tid, lvl in trees_w:
         TREE_Z[tid] = quebrada_z(x, y)
 trees_w = [tr for tr in trees_w if tr[2] not in TREE_Z or not under_bridge(tr[0], tr[1])]
 trees = [(*rot(x, y), tid, lvl) for x, y, tid, lvl in trees_w]  # (x, y, id, nivel) ya girados
+
+
+def tree_dims(tid):
+    """Radio de copa y alto (m) y tipo: lo mismo para dibujarlo, para su sombra y para el visor."""
+    k = TREE_KIND.get(tid, "copa")
+    u, v = rnd(tid, "r"), rnd(tid, "h")
+    if k == "palma":
+        return 2.6 + u * 0.8, 8 + v * 4, k
+    if k == "pino":
+        return 2.3 + u * 0.8, 7 + v * 3, k
+    if k == "calle":
+        return 2.4 + u * 1.3, 4.5 + v * 2.5, k
+    if k == "ficus":
+        return 4.2 + u * 1.2, 6.5 + v * 2.5, k
+    return 2.9 + u * 1.9, 5 + v * 3, k
+
+
+def _parked_cars():
+    """Autos estacionados en las calles chicas de un solo sentido, a un costado o a los dos.
+    Solo en esas: el visor hace circular el trafico por el centro de la calle (laneFor), asi los
+    autos que pasan no se montan sobre los estacionados. Fuera de las esquinas y de los cruces.
+    Se eligen en el mundo sin girar y con sorteo por id de la calle: son los mismos en las 8 vistas."""
+    others, cross = [], []
+    for e in WAYS.values():
+        t = e.get("tags", {})
+        if t.get("highway") in ROAD_W and t.get("area") != "yes":
+            others.append((e["id"], wpts(e), ROAD_W[t["highway"]] / 2))
+        elif t.get("footway") == "crossing" or t.get("highway") in ("pedestrian",):
+            cross.append(wpts(e))
+    CELL = 25.0
+    grid = {}
+    for i, (_, pts, _) in enumerate(others):
+        for x, y in pts:
+            grid.setdefault((int(x // CELL), int(y // CELL)), set()).add(i)
+    cgrid = {}
+    for i, pts in enumerate(cross):
+        for x, y in pts:
+            cgrid.setdefault((int(x // CELL), int(y // CELL)), set()).add(i)
+
+    def near(g, x, y):
+        cx, cy = int(x // CELL), int(y // CELL)
+        return {i for a in (-1, 0, 1) for b in (-1, 0, 1) for i in g.get((cx + a, cy + b), ())}
+
+    cars = []
+    for e in WAYS.values():
+        t = e.get("tags", {})
+        hw = t.get("highway")
+        if (hw not in ("residential", "unclassified") or t.get("oneway") not in ("yes", "1", "true", "-1")
+                or WAY_LVL.get(e["id"]) != "U" or e["id"] in ZANJA_WAYS or e["id"] not in WAY_Z
+                or t.get("bridge", "no") != "no" or "tunnel" in t or t.get("parking:both") == "no"
+                or any(abs(z) > 0.01 for z in WAY_Z[e["id"]])):
+            continue
+        pts, half = wpts(e), ROAD_W[hw] / 2
+        side = rnd(e["id"], "lado")  # un costado (cual) o los dos
+        sides = (1, -1) if side < 0.45 else (1,) if side < 0.75 else (-1,)
+        k = 0
+        for (ax, ay), (bx, by) in zip(pts, pts[1:]):
+            L = math.hypot(bx - ax, by - ay)
+            if L < 1:
+                continue
+            ux, uy = (bx - ax) / L, (by - ay) / L
+            s0 = 3.0
+            while s0 + 2.5 < L:
+                k += 1
+                mx, my = ax + ux * (s0 + 1.2), ay + uy * (s0 + 1.2)
+                s0 += 5.6
+                if any(i_ != e["id"] and _seg_dist(mx, my, op) < oh + 7
+                       for i_, op, oh in (others[i] for i in near(grid, mx, my))):
+                    continue  # la esquina (o una entrada de servicio)
+                if any(_seg_dist(mx, my, cross[i]) < 5 for i in near(cgrid, mx, my)):
+                    continue
+                for sg in sides:
+                    if rnd(e["id"], f"c{k}{sg}") > 0.5:
+                        continue
+                    off = (half - 1.15) * sg
+                    px, py = mx - uy * off, my + ux * off
+                    if not inb(px, py, -3) or under_bridge(px, py):  # entero adentro del mapa
+                        continue
+                    col = CAR_COLORS[int(rnd(e["id"], f"k{k}{sg}") * len(CAR_COLORS))]
+                    cars.append((px, py, ux, uy, col))
+    return cars
+
+
+def _hull(ps):
+    """Envolvente convexa (cadena monotona), antihoraria."""
+    ps = sorted(set(ps))
+
+    def half(seq):
+        out = []
+        for p in seq:
+            while len(out) > 1 and ((out[-1][0] - out[-2][0]) * (p[1] - out[-2][1])
+                                    - (out[-1][1] - out[-2][1]) * (p[0] - out[-2][0])) <= 0:
+                out.pop()
+            out.append(p)
+        return out[:-1]
+    return half(ps) + half(ps[::-1])
+
+
+def _poly_hit(a, b):
+    """Dos poligonos (abiertos) se tocan: un vertice adentro del otro o dos lados que se cruzan."""
+    if any(pip(x, y, b) for x, y in a) or any(pip(x, y, a) for x, y in b):
+        return True
+
+    def o(p, q, r):
+        return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+    for p1, p2 in zip(a, a[1:] + a[:1]):
+        for q1, q2 in zip(b, b[1:] + b[:1]):
+            if o(p1, p2, q1) * o(p1, p2, q2) < 0 and o(q1, q2, p1) * o(q1, q2, p2) < 0:
+                return True
+    return False
+
+
+def _misordered(cars):
+    """Los autos que el orden por profundidad (x+y del centro) dibujaria mal contra un edificio en
+    alguna de las 8 vistas: uno grande cuyo centro queda detras del auto pero que igual lo tapa, o
+    uno de adelante que se le pintaria encima. Se sacan de todas las vistas, asi ninguno aparece y
+    desaparece al girar."""
+    k = SZ / S
+    bw = []  # (planta, altura, centro) en el mundo sin girar
+    for e, pts, h, cx, cy, lvl in buildings:
+        if lvl == "U" and e["id"] not in BLD_Z:
+            wp = [unrot(x, y) for x, y in pts]
+            xs, ys = [p[0] for p in wp], [p[1] for p in wp]
+            bw.append((wp, h, unrot(cx, cy), (min(xs), min(ys), max(xs), max(ys))))
+    CELL = 40.0
+    grid = {}
+    for i, (_, _, _, (x0, y0, x1, y1)) in enumerate(bw):
+        for gx in range(int(x0 // CELL), int(x1 // CELL) + 1):
+            for gy in range(int(y0 // CELL), int(y1 // CELL) + 1):
+                grid.setdefault((gx, gy), []).append(i)
+    reach = max((b[1] for b in bw), default=0.0) * k + 4
+    views = [(math.cos(math.radians(a)), math.sin(math.radians(a))) for a in HEADINGS]
+    bad = set()
+    for ci, (px, py, ux, uy, _) in enumerate(cars):
+        car = box_pts(px, py, ux, uy, 4.2, 1.8)
+        cand = set()
+        for gx in range(int((px - reach) // CELL), int((px + reach) // CELL) + 1):
+            for gy in range(int((py - reach) // CELL), int((py + reach) // CELL) + 1):
+                cand.update(grid.get((gx, gy), ()))
+        # solo los que llegan a tocar el auto en alguna vista: a menos de su barrido (h*k) en caja
+        cand = [i for i in cand if max(bw[i][3][0] - px, px - bw[i][3][2], bw[i][3][1] - py, py - bw[i][3][3])
+                < bw[i][1] * k + 3]
+        for co, si in views:
+            fx, fy = -(co + si), si - co  # la direccion (-1, -1) de esa vista, en el mundo
+            key = (co * px - si * py) + (si * px + co * py)
+            for i in cand:
+                wp, h, (bx, by), _ = bw[i]
+                bk = (co * bx - si * by) + (si * bx + co * by)
+                d = h * k if bk > key else -1.4 * k  # el que deberia tapar al otro, segun el orden
+                hull = _hull(car + [(x + fx * d, y + fy * d) for x, y in car])
+                if not _poly_hit(hull, wp):
+                    continue
+                d2 = -1.4 * k if bk > key else h * k
+                if not _poly_hit(_hull(car + [(x + fx * d2, y + fy * d2) for x, y in car]), wp):
+                    bad.add(ci)
+                    break
+            if ci in bad:
+                break
+    return bad
+
+
+_cars = _parked_cars()
+_bad = _misordered(_cars)
+PARKED_W = [c for i, c in enumerate(_cars) if i not in _bad]  # (x, y, ux, uy, color) en el mundo sin girar
+print(f"autos estacionados: {len(PARKED_W)} (sin {len(_bad)} que quedarian mal ordenados)", file=sys.stderr)
 
 
 def rgb_key(a):
@@ -1928,8 +2137,10 @@ def paint_ground(lvl):
     for x, y, tid, tl in trees:
         if tl != lvl:
             continue
-        r = 2.5 + rnd(tid, "r") * 1.5
-        sd.polygon([P(x + SUN[0] * 6 + r * math.cos(a), y + SUN[1] * 6 + r * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 10, endpoint=False)], fill=255)
+        r, h, k = tree_dims(tid)
+        r *= 0.7 if k in ("palma", "pino") else 1.0
+        sx, sy = x + SUN[0] * h * 0.9, y + SUN[1] * h * 0.9
+        sd.polygon([P(sx + r * math.cos(a), sy + r * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 10, endpoint=False)], fill=255)
     g = np.array(gimg)
     m = np.array(shadow) > 0
     g[m] = (g[m].astype(np.float32) * SHADOW_K).astype(np.uint8)
@@ -2008,15 +2219,42 @@ del ground_L, mask_L
 d = ImageDraw.Draw(img)
 
 
+def draw_palm(x, y, tid, r, h):
+    base, top = P(x, y), P(x, y, h)
+    lean = (rnd(tid, "l") - 0.5) * 3
+    mid = ((base[0] + top[0]) / 2 + lean * 0.4, (base[1] + top[1]) / 2)
+    cx, cy = top[0] + lean, top[1]
+    d.line([base, mid, (cx, cy)], fill=(140, 118, 90), width=1)
+    rx, ry = r * S, r * S * 0.85
+    n, a0 = 7, rnd(tid, "a") * math.pi
+    fr = sorted(((a0 + i * 2 * math.pi / n) for i in range(n)), key=lambda a: math.sin(a))  # las de atras primero
+    for a in fr:
+        ca, sa = math.cos(a), math.sin(a)
+        col = shade(PALM, 0.75 if sa < 0 else 1.3 if ca < 0 else 1.05)
+        m = (cx + ca * rx * 0.55, cy + sa * ry * 0.3 - 1)
+        e = (cx + ca * rx, cy + sa * ry * 0.5 + abs(ca) * ry * 0.45)  # la punta cae
+        # cada penca con su sombra debajo: de 1 px sola se perdia contra el pasto
+        d.line([(cx, cy + 1), (m[0], m[1] + 1), (e[0], e[1] + 1)], fill=shade(PALM, 0.55), width=1)
+        d.line([(cx, cy), m, e], fill=col, width=1)
+    d.rectangle([cx - 1, cy - 1, cx, cy], fill=shade(PALM, 0.6))
+
+
 def draw_tree(x, y, tid):
-    r = 2.4 + rnd(tid, "r") * 1.6
-    h = 4.5 + rnd(tid, "h") * 3
+    r, h, k = tree_dims(tid)
+    if k == "palma":
+        return draw_palm(x, y, tid, r, h)
     base = P(x, y)
     top = P(x, y, h)
     d.line([base, (top[0], top[1] + 2)], fill=(92, 64, 44), width=1)
     rx, ry = r * S, r * S * 0.85
     cx, cy = top
-    green = [GRASS_DARK, (74, 120, 60), (96, 150, 70), (66, 112, 70)][int(rnd(tid, "c") * 4)]
+    if k == "pino":  # mas angosto, del mismo alto de copa: entra en la elipse que usa el visor
+        rx = r * S * 0.62
+        green = [(52, 96, 66), (60, 104, 70)][int(rnd(tid, "c") * 2)]
+    elif k == "ficus":
+        green = [(58, 104, 56), (64, 110, 62)][int(rnd(tid, "c") * 2)]
+    else:
+        green = [GRASS_DARK, (74, 120, 60), (96, 150, 70), (66, 112, 70)][int(rnd(tid, "c") * 4)]
     # copa en tres tonos: base oscura, cuerpo y un par de matas iluminadas arriba a la izquierda
     d.ellipse([cx - rx, cy - ry, cx + rx, cy + ry], fill=shade(green, 0.78), outline=shade(green, 0.6))
     d.ellipse([cx - rx * 0.9, cy - ry * 1.0, cx + rx * 0.8, cy + ry * 0.55], fill=green)
@@ -2034,14 +2272,14 @@ def draw_church(e, pts):
 
     def tower():
         # la torre esta dentro de la planta de la nave: basta dibujarla desde el techo hacia arriba
-        draw_prism(box_pts(tx, ty, dx, dy, 6, 6), nave_h, 30, white, top=shade(white, 0.9))
+        draw_prism(box_pts(tx, ty, dx, dy, 6, 6), nave_h, 30, white, top=shade(white, 0.9), outline=True)
         for x1, y1, x2, y2, nx, ny, WL in visible_walls(box_pts(tx, ty, dx, dy, 6, 6)):
             d.line([P(x1, y1, nave_h), P(x2, y2, nave_h)], fill=shade(white, 0.6), width=1)
             for zz in (17, 22.5):  # ventanitas y la cornisa de cada cuerpo
                 mx, my = (x1 + x2) / 2, (y1 + y2) / 2
                 d.line([P(mx, my, zz), P(mx, my, zz + 1.8)], fill=WIN_DAY, width=1)
             d.line([P(x1, y1, 26), P(x2, y2, 26)], fill=shade(white, 0.8), width=1)
-        draw_prism(box_pts(tx, ty, dx, dy, 4.6, 4.6), 30, 35, white)  # campanario
+        draw_prism(box_pts(tx, ty, dx, dy, 4.6, 4.6), 30, 35, white, outline=True)  # campanario
         for x1, y1, x2, y2, nx, ny, WL in visible_walls(box_pts(tx, ty, dx, dy, 4.6, 4.6)):
             mx, my = (x1 + x2) / 2, (y1 + y2) / 2
             d.polygon([P(mx - (x2 - x1) * 0.18, my - (y2 - y1) * 0.18, 31), P(mx + (x2 - x1) * 0.18, my + (y2 - y1) * 0.18, 31),
@@ -2084,12 +2322,47 @@ def visible_walls(pts):
     return [w[1:] for w in walls]
 
 
-def draw_prism(pts, z0, z1, color, top=None, edge=True):
-    """Un prisma (planta antihoraria, sin repetir el primer punto) de z0 a z1."""
+def flip_set(pts):
+    """Las esquinas donde una pared mira a la camara y la vecina no: ahi baja la arista de la silueta."""
+    ring = []
+    for p in pts:
+        if not ring or math.hypot(p[0] - ring[-1][0], p[1] - ring[-1][1]) >= 0.3:
+            ring.append(p)
+    while len(ring) > 2 and math.hypot(ring[0][0] - ring[-1][0], ring[0][1] - ring[-1][1]) < 0.3:
+        ring.pop()
+    n = len(ring)
+    if n < 3:
+        return set()
+    vis = [(ring[(i + 1) % n][1] - ring[i][1]) - (ring[(i + 1) % n][0] - ring[i][0]) < 0 for i in range(n)]
+    return {ring[i] for i in range(n) if vis[i] != vis[i - 1]}
+
+
+def back_edges(pts, z, color):
+    """El borde de atras de una azotea (las aristas que no miran a la camara): parte de la silueta."""
+    for (ax, ay), (bx, by) in zip(pts, pts[1:] + pts[:1]):
+        if (by - ay) - (bx - ax) >= 0 and math.hypot(bx - ax, by - ay) >= 0.3:
+            d.line([P(ax, ay, z), P(bx, by, z)], fill=color, width=1)
+
+
+def draw_prism(pts, z0, z1, color, top=None, edge=True, outline=False):
+    """Un prisma (planta antihoraria, sin repetir el primer punto) de z0 a z1.
+    outline: contorno oscuro de la silueta, como en los edificios."""
+    flips, ol = (flip_set(pts), deep(color)) if outline else (set(), None)
     for x1, y1, x2, y2, nx, ny, L in visible_walls(pts):
         col = shade(color, 0.74 + 0.18 * face(nx, ny))
         d.polygon([P(x1, y1, z0), P(x2, y2, z0), P(x2, y2, z1), P(x1, y1, z1)], fill=col)
+        for vx, vy in ((x1, y1), (x2, y2)):
+            if (vx, vy) in flips:
+                d.line([P(vx, vy, z0), P(vx, vy, z1)], fill=ol, width=1)
     d.polygon([P(x, y, z1) for x, y in pts], fill=top or color, outline=shade(color, 0.66) if edge else None)
+    if outline:
+        back_edges(pts, z1, ol)
+
+
+def draw_parked(x, y, ux, uy, color):
+    """Un auto estacionado: carroceria baja y la cabina con vidrios, en el mundo ya girado."""
+    draw_prism(box_pts(x, y, ux, uy, 4.2, 1.8), 0, 0.75, color, outline=True)
+    draw_prism(box_pts(x - ux * 0.25, y - uy * 0.25, ux, uy, 2.2, 1.6), 0.75, 1.4, (64, 76, 92), top=color)
 
 
 def draw_box(x, y, s, z, h, color):
@@ -2119,6 +2392,8 @@ def draw_building(e, pts, h, z0=0.0, facade=None, roof=None, plain=False, inner=
         kind in ("commercial", "retail") or (kind == "yes" and rnd(key, "s") < 0.45))
     awning = AWNINGS[int(rnd(key, "a") * len(AWNINGS))]
     ledges = not plain and not glass and h - z0 >= 12 and rnd(key, "l") < 0.6
+    # contorno oscuro de la silueta en un tono hondo de la fachada (en los patios no: quedan adentro)
+    flips, ol = (set(), None) if inner else (flip_set(pts), deep(facade))
     for x1, y1, x2, y2, nx, ny, L in visible_walls(pts):
         # luz del noroeste: las caras al oeste mas claras, las al sur en sombra
         sun = face(nx, ny)
@@ -2162,11 +2437,15 @@ def draw_building(e, pts, h, z0=0.0, facade=None, roof=None, plain=False, inner=
         d.line([quad[0], quad[3]], fill=shade(col, 0.72), width=1)  # arista
         d.line([quad[3], quad[2]], fill=shade(col, 1.14), width=1)  # canto superior que agarra la luz
         if z0 == 0:
-            d.line([quad[0], quad[1]], fill=shade(col, 0.55), width=1)  # contacto con el suelo
+            d.line([quad[0], quad[1]], fill=ol or shade(col, 0.55), width=1)  # contacto con el suelo
+        for vx, vy in ((x1, y1), (x2, y2)):
+            if (vx, vy) in flips:  # aqui, y no al final: las paredes de mas adelante la tapan si toca
+                d.line([P(vx, vy, z0), P(vx, vy, h)], fill=ol, width=1)
     if inner:
         return shade(roof, 1.12)
     # azotea con parapeto: relleno un poco mas oscuro y borde claro
     d.polygon([P(x, y, h) for x, y in pts], fill=shade(roof, 0.92), outline=shade(roof, 1.12))
+    back_edges(pts, h, ol)
     if plain or holes_of(e):  # con patio, el centro de la azotea suele caer en el hueco: sin caseta ni tanques
         return
     # casas a medio construir con los fierros esperando el siguiente piso: muy limeño
@@ -2174,14 +2453,84 @@ def draw_building(e, pts, h, z0=0.0, facade=None, roof=None, plain=False, inner=
         for x, y in pts[:-1][:6]:
             d.line([P(x, y, h), P(x, y, h + 1.6)], fill=(96, 84, 76), width=1)
     # parapeto y tanques de agua: el skyline de azoteas limeñas
-    if h - z0 >= 9 and abs(signed_area(pts)) > 60:
-        cx, cy = centroid(pts)
+    area = abs(signed_area(pts))
+    cx, cy = centroid(pts)
+    items = []  # (x, y, que, sal): se dibujan de atras hacia adelante
+    if h - z0 >= 9 and area > 60:
         for j in range(1 + int(rnd(key, "n") * 2)):
             ox, oy = rot((rnd(key, f"x{j}") - 0.5) * 6, (rnd(key, f"y{j}") - 0.5) * 6)
-            if j == 0:
-                draw_box(cx + ox, cy + oy, 3, h, 3.2, (226, 222, 214))  # caseta de escalera
-            else:
-                draw_box(cx + ox, cy + oy, 1.8, h, 1.8, (60, 64, 70))  # tanque negro
+            items.append((cx + ox, cy + oy, "stair" if j == 0 else "tank", j))
+        # aire acondicionado: mas en lo comercial y en lo alto
+        busy = kind in ("commercial", "retail", "office", "hotel") or tall
+        spread = min(math.sqrt(area) * 0.8, 18)
+        for j in range(int(rnd(key, "ac") * (5 if busy else 3))):
+            p = roof_spot(pts, cx, cy, key, f"ac{j}", spread)
+            if p:
+                items.append((*p, "ac", j))
+        if h - z0 >= 15 and rnd(key, "ant") < 0.4:
+            p = roof_spot(pts, cx, cy, key, "ant", spread)
+            if p:
+                items.append((*p, "ant", 0))
+    elif h - z0 >= 3 and area > 30 and not shops:
+        # casas: tanque negro casi siempre, y a veces terraza con toldo o tendedero
+        spread = min(math.sqrt(area) * 0.7, 10)
+        if rnd(key, "tk") < 0.55:
+            p = roof_spot(pts, cx, cy, key, "tk", spread, 1.0)
+            if p:
+                items.append((*p, "tank", 9))
+        home = kind in ("yes", "house", "residential", "apartments", "detached", "terrace") and "amenity" not in e["tags"]
+        # toldo y tendedero solo en viviendas, no en iglesias, colegios ni galpones
+        if home and area > 55 and rnd(key, "tl") < 0.2:
+            p = roof_spot(pts, cx, cy, key, "tl", spread, 1.9)
+            if p:
+                items.append((*p, "toldo", 0))
+        elif home and area > 45 and rnd(key, "ro") < 0.25:
+            p = roof_spot(pts, cx, cy, key, "ro", spread, 2.1)
+            if p:
+                items.append((*p, "ropa", 0))
+    for x, y, what, j in sorted(items, key=lambda it: -(it[0] + it[1])):
+        roof_item(x, y, h, what, f"{key}{what}{j}")
+
+
+def roof_spot(pts, cx, cy, key, salt, spread, m=0.9):
+    """Un lugar estable (el mismo en todas las vistas) sobre la azotea, a m metros del borde."""
+    for k in range(6):
+        ox, oy = rot((rnd(key, f"{salt}x{k}") - 0.5) * spread, (rnd(key, f"{salt}y{k}") - 0.5) * spread)
+        x, y = cx + ox, cy + oy
+        if all(pip(x + a, y + b, pts) for a, b in ((m, 0), (-m, 0), (0, m), (0, -m))):
+            return x, y
+    return None
+
+
+def roof_item(x, y, h, what, k):
+    if what == "stair":
+        draw_box(x, y, 3, h, 3.2, (226, 222, 214))  # caseta de escalera
+    elif what == "tank":
+        draw_box(x, y, 1.6 if k.endswith("9") else 1.8, h, 1.6, (60, 64, 70))  # tanque negro
+    elif what == "ac":
+        draw_box(x, y, 1.3, h, 0.9, (212, 214, 212))  # aire acondicionado
+        d.point(P(x, y, h + 0.9), fill=(120, 124, 128))
+    elif what == "ant":
+        a, b = P(x, y, h), P(x, y, h + 4 + rnd(k, "h") * 3)
+        d.line([a, b], fill=(84, 86, 94), width=1)
+        d.line([(b[0] - 1, b[1] + 2), (b[0] + 1, b[1] + 2)], fill=(84, 86, 94), width=1)
+    elif what == "toldo":
+        col = AWNINGS[int(rnd(k, "c") * len(AWNINGS))]
+        top = box_pts(x, y, CO, SI, 3.4, 2.6)
+        for px, py in sorted(top, key=lambda p: p[0] + p[1])[:2]:  # los dos parantes de adelante
+            d.line([P(px, py, h), P(px, py, h + 2.2)], fill=(92, 86, 82), width=1)
+        d.polygon([P(px, py, h + 2.2) for px, py in top], fill=col, outline=deep(col))
+        d.line([P(*top[0], h + 2.2), P(*top[2], h + 2.2)], fill=shade(col, 1.25), width=1)
+    elif what == "ropa":
+        ax, ay = x - CO * 1.8, y - SI * 1.8
+        bx, by = x + CO * 1.8, y + SI * 1.8
+        for px, py in ((ax, ay), (bx, by)):
+            d.line([P(px, py, h), P(px, py, h + 1.7)], fill=(110, 104, 98), width=1)
+        d.line([P(ax, ay, h + 1.6), P(bx, by, h + 1.6)], fill=(214, 212, 206), width=1)
+        for i, t in enumerate((0.22, 0.5, 0.78)):
+            if rnd(k, f"p{i}") < 0.85:
+                mx, my = ax + (bx - ax) * t, ay + (by - ay) * t
+                d.line([P(mx, my, h + 1.5), P(mx, my, h + 0.9)], fill=CLOTHES[int(rnd(k, f"c{i}") * len(CLOTHES))], width=1)
 
 
 def quad(x1, y1, x2, y2, za, zb, color):
@@ -2202,6 +2551,9 @@ def draw_spire(pts, z0, z1, color):
     for (x1, y1), (x2, y2) in faces:
         nx, ny = y2 - y1, -(x2 - x1)
         d.polygon([P(x1, y1, z0), P(x2, y2, z0), apex], fill=shade(color, 0.7 + 0.32 * face(nx, ny)))
+    base = [P(x, y, z0) for x, y in pts]  # los dos costados de la punta, parte de la silueta
+    for q in (min(base), max(base)):
+        d.line([q, apex], fill=deep(color), width=1)
     d.line([apex, (apex[0], apex[1] - 3)], fill=(60, 60, 64), width=1)  # remate
 
 
@@ -2212,6 +2564,7 @@ def draw_marriott(e, pts, h):
     zp = MARRIOTT_PODIUM
     walls = visible_walls(pts[:-1])
     door = max(walls, key=lambda w: w[6]) if walls else None  # la entrada, en la pared mas larga
+    flips, ol = flip_set(pts[:-1]), deep(pod)
     for w in walls:
         x1, y1, x2, y2, nx, ny, L = w
         sun = face(nx, ny)
@@ -2227,8 +2580,12 @@ def draw_marriott(e, pts, h):
             bx, by = x1 + (x2 - x1) * 0.65, y1 + (y2 - y1) * 0.65
             quad(ax, ay, bx, by, 0, 3.2, shade((54, 66, 78), k))
         d.line([P(x1, y1, 0), P(x1, y1, zp)], fill=shade(pod, k * 0.74), width=1)
-        d.line([P(x1, y1, 0), P(x2, y2, 0)], fill=shade(pod, 0.5), width=1)
+        d.line([P(x1, y1, 0), P(x2, y2, 0)], fill=ol, width=1)
+        for vx, vy in ((x1, y1), (x2, y2)):
+            if (vx, vy) in flips:
+                d.line([P(vx, vy, 0), P(vx, vy, zp)], fill=ol, width=1)
     d.polygon([P(x, y, zp) for x, y in pts], fill=top, outline=shade(top, 1.1))
+    back_edges(pts[:-1], zp, ol)
     # las torres de enfriamiento sobre el podio, al sureste; de la torre, solo las que quedan delante
     tower = marriott_tower(pts)
     tip = clip_band(pts, MARRIOTT_U, 18, 22)
@@ -2247,6 +2604,7 @@ def draw_marriott(e, pts, h):
                 d.ellipse([*(v - 1 for v in P(x, y, zp + 3)), *(v + 1 for v in P(x, y, zp + 3))], fill=(70, 74, 80))
 
     coolers(False)
+    tflips, tol = flip_set(tower), deep(teal)
     for x1, y1, x2, y2, nx, ny, L in visible_walls(tower):
         sun = face(nx, ny)
         col = shade(teal, 0.72 + 0.28 * sun)
@@ -2259,9 +2617,13 @@ def draw_marriott(e, pts, h):
             z += 3.1 * 3
         quad(x1, y1, x2, y2, MARRIOTT_ROOF - 3, MARRIOTT_ROOF, shade(white, 0.84 + 0.16 * sun))  # coronamiento
         d.line([P(x1, y1, zp), P(x1, y1, MARRIOTT_ROOF)], fill=shade(col, 0.8), width=1)
+        for vx, vy in ((x1, y1), (x2, y2)):
+            if (vx, vy) in tflips:
+                d.line([P(vx, vy, zp), P(vx, vy, MARRIOTT_ROOF)], fill=tol, width=1)
     d.polygon([P(x, y, MARRIOTT_ROOF) for x, y in tower], fill=top, outline=shade(white, 1.0))
+    back_edges(tower, MARRIOTT_ROOF, tol)
     mech = marriott_parts(pts)[1]
-    draw_prism(mech["p"], mech["z0"], mech["z1"], (190, 194, 196))
+    draw_prism(mech["p"], mech["z0"], mech["z1"], (190, 194, 196), outline=True)
     coolers(True)
 
 
@@ -2271,6 +2633,7 @@ def draw_rosa(e, pts, h):
     white, blue, pile, win = (246, 244, 238), (66, 120, 200), (74, 60, 50), (64, 80, 102)
     zb, ze, zr = 1.6, ROSA_EAVE, ROSA_ROOF
     ring = pts[:-1]
+    flips, ol = flip_set(ring), deep(white)
     for x1, y1, x2, y2, nx, ny, L in visible_walls(ring):
         sun = face(nx, ny)
         k = 0.8 + 0.2 * sun
@@ -2284,6 +2647,11 @@ def draw_rosa(e, pts, h):
         d.line([P(x1, y1, 5.2), P(x2, y2, 5.2)], fill=shade(white, k * 0.72), width=1)  # baranda del balcon
         d.line([P(x1, y1, zb), P(x2, y2, zb)], fill=shade(white, k * 0.6), width=1)
         d.line([P(x1, y1, zb), P(x1, y1, ze)], fill=shade(white, k * 0.8), width=1)
+        d.line([P(x1, y1, 0), P(x2, y2, 0)], fill=deep(pile), width=1)  # donde los pilotes tocan el agua
+        for vx, vy in ((x1, y1), (x2, y2)):
+            if (vx, vy) in flips:
+                d.line([P(vx, vy, 0), P(vx, vy, ze)], fill=ol, width=1)
+    back_edges(ring, ze, deep(blue))  # el alero de atras: lo que no tape la mansarda queda como silueta
     # mansarda: del alero sube hacia adentro hasta el techo plano; todas las caras de atras hacia adelante
     cx, cy = centroid(pts)
     inner = [(cx + (x - cx) * 0.6, cy + (y - cy) * 0.6) for x, y in ring]
@@ -2296,16 +2664,24 @@ def draw_rosa(e, pts, h):
         d.polygon([P(x1, y1, ze), P(x2, y2, ze), P(*inner[i], zr), P(*inner[i - 1], zr)],
                   fill=shade(blue, 0.7 + 0.32 * face(nx, ny)))
     d.polygon([P(x, y, zr) for x, y in inner], fill=(206, 210, 214), outline=shade(blue, 0.85))
+    back_edges(inner, zr, deep(blue))
+    for i, v in enumerate(ring):  # las limatesas de los costados, donde la mansarda deja de verse
+        if v in flips:
+            d.line([P(*v, ze), P(*inner[i], zr)], fill=deep(blue), width=1)
     d.polygon([P(x, y, ze) for x, y in ring], outline=shade(white, 0.95))  # el alero
     # el pabellon y el torreon, el de mas atras primero
     parts = rosa_parts(pts)
     for body, spire in sorted([(parts[0], parts[1]), (parts[2], parts[3])],
                               key=lambda bs: -sum(x + y for x, y in bs[0]["p"]) / len(bs[0]["p"])):
+        bflips = flip_set(body["p"])
         for x1, y1, x2, y2, nx, ny, L in visible_walls(body["p"]):
             sun = face(nx, ny)
             quad(x1, y1, x2, y2, body["z0"], body["z1"], shade(white, 0.8 + 0.2 * sun))
             mx, my = (x1 + x2) / 2, (y1 + y2) / 2
             d.line([P(mx, my, body["z0"] + 0.5), P(mx, my, body["z1"] - 0.5)], fill=shade(win, 0.9), width=1)
+            for vx, vy in ((x1, y1), (x2, y2)):
+                if (vx, vy) in bflips:
+                    d.line([P(vx, vy, body["z0"]), P(vx, vy, body["z1"])], fill=ol, width=1)
         draw_spire(spire["p"], spire["z0"], spire["z1"], blue)
 
 
@@ -2313,9 +2689,12 @@ def draw_huaca(e, pts, h):
     """Huaca Pucllana: siete plataformas de muros de adobitos puestos de canto, como libros en un estante
     (la tecnica del librero), con los pisos de tierra apisonada. Se dibuja de abajo hacia arriba: cada
     plataforma esta metida dentro de la de abajo, asi que la de arriba nunca queda tapada por una de abajo."""
+    ol = deep(HUACA_ADOBE)
     for i, q in enumerate(huaca_parts(pts)):
         z0, z1 = q["z0"], q["z1"]
         zm = (z0 + z1) / 2
+        edge = i in (0, HUACA_LEVELS - 1)  # contorno solo en la base y la cima: los escalones juntos haran una franja
+        flips = flip_set(q["p"]) if i == 0 else set()
         for x1, y1, x2, y2, nx, ny, L in visible_walls(q["p"]):
             sun = face(nx, ny)
             col = shade(HUACA_ADOBE, 0.66 + 0.3 * sun)
@@ -2327,9 +2706,14 @@ def draw_huaca(e, pts, h):
                 d.line([P(wx, wy, za), P(wx, wy, zb)], fill=joint, width=1)
             d.line([P(x1, y1, z1), P(x2, y2, z1)], fill=shade(col, 1.16), width=1)  # el canto que agarra la luz
             if i == 0:
-                d.line([P(x1, y1, 0), P(x2, y2, 0)], fill=shade(col, 0.6), width=1)
+                d.line([P(x1, y1, 0), P(x2, y2, 0)], fill=ol, width=1)
+            for vx, vy in ((x1, y1), (x2, y2)):
+                if (vx, vy) in flips:
+                    d.line([P(vx, vy, z0), P(vx, vy, z1)], fill=ol, width=1)
         top = HUACA_TERRACE if i < HUACA_LEVELS - 1 else shade(HUACA_TERRACE, 1.04)
         d.polygon([P(x, y, z1) for x, y in q["p"]], fill=top, outline=shade(top, 0.86))
+        if edge:
+            back_edges(q["p"], z1, ol)
 
 
 LANDMARK_DRAW = {MARRIOTT_ID: draw_marriott, ROSA_ID: draw_rosa, HUACA_ID: draw_huaca}
@@ -2590,9 +2974,14 @@ draw_bridges()
 
 objects = [(cx + cy, "b", (e, pts, h)) for e, pts, h, cx, cy, lvl in buildings if lvl == "U" and e["id"] not in BLD_Z]
 objects += [(x + y, "t", (x, y, tid)) for x, y, tid, lvl in trees if lvl == "U" and tid not in TREE_Z]
+for px, py, ux, uy, col in PARKED_W:
+    (x, y), (vx, vy) = rot(px, py), rot(ux, uy)
+    objects.append((x + y, "c", (x, y, vx, vy, col)))
 for _, kind, data in sorted(objects, key=lambda o: -o[0]):
     if kind == "b":
         draw_any(*data)
+    elif kind == "c":
+        draw_parked(*data)
     else:
         draw_tree(*data)
 
@@ -2905,8 +3294,8 @@ if HEADING == 0:
                 item["pk"] = any(pip(x, y, a) for x, y in p2 for a in walkable)
                 scene["walks"].append(item)
     for x, y, tid, lvl in trees:
-        scene["trees"].append([round(x, 2), round(y, 2), round(2.4 + rnd(tid, "r") * 1.6, 2),
-                               round(4.5 + rnd(tid, "h") * 3, 2), round(TREE_Z.get(tid, LZ[lvl]), 1)])
+        r, h, _ = tree_dims(tid)
+        scene["trees"].append([round(x, 2), round(y, 2), round(r, 2), round(h, 2), round(TREE_Z.get(tid, LZ[lvl]), 1)])
     scene["terrain"]["sea"] = sea_live()
     with open("tiles/scene.json", "w", encoding="utf-8") as f:
         json.dump(scene, f, ensure_ascii=False, separators=(",", ":"))

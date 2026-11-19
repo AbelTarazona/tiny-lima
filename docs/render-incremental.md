@@ -6,6 +6,8 @@ Ya hay atajos para probar: `--preview <id>` dibuja un recorte alrededor de un ed
 
 Hoy, cualquier cambio en el mapa (un edificio, una altura, un color) obliga a correr `render.py --all`. Eso son ~6.5–7 min (382 s medidos en el lote) y ~202 MB que `publish.py` sube a una carpeta nueva del bucket. La idea es rehacer y subir solo lo que el cambio toca, con un resultado **idéntico píxel a píxel** al render completo.
 
+> Nota del 18 nov 2026: después de sumar el contorno oscuro de las siluetas, los objetos de azotea, los grupos de árboles y los autos estacionados, `--all` pesa ~238 MB y tardó entre 424 y 776 s en cuatro corridas, según la carga de la máquina. No hay una medición de antes en las mismas condiciones, así que no se sabe cuánto de eso es el cambio. Una parte conocida: el descarte de autos mal ordenados (`_misordered`) cuesta ~3.4 s por proceso. Las cifras de abajo son las de la medición original.
+
 ## Lo que se midió primero
 
 ### Dónde se va el tiempo de una vista (h45 sola, ~19 s)
