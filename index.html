@@ -478,18 +478,29 @@
   // otra vez si un reintento la trae. Lo que se dibuja ya revisa que la imagen este completa.
   const RETRY = [800, 2500, 6000];
   const rotos = new Set();  // cuadros que no llegaron ni con los reintentos (por dirección: uno que falla dos veces cuenta una)
+  // un cuadro que se habia dado por perdido llego en un reintento: si ya no falta ninguno, se quita el aviso
+  function llego(url) {
+    if (rotos.delete(url) && !rotos.size && avisoEl.textContent.includes("incompleta")) avisoEl.hidden = true;
+  }
   function getImg(url, listo) {
     const img = newImg();
     let n = 0;
     const go = () => {
       img.src = url;
-      img.decode().then(listo, () => {
+      img.decode().then(() => { llego(url); listo(); }, () => {
         if (img.gone) return;  // la solto tidy(): no es un fallo, no se reintenta
+        // Safari a veces rechaza decode() con la imagen ya bajada (poca memoria): eso no es un fallo
+        if (img.complete && img.naturalWidth) { llego(url); return listo(); }
         if (!n) listo();
         if (n < RETRY.length) setTimeout(go, RETRY[n++] * (0.75 + Math.random() / 2));
         else {
+          // no se deja el hueco para siempre: se sigue probando de a poco mientras el cuadro haga falta
+          // (un 429 del bucket pasa). Entretanto se dibuja debajo un cuadro de giro (ver drawSteady)
+          setTimeout(go, 20000 * (0.75 + Math.random() / 2));
+          if (rotos.has(url)) return;
           console.error("no cargo", url);
           aviso(`La muestra llegó incompleta: ${rotos.add(url).size === 1 ? "falta 1 cuadro" : `faltan ${rotos.size} cuadros`}.`, true);
+          redraw();  // para que drawSteady ponga el relleno
         }
       });
     };
@@ -503,6 +514,7 @@
     [f.heading, { ...f, tile_w: 0, tile_h: 0, motion: true, hi: { ...f.hi, imgs: [], got: new Set() } }]));
   const frames = [...views, ...motion.values()];
   let vi = 0, cur = views[0];
+  let relleno = null;  // cuadro de giro chico que tapa un cuadro fallado de la vista quieta (drawSteady)
 
   // nada se baja hasta que hace falta: la vista inicial al abrir, el resto al girar hacia alla
   function load(v) {
@@ -526,7 +538,9 @@
       lv.imgs.push(e);
     }
   }
-  const hiReady = (f, h) => visibleTiles(f.hi, h).every(t => f.hi.imgs.some(e => e.file === t.file && e.ready));
+  // `ready` dice que el primer intento ya se resolvio (para no esperar de mas); `drawable`, que se puede dibujar
+  const drawable = e => e.ready && e.img.complete && e.img.naturalWidth > 0;
+  const hiReady = (f, h) => visibleTiles(f.hi, h).every(t => f.hi.imgs.some(e => e.file === t.file && drawable(e)));
   // ¿se puede dibujar este cuadro con rumbo h sin dejar huecos? Un cuadro de giro sirve si tiene su
   // version chica o si ya llegaron sus partes nitidas en pantalla (con zoom alto no se pide la chica)
   const frameOk = (f, h) => f.motion ? !!f.readyAt || (f.hi.imgs.length > 0 && hiReady(f, h))
@@ -536,6 +550,8 @@
   // al arrastrar ya esten los vecinos. readyAt = cuando quedo completo lo que se ve; se borra si falta algo.
   const VIEW_PAD = 0.3;
   const viewReady = v => !!v.imgs && visibleTiles(v, v.heading).every(t => v.imgs.some(e => e.file === t.file && e.ready));
+  // ¿todo lo que se ve de la vista se puede dibujar? Si un cuadro fallo, viewReady ya es cierto pero hay hueco
+  const viewShown = v => !!v.imgs && visibleTiles(v, v.heading).every(t => v.imgs.some(e => e.file === t.file && drawable(e)));
   // El arranque cuenta lo que de verdad falta: la parte de los cuadros en pantalla que ya llegó, dicha en
   // metros del testigo de la ciudad (data-cota). Con 83 m y la mitad de los cuadros, «41 de 83 m».
   const COTA = +arranque?.dataset.cota || 0, arrN = document.getElementById("arrn"), arrB = document.getElementById("arrb");
@@ -718,13 +734,17 @@
   function drawSteady(g, v) {
     // si aun falta algun cuadro en pantalla (recien se arrastro), debajo va el cuadro de giro listo mas
     // cercano, deformado a este rumbo: se ve un poco menos nitido unos instantes en vez de un hueco negro
-    if (!viewReady(v)) {
-      let fb = null, bd = Infinity;
+    if (!viewShown(v)) {
+      let fb = null, bd = Infinity, nf = null, nd = Infinity;
       for (const f of motion.values()) {
         const d = angDist(f.heading, v.heading);
         if (d < bd && frameOk(f, v.heading)) { bd = d; fb = f; }
+        if (d < nd) { nd = d; nf = f; }
       }
       if (fb && bd <= MAXW) { drawWarped(g, fb, v.heading); drawWarped(g, fb.hi, v.heading); }
+      // un cuadro que ya fallo (y se sigue reintentando) no deja negro: se pide el cuadro de giro chico mas
+      // cercano para dibujarlo debajo. Sin esto, de noche quedaba una franja negra con solo las luces encima
+      else if (nf && nd <= MAXW && viewReady(v)) { load(nf); relleno = nf; }
     }
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.imageSmoothingEnabled = view.z < 0.5;
@@ -761,6 +781,8 @@
     if (!f.motion) return drawWarped(g, f, h);
     const hi = wantHi();
     if (hi) loadHi(f, h); else load(f);
+    // si una zona nitida fallo, se pide la chica para que no quede un hueco mientras se reintenta
+    if (hi && f.hi.imgs.some(e => e.ready && !drawable(e))) load(f);
     if (!(hi && hiReady(f, h))) drawWarped(g, f, h);  // la chica, si ya se tenia
     if (hi || !f.readyAt) drawWarped(g, f.hi, h);
   }
@@ -2528,7 +2550,7 @@
     const hi = wantHi(), last = new Set(lastArc);
     const near = new Set([...arcFrames(hAim - STEP, hAim), ...arcFrames(hAim, hAim + STEP)]);
     for (const f of motion.values()) {
-      if (f.imgs && !last.has(f)) { f.imgs.forEach(drop); f.imgs = null; f.readyAt = 0; }
+      if (f.imgs && !last.has(f) && !(f === relleno && !viewShown(cur))) { f.imgs.forEach(drop); f.imgs = null; f.readyAt = 0; }
       if (near.has(f)) {
         trim(f.hi, f.heading);
         if (pre && hi) loadHi(f, f.heading);  // las chicas (0.7 MB y ~30 MB en memoria cada una) no se adelantan
