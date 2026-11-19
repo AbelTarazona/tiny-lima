@@ -44,7 +44,7 @@ Las filas simuladas salen de un servidor local que reparte el ancho de banda ent
 - Las vistas fijas también se piden por cuadros (`loadView`): solo los que caen en pantalla, con un margen de `VIEW_PAD = 0.3` alrededor para que al arrastrar los vecinos ya estén. Al arrastrar o cambiar el zoom, cada cuadro de pintado pide los que faltan.
 - Si al arrastrar falta un cuadro, debajo se dibuja el cuadro de giro ya cargado más cercano, deformado al rumbo de la vista. Se ve un poco menos nítido unos instantes en vez de un hueco negro.
 - Una vista fija cuenta como lista (`readyAt`, `viewReady`) cuando llegaron todos sus cuadros en pantalla. Si al moverse falta alguno, deja de estar lista hasta que llegue.
-- Las otras vistas **se bajan recién al girar**, y solo los cuadros que están en pantalla. Después del primer giro, en reposo se adelantan las dos vistas y los dos giros vecinos, y se suelta lo demás (ver [Memoria y precarga en reposo](#memoria-y-precarga-en-reposo)).
+- Las otras vistas **se bajan recién al girar**, y solo los cuadros que están en pantalla. En reposo, desde que la vista inicial está completa, se adelantan las dos vistas y los dos giros vecinos, y se suelta lo demás (ver [Memoria y precarga en reposo](#memoria-y-precarga-en-reposo)).
 
 ### Cuando algo no carga
 
@@ -68,7 +68,7 @@ Girar 45° pasa por los 8 cuadros intermedios (cada 5°), así que no se nota un
 | `STUCK` | 8 s | si el giro lleva este tiempo detenido, sigue igual aunque falten cuadros |
 | `ZMIN` / `ZMAX` | 0.15 / 4 | límites de zoom |
 
-- El giro no arranca de inmediato: espera a que carguen los cuadros del arco, hasta `WAIT` ms como máximo, para no saltarse cuadros. Desde el segundo giro el arco ya suele estar adelantado y arranca en el acto.
+- El giro no arranca de inmediato: espera a que carguen los cuadros del arco, hasta `WAIT` ms como máximo, para no saltarse cuadros. Si hubo ~1 s de reposo antes (lo normal, también al abrir y tras mover el mapa) el arco ya está adelantado y arranca en el acto. Con el mapa alejado (cuadros chicos) solo está bajado, no decodificado (`readyAt` se pone recién cuando `decode()` termina, y un cuadro chico tarda ~180 ms, medido de a uno): los 8 o 9 del arco no llegan antes de `WAIT` y arranca a los ~0.6 s.
 - Mientras gira se muestra el cuadro de 5° más cercano, **deformado** (`drawWarped`) hasta el ángulo exacto del momento. Así el movimiento es continuo y no va a saltos de 5°.
 - Se pide **una** de las dos versiones de cada cuadro de giro. Si con el zoom actual el cuadro chico se vería estirado más de 1.5× (`wantHi()`), se piden solo las partes nítidas `m{h}_{r}_{c}.webp` que están en pantalla y el `m{h}.webp` chico no se baja. Si no, se baja solo el chico. Con el mapa ampliado, `wantHi()` ya es verdadero con el zoom inicial (depende del `dpr`).
 - Un cuadro de giro cuenta como listo (`frameOk`) si tiene su versión chica o si llegaron todas sus partes nítidas en pantalla. Si se tiene algo de la otra versión (por ejemplo, la chica de un giro anterior con zoom bajo), se usa de relleno.
@@ -144,7 +144,8 @@ Así que `render.py` las sigue generando y `tiles/` no cambia de peso.
 Antes nada se soltaba: cada vista y cada cuadro de giro visitado se quedaba en memoria. Ahora, 400 ms (`IDLE`) después del último repintado, sin giro ni vuelo en curso ni dedo o botón apretado, `tidy()`:
 
 - **Suelta** los cuadros de las vistas que no son la actual ni sus dos vecinas; de esas tres, los que quedan lejos de la pantalla (margen `KEEP_PAD = 0.6`, más ancho que el de carga para que no entren y salgan); las partes nítidas de los giros que no son los dos vecinos; y los cuadros chicos que no son del último giro hecho. A lo que seguía bajando se le corta la descarga.
-- **Adelanta**, solo si ya se giró alguna vez y el navegador no pide ahorro de datos (`navigator.connection.saveData`): las partes nítidas en pantalla de los dos giros vecinos (±45°) y los cuadros en pantalla de las dos vistas vecinas. Los cuadros chicos no se adelantan (0.7 MB y ~30 MB de memoria cada uno).
+- **Adelanta**, si la vista actual ya está completa y el navegador no pide ahorro de datos (`navigator.connection.saveData`): las partes nítidas en pantalla de los dos giros vecinos (±45°) y los cuadros en pantalla de las dos vistas vecinas. Desde el arranque, sin esperar a un primer giro (antes se esperaba, y el primer giro en cada lugar salía en frío). Con el mapa alejado, donde el giro usa los cuadros chicos, estos no se guardan decodificados (~30 MB de memoria cada uno): `warm()` solo los baja con `fetch` para que queden en la caché HTTP, una vez por sesión cada uno.
+- Además, durante un giro, cuando su arco ya está completo `frame()` pide el arco que sigue hacia el mismo lado (`anim.sig`), por si se aprieta otra vez antes de quedar quieto. No se pide al apretar: a la vez que el arco en curso le quita las conexiones (medido con el mapa alejado: los cuadros ya bajados esperaban ~0.5 s detrás de esas descargas).
 
 Lo soltado se vuelve a pedir si hace falta y sale de la caché HTTP, sin pasar por la red (el bucket responde `Cache-Control: public, max-age=31536000, immutable`, comprobado con `curl -I`).
 
@@ -155,14 +156,16 @@ Medido en 1024 × 768, `dpr` 1.25 (canvas de 1280 px), zoom inicial. La memoria 
 | Imágenes retenidas tras girar por las 8 vistas | 245 (~653 MB), y sigue creciendo | **63 a 69 (~167 a 189 MB)**, estable |
 | Lo mismo más 4 arrastres de media pantalla | 247 (~660 MB) | 84 a 99 (~218 a 264 MB); vuelve a ~170 MB al seguir girando |
 | Con zoom alejado (0.3), tras 2 giros | 16 cuadros chicos (~401 MB) más las vistas | 8 cuadros chicos (~200 MB) más ~100 MB de vistas |
-| Al abrir sin girar nunca | ~2.2 MB | ~2.2 MB (no se adelanta nada) |
-| Primer giro | ~2.3 MB mientras espera | igual; después, en reposo, adelanta el giro siguiente: 20 a 30 partes (2.0 a 3.2 MB) y 2 a 6 cuadros de vista (0.2 a 0.7 MB) |
+| Al abrir sin girar nunca | ~2.2 MB | lo mismo de la vista inicial, más lo adelantado en reposo (medido en local, a ~0.8 s de abrir): 58 partes nítidas de los dos giros vecinos (7.3 MB) y 17 cuadros de las dos vistas vecinas (1.1 MB), **~8.4 MB**. Con ahorro de datos, nada |
+| Primer giro | ~2.3 MB mientras espera | 0 MB durante el giro si hubo reposo antes; después adelanta el giro siguiente: 20 a 30 partes (2.0 a 3.2 MB) y 2 a 6 cuadros de vista (0.2 a 0.7 MB) |
 | Giros siguientes | 2.2 a 3.9 MB bajados durante la espera del giro | **0 MB durante el giro**: el arco ya está cargado y arranca sin esperar; lo del giro siguiente se baja después, en reposo |
 | Volver a la vista anterior | 0 MB | 0 MB, y tampoco adelanta nada (los dos vecinos ya están) |
 | Volver 2 o 3 vistas atrás | 0 MB | 0 MB de red: 32 a 34 imágenes salen de la caché HTTP en reposo, antes de que se pidan |
-| Arrastrar media pantalla (ya habiendo girado) | 0 a 2 cuadros de vista (hasta 0.3 MB) | lo mismo más, en reposo, 6 a 15 partes nítidas de los giros vecinos (0.8 a 1.1 MB) |
+| Arrastrar media pantalla | 0 a 2 cuadros de vista (hasta 0.3 MB) | lo mismo más, en reposo, 6 a 15 partes nítidas de los giros vecinos (0.8 a 1.1 MB) |
 
-El costo: quien gira y luego se queda en esa vista baja un giro que no usa (~2 a 3 MB), y cada arrastre posterior ~1 MB. Quien sigue girando baja lo mismo que antes, solo que antes de pedirlo. Adelantar también a quien nunca giró costaría ~5.2 MB más al abrir (50 partes nítidas), por eso no se hace.
+El costo: quien nunca gira baja al abrir ~8.4 MB que no usa (los dos giros y las dos vistas vecinas), y cada arrastre ~1 MB más; al alejar el mapa a 0.3 son 16 cuadros chicos y los cuadros de las vistas vecinas, ~14.5 MB medidos, los chicos una sola vez por sesión. Quien gira baja lo mismo que antes, solo que antes de pedirlo. Hasta noviembre de 2026 no se adelantaba a quien nunca había girado, por ese costo; se cambió porque el primer giro en cada lugar esperaba, se detenía y acababa fundiendo a la vista final en vez de girar.
+
+Medido contra el bucket publicado (`?publicado`, 1024 × 768, `dpr` 1.25, una sola máquina y pocas repeticiones), tiempo desde apretar hasta quedar en la vista nueva: primer giro al abrir o tras mover el mapa, de ~1.4 s (con pausa y fundido) a ~0.55 s; con zoom 0.3, de ~2.1 s a ~1.25 s (ya sin fundido; lo que queda es decodificar los cuadros chicos). Dos toques seguidos (150 ms entre uno y otro) siguen saliendo lentos: 1.8 a 2.6 s en cuatro pruebas, a veces con fundido (antes ~3.5 s, una sola prueba); el segundo arco y la vista a 90° no están adelantados.
 
 Si se gira justo después de arrastrar y todavía no hay ningún cuadro completo cerca del rumbo, el giro espera (ver [Cuando los cuadros no llegan a tiempo](#cuando-los-cuadros-no-llegan-a-tiempo)) mostrando la vista de partida con lo que tenga, en vez de un cuadro lejano deformado.
 

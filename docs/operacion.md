@@ -46,7 +46,7 @@ En el app de Claude, `.claude/launch.json` tiene la configuración `tiny-lima` q
 | `data/overture_buildings.json` | ~307 KB (huellas de Overture, ver [datos-osm.md](datos-osm.md#huellas-de-overture)) |
 | `data/osm_malecon_raw.json` | ~6.0 MB (descarga cruda, antes del recorte) |
 
-El usuario no baja todo esto: solo lo que ve. Al abrir baja los cuadros en pantalla, la escena y el manifiesto (~2.2 MB en una ventana de 1024 × 768, de los que 0.7 MB son 6 cuadros, que en PNG pesaban 2.3 MB, y el resto `scene.json` y el manifiesto), y cada giro de 45° con el zoom inicial suma ~2.3 MB (ver [visor.md](visor.md#giro-fluido)). Después del primer giro el visor adelanta en reposo los dos giros vecinos (2 a 3 MB) y suelta de memoria lo que queda lejos (ver [visor.md](visor.md#memoria-y-precarga-en-reposo)).
+El usuario no baja todo esto: solo lo que ve. Al abrir baja los cuadros en pantalla, la escena y el manifiesto (~2.2 MB en una ventana de 1024 × 768, de los que 0.7 MB son 6 cuadros, que en PNG pesaban 2.3 MB, y el resto `scene.json` y el manifiesto), y cada giro de 45° con el zoom inicial suma ~2.3 MB (ver [visor.md](visor.md#giro-fluido)). En reposo, desde que abre, el visor adelanta los dos giros vecinos y las dos vistas vecinas (~8.4 MB al abrir, 2 a 3 MB tras cada giro; nada con ahorro de datos) y suelta de memoria lo que queda lejos (ver [visor.md](visor.md#memoria-y-precarga-en-reposo)).
 
 ## Publicar
 

@@ -1015,6 +1015,15 @@
     // el giro arranca cuando sus cuadros ya estan (o tras una espera corta, para no colgarse)
     if (anim && anim.t0 === null && (anim.arc.every(f => wantHi() ? hiReady(f, f.heading) : f.readyAt) ||
                                      now - anim.born > WAIT)) anim.t0 = now;
+    // el tramo que sigue hacia el mismo lado, por si se aprieta otra vez antes de quedar quieto (tidy() solo
+    // adelanta en reposo). Recien cuando el tramo de ahora ya esta completo: pedido a la vez le quita las
+    // conexiones al que se va a ver primero (medido: las imagenes ya bajadas esperaban ~0.5 s detras)
+    if (anim && anim.sig && anim.arc.every(f => wantHi() ? hiReady(f, f.heading) : f.readyAt)) {
+      const s = anim.sig; anim.sig = 0;
+      for (const f of s > 0 ? arcFrames(anim.h1, anim.h1 + STEP) : arcFrames(anim.h1 - STEP, anim.h1).reverse()) {
+        if (wantHi()) loadHi(f, f.heading); else warm(f);
+      }
+    }
     if (free !== null && twist) twistTo();  // dos dedos: el rumbo avanza hacia el de los dedos si ya hay cuadro
     // el giro no pasa a un rumbo sin cuadro listo cerca: se queda en el ultimo bueno hasta que llegue
     // (antes seguia con un cuadro lejano deformado, y los edificios se veian estirados en diagonal)
@@ -3089,7 +3098,7 @@
     for (const f of arc) { if (wantHi()) loadHi(f, f.heading); else load(f); }
     const dur = DUR * Math.min(2, Math.max(0.5, Math.abs(hAim - h0) / STEP));
     // si ya iba girando sigue sin pausa; si estaba quieto espera a tener los cuadros del tramo
-    anim = { h0, h1: hAim, t0: moving ? now : null, dur, born: now, arc };
+    anim = { h0, h1: hAim, t0: moving ? now : null, dur, born: now, arc, sig: saveData ? 0 : step };
     lastArc = arc;
     corta(); anotar();
     redraw();
@@ -3170,17 +3179,34 @@
     for (const e of lv.imgs) if (!keep.has(e.file)) { lv.got.delete(e.file); drop(e); }
     lv.imgs = lv.imgs.filter(e => keep.has(e.file));
   }
+  // Con el mapa alejado el giro usa las imagenes chicas, una entera por rumbo. Tenerlas decodificadas son ~30 MB
+  // cada una (16 entre los dos giros vecinos), asi que solo se dejan en la cache HTTP: al girar ya no hay que
+  // bajarlas, solo decodificarlas. No dependen del lugar: cada una se baja una vez por sesion.
+  const tibios = new Set();
+  function warm(f) {
+    for (const g of [f, ...zonasDe(f, f.heading)]) {
+      if (g.imgs) continue;  // ya esta pedida de verdad
+      const url = imgUrl(g.mdir || "motion", g, g.build);
+      if (tibios.has(url)) continue;
+      tibios.add(url);
+      // igual que la pide <img> (con CORS si viene del bucket), para que caiga en la misma entrada de la cache
+      fetch(url).then(r => { if (!r.ok) throw 0; return r.blob(); }).catch(() => tibios.delete(url));
+    }
+  }
   function tidy() {
     if (anim || vuelo || pointers.size) return;  // en pleno vuelo no se suelta nada: al aterrizar se vuelve a llamar
-    // adelantar cuesta datos (~5 MB por posicion): solo a quien ya giro alguna vez, y primero lo que se esta viendo
-    const pre = !saveData && lastArc.length > 0 && viewReady(cur);
+    // adelantar cuesta datos (~8 MB al abrir), pero sin eso el primer giro en cada lugar sale en frio: espera,
+    // se detiene y acaba fundiendo a la vista final en vez de girar. Se adelanta desde el arranque, despues de lo
+    // que se esta viendo; solo se lo salta quien pide ahorro de datos
+    const pre = !saveData && viewReady(cur);
     const hi = wantHi(), last = new Set(lastArc);
     const near = new Set([...arcFrames(hAim - STEP, hAim), ...arcFrames(hAim, hAim + STEP)]);
     for (const f of motion.values()) {
       if (f.imgs && !last.has(f) && !(f === relleno && !viewShown(cur))) { f.imgs.forEach(drop); f.imgs = null; f.readyAt = 0; }
       if (near.has(f)) {
         trim(f.hi, f.heading);
-        if (pre && hi) loadHi(f, f.heading);  // las chicas (0.7 MB y ~30 MB en memoria cada una) no se adelantan
+        // las chicas (0.7 MB y ~30 MB en memoria cada una) no se guardan decodificadas: solo se bajan (warm)
+        if (pre) { if (hi) loadHi(f, f.heading); else warm(f); }
       } else if (f.hi.imgs.length) { f.hi.imgs.forEach(drop); f.hi.imgs = []; f.hi.got.clear(); }
     }
     views.forEach((v, i) => {
