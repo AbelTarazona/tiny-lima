@@ -31,13 +31,13 @@ index.html  (visor: HTML + CSS + JS vanilla, Canvas 2D, sin dependencias)
 
 - Lee el JSON de Overpass y pasa lat/lon a metros con una proyección local equirectangular (`LAT0`/`LON0` es el centro del bbox).
 - Arma el terreno: la meseta (z = 0) y la Costa Verde (z = −55) separadas por el acantilado, más el mar. Los detalles están en [proyeccion.md](proyeccion.md#dos-niveles-de-suelo-meseta-y-costa-verde).
-- Dibuja de atrás hacia adelante en isometría. Primero va todo lo de abajo: el canto de la maqueta, el suelo bajo con el mar, la cara del acantilado, las bajadas y lo que hay en la playa. Después pega el suelo de la meseta y encima sus árboles y edificios (fachadas con ventanas y techos). Para ordenar usa `cx + cy` en el marco ya rotado.
+- Dibuja de atrás hacia adelante en isometría. Primero va todo lo de abajo: el canto de la maqueta, el suelo bajo con el mar, la cara del acantilado, las bajadas y lo que hay en la playa. Después pega el suelo de la meseta y encima sus árboles, autos estacionados y edificios (fachadas con ventanas, techos y objetos de azotea). Los edificios llevan un contorno oscuro en la silueta, en un tono hondo de su propio color (`deep()`). Los emblemáticos también (en la Huaca, solo la base y la cima); las estaciones del Metropolitano todavía no. Para ordenar usa `cx + cy` en el marco ya rotado.
 - Para girar la cámara **rota el mundo**: con `--heading N` todas las coordenadas pasan por `rot()` antes de proyectarse.
 - Dibuja en pequeño (`S = 1.5` px por metro) y guarda ese dibujo base. El visor lo agranda ×2 con vecino más cercano (`UPSCALE`, el campo `scale` de `view.json`). Así sale el look de pixel art sin guardar los píxeles repetidos: los cuadros pesan ~1/3 y ocupan 1/4 de memoria al decodificarse.
 - Algunos edificios conocidos se dibujan a mano:
   - La iglesia del Parque Kennedy (OSM way `245447349`): nave y torre con chapitel.
   - El JW Marriott (way `28993400`), la Rosa Náutica (way `384435929`) y la pirámide de la Huaca Pucllana (way `496000353`, terrazas de adobe sobre el sitio arqueológico): sus fichas están en `LANDMARKS` (altura del cuerpo, altura total y partes) y su dibujo en `LANDMARK_DRAW`. Ver [datos-osm.md](datos-osm.md#casos-especiales).
-- El tráfico **no** se dibuja en las imágenes. Lo anima el visor encima.
+- El tráfico **no** se dibuja en las imágenes. Lo anima el visor encima. Los autos estacionados sí van en las imágenes (`PARKED_W`): son quietos, van junto al cordón de las calles chicas de un solo sentido de la meseta (`residential` o `unclassified`), lejos de esquinas y cruces, y se dejan fuera los que quedarían mal ordenados contra un edificio en alguna de las 8 vistas.
 
 ### `tiles/manifest.json`
 

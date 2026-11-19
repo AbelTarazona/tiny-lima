@@ -30,7 +30,7 @@ Lo que decide el aspecto de un edificio está en `building_height()` y `draw_bui
 | Fachada | Color al azar entre 10 de `FACADES`; vidrio al azar en 35 % de los de más de 30 m | Desde el 17 nov 2026 se usan `building:colour` y `building:material` donde existen (unos 40 edificios); el resto sigue por sorteo |
 | Uso | Vitrinas en `commercial` y `retail`, y al azar en 45 % de los `building=yes` | 88,7 % de los edificios son `building=yes`. `shop` (127), `amenity` (198), `tourism` (67) y `office` (43) no influyen |
 | Huella | La de OSM | Mediana de 4 vértices; faltan unas 2.800 construcciones pequeñas |
-| Azotea | Caseta, tanque y fierros al azar | Aceptable: es textura, no dato |
+| Azotea | Fierros esperando el siguiente piso en algunas casas bajas. Desde el 18 nov 2026, además: en los de 9 m o más, caseta de escalera, tanques, aires acondicionados (más en lo comercial y lo alto) y a veces una antena; en las casas, tanque negro y, solo en viviendas, a veces un toldo o un tendedero. Todo al azar pero estable entre vistas | Aceptable: es textura, no dato |
 
 A 1,5 px por metro (3 px con el aumento), una fachada de 20 m mide 60 px y un piso 7,5 px. Se notan la altura, la silueta, el color del techo, el color de la fachada y si es vidrio o concreto. No se nota el detalle fino de ventanas o balcones, así que no vale la pena buscar datos para eso.
 
