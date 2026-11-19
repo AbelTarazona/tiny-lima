@@ -86,7 +86,7 @@ Lee del archivo público de Google solo la ventana que cubre el mapa (unos 180 �
 
 Es una **estimación**, no una medición. Con los 420 edificios que sí tienen altura en OSM, GEM-15 se equivoca en promedio por ~8 m, sin sesgo, frente a ~13.5 m de la tabla. Falla más en las torres de más de 50 m, que quedan bajas, y en plantas chicas entre edificios altos, porque el píxel de 15 m mezcla la azotea con la calle. Al borde del acantilado se pasa al revés: el terreno del píxel incluye parte de la cara y los edificios salen ~7 m más altos. Aun así, ahí también se equivoca menos que la tabla, así que no se filtra.
 
-GEM-15 está bajo **CC-BY 4.0** y pide la atribución «This dataset is produced by Google». El visor la muestra abajo, junto a la de OSM.
+GEM-15 está bajo **CC-BY 4.0** y pide la atribución «This dataset is produced by Google». El visor la muestra en la ayuda (`?`) y en `/about`, a un clic del enlace «Créditos» que va junto a «© OpenStreetMap» en la esquina del mapa.
 
 ### Casos especiales
 
@@ -175,7 +175,7 @@ Quedan **889 huellas** (10.8 ha, mediana 97 m²). Se dibujan como edificios gen�
 
 - **Ids.** El id es el GERS de Overture (un UUID), así que no choca con los de OSM. `gem15_heights.json` lo guarda como `"o<id>"` y `scene.json` marca estas huellas con `"ov": "g"`. En el visor la tarjeta dice de dónde sale la planta y no lleva el enlace a OSM, porque ahí no existen. `render.py --preview` acepta también estos ids.
 - **Lo que no son.** Overture no trae alturas propias en Miraflores (las que tiene son las de OSM), ni uso, ni dirección. Si alguien mapea en OSM una de estas construcciones, la próxima corrida de `overture.py` la descarta sola porque pisa un edificio de OSM.
-- **Licencia.** El tema `buildings` de Overture está bajo **ODbL**; las huellas de Google Open Buildings, bajo CC BY 4.0 u ODbL. El visor acredita abajo «Google Open Buildings vía Overture Maps Foundation», junto a OSM y GEM-15.
+- **Licencia.** El tema `buildings` de Overture está bajo **ODbL**; las huellas de Google Open Buildings, bajo CC BY 4.0 u ODbL. El visor acredita «Google Open Buildings vía Overture Maps Foundation» en la ayuda (`?`) y en `/about`, junto a OSM y GEM-15.
 
 Hay que volver a correr `python overture.py` cada vez que cambie `BBOX` o se bajen datos nuevos de OSM (el filtro compara con lo que hay en `data/`), y después `python gem15.py`. Overture borra las releases viejas a los pocos meses: si `2026-10-21.0` ya no está, se pasa la última con `--release`.
 

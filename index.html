@@ -319,10 +319,10 @@
 </div>
 <div class="ui panel horas" id="horas" role="group" aria-label="Hora del día" hidden>
   <div class="grp modos">
-    <button class="btn" data-modo="auto" aria-pressed="true" title="El tiempo pasa solo, un día cada 4 minutos">Ciclo</button>
+    <button class="btn" data-modo="ahora" aria-pressed="true" title="La hora de tu dispositivo">Ahora</button>
+    <button class="btn" data-modo="auto" aria-pressed="false" title="El tiempo pasa solo, un día cada 4 minutos">Ciclo</button>
     <button class="btn" data-modo="dia" aria-pressed="false" title="Siempre de día">Día</button>
     <button class="btn" data-modo="noche" aria-pressed="false" title="Siempre de noche">Noche</button>
-    <button class="btn" data-modo="lima" aria-pressed="false" title="La hora de Lima ahora (UTC−5)">Lima</button>
   </div>
   <label>Hora <input type="range" id="hslider" min="0" max="24" step="0.25" value="15"></label>
 </div>
@@ -358,7 +358,7 @@
   <a id="cardw" target="_blank" rel="noopener" hidden>Sitio web</a><a id="cardl" target="_blank" rel="noopener">Ver en OpenStreetMap</a><button type="button" class="enl" id="cardc" hidden>Copiar enlace</button>
 </div>
 <div class="ui panel aviso" id="aviso" role="alert" hidden></div>
-<div class="ui credit">Datos © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · alturas: <a href="https://developers.google.com/earth-engine/datasets/catalog/projects_climate-and-sustainability_assets_gem-15_v1" target="_blank" rel="noopener" title="GEM-15 v1, CC-BY 4.0">GEM-15</a> (This dataset is produced by Google) · plantas sin OSM: Google Open Buildings vía <a href="https://overturemaps.org" target="_blank" rel="noopener" title="Overture Maps Foundation, ODbL; Google Open Buildings, CC BY 4.0">Overture Maps Foundation</a></div>
+<div class="ui credit">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · <a href="about/#creditos" title="OpenStreetMap, GEM-15 (Google) y Overture Maps Foundation">Créditos</a></div>
 <dialog class="ayuda" id="ayuda" aria-labelledby="ayudat">
   <button class="btn ico" id="ayudax" aria-label="Cerrar" title="Cerrar (Esc)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   <h2 id="ayudat">Cómo moverse</h2>
@@ -1519,6 +1519,7 @@
       turnTo(c, Math.atan2(dy, dx), dt * 8);
     }
     simPartido(dt);
+    simPublico(dt);
     simSea(dt);
   }
 
@@ -1718,6 +1719,7 @@
     const W = fx.width, H = fx.height, list = [], tiny = ISO_S * P.unit < TINY_PPM;
     for (const f of fountains) f._vis = false;
     vivas = zonasVivas();
+    drawPublico(P);  // antes que los jugadores: esta en las gradas, detras de la cancha
     for (const arr of [cars, walkers, cats, surfers, fountains, jugadores]) for (const o of arr) {
       if (!viva(o)) continue;
       const bb = moverBox(P, o);
@@ -1772,6 +1774,7 @@
     });
     jugadores.push({ walker: true, jug: true, est: true, ref: true, u: 0, v: -8, x: 0, y: 0, zp: 0.9, len: 0.5, phase: 0, wait: 0, vmax: 5.5,
       shirt: [30, 30, 34], pants: [30, 30, 34], skin: SKIN[1] });
+    setupPublico();
     const pelota = { ball: true, est: true, u: 0, v: 0, h: 0, vu: 0, vv: 0, vh: 0, x: 0, y: 0, zp: 0.11, len: 0.3 };
     jugadores.push(pelota);
     partido = { pelota, dueno: null, ultimo: 0, reloj: 0, pausa: 1.5, gol: null };
@@ -1963,6 +1966,109 @@
     g.beginPath(); g.ellipse(sx, sy, r * 1.1, r * 0.5, 0, 0, Math.PI * 2); g.fill();
     g.fillStyle = "rgb(250,250,246)";
     g.beginPath(); g.arc(bx, by - r * 0.5, r, 0, Math.PI * 2); g.fill();
+  }
+
+  // ---- el publico: sentado en los escalones de las gradas ----
+  // Dos filas por escalon (el piso entre el anillo k y el k+1 esta a la altura zs[k]), con huecos al azar.
+  // Cada mitad de la cancha hincha por el equipo que defiende ese arco y salta cuando su equipo hace un gol;
+  // cada tanto da la vuelta una ola. Que se ve de cada uno (la contrahuella de atras, los escalones de arriba
+  // y el techo) se calcula una vez por rumbo de la camara; los de las gradas de adelante quedan de espaldas y tapados.
+  const PUB_COLS = [[206, 38, 46], [92, 164, 226], [240, 240, 236], [36, 38, 46], [200, 200, 196], [120, 70, 60], [60, 90, 70], [210, 170, 60]];
+  let publico = null;
+  function setupPublico() {
+    publico = null;
+    const { rings, zs, cx, cy, ax, ay } = EST, K = rings.length - 1, gente = [];
+    for (let k = 0; k < K; k++) {
+      if (k === 5) continue;  // el escalon de los palcos: vidrio, sin tribuna a la vista
+      const a = rings[k], b = rings[k + 1], n = Math.min(a.length, b.length) / 2;
+      if (a.length !== b.length) continue;
+      for (const f of [0.3, 0.72]) for (let i = 0; i < n; i++) {
+        const j = (i + 1) % n;
+        const x0 = a[2 * i] + (b[2 * i] - a[2 * i]) * f, y0 = a[2 * i + 1] + (b[2 * i + 1] - a[2 * i + 1]) * f;
+        const x1 = a[2 * j] + (b[2 * j] - a[2 * j]) * f, y1 = a[2 * j + 1] + (b[2 * j + 1] - a[2 * j + 1]) * f;
+        const m = Math.max(1, Math.round(Math.hypot(x1 - x0, y1 - y0) / 0.95));
+        for (let q = 0; q < m; q++) {
+          if (Math.random() < 0.3) continue;  // asientos vacios
+          const s = (q + rnd(0.3, 0.7)) / m, x = x0 + (x1 - x0) * s, y = y0 + (y1 - y0) * s;
+          const u = (x - cx) * ax + (y - cy) * ay, hincha = u < 0 ? 0 : 1;
+          const r = Math.random(), col = r < 0.55 ? hincha : 2 + ((Math.random() * (PUB_COLS.length - 2)) | 0);
+          gente.push({ x, y, z: zs[k], k, i, col, hincha, ang: Math.atan2(y - cy, x - cx), ph: Math.random() * 6.3 });
+        }
+      }
+    }
+    gente.sort((p, q) => p.col - q.col);  // asi se cambia de color pocas veces al dibujar
+    publico = { gente, vis: null, dir: "", ola: 25, olaT: -1 };
+  }
+  function publicoVis(P) {
+    const [dx, dy] = P.dir, key = dx.toFixed(3) + "," + dy.toFixed(3), pb = publico;
+    if (pb.dir === key) return pb.vis;
+    // como estTapa, pero mirando solo los tramos de los anillos y del techo cerca del rayo de cada uno
+    // (los anillos y el techo tienen un punto por rayo, en el mismo orden): asi el giro no se traba
+    const vis = new Uint8Array(pb.gente.length), K = EST.rings.length - 1, [ri, ro] = EST.roof, n = ri.length / 2;
+    pb.gente.forEach((o, i) => {
+      const zp = o.z + 0.9;
+      for (let m = o.k + 1; m <= Math.min(K, o.k + 3); m++) {
+        const p = EST.rings[m];
+        for (let w = -5; w <= 5; w++) {
+          const a = ((o.i + w) % n + n) % n, b = (a + 1) % n;
+          const ex = p[2 * b] - p[2 * a], ey = p[2 * b + 1] - p[2 * a + 1], den = dx * ey - dy * ex;
+          if (Math.abs(den) < 1e-12) continue;
+          const wx = p[2 * a] - o.x, wy = p[2 * a + 1] - o.y;
+          const t = (wx * ey - wy * ex) / den, s = (wx * dy - wy * dx) / den;
+          if (t > 0 && s >= 0 && s <= 1 && zp + 1.2 * t < EST.zs[m]) return;
+        }
+      }
+      const t = (EST.roofZ - zp) / 1.2, X = o.x + dx * t, Y = o.y + dy * t;
+      for (let w = -10; w <= 10; w++) {  // dentro de algun trapecio del techo
+        const a = ((o.i + w) % n + n) % n, b = (a + 1) % n;
+        const q = [ri[2 * a], ri[2 * a + 1], ri[2 * b], ri[2 * b + 1], ro[2 * b], ro[2 * b + 1], ro[2 * a], ro[2 * a + 1]];
+        let c = false;
+        for (let u = 0, v = 6; u < 8; v = u, u += 2)
+          if ((q[u + 1] > Y) !== (q[v + 1] > Y) && X < (q[v] - q[u]) * (Y - q[u + 1]) / (q[v + 1] - q[u + 1]) + q[u]) c = !c;
+        if (c) return;
+      }
+      vis[i] = 1;
+    });
+    pb.dir = key; pb.vis = vis;
+    return vis;
+  }
+  function simPublico(dt) {
+    const pb = publico;
+    if (!pb) return;
+    if (pb.olaT >= 0) { pb.olaT += dt; if (pb.olaT > 14) { pb.olaT = -1; pb.ola = rnd(40, 90); } }
+    else if ((pb.ola -= dt) <= 0) pb.olaT = 0;
+  }
+  function drawPublico(P) {
+    const pb = publico;
+    if (!pb || !partido || !viva(partido.pelota)) return;
+    const W = fx.width, H = fx.height, [scx, scy] = P.p(EST.cx, EST.cy, 0), R = 160 * ISO_S * P.unit;
+    if (scx + R < 0 || scx - R > W || scy + R < 0 || scy - R * 1.2 > H) return;
+    const vis = publicoVis(P), g = fctx, hz = -P.hy * 1.4, ppm = ISO_S * P.unit * 1.4;
+    const tiny = ppm < 2.2, half = Math.max(0.5, 0.22 * ppm), bh = Math.max(1, 0.55 * hz), hr = Math.max(0.5, 0.13 * hz);
+    const now = performance.now() / 1000, gol = partido.gol, wa = pb.olaT >= 0 ? -Math.PI + pb.olaT / 14 * 2 * Math.PI * 1.15 : null;
+    const heads = [], { G, ex: ox, ey: oy, hx, hy } = P;  // P.p a mano: son miles por cuadro
+    let col = -1;
+    for (let i = 0; i < pb.gente.length; i++) {
+      if (!vis[i]) continue;
+      const o = pb.gente[i];
+      let up = 0;
+      if (gol !== null && o.hincha === gol) up = Math.abs(Math.sin(now * 7 + o.ph)) * 0.45;  // saltan con el gol
+      else if (wa !== null) {  // la ola: se paran al pasar
+        const d = Math.abs(((o.ang - wa) % 6.2832 + 9.4248) % 6.2832 - 3.1416);
+        if (d < 0.35) up = (1 - d / 0.35) * 0.5;
+      }
+      const z = o.z + up, sx = G[0] * o.x + G[2] * o.y + ox + hx * z, sy = G[1] * o.x + G[3] * o.y + oy + hy * z;
+      if (sx < -4 || sx > W + 4 || sy < -4 || sy > H + 8) continue;
+      if (o.col !== col) { col = o.col; g.fillStyle = rgb(PUB_COLS[col]); }
+      if (tiny) { g.fillRect(Math.round(sx - 0.5), Math.round(sy - 1), 1, 1); continue; }
+      g.fillRect(sx - half, sy - bh, half * 2, bh);
+      heads.push(sx, sy);
+    }
+    if (!heads.length) return;
+    g.fillStyle = rgb(SKIN[1]);  // las cabezas, todas de una
+    g.beginPath();
+    for (let i = 0; i < heads.length; i += 2) g.rect(heads[i] - hr, heads[i + 1] - bh - hr * 2, hr * 2, hr * 2);
+    g.fill();
   }
 
   // ======== las piletas: chorros animados encima del agua que dibuja render.py ========
@@ -2529,7 +2635,8 @@
   // Todo sale de scene.json. La direccion va en el fragmento (#...): el sitio es estatico y no hay rutas.
   //   #<lugar>            abre el mapa en ese edificio, parque, playa o calle
   //   &giro=<grados>      la vista (0, 45, ... 315); no se escribe en 0
-  //   &hora=dia|noche|lima|HH:MM   la hora fijada; con el ciclo corriendo no se escribe
+  //   &hora=ciclo|dia|noche|HH:MM  la hora; con la del dispositivo (lo normal) no se escribe. «lima» y
+  //                                «ahora» de direcciones viejas abren con la del dispositivo
   //   v=<x>,<y>,<zoom>    sin lugar elegido, el punto del suelo al centro (metros) y la escala
   const norm = s => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   const palabras = s => norm(s).split(/[^a-z0-9]+/).filter(Boolean);
@@ -2679,7 +2786,7 @@
     else if (Math.hypot(view.wx - m.start[0], view.wy - m.start[1]) > 2 || Math.abs(view.z - 0.75) > 0.01)
       out.push(`v=${Math.round(view.wx)},${Math.round(view.wy)},${+view.z.toFixed(2)}`);
     if (cur.heading) out.push("giro=" + cur.heading);
-    if (nightMode !== "auto") out.push("hora=" + (nightMode === "fija" ? fmtHour(hour) : nightMode));
+    if (nightMode !== "ahora") out.push("hora=" + (nightMode === "fija" ? fmtHour(hour) : nightMode === "auto" ? "ciclo" : nightMode));
     return out.join("&");
   }
   // la direccion sigue a lo que se ve, sin sumar pasos al historial; se escribe cuando el mapa se queda quieto
@@ -2701,9 +2808,10 @@
   }
   function ponerHora(val) {
     const hm = /^([01]?\d|2[0-3])[:.]([0-5]\d)$/.exec(val);
-    if (Object.hasOwn(NIGHT_FIX, val) || val === "lima") { if (nightMode !== val) setNightMode(val); }
+    const m = val === "ciclo" ? "auto" : Object.hasOwn(NIGHT_FIX, val) ? val : null;
+    if (m) { if (nightMode !== m) setNightMode(m); }
     else if (hm) { hour = +hm[1] + hm[2] / 60; setNightMode("fija"); }
-    else if (nightMode !== "auto") setNightMode("auto");
+    else if (nightMode !== "ahora") setNightMode("ahora");
   }
   function ponerVista(v) {
     const lim = n => Math.min(20000, Math.max(-20000, n));
@@ -3391,7 +3499,7 @@
       return !anim;
     },
     // capa viva
-    get scene() { return scene; }, get sel() { return sel; }, cars, walkers, cats, surfers, fountains, jugadores, get partido() { return partido; },
+    get scene() { return scene; }, get sel() { return sel; }, cars, walkers, cats, surfers, fountains, jugadores, get partido() { return partido; }, get publico() { return publico; },
     get seaT() { return seaT; }, sea: () => seaData,
     step(sec, dt = 1 / 30) { for (let t = 0; t < sec; t += dt) simulate(dt); paint(); },
     paint, setAnim, select, proj: () => projector(),
@@ -3421,9 +3529,10 @@
   const tintEl = $("tint"), glow = $("glow"), beam = $("beam");
   const gctx = glow.getContext("2d"), bctx = beam.getContext("2d");
   const DAY_SEC = 240;  // un dia entero del ciclo, en segundos
-  const NIGHT_MODES = ["auto", "dia", "noche", "lima"], NIGHT_FIX = { dia: 12, noche: 22 };
-  let nightMode = "auto", hour = 15, nightLast = 0, nightLabel = "", tintCss = "", glowOn = false, glowOp = "";
-  const limaHour = () => (((Date.now() / 3.6e6 - 5) % 24) + 24) % 24;  // Lima: UTC-5 todo el ano
+  const NIGHT_MODES = ["ahora", "auto", "dia", "noche"], NIGHT_FIX = { dia: 12, noche: 22 };
+  // la hora del dispositivo de quien mira (su reloj y su zona horaria), con minutos y segundos
+  const localHour = () => { const d = new Date(); return d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600; };
+  let nightMode = "ahora", hour = localHour(), nightLast = 0, nightLabel = "", tintCss = "", glowOn = false, glowOp = "";
   // claves [hora, valores...]; entre claves, lineal
   const TINT = [[0, 66, 78, 138], [5, 66, 78, 138], [5.75, 150, 128, 170], [6.5, 255, 196, 168], [7.5, 255, 255, 255],
     [16.5, 255, 255, 255], [17.5, 255, 214, 160], [18.2, 240, 150, 118], [18.8, 128, 108, 168], [19.5, 66, 78, 138],
@@ -3470,9 +3579,10 @@
     return L;
   }
   function setNightMode(m) {
+    if (m === "lima") m = "ahora";  // el modo de antes (la hora de Lima) es ahora la del dispositivo
     nightMode = m;
     if (m in NIGHT_FIX) hour = NIGHT_FIX[m];
-    if (m === "lima") hour = limaHour();
+    if (m === "ahora") hour = localHour();
     for (const b of modeBtns) b.setAttribute("aria-pressed", b.dataset.modo === m);
     applyHour();
     anotar();
@@ -3816,7 +3926,7 @@
     const dt = Math.min(0.1, Math.max(0, (now - nightLast) / 1000));  // con la pestana oculta no salta horas
     nightLast = now;
     if (nightMode === "auto" && advance && animOn) hour = (hour + dt * 24 / DAY_SEC) % 24;
-    else if (nightMode === "lima") hour = limaHour();
+    else if (nightMode === "ahora") hour = localHour();
     const L = applyHour(), on = L.level > 0.005;
     if (on !== glowOn) { glowOn = on; glow.style.display = beam.style.display = on ? "" : "none"; }
     if (!on) return;
@@ -3841,7 +3951,7 @@
     // pintan ya, salvo en medio de un giro (ahi el cuadro puede no estar todavia): entonces en el proximo cuadro
     setHour: { value: h => { setHour(h); anim ? schedule() : paint(); return hour; }, enumerable: true },
     nightMode: { get: () => nightMode, enumerable: true },
-    setNight: { value: m => { setNightMode(m); anim ? schedule() : paint(); return nightMode; }, enumerable: true },  // auto | dia | noche | lima
+    setNight: { value: m => { setNightMode(m); anim ? schedule() : paint(); return nightMode; }, enumerable: true },  // ahora | auto | dia | noche
     lightAt: { value: lightAt, enumerable: true },
     night: { get: () => ({ lamps: lamps ? lamps.length : 0, glowMs: gk ? +gk.cost.toFixed(2) : 0, glowScale: gk?.cur?.[0] ?? 0 }), enumerable: true },
   });

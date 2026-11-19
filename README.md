@@ -32,7 +32,7 @@ Luego abre http://127.0.0.1:8642. La carpeta `tiles/` no viene en el repositorio
 | Cerrar la tarjeta | × o clic en lo mismo | `Esc` |
 | Animación (autos, gente, gatos) | Botón **Animación** | `A` |
 | Efecto maqueta | Botón **Maqueta** | `M` |
-| Día y noche (ciclo, día, noche, hora de Lima, deslizador de hora) | Botón con la hora (p. ej. **Día 15:00**) | `N` (cambia de modo) |
+| Día y noche (abre con la hora del dispositivo; también ciclo, día, noche y deslizador de hora) | Botón con la hora (p. ej. **Día 15:00**) | `N` (cambia de modo) |
 | Sacar una muestra (imagen de lo que se ve, para guardar o compartir: apaisada, vertical o historia 9:16) | Botón de la muestra (debajo de la lupa): abre el panel para elegir el formato | `S` (con el último formato elegido) |
 | Ayuda con todos los atajos | Botón **?** | `?` |
 
@@ -102,6 +102,6 @@ tiny-lima/
 
 ## Créditos y licencia de los datos
 
-Los datos del mapa son © [colaboradores de OpenStreetMap](https://www.openstreetmap.org/copyright) y están bajo licencia ODbL. Si se publica el mapa, hay que mantener esa atribución; el visor ya la muestra abajo.
+Los datos del mapa son © [colaboradores de OpenStreetMap](https://www.openstreetmap.org/copyright) y están bajo licencia ODbL. Si se publica el mapa, hay que mantener esa atribución; el visor muestra «© OpenStreetMap» en la esquina de abajo, con un enlace a los créditos completos en [`/about`](about/index.html#creditos).
 
-Las alturas estimadas de los edificios salen de [GEM-15](https://developers.google.com/earth-engine/datasets/catalog/projects_climate-and-sustainability_assets_gem-15_v1) (CC-BY 4.0): «This dataset is produced by Google». El visor también muestra esa atribución.
+Las alturas estimadas de los edificios salen de [GEM-15](https://developers.google.com/earth-engine/datasets/catalog/projects_climate-and-sustainability_assets_gem-15_v1) (CC-BY 4.0): «This dataset is produced by Google». Esa atribución está en la ayuda del visor (`?`) y en `/about`.

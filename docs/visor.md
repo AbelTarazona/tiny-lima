@@ -208,7 +208,7 @@ El sitio es estático y no tiene rutas, así que todo va en el fragmento:
 |---|---|
 | `#<lugar>` | el edificio, parque, playa o calle en que abre: `#huaca-pucllana`, `#parque-john-f-kennedy`, `#avenida-jose-larco` |
 | `&giro=<grados>` | la vista: 45, 90… 315. En 0 no se escribe |
-| `&hora=dia`, `noche`, `lima` o `HH:MM` | la hora fijada. Con el ciclo corriendo no se escribe |
+| `&hora=ciclo`, `dia`, `noche` o `HH:MM` | la hora. Con la del dispositivo (lo normal) no se escribe; `lima` de direcciones viejas abre con la del dispositivo |
 | `v=<x>,<y>,<zoom>` | sin lugar elegido: el punto del suelo que está al centro, en metros del mundo, y la escala. En el inicio no se escribe |
 
 Por ejemplo `tinylima.com/#huaca-pucllana&giro=90&hora=noche`.
@@ -243,12 +243,12 @@ El botón de la hora (arriba, junto a **Maqueta**; muestra un sol o una luna y p
 
 | Modo | Qué hace |
 |---|---|
-| **Ciclo** (`auto`) | el tiempo pasa solo: un día entero cada `DAY_SEC = 240` s. Arranca a las 15:00 |
+| **Ahora** (`ahora`) | el modo con que abre el mapa: la hora del dispositivo de quien mira (su reloj y su zona horaria), que avanza sola en tiempo real |
+| **Ciclo** (`auto`) | el tiempo pasa solo: un día entero cada `DAY_SEC = 240` s, desde la hora que había |
 | **Día** / **Noche** | hora fija: 12:00 o 22:00 |
-| **Lima** | la hora real de Lima (UTC−5, sin horario de verano) |
 | Deslizador **Hora** | fija la hora a mano (pasos de 15 min); el modo pasa a `fija` |
 
-`N` pasa de un modo al siguiente (Ciclo → Día → Noche → Lima → Ciclo). Con la **Animación** apagada (o con `prefers-reduced-motion`) el ciclo no avanza: la hora se queda quieta.
+`N` pasa de un modo al siguiente (Ahora → Ciclo → Día → Noche → Ahora). Con la **Animación** apagada (o con `prefers-reduced-motion`) el ciclo no avanza: la hora se queda quieta.
 
 Cómo se dibuja, sin regenerar ni redibujar los cuadros del mapa:
 
@@ -356,7 +356,7 @@ Sirven para probar desde la consola o con automatización:
 | `paint()`, `outlines(on)`, `snapshot()` | forzar redibujo; ver los contornos de todo; PNG (dataURL) del mapa con la capa viva |
 | `muestra(formato)` | la tarjeta de [Sacar una muestra](#sacar-una-muestra) sin bajarla ni compartirla, en `"apaisada"`, `"vertical"` o `"historia"` (sin formato, o con otro, según la pantalla): promesa de `{ blob, nombre, url, titulo, ancho, alto, formato }`. Falla si el mapa todavía no se ve |
 | `hour`, `setHour(h)` | hora actual (0–24); fijar la hora `h` y pintar (si el modo era `auto` sigue avanzando desde ahí, si no pasa a `fija`). `hour = h` hace lo mismo sin pintar |
-| `nightMode`, `setNight(m)` | modo de la hora: `auto`, `dia`, `noche`, `lima` o `fija`; cambiarlo y pintar |
+| `nightMode`, `setNight(m)` | modo de la hora: `ahora`, `auto`, `dia`, `noche` o `fija`; cambiarlo y pintar (`lima` se toma como `ahora`) |
 | `lightAt(h)` | la luz a la hora `h`: `{ tint: [r, g, b], level, win }` |
 | `night` | datos de la noche: `lamps` (faroles), `glowMs` (lo que costó el último pintado de `#glow`), `glowScale` |
 
