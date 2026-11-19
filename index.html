@@ -358,7 +358,7 @@
   <a id="cardw" target="_blank" rel="noopener" hidden>Sitio web</a><a id="cardl" target="_blank" rel="noopener">Ver en OpenStreetMap</a><button type="button" class="enl" id="cardc" hidden>Copiar enlace</button>
 </div>
 <div class="ui panel aviso" id="aviso" role="alert" hidden></div>
-<div class="ui credit">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · <a href="about/#creditos" title="OpenStreetMap, GEM-15 (Google) y Overture Maps Foundation">Créditos</a></div>
+<div class="ui credit">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · <a href="about/#creditos" title="OpenStreetMap, GEM-15 (Google) y Overture Maps Foundation">Créditos</a> · <a id="idioma" href="?lang=en" hreflang="en" lang="en">English</a></div>
 <dialog class="ayuda" id="ayuda" aria-labelledby="ayudat">
   <button class="btn ico" id="ayudax" aria-label="Cerrar" title="Cerrar (Esc)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   <h2 id="ayudat">Cómo moverse</h2>
@@ -401,6 +401,121 @@
 </dialog>
 <script>
 (async () => {
+  // ---- idioma: el HTML va en castellano (es lo que escribe marca.py y lo que leen los buscadores) y en
+  // ingles se reemplaza al abrir, antes del primer cuadro. Se elige con ?lang=es|en (se guarda y se quita de
+  // la direccion), lo guardado o el idioma del navegador: castellano si lo trae, si no ingles. Cambiarlo
+  // recarga la pagina con el lugar, el giro y la hora en el fragmento, asi nada queda a medio traducir.
+  const IDIOMAS = ["es", "en"];
+  const idioma = (() => {
+    const u = new URLSearchParams(location.search), q = u.get("lang");
+    if (u.has("lang")) {
+      u.delete("lang");
+      try { history.replaceState(history.state, "", location.pathname + (u.size ? "?" + u : "") + location.hash); } catch {}
+    }
+    if (IDIOMAS.includes(q)) { try { localStorage.setItem("tinyLima.idioma", q); } catch {} return q; }
+    try { const g = localStorage.getItem("tinyLima.idioma"); if (IDIOMAS.includes(g)) return g; } catch {}
+    const nav = navigator.languages?.length ? navigator.languages : [navigator.language || ""];
+    for (const l of nav) { const b = String(l).slice(0, 2).toLowerCase(); if (IDIOMAS.includes(b)) return b; }
+    return "en";
+  })();
+  const EN = idioma === "en", T = (es, en) => EN ? en : es;
+  {
+    const otro = EN ? "es" : "en", a = document.getElementById("idioma");
+    a.textContent = EN ? "Español" : "English"; a.lang = a.hreflang = otro;
+    a.onclick = e => {
+      e.preventDefault();
+      try { escribirDir(); } catch {}  // que el fragmento tenga la vista de ahora
+      const u = new URLSearchParams(location.search);
+      u.set("lang", otro);
+      location.replace(location.pathname + "?" + u + location.hash);
+    };
+  }
+  if (EN) {
+    document.documentElement.lang = "en";
+    document.title = "Tiny Lima · Miraflores in isometric pixel art";
+    const $$ = s => document.querySelector(s);
+    // [selector, que se cambia, texto]: "text" el texto entero, "html" el contenido, "lbl" solo el texto suelto
+    // de un boton con icono, o un atributo
+    const PON = [
+      ["#arranque > p:not(.cnt)", "text", "Whole cities, sample size."],
+      ["#arranque .barra", "aria-label", "Loading the map"],
+      ["#vida", "aria-label", "Animation"], ["#vida", "title", "Cars, people and cats (A)"], ["#vida .lbl", "text", "Animation"],
+      ["#maqueta", "aria-label", "Miniature"], ["#maqueta", "title", "Miniature effect (M)"], ["#maqueta .lbl", "text", "Miniature"],
+      ["#hora", "title", "Day and night (N)"],
+      ["#horas", "aria-label", "Time of day"],
+      ['[data-modo="ahora"]', "text", "Now"], ['[data-modo="ahora"]', "title", "Your device's time"],
+      ['[data-modo="auto"]', "text", "Cycle"], ['[data-modo="auto"]', "title", "Time runs by itself, one day every 4 minutes"],
+      ['[data-modo="dia"]', "text", "Day"], ['[data-modo="dia"]', "title", "Always day"],
+      ['[data-modo="noche"]', "text", "Night"], ['[data-modo="noche"]', "title", "Always night"],
+      ["#horas label", "lbl", "Time "],
+      ["#muestrast", "text", "Snapshot of the view"],
+      ["#muestras .grp", "aria-label", "Format"],
+      ['[data-fmt="apaisada"]', "lbl", "Landscape"], ['[data-fmt="apaisada"]', "title", "3:2, for a message or a wide post"],
+      ['[data-fmt="vertical"]', "lbl", "Portrait"], ['[data-fmt="vertical"]', "title", "4:5, a vertical post"],
+      ['[data-fmt="historia"]', "lbl", "Story"], ['[data-fmt="historia"]', "title", "9:16, a 1080 × 1920 story"],
+      ["#muestragol", "text", "Download"],
+      ["#norte", "aria-label", "Put north up"], ["#norte", "title", "North up"],
+      ["#rotl", "aria-label", "Rotate left"], ["#rotl", "title", "Rotate left (Q)"],
+      ["#rotr", "aria-label", "Rotate right"], ["#rotr", "title", "Rotate right (E)"],
+      ["#rotl", "parent:aria-label", "Rotate"],
+      ["#zin", "aria-label", "Zoom in"], ["#zin", "title", "Zoom in (+)"],
+      ["#zout", "aria-label", "Zoom out"], ["#zout", "title", "Zoom out (−)"],
+      ["#buscab", "aria-label", "Search for a place"], ["#buscab", "title", "Search for a place (/)"],
+      ["#muestrab", "aria-label", "Take a snapshot"],
+      ["#muestrab", "title", "Take a snapshot: pick the format and save or share it (S takes it right away)"],
+      ["#home", "aria-label", "Back to Parque Kennedy"], ["#home", "title", "Back to Parque Kennedy (H)"],
+      ["#ayudab", "aria-label", "Help and shortcuts"], ["#ayudab", "title", "Help and shortcuts (?)"],
+      ["#cardx", "aria-label", "Close"], ["#cardx", "title", "Close (Esc)"],
+      ["#cardw", "text", "Website"], ["#cardl", "text", "View on OpenStreetMap"], ["#cardc", "text", "Copy link"],
+      ['.credit a[href^="about"]', "text", "Credits"],
+      ['.credit a[href^="about"]', "title", "OpenStreetMap, GEM-15 (Google) and Overture Maps Foundation"],
+      ["#ayudax", "aria-label", "Close"], ["#ayudax", "title", "Close (Esc)"],
+      ["#ayudat", "text", "Getting around"],
+      ["#ayudat + p", "text", "Whole cities, sample size."],
+      ["#ayuda table", "html", `
+    <tr><th>To</th><th>Mouse or finger</th><th>Keyboard</th></tr>
+    <tr><td>Move the map</td><td>Drag</td><td><kbd>←</kbd> <kbd>↑</kbd> <kbd>→</kbd> <kbd>↓</kbd></td></tr>
+    <tr><td>Zoom in and out</td><td>Wheel or pinch</td><td><kbd>+</kbd> <kbd>−</kbd></td></tr>
+    <tr><td>Rotate 45°</td><td>Rotate buttons, or twist two fingers on the map</td><td><kbd>Q</kbd> <kbd>E</kbd></td></tr>
+    <tr><td>North up</td><td>Compass</td><td></td></tr>
+    <tr><td>Back to Parque Kennedy</td><td>House button</td><td><kbd>H</kbd> <kbd>0</kbd></td></tr>
+    <tr><td>Search for a place</td><td>Magnifier button</td><td><kbd>/</kbd></td></tr>
+    <tr><td>See a place's details</td><td>Click a building or park</td><td><kbd>Esc</kbd> closes</td></tr>
+    <tr><td>Animation</td><td>Animation button</td><td><kbd>A</kbd></td></tr>
+    <tr><td>Miniature effect</td><td>Miniature button</td><td><kbd>M</kbd></td></tr>
+    <tr><td>Day and night</td><td>Time button</td><td><kbd>N</kbd></td></tr>
+    <tr><td>Take a snapshot (an image to save or share; pick the format from its button)</td><td>Snapshot button</td><td><kbd>S</kbd></td></tr>
+    <tr><td>Show the map tiles</td><td>—</td><td><kbd>C</kbd></td></tr>
+    <tr><td>This help</td><td>? button</td><td><kbd>?</kbd></td></tr>`],
+      ["#ayuda table + p", "html", 'Map drawn from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> data (ODbL). Heights estimated with <a href="https://developers.google.com/earth-engine/datasets/catalog/projects_climate-and-sustainability_assets_gem-15_v1" target="_blank" rel="noopener">GEM-15</a> (CC-BY 4.0): “This dataset is produced by Google”. Building footprints missing from OSM come from Google Open Buildings via <a href="https://overturemaps.org" target="_blank" rel="noopener">Overture Maps Foundation</a> (CC BY 4.0).'],
+      ['#ayuda a[href="about/"]', "text", "About the project: what it is and how it's made"],
+      ["#busca", "aria-label", "Search for a place"],
+      ["#bq", "aria-label", "Search for a place"], ["#bq", "placeholder", "Huaca Pucllana, hotels, Larco"],
+      ["#buscax", "aria-label", "Close"], ["#buscax", "title", "Close (Esc)"],
+      ["#bchips", "aria-label", "Search by type"],
+      ["#bl", "aria-label", "Places"],
+    ];
+    for (const [s, que, txt] of PON) {
+      const el = $$(s);
+      if (!el) continue;
+      if (que === "text") el.textContent = txt;
+      else if (que === "html") el.innerHTML = txt;
+      else if (que === "lbl") { const n = [...el.childNodes].find(n => n.nodeType === 3 && n.data.trim()); if (n) n.data = txt; }
+      else if (que.startsWith("parent:")) el.parentElement.setAttribute(que.slice(7), txt);
+      else el.setAttribute(que, txt);
+    }
+    const CHIPS = { hoteles: "Hotels|hotels", restaurantes: "Restaurants|restaurants", iglesias: "Churches|churches",
+      parques: "Parks|parks", playas: "Beaches|beaches", calles: "Streets|streets" };
+    for (const b of document.querySelectorAll("#bchips [data-q]")) {
+      const c = CHIPS[b.dataset.q];
+      if (c) [b.textContent, b.dataset.q] = c.split("|");
+    }
+    // lo que escribe marca.py: el contador del arranque (sin tocar el numero, que va cambiando) y la muestra
+    for (const n of $$("#arranque .cnt")?.childNodes || [])
+      if (n.nodeType === 3) n.data = n.data.replace("Extrayendo el testigo", "Extracting the core sample").replace(/\bde\b/, "of");
+    const sub = $$(".sign .tag");
+    if (sub) sub.textContent = sub.textContent.replace(/^Muestra\b/, "Sample");
+  }
   const cv = document.getElementById("map");
   const ctx = cv.getContext("2d");
   const fx = document.getElementById("fx");  // encima: resaltado, autos y gente (se repinta solo esto)
@@ -431,7 +546,8 @@
   let avisoT = 0;
   function aviso(html, leve, nota) {  // nota: no hay nada que reintentar, se va solo a los pocos segundos
     if (!leve) quitarArranque(true);  // el aviso grave va al centro: no puede quedar tapado
-    avisoEl.innerHTML = html + (nota ? "" : ' <button type="button" class="btn">Reintentar</button>');
+    delete avisoEl.dataset.tipo;
+    avisoEl.innerHTML = html + (nota ? "" : ' <button type="button" class="btn">' + T("Reintentar", "Retry") + '</button>');
     if (!nota) avisoEl.querySelector("button").onclick = () => location.reload();
     avisoEl.classList.toggle("leve", !!leve);
     avisoEl.hidden = false;
@@ -462,11 +578,14 @@
   if (!m) try { m = await getJSON("tiles/manifest.json", { cache: "no-store" }, 15000); }
   catch (e) { console.error("tiles/", e); }
   if (!m) {
-    aviso(pub || !EN_CASA ? "No se pudieron cargar las imágenes del mapa. Puede ser un problema pasajero del servidor de imágenes."
-      : 'No hay imágenes en <code>tiles/</code>. Genera el mapa con <code>python render.py --all</code> o abre <a href="?publicado">la copia publicada</a>.');
+    aviso(pub || !EN_CASA ? T("No se pudieron cargar las imágenes del mapa. Puede ser un problema pasajero del servidor de imágenes.",
+        "The map images didn't load. It may be a passing problem with the image server.")
+      : T('No hay imágenes en <code>tiles/</code>. Genera el mapa con <code>python render.py --all</code> o abre <a href="?publicado">la copia publicada</a>.',
+        'There are no images in <code>tiles/</code>. Build the map with <code>python render.py --all</code> or open <a href="?publicado">the published copy</a>.'));
     return;
   }
-  if (pub && BASE !== pub) aviso("La copia publicada no respondió: se muestra la carpeta <code>tiles/</code> local.", true);
+  if (pub && BASE !== pub) aviso(T("La copia publicada no respondió: se muestra la carpeta <code>tiles/</code> local.",
+    "The published copy didn't respond: showing the local <code>tiles/</code> folder."), true);
   // desde otro origen las imagenes se piden con CORS, para que el canvas se pueda seguir leyendo
   const newImg = () => { const i = new Image(); if (BASE !== "tiles/") i.crossOrigin = "anonymous"; return i; };
   // Un build publicado por contenido trae en cada imagen "blob": c/<sha256>.webp, en la raiz del bucket y
@@ -481,7 +600,7 @@
   const rotos = new Set();  // cuadros que no llegaron ni con los reintentos (por dirección: uno que falla dos veces cuenta una)
   // un cuadro que se habia dado por perdido llego en un reintento: si ya no falta ninguno, se quita el aviso
   function llego(url) {
-    if (rotos.delete(url) && !rotos.size && avisoEl.textContent.includes("incompleta")) avisoEl.hidden = true;
+    if (rotos.delete(url) && !rotos.size && avisoEl.dataset.tipo === "incompleta") avisoEl.hidden = true;
   }
   function getImg(url, listo) {
     const img = newImg();
@@ -500,7 +619,10 @@
           setTimeout(go, 20000 * (0.75 + Math.random() / 2));
           if (rotos.has(url)) return;
           console.error("no cargo", url);
-          aviso(`La muestra llegó incompleta: ${rotos.add(url).size === 1 ? "falta 1 cuadro" : `faltan ${rotos.size} cuadros`}.`, true);
+          const k = rotos.add(url).size;
+          aviso(T(`La muestra llegó incompleta: ${k === 1 ? "falta 1 cuadro" : `faltan ${k} cuadros`}.`,
+            `The sample arrived incomplete: ${k === 1 ? "1 tile is" : `${k} tiles are`} missing.`), true);
+          avisoEl.dataset.tipo = "incompleta";
           redraw();  // para que drawSteady ponga el relleno
         }
       });
@@ -590,7 +712,7 @@
     // los cuadros en pantalla de la vista y de sus zonas (al abrir en el estadio no hay ninguno de Miraflores)
     const ts = [cur, ...zonasDe(cur, cur.heading)].flatMap(v => v.imgs ? visibleTiles(v, v.heading).map(t => [v, t]) : []);
     const f = ts.length ? ts.filter(([v, t]) => v.imgs.some(e => e.file === t.file && e.ready)).length / ts.length : 0;
-    arrN.textContent = Math.round(COTA * f).toLocaleString("es-PE").replace(/[.,]/g, " ");
+    arrN.textContent = Math.round(COTA * f).toLocaleString(T("es-PE", "en-US")).replace(/[.,]/g, " ");
     arrB.style.transform = `scaleX(${f})`;
   }
   function loadView(v) {
@@ -1765,7 +1887,7 @@
     const e = sc.estadio;
     if (!e) return;
     const [cx, cy, ax, ay, hl, hw] = e.pitch;
-    EST = { id: e.id, cx, cy, ax, ay, hl, hw, rings: e.rings, zs: e.zs, roof: e.roof, roofZ: e.roof_z };
+    EST = { id: e.id, cx, cy, ax, ay, hl, hw, rings: e.rings, zs: e.zs, roof: e.roof, roofZ: e.roof_z, palco: e.palco ?? 5 };
     for (let t = 0; t < 2; t++) FORMA.forEach(([fu, fv], i) => {
       const E = EQUIPOS[t], s = t ? -1 : 1;  // el equipo 1 defiende el otro arco
       jugadores.push({ walker: true, jug: true, est: true, t, gk: i === 0, fu: fu * s, fv: fv * s, u: fu * s * hl, v: fv * s * hw,
@@ -1979,7 +2101,7 @@
     publico = null;
     const { rings, zs, cx, cy, ax, ay } = EST, K = rings.length - 1, gente = [];
     for (let k = 0; k < K; k++) {
-      if (k === 5) continue;  // el escalon de los palcos: vidrio, sin tribuna a la vista
+      if (k === EST.palco) continue;  // el pasillo de arriba, al pie de los palcos: sin tribuna
       const a = rings[k], b = rings[k + 1], n = Math.min(a.length, b.length) / 2;
       if (a.length !== b.length) continue;
       for (const f of [0.3, 0.72]) for (let i = 0; i < n; i++) {
@@ -2292,7 +2414,8 @@
   // ---- surfistas: esperan sentados en la tabla, reman mar adentro y de vez en cuando corren una ola ----
   const BOARDS = [[236, 88, 64], [250, 200, 60], [70, 170, 220], [240, 240, 236], [120, 200, 120], [232, 110, 170], [250, 140, 40]];
   const SUITS = [[22, 24, 30], [30, 34, 44], [18, 30, 40], [40, 30, 34]];
-  const SURF_STATE = { wait: "Esperando la ola", paddle: "Remando mar adentro", ride: "Corriendo una ola" };
+  const SURF_STATE = EN ? { wait: "Waiting for a wave", paddle: "Paddling out", ride: "Riding a wave" }
+    : { wait: "Esperando la ola", paddle: "Remando mar adentro", ride: "Corriendo una ola" };
   function setupSurfers(sc) {
     surfers.length = 0;
     const tr = seaData.tr;
@@ -2313,7 +2436,7 @@
     if (!spots.length) return;
     for (let k = 0; k < 16; k++) {
       const s = spots[k % spots.length], ti = s.cand[(Math.random() * s.cand.length) | 0], line = rnd(48, 66);
-      const o = { surfer: true, name: "Surfista", len: 2.2, zp: 0.3, z: LOW_Z, ti, u: rnd(-3, 3), line, d: line,
+      const o = { surfer: true, name: T("Surfista", "Surfer"), len: 2.2, zp: 0.3, z: LOW_Z, ti, u: rnd(-3, 3), line, d: line,
                   spot: s.name, id: s.id, board: BOARDS[k % BOARDS.length], suit: SUITS[k % SUITS.length],
                   skin: SKIN[(Math.random() * SKIN.length) | 0], ph: rnd(0, 6.3), state: "wait", t: rnd(0, 20), ang: 0 };
       if (Math.random() < 0.3) { o.state = "paddle"; o.d = rnd(12, line); }
@@ -2519,7 +2642,7 @@
   }
 
   // ---- ficha ----
-  const TYPE = { yes: "Edificio", apartments: "Edificio de departamentos", residential: "Edificio residencial",
+  const TYPE_ES = { yes: "Edificio", apartments: "Edificio de departamentos", residential: "Edificio residencial",
     house: "Casa", detached: "Casa", commercial: "Edificio comercial", retail: "Local comercial", office: "Oficinas",
     hotel: "Hotel", church: "Iglesia", cathedral: "Catedral", chapel: "Capilla", school: "Colegio",
     university: "Universidad", college: "Instituto", hospital: "Hospital", clinic: "Clínica", garage: "Cochera",
@@ -2527,7 +2650,7 @@
     construction: "En construcción", public: "Edificio público", government: "Gobierno", civic: "Edificio cívico",
     kiosk: "Quiosco", roof: "Techado", supermarket: "Supermercado", train_station: "Estación", service: "Servicio",
     huaca: "Sitio arqueológico", stadium: "Estadio" };
-  const USE = { restaurant: "Restaurante", cafe: "Café", fast_food: "Comida rápida", bar: "Bar", pub: "Bar",
+  const USE_ES = { restaurant: "Restaurante", cafe: "Café", fast_food: "Comida rápida", bar: "Bar", pub: "Bar",
     bank: "Banco", atm: "Cajero", pharmacy: "Farmacia", hospital: "Hospital", clinic: "Clínica", doctors: "Consultorio",
     dentist: "Dentista", school: "Colegio", university: "Universidad", college: "Instituto", kindergarten: "Nido",
     library: "Biblioteca", cinema: "Cine", theatre: "Teatro", arts_centre: "Centro cultural",
@@ -2542,22 +2665,53 @@
     travel_agency: "Agencia de viajes", furniture: "Muebles", car: "Autos", variety_store: "Bazar", chemist: "Botica",
     company: "Empresa", government: "Gobierno", insurance: "Seguros", lawyer: "Abogados", estate_agent: "Inmobiliaria",
     coworking: "Coworking", ngo: "ONG", park: "Parque", playground: "Juegos para niños" };
-  const CUISINE = { peruvian: "peruana", pizza: "pizza", chicken: "pollo", burger: "hamburguesas", italian: "italiana",
+  const CUISINE_ES = { peruvian: "peruana", pizza: "pizza", chicken: "pollo", burger: "hamburguesas", italian: "italiana",
     japanese: "japonesa", chinese: "chifa", sushi: "sushi", coffee_shop: "café", seafood: "pescados y mariscos",
     ice_cream: "helados", mexican: "mexicana", sandwich: "sánguches", regional: "regional", international: "internacional" };
+  // en ingles: lo que no esta aqui cae al castellano (o al valor de OSM)
+  const TYPE_EN = { yes: "Building", apartments: "Apartment building", residential: "Residential building",
+    house: "House", detached: "House", commercial: "Commercial building", retail: "Shop", office: "Offices",
+    hotel: "Hotel", church: "Church", cathedral: "Cathedral", chapel: "Chapel", school: "School",
+    university: "University", college: "College", hospital: "Hospital", clinic: "Clinic", garage: "Garage",
+    garages: "Garages", parking: "Parking", industrial: "Industrial", warehouse: "Warehouse",
+    construction: "Under construction", public: "Public building", government: "Government", civic: "Civic building",
+    kiosk: "Kiosk", roof: "Roof", supermarket: "Supermarket", train_station: "Station", service: "Service",
+    huaca: "Archaeological site", stadium: "Stadium" };
+  const USE_EN = { restaurant: "Restaurant", cafe: "Café", fast_food: "Fast food", bar: "Bar", pub: "Pub",
+    bank: "Bank", atm: "ATM", pharmacy: "Pharmacy", hospital: "Hospital", clinic: "Clinic", doctors: "Doctor's office",
+    dentist: "Dentist", school: "School", university: "University", college: "College", kindergarten: "Kindergarten",
+    library: "Library", cinema: "Cinema", theatre: "Theatre", arts_centre: "Arts centre",
+    place_of_worship: "Place of worship", police: "Police station", fire_station: "Fire station", townhall: "Town hall",
+    post_office: "Post office", fuel: "Gas station", parking: "Parking", marketplace: "Market", ice_cream: "Ice cream",
+    nightclub: "Nightclub", casino: "Casino", bureau_de_change: "Currency exchange", community_centre: "Community centre",
+    hotel: "Hotel", hostel: "Hostel", guest_house: "Guest house", apartment: "Apartments", museum: "Museum",
+    gallery: "Gallery", attraction: "Attraction", supermarket: "Supermarket", mall: "Shopping mall",
+    convenience: "Convenience store", clothes: "Clothes", shoes: "Shoes", bakery: "Bakery", books: "Bookshop",
+    computer: "Computers", electronics: "Electronics", mobile_phone: "Mobile phones", optician: "Optician",
+    hairdresser: "Hairdresser", beauty: "Beauty", jewelry: "Jewelry", gift: "Gifts", department_store: "Department store",
+    travel_agency: "Travel agency", furniture: "Furniture", car: "Cars", variety_store: "Variety store", chemist: "Drugstore",
+    company: "Company", government: "Government", insurance: "Insurance", lawyer: "Lawyers", estate_agent: "Real estate",
+    coworking: "Coworking", ngo: "NGO", park: "Park", playground: "Playground" };
+  const CUISINE_EN = { peruvian: "Peruvian", pizza: "pizza", chicken: "chicken", burger: "burgers", italian: "Italian",
+    japanese: "Japanese", chinese: "Chinese-Peruvian (chifa)", sushi: "sushi", coffee_shop: "coffee", seafood: "seafood",
+    ice_cream: "ice cream", mexican: "Mexican", sandwich: "sandwiches", regional: "regional", international: "international" };
+  const TYPE = EN ? { ...TYPE_ES, ...TYPE_EN } : TYPE_ES, USE = EN ? { ...USE_ES, ...USE_EN } : USE_ES;
+  const CUISINE = EN ? { ...CUISINE_ES, ...CUISINE_EN } : CUISINE_ES;
   const nice = s => s.replace(/_/g, " ");
   const useOf = t => {
     const out = [];
     for (const k of ["amenity", "shop", "tourism", "office", "leisure"]) {
       if (!t[k] || t[k] === "yes") continue;
-      out.push(USE[t[k]] || (k === "shop" ? `Tienda (${nice(t[k])})` : nice(t[k])));
+      out.push(USE[t[k]] || (k === "shop" ? `${T("Tienda", "Shop")} (${nice(t[k])})` : nice(t[k])));
     }
-    if (t.cuisine) out.push("cocina " + t.cuisine.split(";").map(c => CUISINE[c] || nice(c)).join(", "));
+    if (t.cuisine) out.push(T("cocina ", "cuisine: ") + t.cuisine.split(";").map(c => CUISINE[c] || nice(c)).join(", "));
     return out.join(" · ");
   };
-  const fmtNum = n => n.toLocaleString("es-PE");
-  const tipoParque = t => t.natural === "beach" ? "Playa" : t.man_made === "pier" || t.man_made === "breakwater" ? "Muelle"
-    : t.leisure === "park" ? "Parque" : "Área verde";
+  const fmtNum = n => n.toLocaleString(T("es-PE", "en-US"));
+  const PARQUE = { playa: ["Playa", "Beach"], muelle: ["Muelle", "Pier"], parque: ["Parque", "Park"], verde: ["Área verde", "Green area"] };
+  const claveParque = t => t.natural === "beach" ? "playa" : t.man_made === "pier" || t.man_made === "breakwater" ? "muelle"
+    : t.leisure === "park" ? "parque" : "verde";
+  const tipoParque = t => T(...PARQUE[claveParque(t)]);
   function showCard(s) {
     const card = $("card");
     document.body.classList.toggle("ficha", !!s);
@@ -2565,43 +2719,47 @@
     const t = s.item.t || {}, rows = [];
     let title, kind;
     if (s.kind === "s") {
-      title = "Surfista"; kind = "Costa Verde";
-      rows.push(["Ahora", SURF_STATE[s.item.state]], ["Playa", s.item.spot], ["Tabla", `${(2.1 * 3.28).toFixed(0)} pies`]);
+      title = T("Surfista", "Surfer"); kind = "Costa Verde";
+      rows.push([T("Ahora", "Now"), SURF_STATE[s.item.state]], [T("Playa", "Beach"), s.item.spot],
+        [T("Tabla", "Board"), `${(2.1 * 3.28).toFixed(0)} ${T("pies", "ft")}`]);
     } else if (s.kind === "p") {
-      title = s.item.name || t.name || "Parque";
+      title = s.item.name || t.name || T("Parque", "Park");
       kind = tipoParque(t);
       const a = Math.abs(area2(s.item.p)) / 2;
-      rows.push(["Área", a >= 10000 ? `${fmtNum(Math.round(a / 1000) / 10)} ha` : `${fmtNum(Math.round(a / 10) * 10)} m²`]);
+      rows.push([T("Área", "Area"), a >= 10000 ? `${fmtNum(Math.round(a / 1000) / 10)} ha` : `${fmtNum(Math.round(a / 10) * 10)} m²`]);
     } else {
       const b = s.item;
       const st = metroSt.find(m => m.mods.some(q => q[0] === b.id));  // modulo de una estacion del Metropolitano
-      kind = st ? "Metropolitano" : TYPE[t.building] || "Edificio";
-      title = st ? (st.name ? `Estación ${st.name}` : "Estación del Metropolitano") : t.name || t.brand || kind;
+      kind = st ? "Metropolitano" : TYPE[t.building] || TYPE.yes;
+      title = st ? (st.name ? T(`Estación ${st.name}`, `${st.name} Station`) : T("Estación del Metropolitano", "Metropolitano station"))
+        : t.name || t.brand || kind;
       if (title === kind) kind = "";
       const lv = parseInt(t["building:levels"], 10);
       if (t.building === "huaca" || t.building === "stadium") {  // la piramide y las tribunas no tienen pisos; el area es la del sitio entero
         const gem = b.src === "gem15";  // el estadio: lo alto de la tribuna sale de GEM-15
-        rows.push(["Altura", `≈ ${fmtNum(Math.round(b.h))} m${gem ? ", más o menos 8" : ""}`]);
-        if (gem) rows.push(["Fuente", "GEM-15, no una cinta métrica"]);
-        rows.push(["Área", `${fmtNum(Math.round(Math.abs(area2(b.p)) / 2000) / 10)} ha`]);
+        rows.push([T("Altura", "Height"), `≈ ${fmtNum(Math.round(b.h))} m${gem ? T(", más o menos 8", ", give or take 8") : ""}`]);
+        if (gem) rows.push([T("Fuente", "Source"), T("GEM-15, no una cinta métrica", "GEM-15, not a tape measure")]);
+        rows.push([T("Área", "Area"), `${fmtNum(Math.round(Math.abs(area2(b.p)) / 2000) / 10)} ha`]);
       } else {
         // si la altura sale de una parte mas alta que el cuerpo, los pisos de OSM son los del cuerpo: se estiman;
         // con base elevada cuentan solo los metros construidos
         const own = lv > 0 && (st || !(b.x && b.h > (b.nave ?? b.h) + 0.5));  // la estacion: el techo no es otra parte
-        rows.push(["Pisos", own ? String(lv) : `≈ ${Math.max(1, Math.round((b.h - (b.b || 0)) / 3))}`]);
+        rows.push([T("Pisos", "Floors"), own ? String(lv) : `≈ ${Math.max(1, Math.round((b.h - (b.b || 0)) / 3))}`]);
         // una altura estimada se dice con su margen y con de donde sale (los ± son los de docs/datos-osm.md)
         const gem = b.src === "gem15", est = gem || b.est;
-        rows.push(["Altura", `${est ? "≈ " : ""}${fmtNum(Math.round(b.h))} m${est ? `, más o menos ${gem ? 8 : 14}` : ""}`]);
-        if (est) rows.push(["Fuente", gem ? "GEM-15, no una cinta métrica" : "Estimada por tipo de edificio, no medida"]);
+        rows.push([T("Altura", "Height"), `${est ? "≈ " : ""}${fmtNum(Math.round(b.h))} m${est ? `, ${T("más o menos", "give or take")} ${gem ? 8 : 14}` : ""}`]);
+        if (est) rows.push([T("Fuente", "Source"), gem ? T("GEM-15, no una cinta métrica", "GEM-15, not a tape measure")
+          : T("Estimada por tipo de edificio, no medida", "Estimated from the building type, not measured")]);
       }
-      if (b.ov) rows.push(["Planta", "Google Open Buildings, vía Overture Maps (no está en OpenStreetMap)"]);
+      if (b.ov) rows.push([T("Planta", "Footprint"), T("Google Open Buildings, vía Overture Maps (no está en OpenStreetMap)",
+        "Google Open Buildings, via Overture Maps (not in OpenStreetMap)")]);
       const use = useOf(t);
-      if (use) rows.push(["Uso", use]);
-      if (t.stars) rows.push(["Estrellas", "★".repeat(Math.min(5, parseInt(t.stars, 10) || 0)) || t.stars]);
+      if (use) rows.push([T("Uso", "Use"), use]);
+      if (t.stars) rows.push([T("Estrellas", "Stars"), "★".repeat(Math.min(5, parseInt(t.stars, 10) || 0)) || t.stars]);
     }
     const street = t["addr:street"], num = t["addr:housenumber"];
-    if (street || num) rows.unshift(["Dirección", [street, num].filter(Boolean).join(" ")]);
-    if (t.opening_hours) rows.push(["Horario", t.opening_hours === "24/7" ? "Abierto las 24 horas" : t.opening_hours]);
+    if (street || num) rows.unshift([T("Dirección", "Address"), [street, num].filter(Boolean).join(" ")]);
+    if (t.opening_hours) rows.push([T("Horario", "Hours"), t.opening_hours === "24/7" ? T("Abierto las 24 horas", "Open 24 hours") : t.opening_hours]);
     $("cardk").textContent = kind;
     $("cardk").hidden = !kind;
     $("cardt").textContent = title;
@@ -2647,6 +2805,12 @@
     fast_food: "restaurante", cafe: "cafeteria", atm: "banco", convenience: "tienda bodega", supermarket: "mercado",
     townhall: "municipio", police: "policia", kindergarten: "colegio inicial", doctors: "medico", clinic: "medico",
     hospital: "clinica medico", nightclub: "bar", mall: "tiendas", huaca: "huaca ruinas", stadium: "estadio futbol" };
+  const SINON_EN = { place_of_worship: "church chapel temple", church: "temple", cathedral: "church", chapel: "church",
+    hostel: "hotel lodging", guest_house: "hotel hostel", fuel: "petrol station", pharmacy: "drugstore chemist", chemist: "pharmacy",
+    fast_food: "restaurant food", cafe: "coffee", atm: "bank cash", convenience: "store shop", supermarket: "market grocery",
+    restaurant: "food", townhall: "city hall municipality", police: "station", doctors: "doctor medical", clinic: "doctor medical",
+    hospital: "clinic medical", nightclub: "bar club", mall: "shops shopping", huaca: "ruins pyramid", stadium: "soccer football",
+    apartments: "flats", house: "home", detached: "home" };
   let lugares = null, sinLugares = false;  // lo que se puede buscar: edificios con nombre, parques, playas y calles
   const porSlug = new Map(), porId = new Map(), deItem = new Map();
   // corre sobre scene.json tal como llega (antes de setupScene), para poder abrir en un lugar desde el primer cuadro
@@ -2667,15 +2831,17 @@
     const metroNom = new Map((sc.metro || []).filter(st => st.name && !st.mods.some(q =>
       (sc.buildings.find(b => b.id === q[0])?.t || {}).name)).map(st => [st.mods[0][0], `Estación ${st.name}`]));
     for (const b of sc.buildings) {
-      const t = b.t || {}, tipo = metroIds.has(b.id) ? "Metropolitano" : TYPE[t.building] || "Edificio", uso = useOf(t);
+      const t = b.t || {}, tipo = metroIds.has(b.id) ? "Metropolitano" : TYPE[t.building] || TYPE.yes, uso = useOf(t);
       const calle = [t["addr:street"], t["addr:housenumber"]].filter(Boolean).join(" ");
-      const sin = ["amenity", "shop", "tourism", "office", "leisure", "building"].map(k => SINON[t[k]] || "").join(" ");
-      pon("b", b, t.name || metroNom.get(b.id) || "", uso || (tipo === "Edificio" ? "" : tipo), calle,
+      const sin = ["amenity", "shop", "tourism", "office", "leisure", "building"].map(k => [SINON, SINON_EN, USE_ES, USE_EN]
+        .map(d => d[t[k]] || "").join(" ") + " " + (k === "building" ? `${TYPE_ES[t[k]] || ""} ${TYPE_EN[t[k]] || ""}` : "")).join(" ");
+      pon("b", b, t.name || metroNom.get(b.id) || "", uso || (tipo === TYPE.yes ? "" : tipo), calle,
         `${tipo} ${sin} ${t.brand || ""}`, caja(b.p), (b.z || 0) + b.h / 2, b.h);
     }
     for (const pk of sc.parks) {
-      const t = pk.t || {}, tipo = tipoParque(t);
-      pon("p", pk, pk.name || t.name || "", tipo, "", tipo === "Playa" ? "costa verde mar" : "", caja(pk.p), pk.z || 0, 0);
+      const t = pk.t || {}, clave = claveParque(t);
+      pon("p", pk, pk.name || t.name || "", tipoParque(t), "", PARQUE[clave].join(" ") + (clave === "playa" ? " costa verde mar sea coast" : ""),
+        caja(pk.p), pk.z || 0, 0);
     }
     // una calle son muchos tramos, y a veces el mismo nombre con y sin tilde: van juntos y se apunta al medio
     const vias = new Map();
@@ -2697,10 +2863,10 @@
         const d = (r.p[i] - sx / n) ** 2 + (r.p[i + 1] - sy / n) ** 2;
         if (d < best) { best = d; x = r.p[i]; y = r.p[i + 1]; z = (r.z && r.z[i / 2]) || 0; }
       }
-      pon("c", null, name, "Vía", "", "calle", [x, y, x, y], z, Math.min(260, Math.max(c[2] - c[0], c[3] - c[1])) / 0.85);
+      pon("c", null, name, T("Vía", "Street"), "", "via calle street road avenue", [x, y, x, y], z, Math.min(260, Math.max(c[2] - c[0], c[3] - c[1])) / 0.85);
     }
     // cada zona como un lugar: queda lejos y entre medio esta negro, asi que se llega buscandola
-    for (const z of zonas) if (z.start) pon("z", null, z.nombre, "Zona del mapa", "", "zona barrio", [...z.start, ...z.start], 0, 500);
+    for (const z of zonas) if (z.start) pon("z", null, z.nombre, T("Zona del mapa", "Map area"), "", "zona barrio area neighborhood district", [...z.start, ...z.start], 0, 500);
     // la direccion de cada uno: su nombre; si se repite (siete BBVA), con su numero de OSM; sin nombre, solo el numero
     const veces = new Map();
     for (const l of lista) if (l.base) veces.set(l.base, (veces.get(l.base) || 0) + 1);
@@ -2719,8 +2885,8 @@
     for (let i = 0; !l && i < p.length; i++) l = porId.get(p.slice(i).join("-"));
     return l || null;
   }
-  const PARADA = new Set(["de", "del", "la", "las", "el", "los", "en", "y"]);
-  const DE_VIA = ["calle", "avenida", "jiron", "pasaje", "malecon"];
+  const PARADA = new Set(["de", "del", "la", "las", "el", "los", "en", "y", "the", "of", "and", "in"]);
+  const DE_VIA = ["calle", "avenida", "jiron", "pasaje", "malecon", "street", "avenue", "road"];
   // cada palabra escrita tiene que empezar alguna del nombre, del tipo o de la direccion («hoteles», «iglesia», «larco 3»)
   function buscar(q) {
     if (!lugares) return [];
@@ -2825,7 +2991,7 @@
     if (!tok) return;
     const l = lugarDe(tok);
     if (l) irA(l, suave);
-    else { aviso("Ese enlace no lleva a ningún lugar de este mapa.", true, true); anotar(); }
+    else { aviso(T("Ese enlace no lleva a ningún lugar de este mapa.", "That link doesn't lead to any place on this map."), true, true); anotar(); }
   }
   addEventListener("hashchange", () => {  // alguien edito la direccion a mano o siguio un enlace a otro lugar
     const d = leerDir();
@@ -3184,11 +3350,13 @@
     bl.hidden = !hallados.length;
     bq.setAttribute("aria-expanded", !!hallados.length);
     const n = hallados.length;
-    $("bn").textContent = sinLugares ? "No se cargaron los lugares de este mapa"
-      : !lugares ? "Cargando los lugares del mapa"
-      : !q ? `${cuenta("b")} edificios con nombre · ${cuenta("p")} parques y playas · ${cuenta("c")} calles`
-      : !n ? "Nada con ese nombre en este mapa"
-      : n > BMAX ? `${n} lugares · aquí los primeros ${BMAX}` : n === 1 ? "1 lugar" : `${n} lugares`;
+    $("bn").textContent = sinLugares ? T("No se cargaron los lugares de este mapa", "This map's places didn't load")
+      : !lugares ? T("Cargando los lugares del mapa", "Loading the map's places")
+      : !q ? T(`${cuenta("b")} edificios con nombre · ${cuenta("p")} parques y playas · ${cuenta("c")} calles`,
+        `${cuenta("b")} named buildings · ${cuenta("p")} parks and beaches · ${cuenta("c")} streets`)
+      : !n ? T("Nada con ese nombre en este mapa", "Nothing by that name on this map")
+      : n > BMAX ? T(`${n} lugares · aquí los primeros ${BMAX}`, `${n} places · the first ${BMAX} here`)
+      : n === 1 ? T("1 lugar", "1 place") : T(`${n} lugares`, `${n} places`);
     bi = -1;
     marcar(n ? 0 : -1);
   }
@@ -3226,8 +3394,8 @@
     const b = $("cardc");
     let ok = true;
     try { await navigator.clipboard.writeText(location.href.split("#")[0] + "#" + dirAhora()); } catch (e) { ok = false; }
-    b.textContent = ok ? "Enlace copiado" : "No se pudo copiar";
-    setTimeout(() => { b.textContent = "Copiar enlace"; }, 1800);
+    b.textContent = ok ? T("Enlace copiado", "Link copied") : T("No se pudo copiar", "Couldn't copy");
+    setTimeout(() => { b.textContent = T("Copiar enlace", "Copy link"); }, 1800);
   };
   // ======== sacar una muestra ========
   // Lo que se ve (fondo, capa viva, tinte y luces, el color de la maqueta) recortado a una tarjeta apaisada 3:2
@@ -3326,7 +3494,7 @@
     const d = {
       tiny: sign.querySelector(".wm i").textContent, ciudad: sign.querySelector(".wm b").textContent.toUpperCase(),
       sub: sign.querySelector(".tag")?.textContent.trim() || "", titulo,
-      datos: `${gms(lat, "N", "S")} · ${gms(lon, "E", "O")} · ${phaseName(hour)} ${fmtHour(hour)}`,
+      datos: `${gms(lat, "N", "S")} · ${gms(lon, "E", T("O", "W"))} · ${phaseName(hour)} ${fmtHour(hour)}`,
       enlace: url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, ""),
       wk: +v(css, "--wm-k") || 1, ancho: anchoDe(+v(css, "--wm-wdth") || 100),
       C: { bg: v(css, "--bg"), ink: v(css, "--ink"), dim: v(css, "--dim"), acc: v(css, "--accent"),
@@ -3391,7 +3559,7 @@
     if (!abrir) return;
     const f = fmtAhora(), co = compartible();
     for (const b of fmtBtns) b.setAttribute("aria-pressed", b.dataset.fmt === f);
-    $("muestragol").textContent = co ? "Compartir" : "Descargar";
+    $("muestragol").textContent = co ? T("Compartir", "Share") : T("Descargar", "Download");
     muestrago.querySelector(".baja").style.display = co ? "none" : "";
     muestrago.querySelector(".comparte").style.display = co ? "" : "none";
     ubicarMuestras();
@@ -3423,10 +3591,10 @@
       document.body.append(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 10000);
       listo();
-      aviso(`Muestra guardada: <code>${t.nombre}</code>`, true, true);
+      aviso(`${T("Muestra guardada", "Snapshot saved")}: <code>${t.nombre}</code>`, true, true);
     } catch (e) {
       console.warn("muestra:", e);
-      aviso("No se pudo sacar la muestra.", true, true);
+      aviso(T("No se pudo sacar la muestra.", "Couldn't take the snapshot."), true, true);
     } finally { sacando = false; for (const b of [muestrab, muestrago]) b.removeAttribute("aria-busy"); }
   }
   zoomEnds();
@@ -3552,7 +3720,8 @@
     const t = keyAt(TINT, h).map(Math.round);
     return { tint: t, level: keyAt(LEVEL, h)[0], win: Math.round(keyAt(WINF, h)[0] * 20) / 20 };
   }
-  const phaseName = h => h < 5.4 ? "Madrugada" : h < 7 ? "Amanecer" : h < 17 ? "Día" : h < 19 ? "Atardecer" : "Noche";
+  const phaseName = h => EN ? (h < 5.4 ? "Late night" : h < 7 ? "Dawn" : h < 17 ? "Day" : h < 19 ? "Dusk" : "Night")
+    : h < 5.4 ? "Madrugada" : h < 7 ? "Amanecer" : h < 17 ? "Día" : h < 19 ? "Atardecer" : "Noche";
   function fmtHour(h) {
     const m = Math.floor(h * 12) * 5 % 1440;  // de a 5 minutos
     return `${String(m / 60 | 0).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
@@ -3572,7 +3741,7 @@
     if (label !== nightLabel) {
       nightLabel = label;
       $("horaf").textContent = phaseName(hour); $("horat").textContent = fmtHour(hour);
-      horaBtn.setAttribute("aria-label", "Hora del mapa: " + label);
+      horaBtn.setAttribute("aria-label", T("Hora del mapa: ", "Map time: ") + label);
       document.body.classList.toggle("noche", L.level >= .5);  // la interfaz se oscurece un punto con el mapa
       if (document.activeElement !== slider) slider.value = Math.round(hour * 4) / 4;
     }
@@ -3905,6 +4074,7 @@
       const Q = lift(P, o.z || 0), fn = gg => drawFountain(gg, Q, o, true);
       o._occ.length ? drawOccluded(P, o._bb, o._occ, fn, g) : fn(g);
     }
+    if (EST && EST.roof) drawEstadioLuces(P, g, level, pxm);
     if (bands.length) {
       g.beginPath();
       for (const q of bands) { q.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); }
@@ -3919,6 +4089,48 @@
     dots(tails, "#ff3a30");
     if (sel) drawSelection(P, now, g);  // la seleccion, tambien encima del tinte
     g.globalAlpha = 1;
+  }
+
+  // El Estadio Nacional con los reflectores prendidos: lo que se ve por la boca del techo (gradas, cancha, partido
+  // y publico) vuelve a sus colores de dia, encima del tinte, con un poco de luz calida; y en el borde de adentro
+  // del techo, los reflectores que miran a la camara (los del lado de enfrente)
+  function drawEstadioLuces(P, g, level, pxm) {
+    const ri = EST.roof[0], z = EST.roofZ, W = g.canvas.width, H = g.canvas.height, pts = [];
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (let i = 0; i < ri.length; i += 2) {
+      const q = P.p(ri[i], ri[i + 1], z);
+      pts.push(q);
+      x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]);
+    }
+    if (x1 < 0 || y1 < 0 || x0 > W || y0 > H) return;
+    g.save();
+    g.beginPath();
+    pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y));
+    g.closePath();
+    g.clip();
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.globalCompositeOperation = "source-over";
+    g.globalAlpha = level * 0.85;
+    g.drawImage(cv, 0, 0);
+    g.drawImage(fx, 0, 0);
+    g.globalCompositeOperation = "lighter";
+    g.globalAlpha = level * 0.12;
+    g.fillStyle = "#ffe6b0";
+    g.fillRect(x0, y0, x1 - x0, y1 - y0);
+    g.restore();
+    // los reflectores: uno cada 3 rayos, en el canto de adentro del techo, si miran hacia la camara
+    const n = pts.length, s = Math.max(6, 7 * pxm), dot = Math.max(1, 0.6 * pxm);
+    g.globalCompositeOperation = "lighter";
+    g.globalAlpha = level;
+    g.fillStyle = "#fffbea";
+    for (let i = 0; i < n; i += 3) {
+      const j = (i + 1) % n, dx = ri[2 * j] - ri[2 * i], dy = ri[2 * j + 1] - ri[2 * i + 1];
+      if (!P.facing(-dy, dx)) continue;  // el anillo es antihorario: (-dy, dx) mira hacia la cancha
+      const [x, y] = P.p((ri[2 * i] + ri[2 * j]) / 2, (ri[2 * i + 1] + ri[2 * j + 1]) / 2, z - 0.8);
+      g.drawImage(FARL, x - s / 2, y - s / 2, s, s);
+      g.fillRect(x - dot / 2, y - dot / 2, dot, dot);
+    }
+    g.globalCompositeOperation = "source-over";
   }
 
   // llamado por live() en cada cuadro, despues de los moviles
@@ -4005,7 +4217,8 @@
     pendiente = ""; sinLugares = !lugares;
     if (busca.open) listar();
     console.error("escena", e);
-    aviso("No se cargaron los datos de edificios y calles: el mapa se ve, pero sin autos ni fichas.", true);
+    aviso(T("No se cargaron los datos de edificios y calles: el mapa se ve, pero sin autos ni fichas.",
+      "Building and street data didn't load: the map shows, but without cars or info cards."), true);
   });
 })();
 </script>

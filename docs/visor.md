@@ -329,6 +329,15 @@ Con el foco en el deslizador de la hora los atajos no corren (las flechas mueven
 
 **Cuadrantes** (`C`, o `tinyLima.grid()`): `drawGrid()` dibuja en `#fx` la grilla de imágenes de lo que se está viendo, con el archivo y la fila y columna de cada cuadro (por ejemplo `h0/2_3.webp`, fila 2 · col 3). El borde dice su estado: verde si ya cargó, amarillo si se está bajando y gris punteado si aún no se pidió porque cae fuera de pantalla. En pleno giro muestra las imágenes del cuadro de giro que se está dibujando (`motion/…`). Sirve para encontrar el archivo de un cuadro que se ve mal y revisarlo, o volver a generarlo. Va debajo del tinte de la noche y del desenfoque de la maqueta, así que se lee mejor de día y sin maqueta.
 
+## Idioma
+
+El visor y `/about` están en castellano y en inglés. El HTML va en castellano (es lo que escribe `marca.py` y lo que leen los buscadores); en inglés, el script lo reemplaza al abrir, antes del primer cuadro: la tabla `PON` al principio del script para lo fijo, y `T(es, en)` en cada texto que se arma después (avisos, ficha, buscador, hora, muestra). En `/about` cada texto lleva `data-i` y su versión en inglés está en el script del final.
+
+- **Cuál se usa:** `?lang=es|en` (se guarda en `localStorage`, clave `tinyLima.idioma`, y se quita de la dirección); si no, lo guardado; si no, el del navegador: castellano si lo trae, si no inglés.
+- **Cambiarlo:** el enlace English / Español de la línea de créditos (en `/about`, arriba). Recarga la página con el lugar, el giro y la hora en el fragmento, así nada queda a medio traducir.
+- **Lo que no se traduce:** las direcciones (`#huaca-pucllana&giro=90&hora=noche`), los nombres de OSM y los nombres de archivo. El buscador encuentra por el tipo en los dos idiomas («hotels» y «hoteles» dan lo mismo).
+- **Al agregar un texto:** si está en el HTML, sumar su fila a `PON`; si lo arma el script, envolverlo en `T()`.
+
 ## Ganchos de prueba: `window.tinyLima`
 
 Sirven para probar desde la consola o con automatización:

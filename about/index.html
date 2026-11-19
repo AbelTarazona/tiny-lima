@@ -129,140 +129,163 @@
   .creditos { font-size: 15px; }
   .creditos li { margin-bottom: 8px; }
   footer { margin-top: 56px; border-top: 1px solid var(--line); padding: 22px 0 40px; }
+  .acc { display: flex; align-items: center; gap: 14px; }
+  .idioma { font: 500 12px/1 var(--f-mono); letter-spacing: .06em; text-transform: uppercase; padding: 14px 2px; }
+  @media (max-width: 400px) { .acc .btn span { display: none; } .acc .btn { padding: 0 12px; } }
   footer .wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
 </style>
+<script>
+  // idioma: igual que en el visor (?lang=es|en se guarda; si no, lo guardado o el del navegador)
+  (() => {
+    const IDIOMAS = ["es", "en"], u = new URLSearchParams(location.search), q = u.get("lang");
+    let l = null;
+    if (u.has("lang")) {
+      u.delete("lang");
+      try { history.replaceState(null, "", location.pathname + (u.size ? "?" + u : "") + location.hash); } catch {}
+    }
+    if (IDIOMAS.includes(q)) { l = q; try { localStorage.setItem("tinyLima.idioma", q); } catch {} }
+    if (!l) try { const g = localStorage.getItem("tinyLima.idioma"); if (IDIOMAS.includes(g)) l = g; } catch {}
+    if (!l) for (const x of navigator.languages?.length ? navigator.languages : [navigator.language || ""]) {
+      const b = String(x).slice(0, 2).toLowerCase(); if (IDIOMAS.includes(b)) { l = b; break; }
+    }
+    document.documentElement.lang = l || "en";
+  })();
+</script>
 </head>
 <body>
 <header class="top"><div class="in">
   <a class="wm" href="../" aria-label="Tiny Lima, volver al mapa"><i>tiny</i><b>Lima</b></a>
-  <a class="btn" href="../"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Volver al mapa</a>
+  <nav class="acc">
+    <a class="idioma" id="idioma" href="?lang=en" hreflang="en" lang="en">English</a>
+    <a class="btn" href="../" aria-label="Volver al mapa" data-i="volver"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg><span>Volver al mapa</span></a>
+  </nav>
 </div></header>
 
 <main>
   <div class="wrap hero">
     <p class="tag">Muestra 01 / 43 · Miraflores · 83 m</p>
     <h1 class="wm"><i>tiny</i><b>Lima</b></h1>
-    <p class="lema">Ciudades enteras, tamaño muestra. Lima, y después el Perú, en mapas isométricos de pixel art dibujados por código.</p>
-    <a class="btn pri" href="../">Abrir el mapa<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+    <p data-i="lema" class="lema">Ciudades enteras, tamaño muestra. Lima, y después el Perú, en mapas isométricos de pixel art dibujados por código.</p>
+    <a data-i="abrir" class="btn pri" href="../">Abrir el mapa<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
   </div>
 
   <figure class="foto">
     <img src="../marca/lima-visor.webp" width="1400" height="800" alt="Vista isométrica de Miraflores: cuadras de edificios, parques, el malecón, el acantilado y la Costa Verde junto al mar.">
-    <figcaption class="tag">Del malecón a la Costa Verde, tal como sale del visor</figcaption>
+    <figcaption data-i="pie" class="tag">Del malecón a la Costa Verde, tal como sale del visor</figcaption>
   </figure>
 
   <div class="wrap">
     <section aria-labelledby="que">
-      <p class="tag">El proyecto</p>
-      <h2 id="que">Qué es</h2>
-      <p>Tiny Lima convierte la ciudad en una maqueta que se puede recorrer. Empieza por Miraflores: de la Huaca Pucllana al mar, pasando por el Parque Kennedy y el malecón, bajando por el acantilado hasta las playas y los muelles de la Costa Verde.</p>
-      <p>El mapa se gira en 8 vistas, tiene efecto maqueta, día y noche según la hora de tu dispositivo, y al hacer clic en un edificio o un parque muestra sus datos. Encima circulan autos, buses, peatones y gatos.</p>
+      <p data-i="t-que" class="tag">El proyecto</p>
+      <h2 data-i="que" id="que">Qué es</h2>
+      <p data-i="que1">Tiny Lima convierte la ciudad en una maqueta que se puede recorrer. Empieza por Miraflores: de la Huaca Pucllana al mar, pasando por el Parque Kennedy y el malecón, bajando por el acantilado hasta las playas y los muelles de la Costa Verde.</p>
+      <p data-i="que2">El mapa se gira en 8 vistas, tiene efecto maqueta, día y noche según la hora de tu dispositivo, y al hacer clic en un edificio o un parque muestra sus datos. Encima circulan autos, buses, peatones y gatos.</p>
     </section>
 
     <section aria-labelledby="rumbo">
-      <p class="tag">Hacia dónde va</p>
-      <h2 id="rumbo">De Miraflores al Perú</h2>
-      <p>Miraflores es la primera muestra, no la última. La idea es sumar distrito por distrito hasta tener Lima entera, y después llevar el mismo método a otras ciudades del país, cada una con su propio dominio y su propia marca.</p>
+      <p data-i="t-rumbo" class="tag">Hacia dónde va</p>
+      <h2 data-i="rumbo" id="rumbo">De Miraflores al Perú</h2>
+      <p data-i="rumbo1">Miraflores es la primera muestra, no la última. La idea es sumar distrito por distrito hasta tener Lima entera, y después llevar el mismo método a otras ciudades del país, cada una con su propio dominio y su propia marca.</p>
       <ol class="rumbo">
-        <li class="ya"><span class="tag">Ahora</span><b>Miraflores</b><span class="dim">La primera muestra de Lima.</span></li>
-        <li><span class="tag">Sigue</span><b>Toda Lima</b><span class="dim">Distrito por distrito.</span></li>
-        <li class="pronto"><span class="tag">Pronto</span><b>Tiny Cusco</b><span class="dim">La primera ciudad fuera de Lima, a unos 3 400 m.</span></li>
-        <li><span class="tag">Después</span><b>Todo el Perú</b><span class="dim">Ciudades enteras, tamaño muestra.</span></li>
+        <li data-i="r1" class="ya"><span class="tag">Ahora</span><b>Miraflores</b><span class="dim">La primera muestra de Lima.</span></li>
+        <li data-i="r2"><span class="tag">Sigue</span><b>Toda Lima</b><span class="dim">Distrito por distrito.</span></li>
+        <li data-i="r3" class="pronto"><span class="tag">Pronto</span><b>Tiny Cusco</b><span class="dim">La primera ciudad fuera de Lima, a unos 3 400 m.</span></li>
+        <li data-i="r4"><span class="tag">Después</span><b>Todo el Perú</b><span class="dim">Ciudades enteras, tamaño muestra.</span></li>
       </ol>
     </section>
 
     <section aria-labelledby="ficha">
       <div class="ficha">
-        <p class="tag" id="ficha">Ficha de la muestra</p>
+        <p data-i="ficha" class="tag" id="ficha">Ficha de la muestra</p>
         <dl>
-          <div><dt>Área</dt><dd>2.2 × 2.9 km<small>Miraflores, Lima</small></dd></div>
-          <div><dt>Edificios</dt><dd>≈ 6 300<small>cada uno con su altura</small></dd></div>
-          <div><dt>Árboles</dt><dd>≈ 3 500<small>en calles y parques</small></dd></div>
-          <div><dt>Vistas</dt><dd>8<small>con 64 cuadros de giro entre ellas</small></dd></div>
-          <div><dt>Cota</dt><dd>83 m<small>terreno en el Parque Kennedy</small></dd></div>
-          <div><dt>Posición</dt><dd>12°07′ S<small>77°02′ O</small></dd></div>
+          <div data-i="f1"><dt>Área</dt><dd>2.2 × 2.9 km<small>Miraflores, Lima</small></dd></div>
+          <div data-i="f2"><dt>Edificios</dt><dd>≈ 6 300<small>cada uno con su altura</small></dd></div>
+          <div data-i="f3"><dt>Árboles</dt><dd>≈ 3 500<small>en calles y parques</small></dd></div>
+          <div data-i="f4"><dt>Vistas</dt><dd>8<small>con 64 cuadros de giro entre ellas</small></dd></div>
+          <div data-i="f5"><dt>Cota</dt><dd>83 m<small>terreno en el Parque Kennedy</small></dd></div>
+          <div data-i="f6"><dt>Posición</dt><dd>12°07′ S<small>77°02′ O</small></dd></div>
         </dl>
       </div>
     </section>
 
     <section aria-labelledby="como">
-      <p class="tag">El método</p>
-      <h2 id="como">Cómo se hace</h2>
-      <p>Nada se dibuja a mano ni con IA. Un programa en Python lee los datos de la ciudad y pinta cada edificio, calle y árbol, píxel por píxel.</p>
+      <p data-i="t-como" class="tag">El método</p>
+      <h2 data-i="como" id="como">Cómo se hace</h2>
+      <p data-i="como1">Nada se dibuja a mano ni con IA. Un programa en Python lee los datos de la ciudad y pinta cada edificio, calle y árbol, píxel por píxel.</p>
       <ol class="pasos">
-        <li><div><b>Los datos</b><span>Calles, edificios, parques y árboles salen de OpenStreetMap. Las plantas que OSM no tiene se completan con Google Open Buildings.</span></div></li>
-        <li><div><b>Las alturas</b><span>Cuando OSM no dice cuántos pisos tiene un edificio, la altura se mide en GEM-15, un modelo de elevación de Google. Así salen casi 9 de cada 10.</span></div></li>
-        <li><div><b>El dibujo</b><span><code>render.py</code> proyecta todo en isométrico y lo pinta como una sola imagen por vista, con fachadas, azoteas, sombras y el acantilado.</span></div></li>
-        <li><div><b>Los cuadros</b><span>Cada vista se corta en cuadros WebP. Como vienen de un mismo dibujo, calzan entre sí sin costuras.</span></div></li>
-        <li><div><b>El visor</b><span>Un solo archivo HTML, sin dependencias, arma el mapa, lo gira y anima el tráfico encima.</span></div></li>
+        <li data-i="p1"><div><b>Los datos</b><span>Calles, edificios, parques y árboles salen de OpenStreetMap. Las plantas que OSM no tiene se completan con Google Open Buildings.</span></div></li>
+        <li data-i="p2"><div><b>Las alturas</b><span>Cuando OSM no dice cuántos pisos tiene un edificio, la altura se mide en GEM-15, un modelo de elevación de Google. Así salen casi 9 de cada 10.</span></div></li>
+        <li data-i="p3"><div><b>El dibujo</b><span><code>render.py</code> proyecta todo en isométrico y lo pinta como una sola imagen por vista, con fachadas, azoteas, sombras y el acantilado.</span></div></li>
+        <li data-i="p4"><div><b>Los cuadros</b><span>Cada vista se corta en cuadros WebP. Como vienen de un mismo dibujo, calzan entre sí sin costuras.</span></div></li>
+        <li data-i="p5"><div><b>El visor</b><span>Un solo archivo HTML, sin dependencias, arma el mapa, lo gira y anima el tráfico encima.</span></div></li>
       </ol>
     </section>
 
     <section aria-labelledby="porque">
-      <p class="tag">Las decisiones</p>
-      <h2 id="porque">Por qué por código</h2>
-      <p>La idea viene de <a href="https://tinylasvegas.com" target="_blank" rel="noopener">Tiny Las Vegas</a>, donde una IA redibuja como pixel art cada cuadro del modelo 3D de Google. Aquí se eligió otro camino.</p>
+      <p data-i="t-porque" class="tag">Las decisiones</p>
+      <h2 data-i="porque" id="porque">Por qué por código</h2>
+      <p data-i="porque1">La idea viene de <a href="https://tinylasvegas.com" target="_blank" rel="noopener">Tiny Las Vegas</a>, donde una IA redibuja como pixel art cada cuadro del modelo 3D de Google. Aquí se eligió otro camino.</p>
       <div class="dos">
         <div class="caja">
-          <h3>Lo que se gana</h3>
+          <h3 data-i="gana">Lo que se gana</h3>
           <ul>
-            <li>Costo cero: los datos son abiertos y el dibujo corre en una computadora común.</li>
-            <li>Los cuadros calzan por construcción.</li>
-            <li>La misma entrada da siempre el mismo mapa: se regenera al cambiar el estilo o los datos.</li>
-            <li>Se conoce la geometría exacta, así que cada edificio se puede tocar.</li>
+            <li data-i="g1">Costo cero: los datos son abiertos y el dibujo corre en una computadora común.</li>
+            <li data-i="g2">Los cuadros calzan por construcción.</li>
+            <li data-i="g3">La misma entrada da siempre el mismo mapa: se regenera al cambiar el estilo o los datos.</li>
+            <li data-i="g4">Se conoce la geometría exacta, así que cada edificio se puede tocar.</li>
           </ul>
         </div>
         <div class="caja">
-          <h3>Lo que se pierde</h3>
+          <h3 data-i="pierde">Lo que se pierde</h3>
           <ul>
-            <li>El detalle artesanal de cada edificio: aquí son prismas con fachadas generadas.</li>
-            <li>La exactitud de las alturas: GEM-15 no es una cinta métrica, y el error ronda los 8 m.</li>
-            <li>Lo que falta en OpenStreetMap, falta en el mapa.</li>
+            <li data-i="l1">El detalle artesanal de cada edificio: aquí son prismas con fachadas generadas.</li>
+            <li data-i="l2">La exactitud de las alturas: GEM-15 no es una cinta métrica, y el error ronda los 8 m.</li>
+            <li data-i="l3">Lo que falta en OpenStreetMap, falta en el mapa.</li>
           </ul>
         </div>
       </div>
     </section>
 
     <section aria-labelledby="marca">
-      <p class="tag">La marca</p>
-      <h2 id="marca">Un testigo</h2>
-      <p>Un testigo es el cilindro de suelo que saca un geólogo para ver de qué está hecho un lugar. Cada ciudad del proyecto es eso: una muestra chica y exacta de una ciudad entera.</p>
-      <p>La marca sale de los datos. La altura de la ciudad sobre el mar decide la forma del nombre, y su piso altitudinal decide el color: Lima, a 83 m, está en la Chala, y por eso su «tiny» es celeste. Una ciudad más alta tendrá letras más angostas y otro color.</p>
+      <p data-i="t-marca" class="tag">La marca</p>
+      <h2 data-i="marca" id="marca">Un testigo</h2>
+      <p data-i="marca1">Un testigo es el cilindro de suelo que saca un geólogo para ver de qué está hecho un lugar. Cada ciudad del proyecto es eso: una muestra chica y exacta de una ciudad entera.</p>
+      <p data-i="marca2">La marca sale de los datos. La altura de la ciudad sobre el mar decide la forma del nombre, y su piso altitudinal decide el color: Lima, a 83 m, está en la Chala, y por eso su «tiny» es celeste. Una ciudad más alta tendrá letras más angostas y otro color.</p>
     </section>
 
     <section aria-labelledby="autor">
-      <p class="tag">Quién lo hace</p>
-      <h2 id="autor">Contacto y apoyo</h2>
-      <p>Tiny Lima lo crea <a href="https://abeltarazona.com/" target="_blank" rel="noopener">Abel Tarazona</a>. Es un proyecto personal y gratuito: no tiene publicidad ni cobra por entrar.</p>
+      <p data-i="t-autor" class="tag">Quién lo hace</p>
+      <h2 data-i="autor" id="autor">Contacto y apoyo</h2>
+      <p data-i="autor1">Tiny Lima lo crea <a href="https://abeltarazona.com/" target="_blank" rel="noopener">Abel Tarazona</a>. Es un proyecto personal y gratuito: no tiene publicidad ni cobra por entrar.</p>
       <div class="contacto">
         <div class="caja">
-          <h3>El autor</h3>
-          <p>Otros proyectos y trabajos de Abel.</p>
+          <h3 data-i="c1">El autor</h3>
+          <p data-i="c1p">Otros proyectos y trabajos de Abel.</p>
           <a class="btn" href="https://abeltarazona.com/" target="_blank" rel="noopener">abeltarazona.com</a>
         </div>
         <div class="caja">
-          <h3>Donaciones</h3>
-          <p>Si quieres que lleguen más distritos y más ciudades, escribe por WhatsApp al +51 970 080 498.</p>
+          <h3 data-i="c2">Donaciones</h3>
+          <p data-i="c2p">Si quieres que lleguen más distritos y más ciudades, escribe por WhatsApp al +51 970 080 498.</p>
           <a class="btn pri" href="https://wa.me/51970080498" target="_blank" rel="noopener">WhatsApp</a>
         </div>
         <div class="caja">
-          <h3>Sugerencias y consultas</h3>
-          <p>Un error en el mapa, una idea o una pregunta.</p>
+          <h3 data-i="c3">Sugerencias y consultas</h3>
+          <p data-i="c3p">Un error en el mapa, una idea o una pregunta.</p>
           <a class="btn" href="mailto:abeljosetr15@gmail.com">abeljosetr15@gmail.com</a>
         </div>
       </div>
     </section>
 
     <section aria-labelledby="creditos">
-      <p class="tag">Fuentes</p>
-      <h2 id="creditos">Datos y créditos</h2>
+      <p data-i="t-creditos" class="tag">Fuentes</p>
+      <h2 data-i="creditos" id="creditos">Datos y créditos</h2>
       <ul class="creditos">
-        <li>Datos del mapa © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">colaboradores de OpenStreetMap</a>, bajo licencia ODbL.</li>
-        <li>Alturas estimadas con <a href="https://developers.google.com/earth-engine/datasets/catalog/projects_climate-and-sustainability_assets_gem-15_v1" target="_blank" rel="noopener">GEM-15</a> (CC-BY 4.0): «This dataset is produced by Google».</li>
-        <li>Plantas de edificios que OSM no tiene: Google Open Buildings vía <a href="https://overturemaps.org" target="_blank" rel="noopener">Overture Maps Foundation</a> (CC BY 4.0).</li>
-        <li>Tipografías Anybody, Tiny5, Martian Mono y Geist, bajo licencia OFL.</li>
+        <li data-i="k1">Datos del mapa © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">colaboradores de OpenStreetMap</a>, bajo licencia ODbL.</li>
+        <li data-i="k2">Alturas estimadas con <a href="https://developers.google.com/earth-engine/datasets/catalog/projects_climate-and-sustainability_assets_gem-15_v1" target="_blank" rel="noopener">GEM-15</a> (CC-BY 4.0): «This dataset is produced by Google».</li>
+        <li data-i="k3">Plantas de edificios que OSM no tiene: Google Open Buildings vía <a href="https://overturemaps.org" target="_blank" rel="noopener">Overture Maps Foundation</a> (CC BY 4.0).</li>
+        <li data-i="k4">Tipografías Anybody, Tiny5, Martian Mono y Geist, bajo licencia OFL.</li>
       </ul>
-      <p class="dim">¿Falta un edificio o tiene mal la altura? Se corrige en OpenStreetMap, y la próxima vez que se genere el mapa aparece aquí.</p>
+      <p data-i="k5" class="dim">¿Falta un edificio o tiene mal la altura? Se corrige en OpenStreetMap, y la próxima vez que se genere el mapa aparece aquí.</p>
     </section>
   </div>
 </main>
@@ -270,8 +293,88 @@
 <footer>
   <div class="wrap">
     <a class="wm" href="../" aria-label="Tiny Lima, volver al mapa"><i>tiny</i><b>Lima</b></a>
-    <p class="tag">Ciudades enteras, tamaño muestra. Por <a href="https://abeltarazona.com/" target="_blank" rel="noopener">Abel Tarazona</a></p>
+    <p data-i="pie2" class="tag">Ciudades enteras, tamaño muestra. Por <a href="https://abeltarazona.com/" target="_blank" rel="noopener">Abel Tarazona</a></p>
   </div>
 </footer>
+<script>
+  (() => {
+    const EN = document.documentElement.lang === "en", otro = EN ? "es" : "en", a = document.getElementById("idioma");
+    a.textContent = EN ? "Español" : "English"; a.lang = a.hreflang = otro; a.href = "?lang=" + otro;
+    a.onclick = e => { e.preventDefault(); location.replace(location.pathname + "?lang=" + otro + location.hash); };
+    if (!EN) return;
+    const sub = document.querySelector(".hero > .tag"); sub.textContent = sub.textContent.replace(/^Muestra/, "Sample");
+    document.title = "About Tiny Lima · Miraflores in isometric pixel art";
+    const TXT = {
+      "lema": "Whole cities, sample size. Lima, and then Peru, as isometric pixel-art maps drawn by code.",
+      "abrir": "Open the map<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M5 12h14M13 6l6 6-6 6\"/></svg>",
+      "pie": "From the clifftop promenade to the Costa Verde, straight out of the viewer",
+      "t-que": "The project",
+      "que": "What it is",
+      "que1": "Tiny Lima turns the city into a scale model you can explore. It starts with Miraflores: from Huaca Pucllana to the sea, past Parque Kennedy and the clifftop promenade (the <i lang=\"es\">malecón</i>), down the cliffs to the beaches and piers of the Costa Verde.",
+      "que2": "The map rotates through 8 views, has a miniature effect and day and night that follow your device's clock, and clicking a building or park shows its details. Cars, buses, people and cats move around on top.",
+      "t-rumbo": "Where it's going",
+      "rumbo": "From Miraflores to Peru",
+      "rumbo1": "Miraflores is the first sample, not the last. The plan is to add district after district until all of Lima is there, then take the same method to other cities in the country, each with its own domain and its own brand.",
+      "r1": "<span class=\"tag\">Now</span><b>Miraflores</b><span class=\"dim\">Lima's first sample.</span>",
+      "r2": "<span class=\"tag\">Next</span><b>All of Lima</b><span class=\"dim\">District by district.</span>",
+      "r3": "<span class=\"tag\">Soon</span><b>Tiny Cusco</b><span class=\"dim\">The first city outside Lima, at about 3,400 m.</span>",
+      "r4": "<span class=\"tag\">Later</span><b>All of Peru</b><span class=\"dim\">Whole cities, sample size.</span>",
+      "ficha": "Sample data sheet",
+      "f1": "<dt>Area</dt><dd>2.2 × 2.9 km<small>Miraflores, Lima</small></dd>",
+      "f2": "<dt>Buildings</dt><dd>≈ 6,300<small>each with its own height</small></dd>",
+      "f3": "<dt>Trees</dt><dd>≈ 3,500<small>on streets and in parks</small></dd>",
+      "f4": "<dt>Views</dt><dd>8<small>with 64 rotation frames between them</small></dd>",
+      "f5": "<dt>Elevation</dt><dd>83 m<small>ground level at Parque Kennedy</small></dd>",
+      "f6": "<dt>Position</dt><dd>12°07′ S<small>77°02′ W</small></dd>",
+      "t-como": "The method",
+      "como": "How it's made",
+      "como1": "Nothing is drawn by hand or with AI. A Python program reads the city's data and paints every building, street and tree, pixel by pixel.",
+      "p1": "<div><b>The data</b><span>Streets, buildings, parks and trees come from OpenStreetMap. Footprints that OSM is missing are filled in from Google Open Buildings.</span></div>",
+      "p2": "<div><b>The heights</b><span>When OSM doesn't say how many floors a building has, its height is measured in GEM-15, an elevation model from Google. That covers almost 9 in 10.</span></div>",
+      "p3": "<div><b>The drawing</b><span><code>render.py</code> projects everything isometrically and paints it as a single image per view, with façades, rooftops, shadows and the cliffs.</span></div>",
+      "p4": "<div><b>The tiles</b><span>Each view is cut into WebP tiles. Since they come from the same drawing, they fit together without seams.</span></div>",
+      "p5": "<div><b>The viewer</b><span>A single HTML file with no dependencies puts the map together, rotates it and animates the traffic on top.</span></div>",
+      "t-porque": "The choices",
+      "porque": "Why code",
+      "porque1": "The idea comes from <a href=\"https://tinylasvegas.com\" target=\"_blank\" rel=\"noopener\">Tiny Las Vegas</a>, where an AI redraws every tile of Google's 3D model as pixel art. This project took another path.",
+      "gana": "What you gain",
+      "g1": "Zero cost: the data is open and the drawing runs on an ordinary computer.",
+      "g2": "The tiles fit together by construction.",
+      "g3": "The same input always gives the same map: it's regenerated when the style or the data change.",
+      "g4": "The exact geometry is known, so every building can be clicked.",
+      "pierde": "What you lose",
+      "l1": "The handcrafted detail of each building: here they are prisms with generated façades.",
+      "l2": "Exact heights: GEM-15 is not a tape measure, and the error is around 8 m.",
+      "l3": "Whatever is missing from OpenStreetMap is missing from the map.",
+      "t-marca": "The brand",
+      "marca": "A core sample",
+      "marca1": "A core sample is the cylinder of ground a geologist drills out to see what a place is made of. Each city in the project is just that: a small, exact sample of a whole city.",
+      "marca2": "The brand comes from the data. The city's height above sea level sets the shape of the name, and its altitudinal zone sets the colour: Lima, at 83 m, is in the Chala zone, which is why its “tiny” is light blue. A higher city will get narrower letters and another colour.",
+      "t-autor": "Who makes it",
+      "autor": "Contact and support",
+      "autor1": "Tiny Lima is made by <a href=\"https://abeltarazona.com/\" target=\"_blank\" rel=\"noopener\">Abel Tarazona</a>. It's a free personal project: no ads, and nothing to pay to get in.",
+      "c1": "The author",
+      "c1p": "Abel's other projects and work.",
+      "c2": "Donations",
+      "c2p": "If you'd like more districts and more cities, write on WhatsApp to +51 970 080 498.",
+      "c3": "Suggestions and questions",
+      "c3p": "A mistake on the map, an idea or a question.",
+      "t-creditos": "Sources",
+      "creditos": "Data and credits",
+      "k1": "Map data © <a href=\"https://www.openstreetmap.org/copyright\" target=\"_blank\" rel=\"noopener\">OpenStreetMap contributors</a>, under the ODbL licence.",
+      "k2": "Heights estimated with <a href=\"https://developers.google.com/earth-engine/datasets/catalog/projects_climate-and-sustainability_assets_gem-15_v1\" target=\"_blank\" rel=\"noopener\">GEM-15</a> (CC-BY 4.0): “This dataset is produced by Google”.",
+      "k3": "Building footprints missing from OSM: Google Open Buildings via <a href=\"https://overturemaps.org\" target=\"_blank\" rel=\"noopener\">Overture Maps Foundation</a> (CC BY 4.0).",
+      "k4": "Typefaces Anybody, Tiny5, Martian Mono and Geist, under the OFL licence.",
+      "k5": "Is a building missing or its height wrong? Fix it in OpenStreetMap, and it shows up here the next time the map is generated.",
+      "pie2": "Whole cities, sample size. By <a href=\"https://abeltarazona.com/\" target=\"_blank\" rel=\"noopener\">Abel Tarazona</a>",
+      "volver": ""
+      };
+    for (const el of document.querySelectorAll("[data-i]")) if (TXT[el.dataset.i]) el.innerHTML = TXT[el.dataset.i];
+    for (const w of document.querySelectorAll(".wm[href]")) w.setAttribute("aria-label", "Tiny Lima, back to the map");
+    const v = document.querySelector('[data-i="volver"]');
+    v.setAttribute("aria-label", "Back to the map"); v.querySelector("span").textContent = "Back to the map";
+    document.querySelector("figure.foto img").alt = "Isometric view of Miraflores: blocks of buildings, parks, the clifftop promenade, the cliffs and the Costa Verde by the sea.";
+  })();
+</script>
 </body>
 </html>

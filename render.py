@@ -17,6 +17,7 @@ Rotar la camara = rotar el mundo: to_m devuelve coordenadas ya giradas, asi todo
 (orden de dibujo, paredes visibles) sigue funcionando igual en el marco de la camara.
 """
 import argparse
+import functools
 import hashlib
 import json
 import math
@@ -513,24 +514,34 @@ ESTADIO_NAME_WAY = 568381963  # el leisure=sports_centre que trae el nombre del 
 # El borde de las tribunas: GEM-15 (superficie menos terreno) da 32-36 m en todo el anillo; el height 50
 # de OSM no se ve en ningun pixel salvo en la torre Miguel Dasso (47 m), que es otro edificio.
 ESTADIO_TOP = 34.0
-ESTADIO_STEPS = 13  # escalones del tazon, de la cancha al borde (cada uno es un grupo de filas)
-ESTADIO_WALL = 2.5  # el muro que separa la cancha de la primera fila
-ESTADIO_PALCO, ESTADIO_PALCO_H = 6, 4.5  # el escalon alto de los palcos (en Oriente y Occidente, con vidrio)
-ESTADIO_CONCOURSE = 5.0  # el pasillo de arriba, entre la ultima fila y la fachada
-# El techo: un anillo de membrana blanca sobre las tribunas de arriba, en paños con costillas, que vuela un
-# poco por fuera de la fachada. La fachada es de lamas de metal gris; las gradas, de asiento gris oscuro.
-# No hay pista atletica: alrededor de la cancha, un borde azul.
-ESTADIO_ROOF_W = 18.0  # lo que el techo entra hacia la cancha, medido desde la fachada
+# Como en las fotos (Wikimedia Commons, la remodelacion de 2011): una tribuna baja de gradas grises con
+# pasillos amarillos que sube de la cancha hasta ~19 m, un pasillo, y detras un bloque de palcos de vidrio
+# celeste con una faja roja abajo, todo alrededor y bajo el techo.
+ESTADIO_STEPS = 12  # escalones de la tribuna baja (cada uno es un grupo de filas)
+ESTADIO_WALL = 2.5  # el muro que separa la pista de la primera fila
+ESTADIO_LOW = 19.0  # lo alto de la tribuna baja, al pie de los palcos
+ESTADIO_PALCO_D = 14.0  # de la fachada a la pared de vidrio de los palcos
+ESTADIO_RED_H = 2.5  # la faja roja al pie de los palcos
+# La fachada: una piel de chapa gris oscura, abombada, con cuadros rojos en escalera, sobre un zocalo claro;
+# arriba una faja de concreto con aberturas. El techo: un anillo de membrana blanca con mastiles, que vuela
+# ESTADIO_ROOF_OUT por fuera de la fachada y entra ESTADIO_ROOF_W hacia la cancha (tapa los palcos).
+ESTADIO_SKIN = 26.0  # hasta donde llega la chapa; de ahi a ESTADIO_TOP, la faja de concreto
+ESTADIO_ROOF_W = 21.0
+ESTADIO_ROOF_OUT = 3.5
 ESTADIO_ROOF_Z = ESTADIO_TOP + 1.5
-ESTADIO_TORRE = 437218037  # la torre Miguel Dasso, en la cabecera norte: roja y en punta
-ESTADIO_TORRE_Z = 42.0  # donde el fuste se vuelve punta
-# La "Antorcha" de OSM (relacion 6560468): un cilindro de 50-57 m en la cabecera sur. GEM-15 da 21 m ahi
-# y en las fotos no hay torre en ese lado (la unica es la de Dasso, al norte), asi que no se dibuja.
-ESTADIO_SKIP = {("relation", 6560468)}
-EST_FACADE, EST_TREAD, EST_SEAT = (150, 154, 160), (104, 106, 112), (86, 88, 94)
-EST_TOPC, EST_GLASS, EST_GATE = (120, 122, 128), (84, 116, 140), (62, 64, 70)
-EST_RISER, EST_ROOF, EST_APRON = (78, 80, 86), (240, 240, 236), (70, 104, 148)
-EST_TORRE, EST_LINE = (184, 46, 42), (238, 238, 228)
+ESTADIO_TORRE = 437218037  # la torre Miguel Dasso, en la cabecera norte: un fuste rojo con bandera
+ESTADIO_TORRE_Z = 44.0  # donde el fuste se angosta (sigue la parte de OSM de 55 m y el remate de 60)
+# La Antorcha (relacion 6560468), en la cabecera sur: un tambor de concreto claro con un balcon de vidrio,
+# una columna mas angosta y una corona de seis petalos de metal (sus partes de OSM, de 50 a 57 m).
+ESTADIO_ANTORCHA = 6560468
+ESTADIO_SKIP = set()  # (tipo, id) de lo que no se dibuja
+EST_SKIN, EST_SKIN_RED, EST_BASE = (112, 114, 122), (156, 40, 46), (206, 204, 198)
+EST_CONC, EST_HOLE, EST_GATE = (186, 182, 174), (58, 60, 66), (62, 64, 70)
+EST_TREAD, EST_SEAT, EST_RISER = (150, 152, 158), (128, 130, 136), (112, 114, 120)
+EST_MAROON, EST_PALE, EST_AISLE = (132, 44, 62), (214, 210, 212), (204, 168, 72)
+EST_TOPC, EST_GLASS, EST_RED = (150, 148, 144), (110, 160, 190), (176, 40, 44)
+EST_ROOF, EST_APRON, EST_TRACK = (240, 240, 236), (78, 106, 150), (56, 92, 156)
+EST_TORRE, EST_LINE, EST_ANT, EST_BRONZE = (184, 46, 42), (238, 238, 228), (204, 198, 186), (150, 132, 104)
 
 
 def is_estadio(e):
@@ -1830,7 +1841,11 @@ def parts_of(e, pts):
 # el estadio y lo que esta parado encima de sus tribunas (la torre Miguel Dasso): eso se dibuja despues del
 # estadio y desde el borde de arriba; los arboles y autos que caen dentro del anillo no se dibujan
 EST = next(((e, pts) for e, pts, *_ in buildings if is_estadio(e)), None)
-ON_ESTADIO = {e["id"] for e, pts, h, cx, cy, lvl in buildings if EST and not is_estadio(e) and pip(cx, cy, EST[1])}
+# Las dos torres (Dasso y la Antorcha) estan en muescas de la fachada: van en su orden de siempre, y si les toca
+# antes que el estadio se dibuja otra vez despues lo que sobresale del techo (ver EST_TALL_TOP)
+EST_TALL = {ESTADIO_TORRE, ESTADIO_ANTORCHA}
+ON_ESTADIO = {e["id"] for e, pts, h, cx, cy, lvl in buildings
+              if EST and not is_estadio(e) and e["id"] not in EST_TALL and pip(cx, cy, EST[1])}
 _EST_GEO = {}
 
 
@@ -1867,37 +1882,40 @@ def estadio_pitch():
 
 def estadio_geo(e, pts):
     """Los anillos de las gradas: rayos desde el centro de la cancha cada 2.5 grados del mundo (iguales en
-    todas las vistas), del borde del hueco de OSM al borde de arriba (la fachada menos el pasillo), con
-    ESTADIO_STEPS+1 anillos repartidos en medio. Devuelve (anillos antihorarios, alturas de cada anillo)."""
+    todas las vistas). Los anillos 0..K-1 son la tribuna baja, del borde del hueco de OSM hasta 2 m antes de
+    los palcos, con alturas parejas de ESTADIO_WALL a ESTADIO_LOW; el anillo K es la pared de los palcos, a
+    ESTADIO_PALCO_D de la fachada, que sube hasta ESTADIO_TOP (entre K-1 y K queda el pasillo de arriba).
+    Devuelve (anillos antihorarios, alturas de cada anillo); el escalon del pasillo es K-1."""
     if e["id"] not in _EST_GEO:
         cx, cy = estadio_pitch()[:2]
         hole, out = holes_of(e)[0], pts[:-1]
-        K = ESTADIO_STEPS
+        K = ESTADIO_STEPS + 1
         rings = [[] for _ in range(K + 1)]
+        dirs, ros = [], []
         for i in range(144):
             a = 2 * math.pi * i / 144
             ux, uy = rot(math.cos(a), math.sin(a))
             ti, to = _ray(cx, cy, ux, uy, hole), _ray(cx, cy, ux, uy, out)
             if not ti or not to:
                 continue
-            r0, r1 = min(ti), max(max(to) - ESTADIO_CONCOURSE, min(ti) + K)
-            for j in range(K + 1):
-                r = r0 + (r1 - r0) * j / K
+            r0, ro = min(ti), max(to)
+            rp = max(ro - ESTADIO_PALCO_D, r0 + K + 2)
+            for j in range(K):
+                r = r0 + (rp - 2 - r0) * j / (K - 1)
                 rings[j].append((cx + ux * r, cy + uy * r))
-        dz = (ESTADIO_TOP - ESTADIO_WALL - ESTADIO_PALCO_H) / (K - 1)
-        zs = [ESTADIO_WALL]
-        for j in range(1, K + 1):
-            zs.append(zs[-1] + (ESTADIO_PALCO_H if j == ESTADIO_PALCO else dz))
+            rings[K].append((cx + ux * rp, cy + uy * rp))
+            dirs.append((ux, uy, r0))
+            ros.append(ro)
+        # el techo: del vuelo afuera de la fachada hasta ESTADIO_ROOF_W adentro. Sigue el contorno sin sus muescas
+        # (las de las torres): el mayor radio de los rayos vecinos
         roof_in, roof_out = [], []
-        for i in range(144):  # el techo: de la fachada (mas el vuelo) hasta ESTADIO_ROOF_W hacia adentro
-            a = 2 * math.pi * i / 144
-            ux, uy = rot(math.cos(a), math.sin(a))
-            ti, to = _ray(cx, cy, ux, uy, hole), _ray(cx, cy, ux, uy, out)
-            if not ti or not to:
-                continue
-            ro = max(to)
-            roof_in.append((cx + ux * max(ro - ESTADIO_ROOF_W, min(ti) + 4), cy + uy * max(ro - ESTADIO_ROOF_W, min(ti) + 4)))
-            roof_out.append((cx + ux * (ro + 1.0), cy + uy * (ro + 1.0)))
+        m = len(ros)
+        for i, (ux, uy, r0) in enumerate(dirs):
+            ro = max(ros[(i + k) % m] for k in range(-3, 4))
+            ri = max(ro - ESTADIO_ROOF_W, r0 + 4)
+            roof_in.append((cx + ux * ri, cy + uy * ri))
+            roof_out.append((cx + ux * (ro + ESTADIO_ROOF_OUT), cy + uy * (ro + ESTADIO_ROOF_OUT)))
+        zs = [ESTADIO_WALL + (ESTADIO_LOW - ESTADIO_WALL) * j / (K - 1) for j in range(K)] + [ESTADIO_TOP]
         _EST_GEO[e["id"]] = (rings, zs, roof_in, roof_out)
     return _EST_GEO[e["id"]][:2]
 
@@ -1909,19 +1927,29 @@ def estadio_roof_rings(e, pts):
 
 
 def estadio_floor(gimg):
-    """El fondo del tazon en el suelo (antes de las sombras): el borde azul alrededor de la cancha (el
-    estadio ya no tiene pista atletica), una franja de pasto y la cancha rayada a lo reglamentario, todo
-    recortado al hueco de las tribunas."""
+    """El fondo del tazon en el suelo (antes de las sombras): la pista atletica azul de ocho carriles (como
+    en las fotos), el pasto adentro y la cancha rayada a lo reglamentario, todo recortado al hueco de las
+    tribunas."""
     e, pts = EST
     hole = holes_of(e)[0]
     cx, cy, ax, ay, bx, by, hl, hw = estadio_pitch()
     Q = lambda u, v: (cx + ax * u + bx * v, cy + ay * u + by * v)  # noqa: E731
 
+    def oval(r, st=42.195):  # una linea de la pista: dos rectas de 84.39 m y dos curvas de radio r
+        uv = [(st + r * math.cos(t), r * math.sin(t)) for t in np.linspace(-math.pi / 2, math.pi / 2, 17)]
+        uv += [(-st + r * math.cos(t), r * math.sin(t)) for t in np.linspace(math.pi / 2, 3 * math.pi / 2, 17)]
+        return [Q(u, v) for u, v in uv]
+
     lay = gimg.copy()
     ld = ImageDraw.Draw(lay)
     poly_ground(hole, EST_APRON, d=ld)
-    g = 4.0  # el pasto que sobra alrededor de las lineas
-    poly_ground([Q(-hl - g, -hw - g), Q(hl + g, -hw - g), Q(hl + g, hw + g), Q(-hl - g, hw + g)], shade(PITCH, 0.97), d=ld)
+    r_in, lane = 36.5, 1.22
+    poly_ground(oval(r_in + 8 * lane + 1.5), EST_TRACK, d=ld)
+    for k in range(1, 8):  # las rayas entre carriles
+        ld.line([P(*p) for p in oval(r_in + k * lane) + oval(r_in + k * lane)[:1]], fill=shade(EST_TRACK, 1.3), width=1)
+    for r in (r_in, r_in + 8 * lane):
+        ld.line([P(*p) for p in oval(r) + oval(r)[:1]], fill=EST_LINE, width=1)
+    poly_ground(oval(r_in - 0.3), shade(PITCH, 0.97), d=ld)
     for k in range(10):  # el pasto cortado en franjas a lo ancho
         u0, u1 = -hl + 2 * hl * k / 10, -hl + 2 * hl * (k + 1) / 10
         poly_ground([Q(u0, -hw), Q(u1, -hw), Q(u1, hw), Q(u0, hw)], shade(PITCH, 1.08 if k % 2 else 0.97), d=ld)
@@ -3031,50 +3059,79 @@ def draw_station(e, pts, h):
     d.line(rp + rp[:1], fill=shade(STATION_TOP, 1.06), width=1)
 
 
+def _est_hash(a, b):
+    """Un numero de 0 a 1 fijo para cada (a, b): que cuadro de la fachada es rojo."""
+    return (((a * 73856093) ^ (b * 19349663)) & 0xFFFF) / 0xFFFF
+
+
 def estadio_facade(base, h):
-    """La fachada del estadio: lamas verticales de metal gris (una raya cada 2 m), un zocalo oscuro y una
-    puerta cada 32 m (medidas a lo largo del contorno, asi no dependen de como OSM corto los tramos)."""
-    flips, ol = flip_set(base), deep(EST_FACADE)
+    """La fachada del estadio como en las fotos: un zocalo claro con una puerta cada 32 m; encima, hasta
+    ESTADIO_SKIN, la piel de chapa gris oscura, abombada (mas clara a media altura) y con costuras cada 30 m,
+    salpicada de cuadros rojos de 2 x 0.9 m que bajan en escalera; arriba, la faja de concreto de los palcos
+    con sus aberturas oscuras cada 6 m. Todo medido a lo largo del contorno, asi no depende de como OSM corto
+    los tramos."""
+    flips = flip_set(base)
     n = len(base)
     s, at = 0.0, {}
     for i in range(n):  # el largo recorrido hasta cada vertice
         at[base[i]] = s
         s += math.hypot(base[(i + 1) % n][0] - base[i][0], base[(i + 1) % n][1] - base[i][1])
+    TW, TH, ZB = 2.0, 0.9, 3.0
+    rows = int((ESTADIO_SKIN - ZB - 1.0) / TH)
     for x1, y1, x2, y2, nx, ny, L in visible_walls(base):
-        col = shade(EST_FACADE, 0.76 + 0.26 * face(nx, ny))
-        quad(x1, y1, x2, y2, 0, h, col)
-        quad(x1, y1, x2, y2, 0, 5.0, shade(col, 0.72))  # el zocalo de concreto, con las boleterias
+        f = 0.8 + 0.24 * face(nx, ny)
         s0 = at.get((x1, y1), 0.0)
         ux, uy = (x2 - x1) / L, (y2 - y1) / L
-        k = math.floor(s0 / 2) + 1
-        while k * 2 < s0 + L:
-            t = k * 2 - s0
-            px, py = x1 + ux * t, y1 + uy * t
-            d.line([P(px, py, 5.0), P(px, py, h)], fill=shade(col, 0.84 if k % 2 else 1.08), width=1)
-            if k % 16 == 0 and 2.5 < t < L - 2.5:  # una puerta cada 32 m
-                quad(px - ux * 2, py - uy * 2, px + ux * 2, py + uy * 2, 0, 4.0, EST_GATE)
-            k += 1
+
+        def pt(t):
+            return x1 + ux * t, y1 + uy * t
+
+        def every(step, fn):  # fn(t) en cada multiplo de step del contorno que cae en este tramo
+            k = math.floor(s0 / step) + 1
+            while k * step < s0 + L:
+                fn(k * step - s0)
+                k += 1
+
+        quad(x1, y1, x2, y2, 0, ZB, shade(EST_BASE, f))
+        every(32.0, lambda t: 2.5 < t < L - 2.5 and quad(*pt(t - 2), *pt(t + 2), 0, 2.6, EST_GATE))
+        for b in range(int(ESTADIO_SKIN - ZB)):  # la chapa en fajas de 1 m: abombada
+            m = (b + 0.5) / (ESTADIO_SKIN - ZB)
+            quad(x1, y1, x2, y2, ZB + b, ZB + b + 1, shade(EST_SKIN, f * (0.8 + 0.26 * math.sin(math.pi * m))))
+        for c in range(math.floor(s0 / TW), math.ceil((s0 + L) / TW)):
+            ta, tb = max(0.0, c * TW - s0), min(L, (c + 1) * TW - s0)
+            if tb - ta < 0.4:
+                continue
+            for r in range(rows):  # los rojos: en chorros que corren una columna cada tres filas
+                if (c + r // 3) % 19 < 3 and _est_hash(c, r) < 0.55:
+                    za = ZB + 1.0 + r * TH
+                    m = (za - ZB) / (ESTADIO_SKIN - ZB)
+                    quad(*pt(ta), *pt(tb), za, za + TH * 0.8, shade(EST_SKIN_RED, f * (0.84 + 0.2 * math.sin(math.pi * m))))
+        every(30.0, lambda t: d.line([P(*pt(t), ZB), P(*pt(t), ESTADIO_SKIN)], fill=shade(EST_SKIN, f * 0.62), width=1))
+        quad(x1, y1, x2, y2, ESTADIO_SKIN, h, shade(EST_CONC, f))
+        every(6.0, lambda t: 2.4 < t < L - 2.4 and quad(*pt(t - 2.1), *pt(t + 2.1), ESTADIO_SKIN + 1.5, ESTADIO_SKIN + 5.0, EST_HOLE))
+        d.line([P(x1, y1, ESTADIO_SKIN), P(x2, y2, ESTADIO_SKIN)], fill=shade(EST_SKIN, f * 0.6), width=1)
         for vx, vy in ((x1, y1), (x2, y2)):
             if (vx, vy) in flips:
-                d.line([P(vx, vy, 0), P(vx, vy, h)], fill=ol, width=1)
+                d.line([P(vx, vy, 0), P(vx, vy, h)], fill=deep(EST_SKIN), width=1)
 
 
 def estadio_roof(e, pts):
     """El techo: un anillo de paños de membrana blanca, uno por rayo, alternando dos blancos (las costillas
-    entre paño y paño), con su canto afuera (sobre la fachada) y adentro (el borde que se ve desde el lado
-    de la camara, de cara a la cancha). Lo que hay debajo del borde de adentro sigue a la vista."""
+    entre paño y paño), con su canto afuera (vuela sobre la fachada) y adentro (el borde que se ve desde el
+    lado de la camara, de cara a la cancha), y encima una fila de mastiles con sus tensores. Lo que hay debajo
+    del borde de adentro sigue a la vista."""
     rin, rout = estadio_roof_rings(e, pts)
     z = ESTADIO_ROOF_Z
     n = len(rin)
-    box = _bbox([P(x, y, zz) for x, y in rout for zz in (0, z)])
+    box = _bbox([P(x, y, zz) for x, y in rout for zz in (0, z + 5)])
     below = img.crop(box)
     for x1, y1, x2, y2, nx, ny, L in visible_walls(rout):  # el canto de afuera, desde la fachada
-        quad(x1, y1, x2, y2, z - 2.0, z, shade(EST_ROOF, 0.8 + 0.2 * face(nx, ny)))
+        quad(x1, y1, x2, y2, z - 1.6, z, shade(EST_ROOF, 0.8 + 0.2 * face(nx, ny)))
     for i in range(n):
         a, b2, c, dd = rout[i], rout[(i + 1) % n], rin[(i + 1) % n], rin[i]
         col = shade(EST_ROOF, 1.0 if i % 2 else 0.93)
         d.polygon([P(x, y, z) for x, y in (a, b2, c, dd)], fill=col)
-        d.line([P(*a, z), P(*dd, z)], fill=shade(EST_ROOF, 0.8), width=1)  # la costilla
+        d.line([P(*a, z), P(*dd, z)], fill=shade(EST_ROOF, 0.82), width=1)  # la costilla
     mouth = Image.new("L", below.size, 0)
     ImageDraw.Draw(mouth).polygon([(x - box[0], y - box[1]) for x, y in (P(px, py, z) for px, py in rin)], fill=255)
     img.paste(below, box[:2], mouth)
@@ -3082,6 +3139,16 @@ def estadio_roof(e, pts):
         quad(x1, y1, x2, y2, z - 1.2, z, shade(EST_ROOF, 0.78 + 0.2 * face(nx, ny)))
     rp = [P(x, y, z) for x, y in rin]
     d.line(rp + rp[:1], fill=shade(EST_ROOF, 0.7), width=1)
+    mast = shade(EST_ROOF, 0.72)
+    for i in range(0, n, 3):  # los mastiles, cerca del borde de afuera, con un tensor a cada lado
+        (ox, oy), (ix, iy) = rout[i], rin[i]
+        mx, my = ox + (ix - ox) * 0.3, oy + (iy - oy) * 0.3
+        d.line([P(mx, my, z), P(mx, my, z + 4.5)], fill=mast, width=1)
+        d.line([P(ox, oy, z), P(mx, my, z + 4.5), P(ox + (ix - ox) * 0.75, oy + (iy - oy) * 0.75, z)], fill=mast, width=1)
+
+
+def _lerp(a, b, t):
+    return a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t
 
 
 def draw_estadio(e, pts, h):
@@ -3089,16 +3156,27 @@ def draw_estadio(e, pts, h):
     despues, como un patio dentro de otro (ver draw_patios), cada escalon de afuera hacia adentro: por la
     boca del anillo j a su altura se ve el piso del escalon de abajo, sus filas de asientos y las contrahuellas
     del fondo, que miran a la camara. Al llegar a la cancha se devuelve el suelo que habia (pasto, pista y
-    sombras, pintados en el suelo por estadio_floor)."""
+    sombras, pintados en el suelo por estadio_floor).
+    Como en las fotos: las gradas grises con un pasillo amarillo cada 6 rayos y vomitorios oscuros con marco
+    rojo; en la cabecera norte (del lado de la torre) asientos en bloques granate y blancos. El ultimo
+    escalon es el pasillo de arriba, y su contrahuella la pared de los palcos: una faja roja y vidrio celeste."""
     rings, zs = estadio_geo(e, pts)
-    cx, cy, ax, ay = estadio_pitch()[:4]
+    K = len(rings) - 1
+    n = len(rings[0])
+    cx, cy = estadio_pitch()[:2]
+    tw = next((centroid(p) for b, p, *_ in buildings if b["id"] == ESTADIO_TORRE), None)
+    north = [False] * n
+    if tw:
+        tx, ty = tw[0] - cx, tw[1] - cy
+        for i, (x, y) in enumerate(rings[0]):
+            north[i] = ((x - cx) * tx + (y - cy) * ty) > 0.6 * math.hypot(x - cx, y - cy) * math.hypot(tx, ty)
     base = pts[:-1]
     box = _bbox([P(x, y, z) for x, y in base for z in (0, h)])
     before = img.crop(box)
     estadio_facade(base, h)
     d.polygon([P(x, y, h) for x, y in base], fill=EST_TOPC)
     cum = None
-    for j in range(len(rings) - 1, -1, -1):
+    for j in range(K, -1, -1):
         ring = rings[j][::-1]  # horario: visible_walls da las contrahuellas del fondo
         mouth = Image.new("L", before.size, 0)
         ImageDraw.Draw(mouth).polygon([(x - box[0], y - box[1]) for x, y in (P(px, py, zs[j]) for px, py in ring)], fill=255)
@@ -3110,17 +3188,38 @@ def draw_estadio(e, pts, h):
             zf = 0.0
         else:
             zf = zs[j - 1]
-            d.polygon([P(x, y, zf) for x, y in ring], fill=EST_TREAD)
-            mid = [((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) for a, b in zip(rings[j], rings[j - 1])]
-            d.line([P(x, y, zf) for x, y in mid + mid[:1]], fill=EST_SEAT, width=1)  # una fila de asientos
+            out, inn = rings[j], rings[j - 1]
+            for i in range(n):
+                i2 = (i + 1) % n
+                if j == K:
+                    col = EST_TOPC
+                elif north[i]:
+                    col = EST_MAROON if (i // 3) % 2 else EST_PALE
+                else:
+                    col = EST_TREAD
+                d.polygon([P(x, y, zf) for x, y in (out[i], out[i2], inn[i2], inn[i])], fill=col)
+                if j < K:  # una fila de asientos
+                    d.line([P(*_lerp(inn[i], out[i], 0.5), zf), P(*_lerp(inn[i2], out[i2], 0.5), zf)], fill=shade(col, 0.86), width=1)
+            if j < K:
+                for i in range(0, n, 6):  # los pasillos amarillos que bajan
+                    d.line([P(*inn[i], zf), P(*out[i], zf)], fill=EST_AISLE, width=1)
+                if j in (4, 8):  # los vomitorios
+                    for i in range(3, n, 12):
+                        i2 = (i + 1) % n
+                        q = [P(*_lerp(inn[k], out[k], t), zf) for k, t in ((i, 0.15), (i2, 0.15), (i2, 0.9), (i, 0.9))]
+                        d.polygon(q, fill=EST_HOLE, outline=EST_RED)
         for x1, y1, x2, y2, nx, ny, L in visible_walls(ring):
-            mx, my = (x1 + x2) / 2 - cx, (y1 + y2) / 2 - cy
-            side = abs(mx * ax + my * ay) < 0.55 * math.hypot(mx, my)  # Oriente u Occidente, no las cabeceras
-            if j == ESTADIO_PALCO and side:
-                quad(x1, y1, x2, y2, zf, zs[j], shade(EST_GLASS, 0.8 + 0.3 * face(nx, ny)))
-                d.line([P(x1, y1, zs[j] - 0.4), P(x2, y2, zs[j] - 0.4)], fill=EST_TOPC, width=1)
+            f = face(nx, ny)
+            if j == K:  # la pared de los palcos
+                zr = zf + ESTADIO_RED_H
+                quad(x1, y1, x2, y2, zf, zr, shade(EST_RED, 0.82 + 0.22 * f))
+                quad(x1, y1, x2, y2, zr, zs[j], shade(EST_GLASS, 0.78 + 0.3 * f))
+                zz = zr + 3.0
+                while zz < zs[j] - 0.5:  # las losas de cada piso de palcos
+                    d.line([P(x1, y1, zz), P(x2, y2, zz)], fill=EST_LINE, width=1)
+                    zz += 3.0
             else:
-                quad(x1, y1, x2, y2, zf, zs[j], shade(EST_RISER, 0.85 + 0.2 * face(nx, ny)))
+                quad(x1, y1, x2, y2, zf, zs[j], shade(EST_RISER, 0.85 + 0.2 * f))
         well = img.crop(box)
         img.paste(solid, box[:2])
         img.paste(well, box[:2], mouth)
@@ -3128,14 +3227,51 @@ def draw_estadio(e, pts, h):
     estadio_roof(e, pts)
 
 
-def draw_estadio_torre(e, pts, h):
-    """La torre Miguel Dasso: un fuste rojo en la muesca de la cabecera norte que termina en punta."""
-    zt = 0.0
+def _prism_from(zmin, p, z0, z1, col):
+    """draw_prism solo de lo que queda por encima de zmin."""
+    if z1 > zmin:
+        draw_prism(p, max(z0, zmin), z1, col)
+
+
+def draw_estadio_torre(e, pts, h, zmin=0.0):
+    """La torre Miguel Dasso, en la muesca de la cabecera norte: el fuste rojo de toda la planta hasta
+    ESTADIO_TORRE_Z, despues la parte mas angosta de OSM, un mirador de vidrio y un remate rojo, y arriba
+    el asta con la bandera del Peru."""
     p = pts[:-1]
-    if h <= ESTADIO_TORRE_Z:
-        return draw_prism(p, zt, h, EST_TORRE)
-    draw_prism(p, zt, ESTADIO_TORRE_Z, EST_TORRE)
-    draw_spire(p, ESTADIO_TORRE_Z, h, EST_TORRE)
+    qs = sorted(PARTS.get(e["id"], ()), key=lambda q: -abs(signed_area(q["p"] + q["p"][:1])))
+    draw_prism = functools.partial(_prism_from, zmin)  # noqa: F811
+    draw_prism(p, 0.0, min(h, ESTADIO_TORRE_Z), EST_TORRE)
+    top, tp = min(h, ESTADIO_TORRE_Z), p
+    if qs:
+        z1 = qs[0]["z1"]
+        draw_prism(qs[0]["p"], top, z1, EST_TORRE)
+        top, tp = z1, qs[0]["p"]
+    if len(qs) > 1:
+        zg = qs[1]["z0"] if qs[1]["z0"] > top else top + 2.5
+        draw_prism(qs[1]["p"], top, zg, EST_GLASS)
+        draw_prism(qs[1]["p"], zg, max(qs[1]["z1"], zg + 1), EST_TORRE)
+        top, tp = max(qs[1]["z1"], zg + 1), qs[1]["p"]
+    fx, fy = centroid(tp + tp[:1])
+    zf = top + 6.0
+    d.line([P(fx, fy, top), P(fx, fy, zf)], fill=(220, 220, 220), width=1)
+    for k, col in enumerate((EST_TORRE, (240, 240, 240), EST_TORRE)):  # la bandera, rojo-blanco-rojo
+        a, b = 0.8 * k, 0.8 * (k + 1)
+        d.polygon([P(fx + a, fy, zf), P(fx + b, fy, zf), P(fx + b, fy, zf - 1.6), P(fx + a, fy, zf - 1.6)], fill=col)
+
+
+def draw_antorcha(e, pts, h, zmin=0.0):
+    """La Antorcha de la cabecera sur: un tambor de concreto claro con un balcon de vidrio arriba, una
+    columna mas angosta (su parte de OSM) y la corona de petalos de metal (las otras partes, de punta)."""
+    p = pts[:-1]
+    draw_prism = functools.partial(_prism_from, zmin)  # noqa: F811
+    draw_prism(p, 0.0, max(h - 3.0, 1.0), EST_ANT)
+    draw_prism(p, max(h - 3.0, 1.0), h, EST_GLASS)
+    qs = PARTS.get(e["id"], ())
+    for q in sorted((q for q in qs if q["z0"] < h + 1), key=lambda q: q["z0"]):  # la columna
+        draw_prism(q["p"], max(h, q["z0"]), q["z1"], EST_ANT)
+    for q in sorted((q for q in qs if q["z0"] >= h + 1), key=lambda q: -sum(centroid(q["p"] + q["p"][:1]))):
+        if q["z1"] > zmin:
+            draw_spire(q["p"], q["z0"], q["z1"], EST_BRONZE)  # los petalos, de atras hacia adelante
 
 
 def draw_any(e, pts, h):
@@ -3151,6 +3287,8 @@ def draw_any(e, pts, h):
             draw_building(q["e"], q["p"] + q["p"][:1], q["z1"], max(q["z0"], h))
     elif e["id"] == ESTADIO_TORRE and EST:
         draw_estadio_torre(e, pts, estadio_torre_h(e, h))
+    elif e["type"] == "relation" and e["id"] == ESTADIO_ANTORCHA and EST:
+        draw_antorcha(e, pts, h)
     else:
         zt = ESTADIO_TOP if e["id"] in ON_ESTADIO else 0.0  # sobre las tribunas: desde el borde de arriba
         if h > zt:  # con h 0 el edificio es solo sus partes
@@ -3324,9 +3462,16 @@ if EST:  # lo que esta sobre las tribunas va justo despues del estadio; arboles 
     _ek = next(o[0] for o in objects if o[1] == "b" and is_estadio(o[2][0]))
     objects = [(_ek - 0.01, k, dt) if k == "b" and dt[0]["id"] in ON_ESTADIO else (dk, k, dt) for dk, k, dt in objects
                if k == "b" or not pip(dt[0], dt[1], EST[1])]
+    objects += [(_ek - 0.02, "top", dt) for dk, k, dt in objects if k == "b" and dt[0]["id"] in EST_TALL and dk > _ek]
 for _, kind, data in sorted(objects, key=lambda o: -o[0]):
     if kind == "b":
         draw_any(*data)
+    elif kind == "top":  # lo de una torre del estadio que asoma sobre el techo, que se dibujo despues que ella
+        e, pts, h = data
+        if e["id"] == ESTADIO_TORRE:
+            draw_estadio_torre(e, pts, estadio_torre_h(e, h), zmin=ESTADIO_ROOF_Z)
+        else:
+            draw_antorcha(e, pts, h, zmin=ESTADIO_ROOF_Z)
     elif kind == "c":
         draw_parked(*data)
     else:
@@ -3532,11 +3677,11 @@ if HEADING == 0:
             if b["h"] > h and max((q["z1"] for q in PARTS[e["id"]] if q["own"]), default=0) >= b["h"]:
                 b["est"] = False  # la parte mas alta trae su altura de OSM
                 b.pop("src", None)
-        if e["id"] == ESTADIO_TORRE and EST:  # el fuste y la punta, sin ventanas de noche
+        if e["id"] == ESTADIO_TORRE and EST:  # el fuste y lo de arriba, sin ventanas de noche
             th = estadio_torre_h(e, h)
             b["h"], b["nave"] = round(th, 1), ESTADIO_TORRE_Z
-            b["x"] = [{"p": flat(pts[:-1]), "z0": 0, "z1": ESTADIO_TORRE_Z},
-                      {"p": flat(pts[:-1]), "z0": ESTADIO_TORRE_Z, "z1": round(th, 1), "apex": 1}]
+            b["x"] = [{"p": flat(pts[:-1]), "z0": 0, "z1": ESTADIO_TORRE_Z}] + [
+                dict(q, p=flat(q["p"]), z0=max(q["z0"], ESTADIO_TORRE_Z)) for q in parts_of(e, pts)]
         if e["id"] in LANDMARKS:
             lm = LANDMARKS[e["id"]]
             b["h"], b["nave"] = lm["top"], lm["base"]
@@ -3621,7 +3766,8 @@ if HEADING == 0:
         scene["estadio"] = {"id": EST[0]["id"], "pitch": [round(pcx, 2), round(pcy, 2), round(pax, 5), round(pay, 5),
                                                           round(phl, 2), round(phw, 2)],
                             "rings": [flat(r) for r in rings], "zs": [round(z, 2) for z in zs],
-                            "roof": [flat(roof_in), flat(roof_out)], "roof_z": ESTADIO_ROOF_Z}
+                            "roof": [flat(roof_in), flat(roof_out)], "roof_z": ESTADIO_ROOF_Z,
+                            "palco": len(rings) - 2}  # el escalon del pasillo de arriba: ahi no se sienta nadie
     for ae in ELEMENTS:  # muelles que en OSM son una linea: la misma franja de 3 m que dibuja thick_line
         t = ae.get("tags", {})
         if ae["type"] != "way" or t.get("man_made") != "pier" or closed(geom(ae)) or len(geom(ae)) < 2:
