@@ -326,7 +326,7 @@
 <!-- marca:letrero -->
 <div class="ui panel sign">
   <h1 class="wm" aria-label="Tiny Lima"><i>tiny</i><b>Lima</b></h1>
-  <span class="tag">Muestra 01 / 43 · Miraflores · 83 m</span>
+  <span class="tag" data-zonas='{"estadio": "Muestra 02 / 43 · Cercado de Lima · 132 m"}'>Muestra 01 / 43 · Miraflores · 83 m</span>
 </div>
 <!-- /marca:letrero -->
 <div class="ui toggles">
@@ -785,6 +785,21 @@ import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./
 
   // estado: el punto del suelo (metros) que queda al centro de la pantalla, la escala y el rumbo
   const view = { wx: m.start[0], wy: m.start[1], z: 0.75 };
+  // el subtitulo del letrero («Muestra 01 / 43 · Miraflores · 83 m») es el de la zona que se mira: aquella cuyo
+  // punto de inicio queda mas cerca del centro de la vista. Los de las otras zonas los deja marca.py en data-zonas.
+  // La muestra que se saca lee el letrero, asi que sale con el mismo.
+  const rotEl = document.querySelector(".sign .tag"), ROT = { "": rotEl.textContent };
+  for (const [z, s] of Object.entries(JSON.parse(rotEl.dataset.zonas || "{}"))) ROT[z] = EN ? s.replace(/^Muestra/, "Sample") : s;
+  let rotZ = "";
+  function rotulo() {
+    let z = "", d = Math.hypot(view.wx - m.start[0], view.wy - m.start[1]);
+    for (const o of zonas) {
+      const e = Math.hypot(view.wx - o.start[0], view.wy - o.start[1]);
+      if (e < d && ROT[o.slug]) { d = e; z = o.slug; }
+    }
+    if (z === rotZ) return;
+    rotZ = z; rotEl.textContent = ROT[z]; letrero();  // otro ancho: puede que ahora no quepa, o que vuelva a caber
+  }
   const ZMIN = 0.15, ZMAX = 4, DUR = 520, WAIT = 400, FADE = 180;
   // un cuadro deformado mas de MAXW grados ya se ve estirado (los edificios se inclinan): el giro no avanza
   // a donde no hay un cuadro listo asi de cerca. Si tras SKIP ms siguen sin llegar y la vista final ya esta,
@@ -1024,6 +1039,7 @@ import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./
 
   function frame(now) {
     if (vuelo) volar(now);
+    rotulo();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1;
     ctx.fillStyle = "#0e0d13";

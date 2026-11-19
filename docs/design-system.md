@@ -58,7 +58,7 @@ Del lado amazónico la pila empieza en Omagua y Rupa-Rupa y sigue igual desde la
 
 ### Sumar una ciudad
 
-1. Agregar su entrada en `marca/ciudades.json`: nombre, dominio, cota y su fuente, vertiente (`pacifico` o `amazonia`), número de muestra, lugar y el render del que sale el símbolo. Si el dominio redirige a otra dirección (tinylima.com lleva a `www.tinylima.com`), esa va en `sitio`: es la que se declara como canónica.
+1. Agregar su entrada en `marca/ciudades.json`: nombre, dominio, cota y su fuente, vertiente (`pacifico` o `amazonia`), número de muestra, lugar y el render del que sale el símbolo. Si el dominio redirige a otra dirección (tinylima.com lleva a `www.tinylima.com`), esa va en `sitio`: es la que se declara como canónica. Si el visor tiene más zonas (`zonas.py`), cada una lleva en `zonas` su número de muestra, su lugar y su cota, con el mismo slug: es el subtítulo que muestra el letrero al mirarla.
 2. Correr `python marca.py`. Escribe `marca/<ciudad>/` (`favicon-16.png`, `favicon-32.png`, `icono-180.png`, `icono-192.png`, `icono-512.png`, `simbolo.png`, `logotipo.svg`, `portada.png`, `app.webmanifest`, `marca.json`). El logotipo y la portada necesitan `pip install fonttools brotli`, para leer las letras de `marca/fonts/`; sin ellos el script avisa y hace todo lo demás.
 3. En el `index.html` de esa ciudad, `"visor"` de `ciudades.json` dice qué ciudad rellena los bloques `marca:head`, `marca:fuentes`, `marca:ciudad`, `marca:arranque` y `marca:letrero`. Lo que está entre esas marcas no se edita a mano.
 

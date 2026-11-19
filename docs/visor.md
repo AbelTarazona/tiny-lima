@@ -345,7 +345,7 @@ Los colores, la tipografía, los estados y los componentes están en [design-sys
 
 | Zona | Controles |
 |---|---|
-| Arriba a la izquierda | Letrero con el nombre y el distrito. Si no cabe junto a los botones de arriba, `letrero()` primero quita el distrito (clase `corto`) y después achica el nombre hasta que quepa |
+| Arriba a la izquierda | Letrero con el nombre y el distrito. El distrito, su número de muestra y su cota son los de la zona que se mira (`rotulo()`: la del punto de inicio más cercano al centro de la vista); los de las zonas que no son la principal los deja `marca.py` en `data-zonas`, y la muestra que se saca lleva el mismo. Si no cabe junto a los botones de arriba, `letrero()` primero quita el distrito (clase `corto`) y después achica el nombre hasta que quepa |
 | Arriba a la derecha | **Animación** (`#vida`), **Maqueta** (`#maqueta`) y la hora (`#hora`, abre `#horas`) |
 | Abajo a la derecha | Brújula (`#norte`), girar (`#rotl`, `#rotr`), zoom (`#zin`, `#zout`), buscar (`#buscab`), sacar una muestra (`#muestrab`, abre `#muestras`), caminar (`#caminar`), inicio (`#home`) y ayuda (`#ayudab`) |
 | Abajo a la izquierda, solo caminando en pantalla táctil | La palanca (`#joy`), encima del crédito y de la ficha |

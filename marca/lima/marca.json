@@ -13,5 +13,8 @@
   "t": 0.0208,
   "wdth": 147.9,
   "k": 1.031,
-  "subtitulo": "Muestra 01 / 43 · Miraflores · 83 m"
+  "subtitulo": "Muestra 01 / 43 · Miraflores · 83 m",
+  "zonas": {
+    "estadio": "Muestra 02 / 43 · Cercado de Lima · 132 m"
+  }
 }

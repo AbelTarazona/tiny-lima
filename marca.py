@@ -19,6 +19,7 @@ importarse): lo único que comparten es el negro del fondo, que se repite aquí 
 import argparse
 import base64
 import hashlib
+from html import escape
 import io
 import json
 import re
@@ -162,6 +163,9 @@ def marca_de(slug, c):
         "t": round(t, 4), "wdth": round(150 - 100 * t, 1), "k": round(1 + 1.5 * t, 3),
         "subtitulo": f"Muestra {c['muestra']} · {c['lugar']} · {miles(alt)} m",
     }
+    # las otras zonas del visor (zonas.py), por su slug: el letrero cambia de subtítulo cuando se mira una de ellas
+    if c.get("zonas"):
+        m["zonas"] = {z: f"Muestra {d['muestra']} · {d['lugar']} · {miles(d['cota'])} m" for z, d in c["zonas"].items()}
     if contraste(acento, PANEL) < 4.5:
         sys.exit(f"{slug}: el acento {acento} no llega a 4.5:1 sobre el panel {PANEL}")
     return m
@@ -484,10 +488,12 @@ def bloques(c, m, img):
         f'  <p class="cnt" aria-hidden="true">Extrayendo el testigo · <b id="arrn">0</b> de {miles(m["cota"])} m</p>',
         "</div>",
     ]
+    # el subtítulo de cada zona va en data-zonas; el visor lo cambia según lo que se mira (rotulo() en index.html)
+    zonas = f" data-zonas='{escape(json.dumps(m['zonas'], ensure_ascii=False), quote=False).replace(chr(39), '&#39;')}'" if m.get("zonas") else ""
     letrero = [
         '<div class="ui panel sign">',
         f'  <h1 class="wm" aria-label="{titulo}">{nombre_html(m)}</h1>',
-        f'  <span class="tag">{m["subtitulo"]}</span>',
+        f'  <span class="tag"{zonas}>{m["subtitulo"]}</span>',
         "</div>",
     ]
     return {"head": head, "fuentes": fuentes(), "ciudad": css, "arranque": arranque, "letrero": letrero}
