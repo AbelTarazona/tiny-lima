@@ -2,7 +2,7 @@
 
 Mapa isométrico en pixel art de Miraflores (Lima). Cubre desde la Huaca Pucllana, pasando por el Parque Kennedy, hasta el malecón, y baja por el acantilado a la Costa Verde, con sus playas, los muelles y el mar. Son unos 2.2 km × 2.9 km.
 
-Se puede girar en 8 vistas, tiene efecto maqueta (tilt-shift), y al hacer clic en edificios y parques muestra sus datos. Sobre las imágenes se mueven autos, buses, peatones y gatos.
+Se puede girar en 8 vistas, tiene efecto maqueta (tilt-shift), y al hacer clic en edificios y parques muestra sus datos. Sobre las imágenes se mueven autos, buses, peatones y gatos, y se puede manejar una persona por las calles.
 
 Está inspirado en [tinylasvegas.com](https://tinylasvegas.com), pero se hace con otro método. Allí una IA redibuja cada cuadro a partir del modelo 3D de Google. Aquí todo se **dibuja por código** a partir de datos de **OpenStreetMap**. Las alturas de los edificios que OSM no trae se tomaron de **[GEM-15](https://developers.google.com/earth-engine/datasets/catalog/projects_climate-and-sustainability_assets_gem-15_v1)**, un modelo de elevación de Google (ver [docs/datos-osm.md](docs/datos-osm.md#gem-15)). No cuesta nada, sale igual cada vez que se genera y los cuadros calzan perfecto entre sí.
 
@@ -30,6 +30,7 @@ Luego abre http://127.0.0.1:8642. La carpeta `tiles/` no viene en el repositorio
 | Buscar un lugar por nombre o por tipo | Botón de la lupa | `/` |
 | Seleccionar edificio o parque | Clic | Con el buscador (`/`) |
 | Cerrar la tarjeta | × o clic en lo mismo | `Esc` |
+| Caminar: manejar una persona por las calles (la cámara la sigue) | Botón de la persona; en pantalla táctil aparece una palanca abajo a la izquierda | `P` para entrar y salir; flechas para caminar, con `Mayús` corre; `Esc` sale |
 | Animación (autos, gente, gatos) | Botón **Animación** | `A` |
 | Efecto maqueta | Botón **Maqueta** | `M` |
 | Día y noche (abre con la hora del dispositivo; también ciclo, día, noche y deslizador de hora) | Botón con la hora (p. ej. **Día 15:00**) | `N` (cambia de modo) |

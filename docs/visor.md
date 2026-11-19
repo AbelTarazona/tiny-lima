@@ -296,6 +296,19 @@ Todos los datos salen de la página (letrero, ficha, tokens de color de la marca
 
 **Salida.** En una pantalla táctil (`pointer: coarse`) que acepta archivos en `navigator.canShare`, se abre el menú de compartir del sistema con la imagen, el título y la dirección. Si se cancela no pasa nada; si falla por otra cosa, se baja. En los demás casos se baja `tiny-lima-<dirección>.png` (`tiny-lima-muestra.png` sin lugar, con un surfista o con lo elegido fuera de la vista; la historia termina en `-historia.png`) y sale el aviso «Muestra guardada». Mientras se compone, los dos botones (el de la columna y el del panel) quedan con `aria-busy` y no se puede volver a pedir. Si hay un giro o un vuelo en curso, espera a que termine (hasta 4 s).
 
+## Caminar
+
+Una persona que se maneja por las calles. Se entra y se sale con el botón de la persona (`#caminar`, en la columna de herramientas) o con `P`; `Esc` también sale, después de cerrar lo que haya abierto.
+
+- **Dónde aparece**: en la calle o sendero más cercano al centro de lo que se ve (`ubicar()`, hasta 70 m y, si no hay, hasta 450 m). Si el mapa está lejos, vuela hasta ella con zoom `PASEO_Z = 2.2`; si ya está más cerca, conserva el zoom y solo se centra cuando esa calle quedó fuera de la pantalla; con `prefers-reduced-motion` va directo. Si no hay calles cerca, avisa y no entra.
+- **Mando** (`mando()`): las flechas (se pueden combinar en diagonal; con `Mayús` corre) o, en pantallas táctiles, la palanca `#joy`, que además da la velocidad según cuánto se la empuje. La dirección es la de la **pantalla**: «arriba» es hacia arriba en lo que se ve, con cualquier giro del mapa. Soltar las teclas, abrir la ayuda o el buscador, o que la ventana pierda el foco, la detiene (`sueltaTeclas()`).
+- **Por dónde camina** (`PASEO`): por la red de `roads` (menos el carril del Metropolitano) y `walks` de `scene.json`, con su altura: baja por las pistas del acantilado a la Costa Verde, entra a la zanja de la Vía Expresa por las rampas y cruza los puentes por arriba. Cada tramo es un corredor (la calzada más la vereda, recortada al edificio más cercano de su nivel y al recuadro de la zona) y la persona anda suelta dentro de la unión de todos: no entra a los edificios ni sale del mapa, y solo cambia de altura por la rampa (un puente y la calle de abajo no se tocan). Si lo pedido va a menos de 60° del eje de la calle, una guía la lleva por el carril y, en un cruce, a la bocacalle mejor alineada; contra el borde resbala o se detiene. `PASEO.build(scene)` arma la red una vez por escena, `spawn()` pone a la persona y `step(M, st, ix, iy, dt, velocidad)` la mueve.
+- **Velocidad**: unos 75 px de pantalla por segundo, entre 5 y 14 m/s según el zoom (es un mapa: a paso real no se llegaría a ningún lado), y 1.8 veces más corriendo.
+- **Cámara**: la sigue suave, con la persona al centro (`pasear()`). Arrastrar el mapa, hacer zoom y girar siguen funcionando; si el mapa quedó lejos, al volver a caminar regresa volando. No arranca en medio de un vuelo ajeno (una búsqueda, un enlace): espera a que aterrice. Si la persona ya no está en pantalla al empezar a caminar, se la vuelve a poner donde se está mirando.
+- **Dibujo**: es un peatón más de la capa viva (`drawMovers`), un poco más grande (`big` 2.3) y con un anillo en el piso, así que los edificios la tapan como a los demás. Encima de todo lleva una flecha en `--accent` (`guia()`) para no perderla detrás de un edificio; de lejos queda solo un punto. De noche se vuelve a dibujar sobre el tinte (`yoDeNoche()`), como la selección.
+- **Bucle**: `tick()` llama a `caminar(now)` antes de pintar. Con la animación apagada el bucle solo corre mientras hay un mando puesto (`andando()`); en celular va a 30 por segundo, como la capa viva.
+- No se guarda en la dirección ni entre visitas: es un modo, no un lugar.
+
 ## Interfaz y controles
 
 Los colores, la tipografía, los estados y los componentes están en [design-system.md](design-system.md). Todo lo que va encima del mapa lleva la clase `.ui`.
@@ -304,7 +317,8 @@ Los colores, la tipografía, los estados y los componentes están en [design-sys
 |---|---|
 | Arriba a la izquierda | Letrero con el nombre y el distrito. Si no cabe junto a los botones de arriba, `letrero()` primero quita el distrito (clase `corto`) y después achica el nombre hasta que quepa |
 | Arriba a la derecha | **Animación** (`#vida`), **Maqueta** (`#maqueta`) y la hora (`#hora`, abre `#horas`) |
-| Abajo a la derecha | Brújula (`#norte`), girar (`#rotl`, `#rotr`), zoom (`#zin`, `#zout`), buscar (`#buscab`), sacar una muestra (`#muestrab`, abre `#muestras`), inicio (`#home`) y ayuda (`#ayudab`) |
+| Abajo a la derecha | Brújula (`#norte`), girar (`#rotl`, `#rotr`), zoom (`#zin`, `#zout`), buscar (`#buscab`), sacar una muestra (`#muestrab`, abre `#muestras`), caminar (`#caminar`), inicio (`#home`) y ayuda (`#ayudab`) |
+| Abajo a la izquierda, solo caminando en pantalla táctil | La palanca (`#joy`), encima del crédito y de la ficha |
 | Abajo a la izquierda | Ficha (`#card`) y crédito de los datos |
 
 - **Brújula**: la aguja (`#needle`) apunta al norte como antes y ahora es un botón: gira por el camino corto a la vista con el norte más arriba.
@@ -324,7 +338,8 @@ La tabla de la ayuda (`#ayuda`) tiene tres columnas: acción, «Mouse o dedo» y
 
 | Tecla | Acción |
 |---|---|
-| Flechas | Mover el mapa 80 px |
+| Flechas | Mover el mapa 80 px. Caminando, llevan a la persona (con `Mayús` corre) |
+| `P` | Caminar: entrar y salir (ver [Caminar](#caminar)) |
 | `+` / `-` | Acercar y alejar |
 | `Q` / `E` | Girar 45° |
 | `H` o `0` | Volver al Parque Kennedy |
@@ -333,7 +348,7 @@ La tabla de la ayuda (`#ayuda`) tiene tres columnas: acción, «Mouse o dedo» y
 | `/` | Buscar un lugar |
 | `S` | Sacar una muestra con el formato elegido, sin abrir el panel (ver [Sacar una muestra](#sacar-una-muestra)) |
 | `?` | Abrir la ayuda |
-| `Esc` | Cierra, en este orden: la ayuda o el buscador, el panel de la muestra, el panel de la hora, la ficha |
+| `Esc` | Cierra, en este orden: la ayuda o el buscador, el panel de la muestra, el panel de la hora, la ficha, y al final deja de caminar |
 
 Con el foco en el deslizador de la hora los atajos no corren (las flechas mueven el deslizador), salvo `Esc`.
 
@@ -362,7 +377,8 @@ Sirven para probar desde la consola o con automatización:
 | `at(t)`, `finish()` | saltar a la fracción `t` (0–1) del giro; terminarlo ya |
 | `wantHi()` | si con el zoom actual se piden las partes nítidas (y no el cuadro chico) |
 | `tidy()` | soltar lo que ya no hace falta y adelantar los giros vecinos ahora, sin esperar los 400 ms de reposo |
-| `setAnim(on)`, `step(seg)` | prender o apagar la capa viva; avanzar la simulación `seg` segundos a mano |
+| `setAnim(on)`, `step(seg)` | prender o apagar la capa viva; avanzar la simulación `seg` segundos a mano (también camina la persona, si hay un mando puesto) |
+| `caminar(on)`, `persona`, `mando(dx, dy, corre)` | entrar o salir de [caminar](#caminar); la persona que se maneja (`null` si no se camina; `x`, `y`, `z` en metros y `st`, su estado en la red de calles); dejar puesto un mando en pantalla (`dx` a la derecha, `dy` hacia abajo, `mando()` lo suelta) |
 | `scene`, `cars`, `walkers`, `cats`, `surfers` | escena y agentes vivos (cada surfista tiene `state`: `wait`, `paddle` o `ride`) |
 | `seaT`, `sea()` | reloj del mar en segundos; los carriles de olas y los destellos ya preparados (`tr`, `glint`) |
 | `sel`, `pick(x, y)`, `select(s)` | selección actual; seleccionar lo que hay en el punto de pantalla (x, y) en px CSS (devuelve el nombre); seleccionar un resultado de pick |

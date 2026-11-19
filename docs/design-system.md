@@ -157,7 +157,7 @@ Las esquinas son casi rectas a propósito: es instrumental de laboratorio, no un
 | Foco de teclado | Anillo de 2 px en `--foco`, separado 2 px (hacia dentro en los grupos) | `:focus-visible` |
 | Pulsado | Capa `--press` | `.btn:active` |
 | Activo | Raya de 3 px en `--accent` por debajo, como la franja de un testigo; borde e icono en `--accent` | `[aria-pressed="true"]`, `[aria-expanded="true"]` |
-| Apagado | Texto e icono en `--dim` | `[aria-pressed="false"]` |
+| Apagado | Texto e icono en `--dim`. En la columna de herramientas (`.tools`, el botón de caminar) se queda en `--ink`: ahí no apaga nada de lo que se ve, es una herramienta más | `[aria-pressed="false"]` |
 | Deshabilitado | Texto `--dim`, icono al 45 %, sin hover ni cursor de mano | `[aria-disabled="true"]`, `:disabled` |
 
 El estado activo nunca depende solo del color: lleva la raya, y el botón lo declara con `aria-pressed` o `aria-expanded`. Los botones de zoom usan `aria-disabled` en vez de `disabled` al llegar al tope para no perder el foco del teclado.
@@ -174,6 +174,7 @@ El estado activo nunca depende solo del color: lleva la raya, y el botón lo dec
 - **Ficha** (`.card`): la etiqueta que cuelga del testigo. Papel (`--papel`), esquina superior izquierda cortada, un ojal, título en `--f-marca` con una línea punteada debajo y los datos en `--f-mono`, con el nombre del dato en mayúsculas chicas. Dentro de la ficha las variables de color se redefinen a tinta sobre papel (`--ink`, `--dim`, `--accent`, `--foco`), así lo que va adentro se adapta solo. Una altura que no viene de OSM se escribe con su margen («≈ 24 m, más o menos 8») y una fila **Fuente** que dice de dónde sale. El botón de cerrar es de 44 px. Va siempre 8 px encima del crédito, cuyo alto se mide al abrirla y se guarda en `--credh` (el crédito ocupa una, dos o tres líneas según el ancho). Hasta 600 px ocupa todo el ancho y las herramientas suben encima de ella.
 - **Arranque** (`.arranque`): pantalla completa que se ve al abrir, mientras llega el mapa. El símbolo a 96 × 60 px, el nombre con `--u` de 40 px (32 px hasta 600 px de ancho), el lema en `--dim`, una barra de 168 × 3 px y un contador: «Extrayendo el testigo · 41 de 83 m». La barra y el contador no son una animación: avanzan con los cuadros de la primera vista que ya llegaron, de 0 a la cota de la ciudad (`avance()`). Fondo: degradado radial de `--bg-2` al centro a `--bg` en los bordes, para que al desvanecerse empalme con el negro del mapa. Es igual de día y de noche, porque sale antes de que el mapa tenga hora. Va en el propio HTML, con el símbolo en línea (`data:`), y no espera a las fuentes: sale con las de reserva y cambia a las de la marca cuando llegan (las dos del nombre van con `preload`). Lleva `role="status"`; la barra, `role="img"` con el nombre «Cargando el mapa»; el contador, `aria-hidden`. Lo escribe `marca.py`.
 - **Aviso** (`.aviso`): al centro y con borde `--ink` cuando no hay mapa; abajo al centro, con borde normal, cuando solo faltan algunas imágenes (`.leve`): «La muestra llegó incompleta: faltan 3 cuadros.» Siempre con el botón **Reintentar**.
+- **Palanca** (`.joy`, `#joy`): un círculo de 112 px con borde de 2 px y, al centro, una perilla de 46 px en `--accent` que sigue al pulgar. Solo se ve caminando y en pantallas táctiles (`any-pointer: coarse`), abajo a la izquierda, encima del crédito; con una ficha abierta va encima de ella hasta 600 px de ancho y a su costado en pantallas más anchas. El aviso leve sube para no quedar debajo. Lleva `aria-hidden`: con teclado se camina con las flechas.
 - **Etiqueta** (`.tag`): 10 px en `--f-mono`, peso 500, mayúsculas, color `--dim`.
 - **Tecla** (`kbd`): para los atajos en la ayuda.
 - **Diálogo de ayuda** (`dialog.ayuda`): modal nativo; el navegador atrapa el foco, lo devuelve al cerrar y cierra con `Esc`.
@@ -205,9 +206,9 @@ Los iconos de la página (pestaña, pantalla de inicio del teléfono) son el sí
 |---|---|
 | Arriba a la izquierda | Letrero: nombre y subtítulo |
 | Arriba a la derecha | Animación, Maqueta y la hora (abre su panel debajo) |
-| Abajo a la derecha | Brújula, girar, zoom, buscar, sacar una muestra (abre su panel a la izquierda), inicio y ayuda, en columna |
+| Abajo a la derecha | Brújula, girar, zoom, buscar, sacar una muestra (abre su panel a la izquierda), caminar, inicio y ayuda, en columna |
 | Arriba al centro | El buscador, cuando se abre |
-| Abajo a la izquierda | Ficha del lugar elegido y, debajo, el crédito |
+| Abajo a la izquierda | Ficha del lugar elegido y, debajo, el crédito. Caminando en pantalla táctil, la palanca encima de los dos |
 
 Hasta 600 px de ancho los botones de arriba quedan solo con icono (la hora conserva los números), el letrero pierde el subtítulo y el nombre baja a `--u` 19 px y «tiny» a 16 px (`--u` 15 px hasta 350 px). Si la pantalla es baja (teléfono echado), la columna de herramientas se parte en dos; a 320 × 568 con la ficha abierta, en tres.
 
