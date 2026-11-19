@@ -15,6 +15,6 @@ Estas son notas para retomar el proyecto sin tener que volver a descubrir cómo 
 - Se usan coordenadas de **mundo en metros**, con origen en el centro del bbox: x hacia el este, y hacia el norte. El visor y `render.py` usan exactamente las mismas fórmulas. Si cambias una constante en un lado, tienes que cambiarla en el otro.
 - Hay dos niveles de suelo: la meseta (z = 0) y la Costa Verde (z = −55), separados por el acantilado. Todo lo que tenga altura (clics, oclusión, autos) debe tener en cuenta la `z` de su base. Ver [proyeccion.md](proyeccion.md#dos-niveles-de-suelo-meseta-y-costa-verde).
 - Los archivos dentro de `tiles/` se **generan** con `render.py`; no se editan a mano.
-- `index.html` es la fuente del visor; no hay paso de compilación.
+- `index.html` y los módulos de `visor/` son la fuente del visor; no hay paso de compilación.
 - Nunca subas claves de API al repositorio. Si alguna vez se usa una clave de Google, va en un archivo `.env`, y ese archivo va en `.gitignore`.
 - La atribución de OpenStreetMap («Datos © OpenStreetMap») es obligatoria y no se quita.

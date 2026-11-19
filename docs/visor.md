@@ -1,6 +1,24 @@
 # El visor (`index.html`)
 
-Es un solo archivo sin dependencias ni compilación. Si quieres cambiar algo, editas `index.html` y recargas.
+No tiene dependencias ni compilación. Si quieres cambiar algo, editas el archivo y recargas.
+
+El HTML, el CSS y casi todo el JS están en `index.html`, en un `<script type="module">`. Lo que ya se separó vive en `visor/`, como módulos nativos del navegador que `index.html` importa:
+
+| Módulo | Qué tiene |
+|---|---|
+| `visor/proyeccion.js` | El álgebra de la proyección (las fórmulas de [proyeccion.md](proyeccion.md)). No lee estado. |
+| `visor/idioma.js` | El idioma elegido (`EN`) y `T(es, en)`. |
+| `visor/util.js` | Utilidades puras: `rgb`, `rnd`, `hash01`, `inPoly`, `lift`. |
+| `visor/lienzos.js` | Los canvas `#map` y `#fx`, el color de selección y `filo()`. |
+| `visor/estado.js` | Estado que cruza entre módulos: `dpr`, `ISO_S`, `ISO_SZ`, `LOW_Z`, `TINY_PPM`, `animOn`, `sel`. |
+| `visor/mar.js`, `visor/piletas.js`, `visor/partido.js` | El mar con sus surfistas, las piletas y el partido del Estadio Nacional. |
+
+Dos reglas al tocar esto:
+
+- Un módulo no puede reasignar lo que importa. El estado compartido se lee importándolo (el `import` siempre ve el valor actual) y se cambia con su función: `setSel(s)`, no `sel = s`.
+- El mar y el partido usan funciones de la capa viva que siguen en `index.html` (oclusión, cajas, zonas a la vista). No las pueden importar, así que `index.html` se las pasa una vez con `conectarMar()` y `conectarPartido()`.
+
+El resto de `index.html` (carga, giro, capa viva, caminar, selección, muestras, día y noche) sigue en un solo bloque; es lo que falta separar.
 
 ## Capas
 

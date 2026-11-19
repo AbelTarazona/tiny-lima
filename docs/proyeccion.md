@@ -1,6 +1,6 @@
 # Proyección y geometría
 
-Estas fórmulas se usan **igual** en `render.py` y en `index.html`. Si cambias una de un lado y no del otro, los clics y la animación quedan desalineados con el dibujo.
+Estas fórmulas se usan **igual** en `render.py` y en el visor (`index.html` y `visor/proyeccion.js`). Si cambias una de un lado y no del otro, los clics y la animación quedan desalineados con el dibujo.
 
 ## Coordenadas de mundo
 

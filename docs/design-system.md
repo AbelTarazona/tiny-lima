@@ -162,7 +162,7 @@ Las esquinas son casi rectas a propósito: es instrumental de laboratorio, no un
 
 El estado activo nunca depende solo del color: lleva la raya, y el botón lo declara con `aria-pressed` o `aria-expanded`. Los botones de zoom usan `aria-disabled` en vez de `disabled` al llegar al tope para no perder el foco del teclado.
 
-**Selección en el mapa**: relleno suave y contorno en el acento, con un filo oscuro (`rgba(14, 13, 19, .62)`) por debajo del contorno para que se lea sobre techos claros a pleno día. El filo lo pinta `filo()` en `index.html`.
+**Selección en el mapa**: relleno suave y contorno en el acento, con un filo oscuro (`rgba(14, 13, 19, .62)`) por debajo del contorno para que se lea sobre techos claros a pleno día. El filo lo pinta `filo()` en `visor/lienzos.js`.
 
 ## Componentes
 

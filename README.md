@@ -61,7 +61,8 @@ La marca (iconos, logotipo, portada para redes y los bloques `marca:…` de `ind
 
 ```
 tiny-lima/
-├── index.html          visor completo (HTML + CSS + JS en un solo archivo, sin dependencias)
+├── index.html          el visor: HTML, CSS y casi todo el JS (sin dependencias ni compilación)
+├── visor/              módulos JS que carga index.html: proyección, estado compartido, mar, piletas y partido
 ├── render.py           genera todas las imágenes y la escena a partir de OSM
 ├── gem15.py            calcula una vez las alturas de GEM-15 (Google) por edificio
 ├── osm_rel.py          arma los edificios que OSM guarda como relación (contorno + patios)

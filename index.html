@@ -419,24 +419,20 @@
   <ul id="bl" role="listbox" aria-label="Lugares" hidden></ul>
   <p class="tag" id="bn" aria-live="polite"></p>
 </dialog>
-<script>
+<script type="module">
+import { IDIOMAS, idioma, EN, T } from "./visor/idioma.js";
+import { rad, linDe, mul, invL, app, fwd, det } from "./visor/proyeccion.js";
+import { rgb, rnd, clamp01, hash01, inPoly, lift, SKIN } from "./visor/util.js";
+import { cv, ctx, fx, fctx, NEON, filo } from "./visor/lienzos.js";
+import { dpr, setDpr, ISO_S, ISO_SZ, setEscala, LOW_Z, setLowZ, TINY_PPM, setTinyPpm, animOn, setAnimOn, sel, setSel } from "./visor/estado.js";
+import { fountains, avanzarPiletas, setupFountains, fountainBox, drawFountain, drawFountainTiny } from "./visor/piletas.js";
+import { conectarPartido, jugadores, EST, partido, publico, setupPartido, simPartido, simPublico, estTapa, drawBall, drawPublico } from "./visor/partido.js";
+import { conectarMar, seaT, seaData, surfers, SURF_STATE, setupSea, simSea, drawSea, drawSurfer, drawSurferTiny, pickSurfer, drawSurferSel } from "./visor/mar.js";
 (async () => {
   // ---- idioma: el HTML va en castellano (es lo que escribe marca.py y lo que leen los buscadores) y en
   // ingles se reemplaza al abrir, antes del primer cuadro. Se elige con ?lang=es|en (se guarda y se quita de
   // la direccion), lo guardado o el idioma del navegador: castellano si lo trae, si no ingles. Cambiarlo
   // recarga la pagina con el lugar, el giro y la hora en el fragmento, asi nada queda a medio traducir.
-  const IDIOMAS = ["es", "en"];
-  const idioma = (() => {
-    const u = new URLSearchParams(location.search), q = u.get("lang");
-    if (u.has("lang")) {
-      u.delete("lang");
-      try { history.replaceState(history.state, "", location.pathname + (u.size ? "?" + u : "") + location.hash); } catch {}
-    }
-    if (IDIOMAS.includes(q)) { try { localStorage.setItem("tinyLima.idioma", q); } catch {} return q; }
-    try { const g = localStorage.getItem("tinyLima.idioma"); if (IDIOMAS.includes(g)) return g; } catch {}
-    return "es";
-  })();
-  const EN = idioma === "en", T = (es, en) => EN ? en : es;
   {
     const otro = EN ? "es" : "en", a = document.getElementById("idioma");
     a.textContent = EN ? "Español" : "English"; a.lang = a.hreflang = otro;
@@ -536,10 +532,6 @@
     const sub = $$(".sign .tag");
     if (sub) sub.textContent = sub.textContent.replace(/^Muestra\b/, "Sample");
   }
-  const cv = document.getElementById("map");
-  const ctx = cv.getContext("2d");
-  const fx = document.getElementById("fx");  // encima: resaltado, autos y gente (se repinta solo esto)
-  const fctx = fx.getContext("2d");
   const layer = document.createElement("canvas");  // la vista final se funde entera si llega tarde
   const lctx = layer.getContext("2d");
   // De donde salen las imagenes. En local, de la carpeta tiles/ recien generada. Publicado, de la base
@@ -757,18 +749,9 @@
     return added;
   }
 
-  // parte lineal de metros del mundo -> px de imagen para cualquier rumbo h (en grados):
-  // la de la vista 0 por una rotacion del mundo. Con h continuo el mapa gira sin saltos.
-  const rad = Math.PI / 180, L0 = views[0].affine.slice(0, 4);
-  function lin(h) {
-    const C = Math.cos(h * rad), S = Math.sin(h * rad), [a, b, c, d] = L0;
-    return [a * C + c * S, b * C + d * S, -a * S + c * C, -b * S + d * C];
-  }
-  const mul = (X, Y) => [X[0] * Y[0] + X[2] * Y[1], X[1] * Y[0] + X[3] * Y[1], X[0] * Y[2] + X[2] * Y[3], X[1] * Y[2] + X[3] * Y[3]];
-  const invL = ([a, b, c, d]) => { const k = a * d - b * c; return [d / k, -b / k, -c / k, a / k]; };
-  const app = (L, x, y) => [L[0] * x + L[2] * y, L[1] * x + L[3] * y];
-  const fwd = (v, x, y) => { const [a, b, c, d, e, f] = v.affine; return [a * x + c * y + e, b * x + d * y + f]; };
-  const det = L => Math.abs(L[0] * L[3] - L[1] * L[2]);
+  // parte lineal de metros del mundo -> px de imagen para cualquier rumbo h (en grados): la de la vista 0
+  // por una rotacion del mundo (visor/proyeccion.js). Con h continuo el mapa gira sin saltos.
+  const L0 = views[0].affine.slice(0, 4), lin = h => linDe(L0, h);
   const first = motion.values().next().value;
   // px de pantalla por px de la imagen chica; si pasa de 1.5 se ve borrosa y conviene la nitida
   const LO_PER_KEY = first ? Math.sqrt(det(first.affine) / det(L0)) : 1;
@@ -800,7 +783,6 @@
   let hAim = 0;      // rumbo al que se va, sin envolver (puede pasar de 360)
   let anim = null;   // { h0, h1, t0, dur, born, arc }
   let free = null;   // rumbo que llevan dos dedos mientras giran el mapa (null si no hay gesto de giro)
-  let dpr = 1;
   // celular o tableta (el puntero principal es el dedo): ahi se cuida la bateria y el calor, ver resize() y tick()
   const TACTIL = matchMedia("(pointer: coarse)").matches, LIVE_MS = 1000 / 30;
   let lastLive = 0;
@@ -854,7 +836,7 @@
   function resize() {
     // en celular, a lo mas 2: con el dpr 3 de un iPhone son ~3 millones de pixeles por lienzo (y hay cuatro
     // apilados), mas del doble que a 2, y el telefono se calentaba
-    dpr = Math.min(window.devicePixelRatio || 1, TACTIL ? 2 : Infinity);
+    setDpr(Math.min(window.devicePixelRatio || 1, TACTIL ? 2 : Infinity));
     cv.width = layer.width = fx.width = innerWidth * dpr;
     cv.height = layer.height = fx.height = innerHeight * dpr;
     redraw();
@@ -1109,10 +1091,10 @@
   // ======== capa viva: seleccion, autos, buses, gente y gatos encima del mapa ========
   // Todo se dibuja en #fx con la proyeccion del cuadro que se esta viendo (quieto o girando), y lo que
   // queda detras de un edificio o arbol se borra con su silueta: asi parece parte de la imagen.
-  let scene = null, shown = null, sel = null, debugOutlines = false;
-  let ISO_S = 1.5, ISO_SZ = 1.25, maxTop = 0, lastNow = 0;
+  let scene = null, shown = null, debugOutlines = false;
+  let maxTop = 0, lastNow = 0;
   // dos niveles de suelo: la meseta (z = 0) y la Costa Verde abajo (z = LOW_Z); PLAT = contorno de la meseta
-  let LOW_Z = 0, PLAT = null;
+  let PLAT = null;
   // con zonas (zonas.py) hay una meseta por zona: TERR = [{ plat, holes, decks }]; PLAT queda como la de Miraflores
   let PLATS = [], TERR = [];
   // la quebrada de la Bajada Balta: HOLES = contornos donde la meseta esta abierta (con las islas que quedan
@@ -1131,21 +1113,9 @@
   };
   const onGround = (x, y) => !PLAT || (PLATS.some(q => inPoly(q, x, y)) && !(inRings(HOLES, x, y) & 1));  // el suelo de la meseta
   const onPlat = (x, y) => onGround(x, y) || inRings(DECKS, x, y) > 0;  // lo que se ve a z = 0: suelo o tablero
-  // un proyector igual al de la vista, pero con todo subido o bajado z metros
-  const lift = (P, z) => z ? { ...P, p: (x, y, zz = 0) => P.p(x, y, zz + z) } : P;
-  let animOn = !matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const cars = [], walkers = [], cats = [], fountains = [];
-  let fountT = 0;  // el reloj de las piletas: avanza solo con la animacion prendida
-  // color de la seleccion: el acento de la ciudad, el de su piso (variable CSS --accent-rgb)
-  const NEON = getComputedStyle(document.documentElement).getPropertyValue("--accent-rgb").trim() || "236, 232, 222";
-  // Debajo de la linea de color va un filo oscuro: el acento cambia con la ciudad (celeste en la costa, casi
-  // blanco en la janca) y asi se lee igual sobre un techo claro, sobre el mar o de noche. w = ancho de la linea.
-  const filo = (g, w) => { g.lineWidth = w + 2.4 * dpr; g.strokeStyle = "rgba(14, 13, 19, .62)"; g.shadowBlur = 0; g.stroke(); };
+  const cars = [], walkers = [], cats = [];
   const LIGHT = [-0.35 / Math.hypot(0.35, 0.55), 0.55 / Math.hypot(0.35, 0.55)];  // hacia el sol, en el mundo
   const SUNV = [0.35, -0.55];  // metros de sombra por metro de altura
-  const rgb = (c, k = 1) => `rgb(${Math.min(255, c[0] * k) | 0},${Math.min(255, c[1] * k) | 0},${Math.min(255, c[2] * k) | 0})`;
-  const rnd = (a, b) => a + Math.random() * (b - a);
-  const clamp01 = x => Math.max(0, Math.min(1, x));
   function pickW(arr, w) {
     let tot = 0; const ws = arr.map(x => (tot += w(x), tot));
     const r = Math.random() * tot;
@@ -1182,14 +1152,6 @@
   }
 
   // ---- geometria ----
-  function inPoly(p, x, y) {
-    let ins = false;
-    for (let i = 0, n = p.length, j = n - 2; i < n; j = i, i += 2) {
-      const xi = p[i], yi = p[i + 1], xj = p[j], yj = p[j + 1];
-      if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) ins = !ins;
-    }
-    return ins;
-  }
   const area2 = p => { let a = 0; for (let i = 0, n = p.length, j = n - 2; i < n; j = i, i += 2) a += p[j] * p[i + 1] - p[i] * p[j + 1]; return a; };
   // el rayo de vista que pasa por el punto (qx,qy) a la altura zp: el mayor t (lo mas cercano a la camara)
   // en que ese rayo esta dentro del prisma, o -1 si no lo toca
@@ -1382,7 +1344,6 @@
   const SHIRTS = [[220, 70, 70], [60, 110, 190], [240, 240, 236], [250, 200, 60], [70, 150, 100], [40, 40, 48],
     [230, 120, 170], [150, 90, 180], [240, 140, 60]];
   const PANTS = [[40, 46, 70], [34, 34, 38], [70, 80, 110], [150, 130, 100], [60, 60, 66]];
-  const SKIN = [[214, 168, 130], [180, 128, 92], [140, 96, 66], [232, 196, 166]];
   const CAT_COLORS = [[214, 130, 52], [214, 130, 52], [34, 32, 36], [236, 232, 226], [128, 128, 136]];
   let kennedy = null, bbIn = null;
   // con zonas: el recuadro de cada una (0 = Miraflores) y cuales caen ahora en pantalla. Los autos, buses y gente
@@ -1426,7 +1387,7 @@
   }
 
   function setupScene(sc) {
-    ISO_S = sc.S; ISO_SZ = sc.SZ;
+    setEscala(sc.S, sc.SZ);
     // con zonas, la escena junta varios recuadros (unirZonas): adentro es estar en alguno; la grilla los cubre a todos
     const bbs = sc.bboxes || [sc.bbox], nz = bbs.length;
     BBS = bbs;
@@ -1454,7 +1415,7 @@
     }
     const ters = (sc.terrains || [sc.terrain]).filter(t => t && t.plateau);
     if (ters.length) {
-      LOW_Z = ters[0].z;
+      setLowZ(ters[0].z);
       TERR = ters.map(t => ({ plat: t.plateau, holes: (t.holes || []).map(ringBox), decks: (t.decks || []).map(ringBox) }));
       PLATS = TERR.map(t => t.plat); PLAT = PLATS[0];
       HOLES = TERR.flatMap(t => t.holes); DECKS = TERR.flatMap(t => t.decks);
@@ -1675,7 +1636,7 @@
 
   function simulate(dt) {
     if (!scene || dt <= 0) return;
-    fountT += dt;
+    avanzarPiletas(dt);
     vivas = zonasVivas();
     const byEdge = new Map();
     for (const c of cars) { let l = byEdge.get(c.e); if (!l) byEdge.set(c.e, l = []); l.push(c); }
@@ -1886,7 +1847,6 @@
   // ---- de lejos: con el mapa entero a la vista un auto mide ~2 px y una persona ~1 px ----
   // por debajo de TINY_PPM pixeles por metro se dibujan simplificados y la oclusion se prueba en un solo punto
   // (su centro) en vez de recortar con siluetas en un lienzo aparte; personas y gatos ocupan al menos 1 px para no perderse
-  let TINY_PPM = 0.9;
   function hiddenTiny(P, o, d) {
     const oz = o.z || 0, low = isLow(oz, o.x, o.y), [dx, dy] = P.dir, zp = o.zp + oz;
     if (low && PLAT) { const t = -zp / 1.2; if (onPlat(o.x + dx * t, o.y + dy * t)) return true; }
@@ -2444,691 +2404,10 @@
     guia(P, now, g);
   }
 
-  // ======== el partido en el Estadio Nacional ========
-  // 22 jugadores, el arbitro y la pelota sobre la cancha que dibuja render.py (scene.estadio, de la zona del
-  // estadio). Se juega en coordenadas de la cancha: u a lo largo (los arcos en u = ±hl) y v a lo ancho.
-  // Un 4-4-2 que se corre con la pelota, el mas cercano de cada equipo va a buscarla, el que la tiene avanza y
-  // la pasa o patea al arco; el arquero ataja o es gol, y se vuelve a sacar del medio.
-  // Lo que tapa a un jugador no es el bloque de 34 m del estadio sino las gradas y el techo (estTapa).
-  const jugadores = [];
-  let EST = null, partido = null;
-  const EQUIPOS = [  // camiseta, short y la del arquero
-    { shirt: [206, 38, 46], pants: [240, 240, 236], gk: [250, 200, 60] },
-    { shirt: [92, 164, 226], pants: [28, 36, 70], gk: [70, 170, 90] },
-  ];
-  const FORMA = [[-0.93, 0], [-0.62, -0.62], [-0.66, -0.22], [-0.66, 0.22], [-0.62, 0.62],
-    [-0.28, -0.64], [-0.32, -0.2], [-0.32, 0.2], [-0.28, 0.64], [0.02, -0.22], [0.0, 0.24]];  // 4-4-2, el que defiende u < 0
-  const enCancha = (u, v) => [EST.cx + EST.ax * u - EST.ay * v, EST.cy + EST.ay * u + EST.ax * v];
-  function setupPartido(sc) {
-    jugadores.length = 0; EST = null; partido = null;
-    const e = sc.estadio;
-    if (!e) return;
-    const [cx, cy, ax, ay, hl, hw] = e.pitch;
-    EST = { id: e.id, cx, cy, ax, ay, hl, hw, rings: e.rings, zs: e.zs, roof: e.roof, roofZ: e.roof_z, palco: e.palco ?? 5 };
-    for (let t = 0; t < 2; t++) FORMA.forEach(([fu, fv], i) => {
-      const E = EQUIPOS[t], s = t ? -1 : 1;  // el equipo 1 defiende el otro arco
-      jugadores.push({ walker: true, jug: true, est: true, t, gk: i === 0, fu: fu * s, fv: fv * s, u: fu * s * hl, v: fv * s * hw,
-        x: 0, y: 0, zp: 0.9, len: 0.5, phase: Math.random() * 9, wait: 0, vmax: rnd(6, 7.2),
-        shirt: i === 0 ? E.gk : E.shirt, pants: E.pants, skin: SKIN[(Math.random() * SKIN.length) | 0] });
-    });
-    jugadores.push({ walker: true, jug: true, est: true, ref: true, u: 0, v: -8, x: 0, y: 0, zp: 0.9, len: 0.5, phase: 0, wait: 0, vmax: 5.5,
-      shirt: [30, 30, 34], pants: [30, 30, 34], skin: SKIN[1] });
-    setupPublico();
-    const pelota = { ball: true, est: true, u: 0, v: 0, h: 0, vu: 0, vv: 0, vh: 0, x: 0, y: 0, zp: 0.11, len: 0.3 };
-    jugadores.push(pelota);
-    partido = { pelota, dueno: null, ultimo: 0, reloj: 0, pausa: 1.5, gol: null };
-    saqueDelMedio(0);
-    for (const o of jugadores) [o.x, o.y] = enCancha(o.u, o.v);
-  }
-  function saqueDelMedio(t) {  // saca el equipo t, cada uno a su lado de la cancha
-    const p = partido, b = p.pelota;
-    Object.assign(b, { u: 0, v: 0, h: 0, vu: 0, vv: 0, vh: 0 });
-    for (const j of jugadores) if (j.jug && !j.ref) {
-      j.u = j.t ? Math.max(1, j.fu * EST.hl) : Math.min(-1, j.fu * EST.hl); j.v = j.fv * EST.hw;
-      j.wait = 0;
-    }
-    const k = jugadores.find(j => j.t === t && !j.gk && Math.abs(j.fu) < 0.1);
-    k.u = t ? 0.6 : -0.6; k.v = 0;
-    p.dueno = k; p.ultimo = t; p.reloj = rnd(0.6, 1.2); p.pausa = 2;
-  }
-  // a donde mira cada equipo: el arco que ataca
-  const ataca = t => t ? -1 : 1;
-  function patear(j, tu, tv, vel, alto, para = null) {
-    const p = partido, b = p.pelota, du = tu - b.u, dv = tv - b.v, d = Math.hypot(du, dv) || 1;
-    b.vu = du / d * vel; b.vv = dv / d * vel; b.vh = alto; b.h = Math.max(b.h, 0.1);
-    // mientras viaja solo la toma a quien va (o un arquero); un tiro al arco, cualquiera apenas sale del pie
-    p.dueno = null; p.ultimo = j.t; p.libre = para ? Math.min(1.5, d / vel * 0.8) : 0.25;
-    p.para = para; p.pateo = j; p.vencido = false;
-  }
-  function decidir(j) {  // el que tiene la pelota: patea al arco, pasa o sigue
-    const p = partido, s = ataca(j.t), gu = s * EST.hl, dGoal = Math.hypot(gu - j.u, j.v);
-    if (dGoal < 32 && Math.random() < 0.75) return patear(j, gu, rnd(-3.4, 3.4), rnd(23, 29), rnd(0.2, 2.2));
-    const mates = jugadores.filter(o => o.jug && !o.ref && o.t === j.t && o !== j && !o.gk);
-    let best = null, bs = -Infinity;
-    for (const o of mates) {
-      const d = Math.hypot(o.u - j.u, o.v - j.v);
-      if (d < 6 || d > 45) continue;
-      let libre = 99;
-      for (const r of jugadores) if (r.jug && !r.ref && r.t !== j.t) libre = Math.min(libre, Math.hypot(r.u - o.u, r.v - o.v));
-      const sc = (o.u - j.u) * s * 1.6 + Math.min(libre, 10) * 1.2 - d * 0.1 + rnd(0, 8);
-      if (sc > bs) { bs = sc; best = o; }
-    }
-    if (!best) { p.reloj = rnd(0.5, 1); return; }
-    const d = Math.hypot(best.u - j.u, best.v - j.v), lead = d / 16;  // al pie, adelantandose a donde va
-    const tu = best.u + s * 1.5 * lead, tv = best.v;
-    patear(j, tu, tv, Math.min(24, 8 + d * 0.45), d > 28 ? rnd(5, 8) : rnd(0, 1.2), best);
-  }
-  function simPartido(dt) {
-    const p = partido;
-    if (!p || !viva(p.pelota)) return;
-    const b = p.pelota, { hl, hw } = EST;
-    if (p.gol !== null) {  // festejan un rato y se saca del medio
-      p.pausa -= dt;
-      b.vu *= Math.exp(-3 * dt); b.vv *= Math.exp(-3 * dt);
-      b.u += b.vu * dt; b.v += b.vv * dt;
-      if (p.pausa <= 0) { const t = p.gol; p.gol = null; saqueDelMedio(1 - t); }
-    } else if (p.pausa > 0) p.pausa -= dt;
-    // la pelota: con dueno va delante de sus pies; suelta, rueda o vuela con gravedad y rebote
-    if (p.dueno && p.gol === null) {
-      const j = p.dueno, s = ataca(j.t);
-      b.u = j.u + s * 0.55; b.v = j.v; b.h = 0; b.vu = b.vv = b.vh = 0;
-      if (p.pausa <= 0) {
-        // apurado si tiene un rival encima: la suelta antes
-        // y si tiene campo libre adelante, la lleva mas tiempo
-        let apuro = 0.35;
-        for (const r of jugadores) if (r.jug && !r.ref && r.t !== j.t) {
-          const du = (r.u - j.u) * s, d = Math.hypot(r.u - j.u, r.v - j.v);
-          if (d < 3) { apuro = 3; break; }
-          if (du > 0 && d < 8) apuro = 1;
-        }
-        p.reloj -= dt * apuro;
-        if (p.reloj <= 0) decidir(j);
-      }
-    } else if (p.gol === null) {
-      b.u += b.vu * dt; b.v += b.vv * dt;
-      if (b.h > 0 || b.vh > 0) {
-        b.vh -= 9.8 * dt; b.h += b.vh * dt;
-        if (b.h <= 0) { b.h = 0; b.vh = Math.abs(b.vh) > 2 ? -b.vh * 0.45 : 0; b.vu *= 0.8; b.vv *= 0.8; }
-      } else { const f = Math.exp(-0.9 * dt); b.vu *= f; b.vv *= f; }
-      p.libre = Math.max(0, (p.libre || 0) - dt);
-      // al arco: gol si entra bajo el travesano, si no sale
-      if (Math.abs(b.u) > hl) {
-        const lado = Math.sign(b.u);
-        if (Math.abs(b.v) < 3.66 && b.h < 2.44) {
-          p.gol = lado > 0 ? 0 : 1;  // el que ataca ese arco
-          p.pausa = 3.5; b.u = lado * (hl + 0.8);
-          for (const j of jugadores) if (j.jug && !j.ref) j.festeja = j.t === p.gol;
-        } else saque(lado * hl, Math.max(-hw, Math.min(hw, b.v)), true);
-      } else if (Math.abs(b.v) > hw) saque(b.u, Math.sign(b.v) * hw, false);
-    }
-    // los jugadores: cada uno a su puesto (el equipo se corre con la pelota); el mas cercano de cada
-    // equipo va por la pelota suelta, o a marcar al que la tiene
-    const cerca = [null, null], dc = [Infinity, Infinity];
-    if (p.gol === null) for (const j of jugadores) if (j.jug && !j.ref && !j.gk && j !== p.dueno) {
-      const d = Math.hypot(j.u - b.u, j.v - b.v);
-      if (d < dc[j.t]) { dc[j.t] = d; cerca[j.t] = j; }
-    }
-    for (const j of jugadores) {
-      if (!j.jug) continue;
-      let tu, tv, vel = j.vmax * 0.7;
-      const s = j.t ? -1 : 1;
-      if (j.ref) { tu = b.u * 0.8; tv = b.v > 0 ? b.v - 12 : b.v + 12; vel = j.vmax * 0.7; }
-      else if (p.gol !== null) {
-        if (j.festeja) { tu = b.u - Math.sign(b.u) * 6 + j.fv * 4; tv = Math.sign(b.v || 1) * (hw - 6) + j.fu * 5; vel = j.vmax * 0.8; }
-        else { tu = j.fu * hl * 0.6; tv = j.fv * hw; vel = 1.5; }
-      } else if (j.gk) {
-        tu = s * -(hl - 1.2); tv = Math.max(-3.4, Math.min(3.4, b.v * 0.4)); vel = j.vmax * 0.8;
-        if (!p.dueno && Math.sign(b.u) === -s && Math.abs(b.u) > hl - 18) {  // la pelota viene a su arco
-          tv = Math.max(-3.6, Math.min(3.6, b.v + b.vv * Math.max(0, (hl - Math.abs(b.u)) / Math.max(1, Math.abs(b.vu))))); vel = j.vmax;
-        }
-      } else if (j === p.dueno) {
-        tu = j.u + s * 10; tv = j.v * 0.92; vel = j.vmax * 0.75;
-      } else if (!p.dueno && j === p.para) {  // le pasaron: va a recibirla
-        tu = b.u + b.vu * 0.4; tv = b.v + b.vv * 0.4; vel = j.vmax * 0.8;
-      } else if (j === cerca[j.t] && (!p.dueno || p.dueno.t !== j.t)) {
-        tu = b.u + b.vu * 0.3; tv = b.v + b.vv * 0.3; vel = j.vmax;
-      } else {
-        // el bloque sigue a la pelota: el que ataca se adelanta (los de punta quedan delante de ella), el otro se repliega
-        const ataque = (p.dueno ? p.dueno.t : p.ultimo) === j.t;
-        tu = b.u * 0.6 + j.fu * hl * 0.6 + s * hl * (ataque ? 0.35 : -0.05);
-        tu = Math.max(-hl + 4, Math.min(hl - 4, tu)); tv = j.fv * hw * 0.9 + b.v * 0.25;
-      }
-      tu = Math.max(-hl - 2, Math.min(hl + 2, tu)); tv = Math.max(-hw - 2, Math.min(hw + 2, tv));
-      const du = tu - j.u, dv = tv - j.v, d = Math.hypot(du, dv);
-      const paso = Math.min(d, vel * dt);
-      if (d > 0.05) { j.u += du / d * paso; j.v += dv / d * paso; }
-      j.wait = d < 0.3 ? 1 : 0;  // parado: sin pasos
-      if (!j.wait) j.phase += dt * (6 + paso / dt * 1.6);
-      // toma la pelota suelta que le llega a los pies (o el arquero, en el aire, dentro del area)
-      if (!j.ref && !p.dueno && p.gol === null && !(p.libre > 0 && (j === p.pateo || !j.gk && j !== p.para))) {
-        const r = Math.hypot(j.u - b.u, j.v - b.v);
-        // a un tiro fuerte el arquero llega, pero no siempre lo ataja: si se le pasa, ya no la vuelve a agarrar
-        const fuerte = j.gk && !p.para && Math.hypot(b.vu, b.vv) > 9;
-        if (r < (j.gk ? 1.6 : 0.9) && b.h < (j.gk ? 2.6 : 1.2) && !(fuerte && p.vencido) &&
-            !(fuerte && Math.random() < 0.55 && (p.vencido = true))) {
-          p.dueno = j; p.reloj = j.gk ? rnd(1.5, 2.5) : rnd(0.8, 2.6); p.ultimo = j.t; p.inmune = 0.8;
-        }
-      }
-    }
-    // quite: un rival pegado al que la tiene se la puede sacar
-    p.inmune = Math.max(0, (p.inmune || 0) - dt);
-    if (p.dueno && p.gol === null && p.pausa <= 0 && !p.inmune) {
-      for (const r of jugadores) if (r.jug && !r.ref && r.t !== p.dueno.t && Math.hypot(r.u - p.dueno.u, r.v - p.dueno.v) < 1.1) {
-        if (Math.random() < dt * 0.6) { p.dueno = r; p.reloj = rnd(0.3, 1); p.ultimo = r.t; p.inmune = 1.5; }
-        break;
-      }
-    }
-    for (const o of jugadores) {
-      const [x, y] = enCancha(o.u, o.v);
-      o.x = x; o.y = y;
-      if (o.ball) o.zp = 0.11 + o.h;
-    }
-  }
-  function saque(u, v, fondo) {  // la pelota salio: la saca el otro equipo desde donde salio
-    const p = partido, b = p.pelota, t = 1 - p.ultimo;
-    Object.assign(b, { u, v, h: 0, vu: 0, vv: 0, vh: 0 });
-    let k = null, dk = Infinity;
-    for (const j of jugadores) if (j.jug && !j.ref && j.t === t && (fondo ? j.gk === (Math.sign(u) === -ataca(t)) : !j.gk)) {
-      const d = Math.hypot(j.u - u, j.v - v);
-      if (d < dk) { dk = d; k = j; }
-    }
-    if (!k) return;
-    k.u = u - Math.sign(u) * (fondo ? 1 : 0); k.v = v - Math.sign(v) * (fondo ? 0 : 0.5);
-    p.dueno = k; p.ultimo = t; p.reloj = rnd(0.8, 1.6); p.pausa = 1;
-  }
-  // lo que tapa a algo dentro del estadio: el rayo hacia la camara sale de cada anillo de las gradas mas
-  // bajo que ese escalon, o pasa por el techo (entre su borde de adentro y el de afuera)
-  function rayExit(p, x, y, dx, dy) {
-    let best = Infinity;
-    for (let i = 0, n = p.length, j = n - 2; i < n; j = i, i += 2) {
-      const ex = p[i] - p[j], ey = p[i + 1] - p[j + 1], den = dx * ey - dy * ex;
-      if (Math.abs(den) < 1e-12) continue;
-      const wx = p[j] - x, wy = p[j + 1] - y;
-      const t = (wx * ey - wy * ex) / den, s = (wx * dy - wy * dx) / den;
-      if (t > 0 && s >= 0 && s <= 1 && t < best) best = t;
-    }
-    return best;
-  }
-  function estTapa(P, o) {
-    const [dx, dy] = P.dir, zp = o.zp + (o.z || 0);
-    for (let k = 0; k < EST.rings.length; k++) {
-      const t = rayExit(EST.rings[k], o.x, o.y, dx, dy);
-      if (t < Infinity && zp + 1.2 * t < EST.zs[k]) return true;
-    }
-    const t = (EST.roofZ - zp) / 1.2, X = o.x + dx * t, Y = o.y + dy * t;
-    return !inPoly(EST.roof[0], X, Y) && inPoly(EST.roof[1], X, Y);
-  }
-  function drawBall(g, P, o) {
-    const r = Math.max(0.8, 0.3 * ISO_S * P.unit);
-    const [sx, sy] = P.p(o.x, o.y, 0), [bx, by] = P.p(o.x, o.y, o.zp);
-    g.fillStyle = "rgba(0,0,0,.3)";
-    g.beginPath(); g.ellipse(sx, sy, r * 1.1, r * 0.5, 0, 0, Math.PI * 2); g.fill();
-    g.fillStyle = "rgb(250,250,246)";
-    g.beginPath(); g.arc(bx, by - r * 0.5, r, 0, Math.PI * 2); g.fill();
-  }
-
-  // ---- el publico: sentado en los escalones de las gradas ----
-  // Dos filas por escalon (el piso entre el anillo k y el k+1 esta a la altura zs[k]), con huecos al azar.
-  // Cada mitad de la cancha hincha por el equipo que defiende ese arco y salta cuando su equipo hace un gol;
-  // cada tanto da la vuelta una ola. Que se ve de cada uno (la contrahuella de atras, los escalones de arriba
-  // y el techo) se calcula una vez por rumbo de la camara; los de las gradas de adelante quedan de espaldas y tapados.
-  const PUB_COLS = [[206, 38, 46], [92, 164, 226], [240, 240, 236], [36, 38, 46], [200, 200, 196], [120, 70, 60], [60, 90, 70], [210, 170, 60]];
-  let publico = null;
-  function setupPublico() {
-    publico = null;
-    const { rings, zs, cx, cy, ax, ay } = EST, K = rings.length - 1, gente = [];
-    for (let k = 0; k < K; k++) {
-      if (k === EST.palco) continue;  // el pasillo de arriba, al pie de los palcos: sin tribuna
-      const a = rings[k], b = rings[k + 1], n = Math.min(a.length, b.length) / 2;
-      if (a.length !== b.length) continue;
-      for (const f of [0.3, 0.72]) for (let i = 0; i < n; i++) {
-        const j = (i + 1) % n;
-        const x0 = a[2 * i] + (b[2 * i] - a[2 * i]) * f, y0 = a[2 * i + 1] + (b[2 * i + 1] - a[2 * i + 1]) * f;
-        const x1 = a[2 * j] + (b[2 * j] - a[2 * j]) * f, y1 = a[2 * j + 1] + (b[2 * j + 1] - a[2 * j + 1]) * f;
-        const m = Math.max(1, Math.round(Math.hypot(x1 - x0, y1 - y0) / 0.95));
-        for (let q = 0; q < m; q++) {
-          if (Math.random() < 0.3) continue;  // asientos vacios
-          const s = (q + rnd(0.3, 0.7)) / m, x = x0 + (x1 - x0) * s, y = y0 + (y1 - y0) * s;
-          const u = (x - cx) * ax + (y - cy) * ay, hincha = u < 0 ? 0 : 1;
-          const r = Math.random(), col = r < 0.55 ? hincha : 2 + ((Math.random() * (PUB_COLS.length - 2)) | 0);
-          gente.push({ x, y, z: zs[k], k, i, col, hincha, ang: Math.atan2(y - cy, x - cx), ph: Math.random() * 6.3 });
-        }
-      }
-    }
-    gente.sort((p, q) => p.col - q.col);  // asi se cambia de color pocas veces al dibujar
-    publico = { gente, vis: null, dir: "", ola: 25, olaT: -1 };
-  }
-  function publicoVis(P) {
-    const [dx, dy] = P.dir, key = dx.toFixed(3) + "," + dy.toFixed(3), pb = publico;
-    if (pb.dir === key) return pb.vis;
-    // como estTapa, pero mirando solo los tramos de los anillos y del techo cerca del rayo de cada uno
-    // (los anillos y el techo tienen un punto por rayo, en el mismo orden): asi el giro no se traba
-    const vis = new Uint8Array(pb.gente.length), K = EST.rings.length - 1, [ri, ro] = EST.roof, n = ri.length / 2;
-    pb.gente.forEach((o, i) => {
-      const zp = o.z + 0.9;
-      for (let m = o.k + 1; m <= Math.min(K, o.k + 3); m++) {
-        const p = EST.rings[m];
-        for (let w = -5; w <= 5; w++) {
-          const a = ((o.i + w) % n + n) % n, b = (a + 1) % n;
-          const ex = p[2 * b] - p[2 * a], ey = p[2 * b + 1] - p[2 * a + 1], den = dx * ey - dy * ex;
-          if (Math.abs(den) < 1e-12) continue;
-          const wx = p[2 * a] - o.x, wy = p[2 * a + 1] - o.y;
-          const t = (wx * ey - wy * ex) / den, s = (wx * dy - wy * dx) / den;
-          if (t > 0 && s >= 0 && s <= 1 && zp + 1.2 * t < EST.zs[m]) return;
-        }
-      }
-      const t = (EST.roofZ - zp) / 1.2, X = o.x + dx * t, Y = o.y + dy * t;
-      for (let w = -10; w <= 10; w++) {  // dentro de algun trapecio del techo
-        const a = ((o.i + w) % n + n) % n, b = (a + 1) % n;
-        const q = [ri[2 * a], ri[2 * a + 1], ri[2 * b], ri[2 * b + 1], ro[2 * b], ro[2 * b + 1], ro[2 * a], ro[2 * a + 1]];
-        let c = false;
-        for (let u = 0, v = 6; u < 8; v = u, u += 2)
-          if ((q[u + 1] > Y) !== (q[v + 1] > Y) && X < (q[v] - q[u]) * (Y - q[u + 1]) / (q[v + 1] - q[u + 1]) + q[u]) c = !c;
-        if (c) return;
-      }
-      vis[i] = 1;
-    });
-    pb.dir = key; pb.vis = vis;
-    return vis;
-  }
-  function simPublico(dt) {
-    const pb = publico;
-    if (!pb) return;
-    if (pb.olaT >= 0) { pb.olaT += dt; if (pb.olaT > 14) { pb.olaT = -1; pb.ola = rnd(40, 90); } }
-    else if ((pb.ola -= dt) <= 0) pb.olaT = 0;
-  }
-  function drawPublico(P) {
-    const pb = publico;
-    if (!pb || !partido || !viva(partido.pelota)) return;
-    const W = fx.width, H = fx.height, [scx, scy] = P.p(EST.cx, EST.cy, 0), R = 160 * ISO_S * P.unit;
-    if (scx + R < 0 || scx - R > W || scy + R < 0 || scy - R * 1.2 > H) return;
-    const vis = publicoVis(P), g = fctx, hz = -P.hy * 1.4, ppm = ISO_S * P.unit * 1.4;
-    const tiny = ppm < 2.2, half = Math.max(0.5, 0.22 * ppm), bh = Math.max(1, 0.55 * hz), hr = Math.max(0.5, 0.13 * hz);
-    const now = performance.now() / 1000, gol = partido.gol, wa = pb.olaT >= 0 ? -Math.PI + pb.olaT / 14 * 2 * Math.PI * 1.15 : null;
-    const heads = [], { G, ex: ox, ey: oy, hx, hy } = P;  // P.p a mano: son miles por cuadro
-    let col = -1;
-    for (let i = 0; i < pb.gente.length; i++) {
-      if (!vis[i]) continue;
-      const o = pb.gente[i];
-      let up = 0;
-      if (gol !== null && o.hincha === gol) up = Math.abs(Math.sin(now * 7 + o.ph)) * 0.45;  // saltan con el gol
-      else if (wa !== null) {  // la ola: se paran al pasar
-        const d = Math.abs(((o.ang - wa) % 6.2832 + 9.4248) % 6.2832 - 3.1416);
-        if (d < 0.35) up = (1 - d / 0.35) * 0.5;
-      }
-      const z = o.z + up, sx = G[0] * o.x + G[2] * o.y + ox + hx * z, sy = G[1] * o.x + G[3] * o.y + oy + hy * z;
-      if (sx < -4 || sx > W + 4 || sy < -4 || sy > H + 8) continue;
-      if (o.col !== col) { col = o.col; g.fillStyle = rgb(PUB_COLS[col]); }
-      if (tiny) { g.fillRect(Math.round(sx - 0.5), Math.round(sy - 1), 1, 1); continue; }
-      g.fillRect(sx - half, sy - bh, half * 2, bh);
-      heads.push(sx, sy);
-    }
-    if (!heads.length) return;
-    g.fillStyle = rgb(SKIN[1]);  // las cabezas, todas de una
-    g.beginPath();
-    for (let i = 0; i < heads.length; i += 2) g.rect(heads[i] - hr, heads[i + 1] - bh - hr * 2, hr * 2, hr * 2);
-    g.fill();
-  }
-
-  // ======== las piletas: chorros animados encima del agua que dibuja render.py ========
-  // cada pileta es un movil quieto: drawMovers la ordena con los demas, le recorta lo que tiene delante
-  // (arboles, edificios) y la dibuja; de noche drawBeams la repite de colores encima del tinte.
-  // Chorros: una columna al centro que late con su penacho, un anillo de chorros cortos que suben en ola
-  // y arcos del borde hacia el centro. El ancho sigue al tamano de la pileta y el alto, hasta el de la del Ovalo (k = 1).
-  const GRAV = 9.8;
-  function setupFountains(sc) {
-    fountains.length = 0;
-    for (const f of sc.fountains || []) {
-      const p = f.p, n = p.length / 2;
-      let A = 0, cx = 0, cy = 0;
-      for (let i = 0; i < n; i++) {
-        const j = (i + 1) % n, x0 = p[2 * i], y0 = p[2 * i + 1], x1 = p[2 * j], y1 = p[2 * j + 1], c = x0 * y1 - x1 * y0;
-        A += c; cx += (x0 + x1) * c; cy += (y0 + y1) * c;
-      }
-      if (Math.abs(A) < 1e-6) continue;
-      cx /= 3 * A; cy /= 3 * A;
-      let ri = Infinity;  // lo que cabe adentro: del centro al borde mas cercano
-      for (let i = 0; i < n; i++) {
-        const j = (i + 1) % n, ax = p[2 * i], ay = p[2 * i + 1], vx = p[2 * j] - ax, vy = p[2 * j + 1] - ay;
-        const t = Math.max(0, Math.min(1, ((cx - ax) * vx + (cy - ay) * vy) / (vx * vx + vy * vy || 1)));
-        ri = Math.min(ri, Math.hypot(cx - ax - t * vx, cy - ay - t * vy));
-      }
-      const r = Math.min(ri, Math.sqrt(Math.abs(A) / 2 / Math.PI)), k = Math.max(0.5, Math.min(1, r / 4));  // el alto no pasa del de la del Ovalo; el ancho sigue a r
-      if (r < 0.8) continue;
-      const jets = [], rate = H => 1 / (2 * Math.sqrt(2 * H / GRAV));  // vueltas por segundo de cada gota
-      jets.push({ kind: 0, a: 0, x: cx, y: cy, w: 0.35, nd: 16, rate: rate(6.5 * k), off: 0 });
-      for (let i = 0; i < 6; i++) jets.push({ kind: 1, a: i * Math.PI / 3 + 0.3, x: cx, y: cy, w: 0.1, nd: 6, rate: rate(5.5 * k), off: i / 6 });
-      const nr = Math.max(8, Math.round(12 * k));
-      for (let i = 0; i < nr; i++) {
-        const a = i * 2 * Math.PI / nr;
-        jets.push({ kind: 2, i, n: nr, a, x: cx + Math.cos(a) * r * 0.55, y: cy + Math.sin(a) * r * 0.55, w: 0.12, nd: 5,
-                    rate: rate(2.4 * k), off: i * 0.37 % 1 });
-      }
-      for (let i = 0; i < 8; i++) {
-        const a = (i + 0.5) * Math.PI / 4;
-        jets.push({ kind: 3, i, a: a + Math.PI, x: cx + Math.cos(a) * r * 0.92, y: cy + Math.sin(a) * r * 0.92, w: 0.12, nd: 8,
-                    rate: rate(1.8 * k), off: i / 8 });
-      }
-      const s = r * 0.7;
-      fountains.push({ fountain: true, id: f.id, x: cx, y: cy, z: f.z || 0, zp: 0.3, r, k, jets, top: 9.5 * k + 0.5,
-                       ph: hash01(f.id % 9973, 3, 7) * 20, samp: [[cx, cy], [cx + s, cy], [cx - s, cy], [cx, cy + s], [cx, cy - s]] });
-    }
-  }
-  function fountainBox(P, o) {
-    const r = o.r + 1, z0 = o.z || 0;
-    let a = Infinity, c = Infinity, e = -Infinity, f = -Infinity;
-    for (const [x, y] of [[o.x - r, o.y - r], [o.x + r, o.y - r], [o.x - r, o.y + r], [o.x + r, o.y + r]]) for (const z of [z0, z0 + o.top]) {
-      const [sx, sy] = P.p(x, y, z);
-      a = Math.min(a, sx); c = Math.min(c, sy); e = Math.max(e, sx); f = Math.max(f, sy);
-    }
-    return [a - 2, c - 2, e + 2, f + 2];
-  }
-  // alto y alcance de cada chorro en este momento
-  function jetShape(j, t, k, r, Hc) {
-    switch (j.kind) {
-      case 0: return [Hc, 0];
-      case 1: return [Hc * 0.82, 0.8 * k];
-      case 2: return [k * (1.3 + 1.7 * Math.max(0, Math.sin(t * 1.8 - j.i * 4 * Math.PI / j.n))), 0.35 * k];
-      default: return [k * (1.7 + 0.5 * Math.sin(t * 1.2 + j.i * 0.8)), r * 0.72];
-    }
-  }
-  // lit: la version de noche, de colores (va en #beam, encima del tinte)
-  function drawFountain(g, P, o, lit) {
-    const t = fountT + o.ph, k = o.k, pxm = ISO_S * P.unit, z0 = 0.15;
-    const Hc = k * (6.5 + 2.5 * Math.sin(t * 0.7)), hue = (t * 18) % 360;
-    const ring = (rad, z) => {
-      g.beginPath();
-      for (let i = 0; i < 16; i++) {
-        const a = i * Math.PI / 8, [x, y] = P.p(o.x + Math.cos(a) * rad, o.y + Math.sin(a) * rad, z);
-        i ? g.lineTo(x, y) : g.moveTo(x, y);
-      }
-      g.closePath();
-    };
-    if (lit) {  // el resplandor en el agua
-      const [cx, cy] = P.p(o.x, o.y, z0), R = Math.max(2, o.r * 1.2 * pxm), gr = g.createRadialGradient(cx, cy, 0, cx, cy, R);
-      gr.addColorStop(0, `hsla(${hue},100%,70%,.75)`); gr.addColorStop(1, `hsla(${hue},100%,60%,0)`);
-      ring(o.r * 1.15, z0); g.fillStyle = gr; g.fill();
-    } else {  // espuma donde cae la columna y destellos en la superficie
-      ring(k * (0.9 + 0.15 * Math.sin(t * 5)), z0); g.fillStyle = "rgba(255,255,255,.45)"; g.fill();
-      const dot = Math.min(3, Math.max(1, 0.22 * pxm));
-      for (let i = 0; i < 10; i++) {
-        const u = t * 1.3 + i * 0.37, cell = Math.floor(u), h1 = hash01(o.id % 9973, i, cell), h2 = hash01(i, cell, 5.1);
-        const rad = Math.sqrt(h1) * o.r * 0.9, a = h2 * 2 * Math.PI, [x, y] = P.p(o.x + Math.cos(a) * rad, o.y + Math.sin(a) * rad, z0);
-        g.fillStyle = `rgba(255,255,255,${(0.9 * Math.sin((u - cell) * Math.PI)).toFixed(2)})`;
-        g.fillRect(x - dot / 2, y - dot / 2, dot, dot);
-      }
-    }
-    const js = o.jets;
-    for (const j of js) j.d = P.depth(j.x, j.y);
-    js.sort((a, b) => b.d - a.d);  // de atras hacia adelante
-    const dot = Math.min(3, Math.max(1, 0.24 * pxm));  // gotas: de cerca no mas que 3 px
-    const far = pxm < 5;  // de lejos el penacho y el anillo se vuelven una mancha: solo la columna y los arcos
-    for (const j of js) {
-      if (far && (j.kind === 1 || j.kind === 2)) continue;
-      const [H, D] = jetShape(j, t, k, o.r, Hc), ca = Math.cos(j.a) * D, sa = Math.sin(j.a) * D;
-      const at = s => P.p(j.x + ca * s, j.y + sa * s, z0 + 4 * H * s * (1 - s));
-      const h = (hue + (j.kind === 2 ? (j.i % 2) * 120 : j.kind === 3 ? 240 : 0)) % 360;
-      g.beginPath();
-      const steps = D ? 10 : 1;  // un chorro vertical es una sola raya hasta arriba
-      for (let q = 0; q <= steps; q++) { const [x, y] = at(D ? q / steps : q * 0.5); q ? g.lineTo(x, y) : g.moveTo(x, y); }
-      g.strokeStyle = lit ? `hsla(${h},95%,72%,.85)` : "rgba(222,238,252,.6)";
-      g.lineWidth = Math.max(1, j.w * k * pxm);
-      g.stroke();
-      g.fillStyle = lit ? `hsla(${h},100%,88%,.95)` : "rgba(255,255,255,.92)";
-      for (let i = 0; i < j.nd; i++) {
-        const [x, y] = at((t * j.rate + i / j.nd + j.off) % 1);
-        g.fillRect(x - dot / 2, y - dot / 2, dot, dot);
-      }
-    }
-  }
-  function drawFountainTiny(g, P, o) {  // de lejos: un hilo de agua de 1 px
-    const [x, y] = P.p(o.x, o.y, 0), h = Math.round(-P.hy * o.k * 6);
-    if (h < 1) return;
-    g.fillStyle = "rgba(235,245,255,.8)";
-    g.fillRect(Math.round(x - 0.5), Math.round(y - h), 1, h);
-  }
-
-  // ======== el mar vivo: olas que llegan a la orilla, destellos del sol y surfistas ========
-  // scene.terrain.sea (de render.py): tracks = [x, y, nx, ny, run] cada ~8 m de la orilla, con la normal hacia
-  // el mar y cuanto se puede avanzar por ella sin topar un muelle; glint = puntos de mar abierto. Todo vive en
-  // metros del mundo a z = LOW_Z y se proyecta con P: sigue la costa en las 8 vistas y en los cuadros del giro.
-  const SEA_PERIOD = 13, SEA_CRESTS = 3, SEA_FAR = 90;  // s que tarda una ola en llegar, olas a la vez, m mar adentro
-  let seaT = 0, seaData = null;  // reloj del mar (avanza solo con la animacion) y la costa
-  const surfers = [];
-  const hash01 = (a, b, c) => { const s = Math.sin(a * 12.9898 + b * 78.233 + c * 37.719) * 43758.5453; return s - Math.floor(s); };
-
-  function setupSea(sc) {
-    const s = sc.terrain && sc.terrain.sea;
-    if (!s || !s.tracks.length) return;
-    const t = s.tracks, n = t.length / 5, tr = [];
-    for (let i = 0, acc = 0; i < n; i++) {
-      if (i) acc += Math.hypot(t[5 * i] - t[5 * i - 5], t[5 * i + 1] - t[5 * i - 4]);
-      // la fase cambia despacio a lo largo de la orilla: las olas no llegan paralelas a ella
-      tr.push({ x: t[5 * i], y: t[5 * i + 1], nx: t[5 * i + 2], ny: t[5 * i + 3], run: t[5 * i + 4],
-                ph: 0.12 * Math.sin(acc / 140) + 0.06 * Math.sin(acc / 47 + 1.3) });
-    }
-    for (let i = 0; i < n; i++) {  // tangente hacia el siguiente punto
-      const a = tr[Math.max(0, i - 1)], b = tr[Math.min(n - 1, i + 1)], l = Math.hypot(b.x - a.x, b.y - a.y) || 1;
-      tr[i].tx = (b.x - a.x) / l; tr[i].ty = (b.y - a.y) / l;
-    }
-    const g = s.glint, m = g.length / 2;
-    seaData = { tr, glint: g, gw: Float32Array.from({ length: m }, (_, j) => 0.5 + hash01(j, 1, 2)),
-                gph: Float32Array.from({ length: m }, (_, j) => hash01(j, 3, 4) * 6.283),
-                vis: new Int8Array(n * 10), gvis: new Int8Array(m), dx: NaN, dy: NaN };
-    setupSurfers(sc);
-  }
-  // la ola k en el punto p: a que distancia de la orilla va (de SEA_FAR a 0) y en que vuelta (cyc)
-  function crest(p, k) {
-    const u = seaT / SEA_PERIOD + k / SEA_CRESTS + p.ph, cyc = Math.floor(u);
-    return [SEA_FAR * (1 - (u - cyc)), cyc];
-  }
-  // la espuma rompe a tramos (de ~4 puntos de la orilla) que cambian en cada vuelta
-  const waveOn = (i, k, cyc) => hash01(i >> 2, cyc, k) < 0.78;
-  // si un punto del mar se ve con el rumbo actual (la meseta, los edificios y los arboles lo tapan); se guarda por rumbo
-  function seaSeen(P, cache, j, x, y) {
-    let v = cache[j];
-    if (!v) cache[j] = v = hiddenTiny(P, { x, y, z: LOW_Z, zp: 0.2 }, P.depth(x, y)) ? 2 : 1;
-    return v === 1;
-  }
-
-  function drawSea(P) {
-    const S = seaData;
-    if (!S) return;
-    if (S.dx !== P.dir[0] || S.dy !== P.dir[1]) { S.vis.fill(0); S.gvis.fill(0); S.dx = P.dir[0]; S.dy = P.dir[1]; }
-    const W = fx.width, H = fx.height, Q = lift(P, LOW_Z), px = ISO_S * P.unit, tr = S.tr, n = tr.length, M = 30;
-    // cuatro tramos de color, cada uno en un solo trazo: mar de fondo, rompiente, espuma y espuma que se apaga
-    const STY = [["176,214,214", 0.45, 0.7], ["240,244,240", 0.9, 1.5], ["240,244,240", 0.6, 2.2], ["240,244,240", 0.28, 2.6]];
-    const paths = STY.map(() => []);
-    for (let k = 0; k < SEA_CRESTS; k++) {
-      let prev = null;
-      for (let i = 0; i < n; i++) {
-        const p = tr[i], [d, cyc] = crest(p, k);
-        let cur = null;
-        if (d < p.run && d > 0.8 && waveOn(i, k, cyc)) {
-          const x = p.x + p.nx * d, y = p.y + p.ny * d, [sx, sy] = Q.p(x, y, 0);
-          if (sx > -M && sx < W + M && sy > -M && sy < H + M && seaSeen(P, S.vis, i * 10 + Math.min(9, Math.round(d / 10)), x, y)) {
-            cur = { x, y, sx, sy, cyc, tx: p.tx, ty: p.ty, b: d > 40 ? 0 : d > 16 ? 1 : d > 7 ? 2 : 3 };
-            // se va armando mar adentro: el tramo de fondo aparece de a poco
-            if (d > SEA_FAR - 12) cur.b = -1;
-          }
-        }
-        // en una esquina de la orilla los puntos mar adentro se separan (convexa) o se cruzan y van hacia atras
-        // (concava): ahi la ola se corta en vez de doblarse sobre si misma
-        if (cur && prev && prev.cyc === cur.cyc && cur.b >= 0) {
-          const ex = cur.x - prev.x, ey = cur.y - prev.y, l = Math.hypot(ex, ey);
-          if (l < 16 && ex * (cur.tx + prev.tx) + ey * (cur.ty + prev.ty) > l) paths[Math.max(cur.b, prev.b)].push(prev.sx, prev.sy, cur.sx, cur.sy);
-        }
-        prev = cur;
-      }
-    }
-    const g = fctx;
-    g.lineCap = "round";
-    STY.forEach(([c, a, w], b) => {
-      const s = paths[b];
-      if (!s.length) return;
-      g.strokeStyle = `rgba(${c},${px < TINY_PPM ? a * 0.7 : a})`;
-      g.lineWidth = Math.max(1, w * px);
-      g.beginPath();
-      for (let j = 0; j < s.length; j += 4) { g.moveTo(s[j], s[j + 1]); g.lineTo(s[j + 2], s[j + 3]); }
-      g.stroke();
-    });
-    // destellos: cada punto brilla un instante de vez en cuando
-    const gl = S.glint, r = Math.max(1, 0.7 * px);
-    g.fillStyle = "rgba(240,250,252,.9)";
-    g.beginPath();
-    for (let j = 0; j < S.gw.length; j++) {
-      const v = Math.sin(seaT * S.gw[j] + S.gph[j]);
-      if (v < 0.96) continue;
-      const x = gl[2 * j], y = gl[2 * j + 1], [sx, sy] = Q.p(x, y, 0);
-      if (sx < -M || sx > W + M || sy < -M || sy > H + M || !seaSeen(P, S.gvis, j, x, y)) continue;
-      const s = r * (v - 0.96) / 0.04 + r * 0.5;
-      g.rect(sx - s, sy - s / 3, 2 * s, 2 * s / 3);
-      if (px > 2) g.rect(sx - s / 4, sy - s, s / 2, 2 * s);  // brillo en cruz de cerca
-    }
-    g.fill();
-  }
-
-  // ---- surfistas: esperan sentados en la tabla, reman mar adentro y de vez en cuando corren una ola ----
-  const BOARDS = [[236, 88, 64], [250, 200, 60], [70, 170, 220], [240, 240, 236], [120, 200, 120], [232, 110, 170], [250, 140, 40]];
-  const SUITS = [[22, 24, 30], [30, 34, 44], [18, 30, 40], [40, 30, 34]];
-  const SURF_STATE = EN ? { wait: "Waiting for a wave", paddle: "Paddling out", ride: "Riding a wave" }
-    : { wait: "Esperando la ola", paddle: "Remando mar adentro", ride: "Corriendo una ola" };
-  function setupSurfers(sc) {
-    surfers.length = 0;
-    const tr = seaData.tr;
-    // las playas de la Costa Verde con tabla (OSM sport=surfing) y Waikiki
-    const spots = [];
-    for (const q of sc.parks) {
-      const t = q.t || {};
-      if (!q.z || t.natural !== "beach" || (t.sport !== "surfing" && t.name !== "Waikiki")) continue;
-      let cx = 0, cy = 0;
-      for (let i = 0; i < q.p.length; i += 2) { cx += q.p[i]; cy += q.p[i + 1]; }
-      cx /= q.p.length / 2; cy /= q.p.length / 2;
-      const cand = [];
-      for (let i = 2; i < tr.length - 2; i++) {
-        if (Math.min(tr[i - 2].run, tr[i].run, tr[i + 2].run) >= 75 && Math.hypot(tr[i].x - cx, tr[i].y - cy) < 170) cand.push(i);
-      }
-      if (cand.length) spots.push({ name: t.name || "Costa Verde", id: q.id, cand });
-    }
-    if (!spots.length) return;
-    for (let k = 0; k < 16; k++) {
-      const s = spots[k % spots.length], ti = s.cand[(Math.random() * s.cand.length) | 0], line = rnd(48, 66);
-      const o = { surfer: true, name: T("Surfista", "Surfer"), len: 2.2, zp: 0.3, z: LOW_Z, ti, u: rnd(-3, 3), line, d: line,
-                  spot: s.name, id: s.id, board: BOARDS[k % BOARDS.length], suit: SUITS[k % SUITS.length],
-                  skin: SKIN[(Math.random() * SKIN.length) | 0], ph: rnd(0, 6.3), state: "wait", t: rnd(0, 20), ang: 0 };
-      if (Math.random() < 0.3) { o.state = "paddle"; o.d = rnd(12, line); }
-      surfPlace(o);
-      o.ang = Math.atan2(-tr[ti].ny, -tr[ti].nx) + rnd(-0.7, 0.7);
-      surfers.push(o);
-    }
-  }
-  function surfPlace(o) {
-    const p = seaData.tr[o.ti];
-    o.x = p.x + p.nx * o.d + p.tx * o.u; o.y = p.y + p.ny * o.d + p.ty * o.u;
-  }
-  function simSea(dt) {
-    if (!seaData) return;
-    seaT += dt;
-    const tr = seaData.tr;
-    for (const o of surfers) {
-      let p = tr[o.ti];
-      if (o.state === "wait") {
-        o.d += (o.line - o.d) * Math.min(1, dt * 0.3);
-        o.t -= dt;
-        if (o.t <= 0) {  // atento a la serie: toma la ola que pasa por su sitio... o la deja pasar
-          for (let k = 0; k < SEA_CRESTS; k++) {
-            const [d, cyc] = crest(p, k);
-            if (d < o.line + 1 && d > o.line - 3 && waveOn(o.ti, k, cyc)) {
-              if (Math.random() < 0.45) Object.assign(o, { state: "ride", k, cyc, side: Math.random() < 0.5 ? -1 : 1, end: rnd(7, 15) });
-              else o.t = rnd(3, 10);
-              break;
-            }
-          }
-        }
-      } else if (o.state === "ride") {
-        // corre por la cara de la ola: va con la cresta hacia la orilla y de costado a lo largo de ella
-        o.u += o.side * 3.2 * dt;
-        if (Math.abs(o.u) > 4) {
-          const j = o.ti + Math.sign(o.u);
-          if (j > 1 && j < tr.length - 2 && tr[j].run > o.d + 2) { o.u -= Math.sign(o.u) * Math.hypot(tr[j].x - p.x, tr[j].y - p.y); o.ti = j; p = tr[j]; }
-          else o.side = -o.side;
-        }
-        const [d, cyc] = crest(p, o.k), ox = o.x, oy = o.y;
-        if (cyc !== o.cyc || d < o.end) Object.assign(o, { state: "paddle", t: rnd(1, 3) });
-        else { o.d = d; surfPlace(o); if (Math.hypot(o.x - ox, o.y - oy) > 0.01) turnTo(o, Math.atan2(o.y - oy, o.x - ox), dt * 6); }
-      } else {  // remando mar adentro (tras una pausa si se acaba de caer)
-        if (o.t > 0) { o.t -= dt; continue; }
-        o.d += 1.5 * dt;
-        o.u *= 1 - Math.min(1, dt * 0.05);
-        turnTo(o, Math.atan2(p.ny, p.nx), dt * 2);
-        if (o.d >= o.line) Object.assign(o, { state: "wait", t: rnd(10, 40) });
-      }
-      surfPlace(o);
-      if (o.state === "wait") turnTo(o, Math.atan2(-p.ny, -p.nx) + Math.sin(seaT * 0.13 + o.ph) * 0.6, dt * 0.5);
-    }
-  }
-  function drawSurfer(g, P, o) {
-    const big = 1.4, ca = Math.cos(o.ang), sa = Math.sin(o.ang), ride = o.state === "ride";
-    const z0 = ride ? 0 : 0.12 * Math.sin(seaT * 1.8 + o.ph), hz = -P.hy * big, u = ISO_S * P.unit;
-    // el agua alrededor: un anillo claro (y la estela al remar o correr la ola)
-    const [wx, wy] = P.p(o.x, o.y, 0);
-    g.fillStyle = ride ? "rgba(244,248,246,.75)" : "rgba(230,242,242,.35)";
-    g.beginPath(); g.ellipse(wx, wy, (ride ? 1.9 : 1.4) * big * u, (ride ? 0.9 : 0.6) * big * u, 0, 0, Math.PI * 2); g.fill();
-    if (ride || (o.state === "paddle" && o.t <= 0)) {
-      const [tx, ty] = P.p(o.x - ca * 2.6 * big, o.y - sa * 2.6 * big, 0);
-      g.strokeStyle = "rgba(240,246,244,.6)"; g.lineWidth = Math.max(1, 0.35 * big * u);
-      g.beginPath(); g.moveTo(wx, wy); g.lineTo(tx, ty); g.stroke();
-    }
-    drawBox(g, P, boxPts(o.x, o.y, ca, sa, 2.1 * big, 0.55 * big), z0, z0 + 0.1 * big, o.board, rgb(o.board, 0.75));
-    const head = (x, y, z) => { const [hx, hy] = P.p(x, y, z); g.fillStyle = rgb(o.skin); g.beginPath(); g.arc(hx, hy, Math.max(0.6, 0.15 * hz), 0, Math.PI * 2); g.fill(); };
-    const zb = z0 + 0.1 * big;
-    if (o.state === "wait") {  // sentado, las piernas en el agua
-      drawBox(g, P, boxPts(o.x, o.y, ca, sa, 0.3 * big, 0.42 * big, -0.1 * big), zb, zb + 0.7 * big, o.suit, o.suit);
-      head(o.x - ca * 0.1 * big, o.y - sa * 0.1 * big, zb + 0.86 * big);
-    } else if (!ride) {  // echado sobre la tabla, remando
-      drawBox(g, P, boxPts(o.x, o.y, ca, sa, 1.5 * big, 0.38 * big, -0.2 * big), zb, zb + 0.24 * big, o.suit, o.suit);
-      head(o.x + ca * 0.62 * big, o.y + sa * 0.62 * big, zb + 0.3 * big);
-      if (o.t <= 0) {  // brazadas: salpica a un lado y al otro
-        const s = Math.sin(seaT * 5 + o.ph) > 0 ? 1 : -1, [px2, py2] = P.p(o.x + ca * 0.3 * big - sa * 0.55 * big * s, o.y + sa * 0.3 * big + ca * 0.55 * big * s, 0.05);
-        g.fillStyle = "rgba(245,250,250,.85)"; g.fillRect(px2 - 0.2 * big * u, py2 - 0.2 * big * u, 0.4 * big * u, 0.3 * big * u);
-      }
-    } else {  // de pie, de costado, con los brazos abiertos
-      drawBox(g, P, boxPts(o.x, o.y, ca, sa, 0.55 * big, 0.26 * big), zb, zb + 0.85 * big, o.suit, o.suit);
-      drawBox(g, P, boxPts(o.x, o.y, ca, sa, 0.3 * big, 0.36 * big), zb + 0.85 * big, zb + 1.4 * big, o.suit, o.suit);
-      const [ax, ay] = P.p(o.x - ca * 0.6 * big, o.y - sa * 0.6 * big, zb + 1.2 * big), [bx, by] = P.p(o.x + ca * 0.6 * big, o.y + sa * 0.6 * big, zb + 1.32 * big);
-      g.strokeStyle = rgb(o.suit); g.lineWidth = Math.max(1, 0.12 * big * u);
-      g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke();
-      head(o.x, o.y, zb + 1.56 * big);
-    }
-  }
-  function drawSurferTiny(g, P, o) {
-    const [bx, by] = P.p(o.x, o.y, 0), w = Math.max(1, Math.round(1.6 * ISO_S * P.unit));
-    g.fillStyle = rgb(o.board); g.fillRect(Math.round(bx - w / 2), Math.round(by - 0.5), w, 1);
-    const h = o.state === "ride" ? Math.max(1, Math.round(-P.hy * 2)) : o.state === "wait" ? 1 : 0;
-    if (h) { g.fillStyle = rgb(o.suit); g.fillRect(Math.round(bx - 0.5), Math.round(by - 0.5) - h, 1, h); }
-  }
-  // el surfista bajo un punto de la pantalla (si se ve): para la ficha
-  function pickSurfer(P, sx, sy) {
-    let best = null, bd = Math.max(9 * dpr, 2 * ISO_S * P.unit);
-    for (const o of surfers) {
-      const [x, y] = P.p(o.x, o.y, LOW_Z + 0.6), d = Math.hypot(x - sx, y - sy);
-      if (d < bd && !hiddenTiny(P, o, P.depth(o.x, o.y))) { bd = d; best = o; }
-    }
-    return best && { kind: "s", item: best };
-  }
-  function drawSurferSel(P, now, out = fctx) {
-    const o = sel.item, pulse = animOn ? 0.82 + 0.18 * Math.sin(now / 280) : 1, Q = lift(P, LOW_Z), u = ISO_S * P.unit;
-    const bb = moverBox(P, o), occ = occluders(P, o, bb, P.depth(o.x, o.y)), glow = 10 * dpr;
-    const ring = g => {
-      const [cx, cy] = Q.p(o.x, o.y, 0);
-      g.beginPath(); g.ellipse(cx, cy, Math.max(6 * dpr, 2.6 * u), Math.max(3 * dpr, 1.3 * u), 0, 0, Math.PI * 2);
-      filo(g, 2 * dpr);
-      g.lineWidth = 2 * dpr; g.strokeStyle = `rgba(${NEON},${0.95 * pulse})`; g.shadowColor = `rgba(${NEON},.9)`; g.shadowBlur = glow; g.stroke();
-    };
-    const W = fx.width, H = fx.height, ob = [Math.max(0, bb[0] - 4 * glow), Math.max(0, bb[1] - 4 * glow), Math.min(W, bb[2] + 4 * glow), Math.min(H, bb[3] + 4 * glow)];
-    if (ob[2] <= ob[0] || ob[3] <= ob[1]) return;
-    if (occ.length) drawOccluded(P, ob, occ, ring, out); else { out.save(); ring(out); out.restore(); }
-  }
+  // el mar, las piletas y el partido viven en visor/mar.js, visor/piletas.js y visor/partido.js; lo que usan de
+  // esta capa (oclusion, cajas, zonas vivas) se les pasa aca, una vez
+  conectarMar({ hiddenTiny, drawBox, boxPts, drawOccluded, moverBox, occluders, turnTo });
+  conectarPartido({ viva });
 
   // ---- seleccion ----
   function drawSelection(P, now, out = fctx) {  // out: de noche tambien se copia encima del tinte
@@ -3359,7 +2638,7 @@
   }
   function select(s, fijo) {
     if (!fijo && s && sel && s.item === sel.item) s = null;  // otro clic en lo mismo lo suelta (fijo: llegar por el buscador o por un enlace no)
-    sel = s;
+    setSel(s);
     showCard(s);
     if (!$("muestras").hidden) ubicarMuestras();  // en un telefono la ficha sube las herramientas
     anotar();
@@ -3578,7 +2857,7 @@
     else { if (sel) select(null); if (d.v) ponerVista(d.v); anotar(); }  // anotar: lo que no se entendio se va de la direccion
   });
   function setAnim(on) {
-    animOn = on;
+    setAnimOn(on);
     $("vida").setAttribute("aria-pressed", on);
     lastNow = performance.now();
     schedule();
@@ -4311,7 +3590,7 @@
     // lugares: el indice, la busqueda, ir a uno por su direccion y la direccion de lo que se ve
     get lugares() { return lugares; }, buscar, encuadre, dir: () => dirAhora(),
     ir(dir) { const l = lugarDe(dir); if (l) { irA(l, false); paint(); } return l && l.slug; },
-    get tinyPpm() { return TINY_PPM; }, set tinyPpm(v) { TINY_PPM = v; },  // umbral del dibujo de lejos
+    get tinyPpm() { return TINY_PPM; }, set tinyPpm(v) { setTinyPpm(v); },  // umbral del dibujo de lejos
     pick(x, y) { const s = pickAt(x * dpr, y * dpr); select(s); paint(); return s && (s.item.t?.name || s.item.name || s.item.id); },
     outlines(on) { debugOutlines = on; paint(); },
     grid(on = !gridOn) { gridOn = on; paint(); return gridOn; },

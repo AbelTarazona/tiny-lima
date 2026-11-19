@@ -22,7 +22,7 @@ render.py  (Python + Pillow + numpy + scipy, todo procedural)
         └─► tiles/scene.json       la escena en metros, para clic, resaltado y animación
                 │
                 ▼
-index.html  (visor: HTML + CSS + JS vanilla, Canvas 2D, sin dependencias)
+index.html + visor/*.js  (visor: HTML + CSS + JS vanilla, Canvas 2D, sin dependencias)
 ```
 
 ## Zonas
@@ -77,7 +77,7 @@ Es la escena «semántica» en metros: polígonos de edificios con su altura, pa
 
 ### `index.html`
 
-Es un solo archivo con el HTML, el CSS y unas 1100 líneas de JS. Tiene dos canvas:
+Tiene el HTML, el CSS y casi todo el JS (unas 3700 líneas); el mar, las piletas, el partido, la proyección y el estado compartido están en módulos aparte, en `visor/` (ver [visor.md](visor.md)). Tiene dos canvas:
 
 - `#map`: las imágenes del mapa. Se redibuja solo cuando algo cambia (mover, hacer zoom o girar).
 - `#fx`: la capa viva (selección, autos, gente, gatos). Se redibuja en cada `requestAnimationFrame` mientras la animación está prendida.
