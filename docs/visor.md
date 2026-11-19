@@ -2,23 +2,27 @@
 
 No tiene dependencias ni compilación. Si quieres cambiar algo, editas el archivo y recargas.
 
-El HTML, el CSS y casi todo el JS están en `index.html`, en un `<script type="module">`. Lo que ya se separó vive en `visor/`, como módulos nativos del navegador que `index.html` importa:
+El HTML, el CSS y el núcleo del JS están en `index.html`, en un `<script type="module">`. Lo que ya se separó vive en `visor/`, como módulos nativos del navegador que `index.html` importa:
 
 | Módulo | Qué tiene |
 |---|---|
 | `visor/proyeccion.js` | El álgebra de la proyección (las fórmulas de [proyeccion.md](proyeccion.md)). No lee estado. |
 | `visor/idioma.js` | El idioma elegido (`EN`) y `T(es, en)`. |
 | `visor/util.js` | Utilidades puras: `rgb`, `rnd`, `hash01`, `inPoly`, `lift`. |
-| `visor/lienzos.js` | Los canvas `#map` y `#fx`, el color de selección y `filo()`. |
-| `visor/estado.js` | Estado que cruza entre módulos: `dpr`, `ISO_S`, `ISO_SZ`, `LOW_Z`, `TINY_PPM`, `animOn`, `sel`. |
+| `visor/lienzos.js` | Los canvas `#map` y `#fx`, el color de selección, `filo()` y `$(id)`. |
+| `visor/estado.js` | Estado que cruza entre módulos: `dpr`, `ISO_S`, `ISO_SZ`, `LOW_Z`, `TINY_PPM`, `animOn`, `sel`, el giro y el vuelo en curso (`anim`, `free`, `vuelo`), lo último pintado (`shown`, `lastLive`) y la escena (`scene`, `PLAT`, `metroSt`). |
 | `visor/mar.js`, `visor/piletas.js`, `visor/partido.js` | El mar con sus surfistas, las piletas y el partido del Estadio Nacional. |
+| `visor/caminar.js` | La persona que se maneja por las calles, con la cámara detrás. |
+| `visor/noche.js` | Día y noche: la hora y su modo, el tinte, las luces y los controles de la hora. |
+| `visor/muestra.js` | Sacar una muestra: la tarjeta con la franja de la marca y el menú de formatos. |
 
-Dos reglas al tocar esto:
+Tres reglas al tocar esto:
 
 - Un módulo no puede reasignar lo que importa. El estado compartido se lee importándolo (el `import` siempre ve el valor actual) y se cambia con su función: `setSel(s)`, no `sel = s`.
-- El mar y el partido usan funciones de la capa viva que siguen en `index.html` (oclusión, cajas, zonas a la vista). No las pueden importar, así que `index.html` se las pasa una vez con `conectarMar()` y `conectarPartido()`.
+- Los módulos usan funciones que siguen en `index.html` (la cámara, el pintado, la oclusión de la capa viva, los avisos). No las pueden importar, así que `index.html` se las pasa una vez con `conectarMar()`, `conectarPartido()`, `conectarCaminar()`, `conectarNoche()` y `conectarMuestra()`.
+- Un módulo no engancha botones ni teclas al cargarse: lo hace en su `iniciarNoche()` o `iniciarMuestras()`, que `index.html` llama justo después de conectarlo. Así los escuchas quedan en el mismo orden que antes y nada corre sin lo que necesita. Los ganchos de prueba de `window.tinyLima` se arman en `index.html`.
 
-El resto de `index.html` (carga, giro, capa viva, caminar, selección, muestras, día y noche) sigue en un solo bloque; es lo que falta separar.
+El resto de `index.html` (carga, cámara y giro, pintado, capa viva, selección, ficha, lugares y buscador) sigue en un solo bloque; es lo que falta separar, y está enredado entre sí.
 
 ## Capas
 

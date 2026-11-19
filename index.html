@@ -423,11 +423,18 @@
 import { IDIOMAS, idioma, EN, T } from "./visor/idioma.js";
 import { rad, linDe, mul, invL, app, fwd, det } from "./visor/proyeccion.js";
 import { rgb, rnd, clamp01, hash01, inPoly, lift, SKIN } from "./visor/util.js";
-import { cv, ctx, fx, fctx, NEON, filo } from "./visor/lienzos.js";
-import { dpr, setDpr, ISO_S, ISO_SZ, setEscala, LOW_Z, setLowZ, TINY_PPM, setTinyPpm, animOn, setAnimOn, sel, setSel } from "./visor/estado.js";
+import { $, cv, ctx, fx, fctx, NEON, filo } from "./visor/lienzos.js";
+import { dpr, setDpr, ISO_S, ISO_SZ, setEscala, LOW_Z, setLowZ, TINY_PPM, setTinyPpm, animOn, setAnimOn, sel, setSel,
+  TACTIL, LIVE_MS, anim, setAnimGiro, free, setFree, vuelo, setVuelo, lastLive, setLastLive, shown, setShown,
+  scene, setScene, PLAT, setPlat, metroSt, setMetroSt } from "./visor/estado.js";
 import { fountains, avanzarPiletas, setupFountains, fountainBox, drawFountain, drawFountainTiny } from "./visor/piletas.js";
 import { conectarPartido, jugadores, EST, partido, publico, setupPartido, simPartido, simPublico, estTapa, drawBall, drawPublico } from "./visor/partido.js";
 import { conectarMar, seaT, seaData, surfers, SURF_STATE, setupSea, simSea, drawSea, drawSurfer, drawSurferTiny, pickSurfer, drawSurferSel } from "./visor/mar.js";
+import { conectarCaminar, yo, teclas, sueltaTeclas, andando, setCaminar, pasear, caminar, drawYo, guia, yoDeNoche,
+  setCorre, setPalanca, setMandoFijo } from "./visor/caminar.js";
+import { conectarNoche, iniciarNoche, NIGHT_FIX, nightMode, hour, fijarHora, setNightMode, setHour, lightAt, phaseName, fmtHour,
+  drawNight, nightOver, lamps, gk } from "./visor/noche.js";
+import { conectarMuestra, iniciarMuestras, muestra, muestras, muestrab, abrirMuestras, ubicarMuestras, sacarMuestra } from "./visor/muestra.js";
 (async () => {
   // ---- idioma: el HTML va en castellano (es lo que escribe marca.py y lo que leen los buscadores) y en
   // ingles se reemplaza al abrir, antes del primer cuadro. Se elige con ?lang=es|en (se guarda y se quita de
@@ -781,11 +788,7 @@ import { conectarMar, seaT, seaData, surfers, SURF_STATE, setupSea, simSea, draw
   // se funde directo a ella (red lenta: el giro no tarda mas que antes); a los STUCK ms sigue como sea
   const MAXW = 5, SKIP = 250, STUCK = 8000;
   let hAim = 0;      // rumbo al que se va, sin envolver (puede pasar de 360)
-  let anim = null;   // { h0, h1, t0, dur, born, arc }
-  let free = null;   // rumbo que llevan dos dedos mientras giran el mapa (null si no hay gesto de giro)
   // celular o tableta (el puntero principal es el dedo): ahi se cuida la bateria y el calor, ver resize() y tick()
-  const TACTIL = matchMedia("(pointer: coarse)").matches, LIVE_MS = 1000 / 30;
-  let lastLive = 0;
   let drawnOff = 0;  // a cuantos grados del rumbo quedo el cuadro del ultimo pintado (0 con la vista quieta)
 
   const ease = t => t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
@@ -851,7 +854,6 @@ import { conectarMar, seaT, seaData, surfers, SURF_STATE, setupSea, simSea, draw
   // Tiene que verse como un viaje: antes cruzaba un kilometro en un tercio de segundo y parecia un salto.
   // Ahora dura segun cuantas pantallas hay que recorrer, y si son varias se aleja a mitad de camino (k)
   // para que el mapa no pase mas rapido de lo que se alcanza a mirar.
-  let vuelo = null;  // { x0, y0, z0, x1, y1, z1, k, u, t0, dur }
   const VUELO_Z = 0.3, VUELO_N = 48;  // lo mas lejos que se aleja; pasos de la tabla del recorrido
   // el zoom en el punto e (0..1): en proporcion, que se siente parejo, por la panza del alejamiento
   // (con zooms de salida y llegada distintos el fondo de la panza cae un poco bajo VUELO_Z; nunca bajo ZMIN)
@@ -878,7 +880,7 @@ import { conectarMar, seaT, seaData, surfers, SURF_STATE, setupSea, simSea, draw
     const v0 = [view.wx, view.wy, view.z];
     for (let i = 0; i <= 12; i++) { [view.wx, view.wy, view.z] = vueloEn(f, i / 12); loadView(cur); }
     [view.wx, view.wy, view.z] = v0;
-    vuelo = f;
+    setVuelo(f);
     return true;
   }
   function volar(now) {
@@ -886,7 +888,7 @@ import { conectarMar, seaT, seaData, surfers, SURF_STATE, setupSea, simSea, draw
     // arranca y frena suave, pero sin el tiron al medio de `ease`: a lo mas va 1.5 veces mas rapido que el promedio
     if (t < 1) { [view.wx, view.wy, view.z] = vueloEn(f, smooth(0, 1, t)); redraw(); return; }
     view.wx = f.x1; view.wy = f.y1; view.z = f.z1;
-    vuelo = null;
+    setVuelo(null);
     zoomEnds(); idleSoon(); anotar();
   }
   function tick(now) {
@@ -899,7 +901,7 @@ import { conectarMar, seaT, seaData, surfers, SURF_STATE, setupSea, simSea, draw
     // entera 60 o 120 veces por segundo, sin pausa, calentaba el telefono. Con el fondo cambiando (arrastre,
     // giro, zoom, vuelo) va con el, a todo lo que da la pantalla. El margen de 4 ms es para no perder un cuadro
     // por redondeo: a 60 Hz sale uno de cada dos, a 120 Hz uno de cada cuatro.
-    if (base || !TACTIL || now - lastLive >= LIVE_MS - 4) { lastLive = now; live(now); }
+    if (base || !TACTIL || now - lastLive >= LIVE_MS - 4) { setLastLive(now); live(now); }
     if (scene && (animOn || andando())) schedule();
   }
 
@@ -928,7 +930,7 @@ import { conectarMar, seaT, seaData, surfers, SURF_STATE, setupSea, simSea, draw
     // los cuadros traen el dibujo base y aqui se amplian x v.scale sin suavizar: el look de pixel art
     const z = view.z * dpr, k = v.scale || 1, [px, py] = fwd(v, view.wx, view.wy);
     const ox = cv.width / 2 - px * z, oy = cv.height / 2 - py * z;
-    if (g === ctx) shown = { v, T: [z, 0, 0, z, ox, oy] };
+    if (g === ctx) setShown({ v, T: [z, 0, 0, z, ox, oy] });
     for (const t of v.imgs) {
       if (!(t.img.complete && t.img.naturalWidth)) continue;
       const x0 = Math.round(ox + t.col * v.tile_w * z), x1 = Math.round(ox + (t.col * v.tile_w + t.img.naturalWidth * k) * z);
@@ -947,7 +949,7 @@ import { conectarMar, seaT, seaData, surfers, SURF_STATE, setupSea, simSea, draw
     const M = mul(lin(h), invL(v.affine)).map(x => x * z);
     const [px, py] = fwd(v, view.wx, view.wy), [qx, qy] = app(M, px, py);
     g.setTransform(M[0], M[1], M[2], M[3], cv.width / 2 - qx, cv.height / 2 - qy);
-    if (g === ctx) shown = { v, T: [M[0], M[1], M[2], M[3], cv.width / 2 - qx, cv.height / 2 - qy] };
+    if (g === ctx) setShown({ v, T: [M[0], M[1], M[2], M[3], cv.width / 2 - qx, cv.height / 2 - qy] });
     g.imageSmoothingEnabled = true;
     const k = v.scale || 1;  // las vistas fijas traen el dibujo base: se amplian x scale
     for (const t of v.imgs || []) {
@@ -1058,7 +1060,7 @@ import { conectarMar, seaT, seaData, surfers, SURF_STATE, setupSea, simSea, draw
     let h = heading(now), base = (anim || free !== null) && pickBase(h);
     // los cuadros vecinos al rumbo, con las zonas que se ven a este rumbo (pudo cambiar el zoom o moverse el mapa)
     if (anim) for (const f of anim.arc) if (angDist(f.heading, h) <= 7.5) { if (wantHi()) loadHi(f, h); else load(f); }
-    if (anim && progress(now) >= 1 && base === cur) anim = null;  // llego: termina en la vista quieta
+    if (anim && progress(now) >= 1 && base === cur) setAnimGiro(null);  // llego: termina en la vista quieta
     drawnOff = base ? angDist(base.heading, h) : 0;
     good = !base ? cur : drawnOff <= MAXW ? base : good;
     if (free !== null) { freeFrames(h); drawFrame(ctx, base, h); }  // dos dedos girando: el cuadro mas cercano, al rumbo exacto
@@ -1076,7 +1078,7 @@ import { conectarMar, seaT, seaData, surfers, SURF_STATE, setupSea, simSea, draw
         ctx.globalAlpha = a;
         ctx.drawImage(layer, 0, 0);
         ctx.globalAlpha = 1;
-        if (a >= 1) anim = null;
+        if (a >= 1) setAnimGiro(null);
       }
       if (anim) redraw();
       else drawSteady(ctx, cur);
@@ -1091,10 +1093,9 @@ import { conectarMar, seaT, seaData, surfers, SURF_STATE, setupSea, simSea, draw
   // ======== capa viva: seleccion, autos, buses, gente y gatos encima del mapa ========
   // Todo se dibuja en #fx con la proyeccion del cuadro que se esta viendo (quieto o girando), y lo que
   // queda detras de un edificio o arbol se borra con su silueta: asi parece parte de la imagen.
-  let scene = null, shown = null, debugOutlines = false;
+  let debugOutlines = false;
   let maxTop = 0, lastNow = 0;
   // dos niveles de suelo: la meseta (z = 0) y la Costa Verde abajo (z = LOW_Z); PLAT = contorno de la meseta
-  let PLAT = null;
   // con zonas (zonas.py) hay una meseta por zona: TERR = [{ plat, holes, decks }]; PLAT queda como la de Miraflores
   let PLATS = [], TERR = [];
   // la quebrada de la Bajada Balta: HOLES = contornos donde la meseta esta abierta (con las islas que quedan
@@ -1417,7 +1418,7 @@ import { conectarMar, seaT, seaData, surfers, SURF_STATE, setupSea, simSea, draw
     if (ters.length) {
       setLowZ(ters[0].z);
       TERR = ters.map(t => ({ plat: t.plateau, holes: (t.holes || []).map(ringBox), decks: (t.decks || []).map(ringBox) }));
-      PLATS = TERR.map(t => t.plat); PLAT = PLATS[0];
+      PLATS = TERR.map(t => t.plat); setPlat(PLATS[0]);
       HOLES = TERR.flatMap(t => t.holes); DECKS = TERR.flatMap(t => t.decks);
     }
     sc.trees = sc.trees.map(([x, y, r, h, z = 0]) => {
@@ -1467,7 +1468,7 @@ import { conectarMar, seaT, seaData, surfers, SURF_STATE, setupSea, simSea, draw
     if (yo.on) setCaminar(false);
     yo.M = null;  // las calles por las que se camina se arman de nuevo con la escena
     document.getElementById("caminar").setAttribute("aria-disabled", "false");
-    scene = sc;
+    setScene(sc);
     lastNow = performance.now();
     schedule();
   }
@@ -1478,9 +1479,8 @@ import { conectarMar, seaT, seaData, surfers, SURF_STATE, setupSea, simSea, draw
   const ART = { front: 9.6, gap: 0.6, rear: 7.8 };  // largo del cuerpo de adelante, del fuelle y del de atras
   ART.len = ART.front + ART.gap + ART.rear;
   const METRO_SIDE = [232, 234, 238], METRO_TOP = [214, 216, 222], METRO_SKIRT = [34, 78, 150];
-  let metroSt = [];
   function setupMetro(sc, edges) {
-    metroSt = sc.metro || [];
+    setMetroSt(sc.metro || []);
     if (!edges.length) return;
     for (const e of edges) {  // las paradas de cada tramo: los modulos a su lado, proyectados sobre el
       e.stops = [];
@@ -1925,485 +1925,6 @@ import { conectarMar, seaT, seaData, surfers, SURF_STATE, setupSea, simSea, draw
     }
   }
 
-  // ======== caminar: una persona que se maneja por las calles ========
-  // PASEO es el suelo que se puede pisar: cada tramo de calle (menos los carriles del Metropolitano) o de sendero
-  // es un corredor, una capsula alrededor de su eje con la calzada y la vereda, recortada al edificio mas cercano
-  // de su nivel y al recuadro de cada zona. La persona anda suelta dentro de la union de todos.
-  // - Ancla: el corredor de eje mas cercano que la contiene; da la altura y el nombre. Solo se pasa a corredores
-  //   unidos por un nodo cercano, o de lado si estan casi a nivel: un puente y la calle de abajo no se tocan,
-  //   y el desnivel se gana por la rampa (bajadas, Costa Verde, zanjon).
-  // - Guia: si lo pedido va a menos de 60 grados del eje, camina por la bisectriz de ambos sin salirse del carril;
-  //   en un cruce gana el eje mejor alineado, y si a pocos metros nace una bocacalle mejor, va hacia ella.
-  // - Contra el borde resbala; si resbalar la aparta demasiado de lo pedido, se detiene. Los metros en contra
-  //   de lo pedido tienen tope, para que no quede yendo y viniendo.
-  // Salio de un torneo de prototipos contra una bateria de rutas y reglas (no atravesar edificios, no saltar de
-  // nivel, no salir del recuadro, igual con cualquier dt).
-  const PASEO = (() => {
-    const MARGEN = 3.05, VEREDA = 2, R_SEND = 1, R_SEND_MAX = 2, AIRE = 0.1, PLANO = 0.4, SALTO = 0.4, SUB = 0.5, CEL = 16, HOLG = 1.2;
-    const GUIA = 0.5, APEGO = 0.15, ANT = 4, ATRAS = -0.5, LEJOS = 0.25, COSMIN = 0.2, HIST = 0.3, FRANJA = 0.5, MINK = 0.2, EPS = 0.01, TOPE = 1.5, DESC = 0.1, VZ = 30;
-
-    function build(sc) {
-      const cajas = (sc.bboxes || [sc.bbox]).map(b => [b[0] + MARGEN, b[1] + MARGEN, b[2] - MARGEN, b[3] - MARGEN]);
-      const AX = [], AY = [], BX = [], BY = [], ZA = [], ZB = [], NA = [], NB = [], NM = [], ZO = [], RB = [];
-      const ids = new Map(), names = [""], nameId = new Map([["", 0]]);
-      let nn = 0;
-      const nodo = (x, y) => { const k = x + "," + y; let i = ids.get(k); if (i === undefined) { i = nn++; ids.set(k, i); } return i; };
-      const pon = (o, rb) => {
-        const p = o.p, z = o.z; let ni = 0;
-        if (rb !== R_SEND && o.n) { ni = nameId.get(o.n); if (ni === undefined) { ni = names.length; names.push(o.n); nameId.set(o.n, ni); } }
-        for (let i = 0; i + 3 < p.length; i += 2) {
-          let x0 = p[i], y0 = p[i + 1], x1 = p[i + 2], y1 = p[i + 3];
-          const za = z ? z[i >> 1] : 0, zb = z ? z[(i >> 1) + 1] : 0, dx = x1 - x0, dy = y1 - y0, mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
-          let zo = 0, cd = Infinity;                 // zona: la caja que contiene (o la mas cercana a) el punto medio
-          for (let k = 0; k < cajas.length; k++) { const b = cajas[k], d = Math.max(b[0] - mx, mx - b[2], b[1] - my, my - b[3]); if (d < cd) { cd = d; zo = k; } }
-          const c = cajas[zo], P = [-dx, dx, -dy, dy], Q = [x0 - c[0], c[2] - x0, y0 - c[1], c[3] - y0];
-          let t0 = 0, t1 = 1;                        // recorte de Liang-Barsky contra la caja encogida
-          for (let k = 0; k < 4; k++) {
-            if (P[k] === 0) { if (Q[k] < 0) t0 = 2; }
-            else { const r = Q[k] / P[k]; if (P[k] < 0) { if (r > t0) t0 = r; } else if (r < t1) t1 = r; }
-          }
-          if (t0 >= t1) continue;
-          if (t1 < 1) { x1 = x0 + dx * t1; y1 = y0 + dy * t1; }
-          if (t0 > 0) { x0 += dx * t0; y0 += dy * t0; }
-          if (Math.hypot(x1 - x0, y1 - y0) < 1e-6) continue;
-          AX.push(x0); AY.push(y0); BX.push(x1); BY.push(y1); ZA.push(za + (zb - za) * t0); ZB.push(za + (zb - za) * t1);
-          NA.push(nodo(x0, y0)); NB.push(nodo(x1, y1)); NM.push(ni); ZO.push(zo); RB.push(rb);
-        }
-      };
-      for (const r of sc.roads) if (r.hw !== "busway") pon(r, r.w / 2);
-      for (const w of sc.walks) pon(w, R_SEND);
-      const n = AX.length, F = Float64Array, I = Int32Array;
-      const M = {
-        n, names, cajas, ax: F.from(AX), ay: F.from(AY), bx: F.from(BX), by: F.from(BY), za: F.from(ZA), zb: F.from(ZB),
-        na: I.from(NA), nb: I.from(NB), nm: I.from(NM), zo: Uint8Array.from(ZO), r: new F(n), len: new F(n), ux: new F(n), uy: new F(n),
-        ps: 0, pt: 0, pl: false, lado: false, kx: 0, ky: 0, dx: 0, dy: 0, qx: 0, qy: 0, fil: 0, fx: 0, fy: 0,                  // salida de sonda()
-      };
-      const gr = new I(nn + 1);
-      for (let s = 0; s < n; s++) {
-        const dx = M.bx[s] - M.ax[s], dy = M.by[s] - M.ay[s], l = Math.hypot(dx, dy);
-        M.len[s] = l; M.ux[s] = dx / l; M.uy[s] = dy / l; gr[M.na[s] + 1]++; gr[M.nb[s] + 1]++;
-      }
-      for (let i = 0; i < nn; i++) gr[i + 1] += gr[i];
-      const ady = new I(2 * n), pos = gr.slice(0, nn);
-      for (let s = 0; s < n; s++) { ady[pos[M.na[s]]++] = s; ady[pos[M.nb[s]]++] = s; }
-      M.ini = gr; M.ady = ady;
-      // rejilla (CSR): lista(f) llama f(i, x0, y0, x1, y1) por cada caja; devuelve [inicio por celda, indices]
-      let gx = Infinity, gy = Infinity, hx = -Infinity, hy = -Infinity;
-      for (const c of cajas) { gx = Math.min(gx, c[0]); gy = Math.min(gy, c[1]); hx = Math.max(hx, c[2]); hy = Math.max(hy, c[3]); }
-      gx -= 3 * CEL; gy -= 3 * CEL;
-      const W = Math.floor((hx - gx) / CEL) + 4, H = Math.floor((hy - gy) / CEL) + 4, cel = v => Math.max(0, Math.floor(v / CEL));
-      const rejilla = lista => {
-        const cnt = new I(W * H + 1);
-        const cada = g => lista((i, x0, y0, x1, y1) => {
-          const cx1 = Math.min(W - 1, cel(x1 - gx)), cy1 = Math.min(H - 1, cel(y1 - gy));
-          for (let cy = cel(y0 - gy); cy <= cy1; cy++) for (let cx = cel(x0 - gx); cx <= cx1; cx++) g(cy * W + cx, i);
-        });
-        cada(c => { cnt[c + 1]++; });
-        for (let i = 0; i < W * H; i++) cnt[i + 1] += cnt[i];
-        const out = new I(cnt[W * H]), p2 = cnt.slice(0, W * H);
-        cada((c, i) => { out[p2[c]++] = i; });
-        return [cnt, out];
-      };
-      const cajaSeg = (s, pad, f) => f(s, Math.min(M.ax[s], M.bx[s]) - pad, Math.min(M.ay[s], M.by[s]) - pad, Math.max(M.ax[s], M.bx[s]) + pad, Math.max(M.ay[s], M.by[s]) + pad);
-      // radio de cada capsula: hasta el edificio del mismo nivel mas cercano (menos AIRE), entre la calzada y calzada + vereda
-      const B = sc.buildings, nb = B.length, bb = new F(4 * nb);
-      for (let i = 0; i < nb; i++) {
-        const p = B[i].p; let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-        for (let k = 0; k < p.length; k += 2) { if (p[k] < x0) x0 = p[k]; if (p[k] > x1) x1 = p[k]; if (p[k + 1] < y0) y0 = p[k + 1]; if (p[k + 1] > y1) y1 = p[k + 1]; }
-        bb[4 * i] = x0; bb[4 * i + 1] = y0; bb[4 * i + 2] = x1; bb[4 * i + 3] = y1;
-      }
-      const [bi, bl] = rejilla(f => { for (let i = 0; i < nb; i++) f(i, bb[4 * i], bb[4 * i + 1], bb[4 * i + 2], bb[4 * i + 3]); });
-      const visto = new I(nb).fill(-1);
-      const d2ps = (px, py, x0, y0, x1, y1) => {     // distancia^2 de un punto a un segmento
-        const dx = x1 - x0, dy = y1 - y0, l2 = dx * dx + dy * dy;
-        let t = l2 > 0 ? ((px - x0) * dx + (py - y0) * dy) / l2 : 0; t = t < 0 ? 0 : t > 1 ? 1 : t;
-        const ex = x0 + dx * t - px, ey = y0 + dy * t - py; return ex * ex + ey * ey;
-      };
-      for (let s = 0; s < n; s++) {
-        const rb = RB[s], rmax = rb === R_SEND ? R_SEND_MAX : rb + VEREDA, lim = rmax + AIRE;
-        const x0 = M.ax[s], y0 = M.ay[s], x1 = M.bx[s], y1 = M.by[s], zlo = Math.min(M.za[s], M.zb[s]) - 2.6, zhi = Math.max(M.za[s], M.zb[s]) + 2.6;
-        let d2 = lim * lim;
-        cajaSeg(s, lim, (_, sx0, sy0, sx1, sy1) => {
-          for (let cy = cel(sy0 - gy); cy <= cel(sy1 - gy) && d2 > 0; cy++) for (let cx = cel(sx0 - gx); cx <= cel(sx1 - gx) && d2 > 0; cx++) {
-            const c = cy * W + cx; if (c >= W * H) continue;
-            for (let k = bi[c]; k < bi[c + 1]; k++) {
-              const b = bl[k]; if (visto[b] === s) continue; visto[b] = s;
-              if (bb[4 * b] > sx1 || bb[4 * b + 2] < sx0 || bb[4 * b + 1] > sy1 || bb[4 * b + 3] < sy0) continue;
-              const bz = typeof B[b].z === "number" ? B[b].z : 0; if (bz < zlo || bz > zhi) continue;
-              const p = B[b].p; let dentro = false;
-              for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) {
-                const cx0 = p[j], cy0 = p[j + 1], cx1 = p[i], cy1 = p[i + 1];
-                if ((cy1 > y0) !== (cy0 > y0) && x0 < (cx0 - cx1) * (y0 - cy1) / (cy0 - cy1) + cx1) dentro = !dentro;
-                const o1 = (x1 - x0) * (cy0 - y0) - (y1 - y0) * (cx0 - x0), o2 = (x1 - x0) * (cy1 - y0) - (y1 - y0) * (cx1 - x0);
-                const o3 = (cx1 - cx0) * (y0 - cy0) - (cy1 - cy0) * (x0 - cx0), o4 = (cx1 - cx0) * (y1 - cy0) - (cy1 - cy0) * (x1 - cx0);
-                if (o1 * o2 < 0 && o3 * o4 < 0) { d2 = 0; break; }        // el eje cruza la pared
-                const d = Math.min(d2ps(x0, y0, cx0, cy0, cx1, cy1), d2ps(x1, y1, cx0, cy0, cx1, cy1), d2ps(cx0, cy0, x0, y0, x1, y1));
-                if (d < d2) d2 = d;
-              }
-              if (dentro) d2 = 0;
-            }
-          }
-        });
-        M.r[s] = Math.max(rb, Math.min(rmax, Math.sqrt(d2) - AIRE));
-      }
-      const g = rejilla(f => { for (let s = 0; s < n; s++) cajaSeg(s, M.r[s] + HOLG, f); });
-      M.gx = gx; M.gy = gy; M.gw = W; M.gh = H; M.gi = g[0]; M.gl = g[1];
-      return M;
-    }
-    // nodo comun de dos segmentos (o -1)
-    const comun = (M, a, c) => (M.na[c] === M.na[a] || M.na[c] === M.nb[a] ? M.na[c] : M.nb[c] === M.na[a] || M.nb[c] === M.nb[a] ? M.nb[c] : -1);
-    // Mira el punto (x, y) contra las capsulas compatibles con el ancla a (z de referencia za, parametro ta).
-    // Si alguna lo contiene deja en M.ps / M.pt la de eje mas cercano y devuelve true; si no, deja en M.qx, M.qy el punto
-    // mas cercano de esas capsulas y devuelve false.
-    function sonda(M, a, za, ta, x, y) {
-      const cx = Math.floor((x - M.gx) / CEL), cy = Math.floor((y - M.gy) / CEL); if (!(cx >= 0 && cy >= 0 && cx < M.gw && cy < M.gh)) { M.qx = NaN; return false; }
-      const c = cy * M.gw + cx; let bd = Infinity, bs = -1, bt = 0, be = Infinity, bl = false;
-      for (let k = M.gi[c]; k < M.gi[c + 1]; k++) {
-        const s = M.gl[k], l = M.len[s], r = M.r[s];
-        let t = (x - M.ax[s]) * M.ux[s] + (y - M.ay[s]) * M.uy[s]; t = t < 0 ? 0 : t > l ? l : t;
-        const px = M.ax[s] + M.ux[s] * t, py = M.ay[s] + M.uy[s] * t, d = Math.hypot(x - px, y - py);
-        if (d - r > be || (d > r && bs >= 0)) continue;
-        if (M.fil) { let u = (M.fx - M.ax[s]) * M.ux[s] + (M.fy - M.ay[s]) * M.uy[s]; u = u < 0 ? 0 : u > l ? l : u; if (Math.hypot(M.fx - M.ax[s] - M.ux[s] * u, M.fy - M.ay[s] - M.uy[s] * u) > r) continue; }
-        let lado = false;
-        if (s !== a) {                                 // unida por un nodo cerca del punto, o de lado y casi a nivel
-          const nd = comun(M, a, s);
-          lado = nd < 0 || (nd === M.na[a] ? ta : M.len[a] - ta) + (nd === M.na[s] ? t : l - t) > M.r[a] + r + 2;
-          if (lado && Math.abs(M.za[s] + (M.zb[s] - M.za[s]) * t / l - za) > PLANO) continue;
-        }
-        if (d <= r) { const dd = s === a ? d - HIST : d; if (dd < bd) { bd = dd; bs = s; bt = t; bl = lado; } }
-        else { be = d - r; const f = (r - EPS) / d; M.qx = px + (x - px) * f; M.qy = py + (y - py) * f; }
-      }
-      if (bs < 0) { if (be === Infinity) M.qx = NaN; return false; }
-      M.ps = bs; M.pt = bt; M.pl = bl; return true;
-    }
-    function coloca(M, st, x, y) {                    // fija la posicion y el ancla que dejo sonda()
-      const s = M.ps;
-      st.x = x; st.y = y; st.s = s; st.t = M.pt; st.za = M.za[s] + (M.zb[s] - M.za[s]) * M.pt / M.len[s]; st.name = M.names[M.nm[s]]; if (M.pl) M.lado = true;
-    }
-
-    function spawn(M, x, y, z = null, rmax = 80) {
-      if (!(rmax >= 0)) rmax = 80;
-      if (!(isFinite(x) && isFinite(y))) return null;
-      const lim = v => (v < 0 ? 0 : v), conZ = typeof z === "number" && isFinite(z);
-      const cx0 = lim(Math.floor((x - rmax - M.gx) / CEL)), cx1 = Math.min(M.gw - 1, Math.floor((x + rmax - M.gx) / CEL));
-      const cy0 = lim(Math.floor((y - rmax - M.gy) / CEL)), cy1 = Math.min(M.gh - 1, Math.floor((y + rmax - M.gy) / CEL));
-      let be = Infinity, bd = Infinity, bs = -1, bt = 0, bn = false;
-      for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) {
-        const c = cy * M.gw + cx;
-        for (let k = M.gi[c]; k < M.gi[c + 1]; k++) {
-          const s = M.gl[k], l = M.len[s];
-          let t0 = 0, t1 = l;
-          if (conZ) {                                 // solo la parte del segmento con |z de la red - z| <= 2.5
-            const a = M.za[s], dz = M.zb[s] - a;
-            if (dz === 0) { if (Math.abs(a - z) > 2.5) continue; }
-            else {
-              const u0 = (z - 2.5 - a) / dz * l, u1 = (z + 2.5 - a) / dz * l;
-              t0 = Math.max(0, Math.min(u0, u1)); t1 = Math.min(l, Math.max(u0, u1));
-              if (t0 > t1) continue;
-            }
-          }
-          const u = (x - M.ax[s]) * M.ux[s] + (y - M.ay[s]) * M.uy[s], t = u < t0 ? t0 : u > t1 ? t1 : u;
-          const d = Math.hypot(M.ax[s] + M.ux[s] * t - x, M.ay[s] + M.uy[s] * t - y), e = lim(d - M.r[s]);
-          if (e < be || (e === be && d < bd)) { be = e; bd = d; bs = s; bt = t; bn = (t0 > 0 && u < t0) || (t1 < l && u > t1); }
-        }
-      }
-      if (bs < 0 || be > rmax) return null;
-      const px = M.ax[bs] + M.ux[bs] * bt, py = M.ay[bs] + M.uy[bs] * bt, c = M.cajas[M.zo[bs]];
-      let f = bn ? 0 : bd > M.r[bs] ? (M.r[bs] - EPS) / bd : 1;      // en el borde de nivel nace sobre el eje
-      let qx = px + (x - px) * f, qy = py + (y - py) * f;
-      qx = qx < c[0] ? c[0] : qx > c[2] ? c[2] : qx; qy = qy < c[1] ? c[1] : qy > c[3] ? c[3] : qy;
-      const st = { x: 0, y: 0, z: 0, za: 0, vx: 0, vy: 0, moving: false, name: "", s: bs, t: bt, g: -1, c: 0, kx: 0, ky: 0, ex: 0, ey: 0 };
-      M.ps = bs; M.pt = bt;
-      if (f > 0 && !sonda(M, bs, M.za[bs] + (M.zb[bs] - M.za[bs]) * bt / M.len[bs], bt, qx, qy)) { qx = px; qy = py; M.ps = bs; M.pt = bt; }
-      if (conZ && Math.abs(M.za[M.ps] + (M.zb[M.ps] - M.za[M.ps]) * M.pt / M.len[M.ps] - z) > 2.5) { M.ps = bs; M.pt = bt; }   // el ancla no sale de la banda pedida
-      coloca(M, st, qx, qy); st.z = st.za;
-      return st;
-    }
-
-    // Hacia donde caminar con la direccion pedida (ux, uy): deja el rumbo en M.dx, M.dy.
-    function rumbo(M, st, ux, uy) {
-      const a = st.s, x = st.x, y = st.y, c = Math.floor((y - M.gy) / CEL) * M.gw + Math.floor((x - M.gx) / CEL);
-      let bs = -1, bv = GUIA, bx = ux, by = uy, aire = -1, nx = 0, ny = 0;
-      for (let k = M.gi[c]; k < M.gi[c + 1]; k++) {  // guia directa: el eje mejor alineado entre las capsulas donde esta
-        const s = M.gl[k], l = M.len[s], al = ux * M.ux[s] + uy * M.uy[s], sg = al < 0 ? -1 : 1;
-        if (al * sg < GUIA) continue;
-        const u = (x - M.ax[s]) * M.ux[s] + (y - M.ay[s]) * M.uy[s];
-        if (sg > 0 ? u >= l : u <= 0) continue;      // ya paso la punta hacia la que iria
-        const t = u < 0 ? 0 : u > l ? l : u, ex = x - M.ax[s] - M.ux[s] * t, ey = y - M.ay[s] - M.uy[s] * t, d = Math.hypot(ex, ey);
-        if (d > M.r[s]) continue;
-        if (s !== a && comun(M, a, s) < 0 && Math.abs(M.za[s] + (M.zb[s] - M.za[s]) * t / l - st.za) > PLANO) continue;
-        if (M.r[s] - d > aire) { aire = M.r[s] - d; if (d > EPS) { nx = ex / d; ny = ey / d; } else nx = ny = 0; }
-        const v = al * sg + (s === st.g ? APEGO : 0);
-        if (v > bv) { bv = v; bs = s; bx = M.ux[s] * sg; by = M.uy[s] * sg; }
-      }
-      if (bs >= 0) {                                 // bisectriz de eje y tecla; en la orilla del carril guiado no se sale
-        bx += ux; by += uy;
-        const o = bx * nx + by * ny;
-        if (aire < FRANJA && o > 0) { const f = o * (1 - aire / FRANJA); bx -= nx * f; by -= ny * f; }
-        const l = Math.hypot(bx, by); bx /= l; by /= l;
-      }
-      let lejos = false;
-      if (bv < 1 - LEJOS) for (let e = 0; e < 2; e++) {   // bocacalle cercana por el eje del ancla, mejor alineada que la guia
-        let s = a, nd = e ? M.nb[a] : M.na[a], dist = e ? M.len[a] - st.t : st.t, s1 = -1, g1 = 1;
-        const d0 = dist, px = x - (e ? M.bx[a] : M.ax[a]), py = y - (e ? M.by[a] : M.ay[a]), m = Math.hypot(px, py) + 1;
-        const fr = (e ? 1 : -1) * (ux * M.ux[a] + uy * M.uy[a]);
-        if (fr < ATRAS && d0 > M.r[a] + 1) continue;        // no desanda la calle en contra de lo pedido (salvo junto al nodo)
-        for (let h = 0; h < 6 && dist <= ANT + 12; h++) {
-          let sig = -1;
-          for (let k = M.ini[nd]; k < M.ini[nd + 1]; k++) {
-            const j = M.ady[k]; if (j === s) continue;
-            sig = j;
-            const sg = M.na[j] === nd ? 1 : -1, v = (ux * M.ux[j] + uy * M.uy[j]) * sg - LEJOS;
-            if (v <= bv || dist > M.r[j] + ANT) continue;
-            let t = (x - M.ax[j]) * M.ux[j] + (y - M.ay[j]) * M.uy[j]; t = t < 0 ? 0 : t > M.len[j] ? M.len[j] : t;
-            if (Math.hypot(x - M.ax[j] - M.ux[j] * t, y - M.ay[j] - M.uy[j] * t) <= M.r[j]) continue;   // ya esta en ella
-            let cx = e ? M.ux[a] : -M.ux[a], cy = e ? M.uy[a] : -M.uy[a], carga = true;
-            if (d0 <= M.r[a] + 1) {                   // junto al nodo: a un punto pasado el nodo, de la bocacalle o del tramo que lleva a ella
-              const q = h ? s1 : j, qg = h ? g1 : sg;
-              cx = M.ux[q] * qg * m - px; cy = M.uy[q] * qg * m - py; carga = h > 0;
-              const l = Math.hypot(cx, cy); cx /= l; cy /= l;
-            }
-            if (carga) {                              // por el eje, cargado a la tecla
-              if (ux * cx + uy * cy < ATRAS) { if (!h) continue; cx = M.ux[s1] * g1; cy = M.uy[s1] * g1; if (ux * cx + uy * cy < ATRAS) continue; }
-              cx += ux; cy += uy;
-            }
-            const cl = Math.hypot(cx, cy); cx /= cl; cy /= cl;
-            if (ux * cx + uy * cy < MINK) continue;   // nunca en contra de lo pedido
-            bv = v; lejos = true; bx = cx; by = cy;
-          }
-          if (M.ini[nd + 1] - M.ini[nd] !== 2 || sig < 0) break;
-          s = sig; if (!h) { s1 = s; g1 = M.na[s] === nd ? 1 : -1; }
-          dist += M.len[s]; nd = M.na[s] === nd ? M.nb[s] : M.na[s];
-        }
-      }
-      if (!lejos) st.g = bs;
-      M.dx = bx; M.dy = by;
-    }
-
-    // un tramo de largo h; devuelve false si no pudo moverse
-    function tramo(M, st, ux, uy, h) {
-      rumbo(M, st, ux, uy);
-      const wx = M.dx, wy = M.dy;             // si el rumbo guiado no sale, prueba la direccion pedida tal cual
-      if (avanza(M, st, wx, wy, h) || ((wx !== ux || wy !== uy) && avanza(M, st, ux, uy, h))) return true;
-      const a = st.s, al = ux * M.ux[a] + uy * M.uy[a], sg = al < 0 ? -1 : 1;   // atascado: por el eje del ancla, si la tecla empuja algo
-      if (al * sg < COSMIN) return false;
-      const x0 = st.x, y0 = st.y, t0 = st.t, z0 = st.za, n0 = st.name, l0 = M.lado;
-      if (avanza(M, st, M.ux[a] * sg, M.uy[a] * sg, h) && (st.x - x0) * ux + (st.y - y0) * uy > 0.05 * h) return true;
-      st.x = x0; st.y = y0; st.s = a; st.t = t0; st.za = z0; st.name = n0; M.lado = l0;   // solo si de verdad avanza hacia lo pedido
-      return false;
-    }
-    function avanza(M, st, wx, wy, h) {
-      const x0 = st.x, y0 = st.y, a = st.s, za = st.za, ta = st.t, c = M.cajas[M.zo[a]];
-      let tope = false;
-      const caja = (v, i) => (v < c[i] ? (tope = true, c[i]) : v > c[i + 2] ? (tope = true, c[i + 2]) : v);
-      const tx = caja(x0 + wx * h, 0), ty = caja(y0 + wy * h, 1);
-      let x = tx, y = ty, ok = sonda(M, a, za, ta, x, y);
-      // pared: desliza hacia el punto mas cercano de la red y estira el deslizamiento al paso completo; si ese punto
-      // queda al otro lado de un rincon concavo, repite mirando solo las capsulas donde ya esta (M.fil)
-      for (let f = 0; f < 2 && !ok; f++) {
-        M.fil = f; M.fx = x0; M.fy = y0;
-        sonda(M, a, za, ta, tx, ty); M.fil = 0;
-        const qx = M.qx, qy = M.qy, dx = qx - x0, dy = qy - y0, l = Math.hypot(dx, dy);
-        if (!(l >= 0.1 * h) || dx * wx + dy * wy < COSMIN * l) continue;
-        x = caja(x0 + dx * h / l, 0); y = caja(y0 + dy * h / l, 1);
-        if (ok = sonda(M, a, za, ta, x, y)) break;
-        x = M.qx; y = M.qy;
-        const ex = x - x0, ey = y - y0, l2 = Math.hypot(ex, ey);
-        if (!(l2 <= h) || ex * wx + ey * wy < COSMIN * l2) { if (l > h) continue; x = qx; y = qy; }
-        ok = sonda(M, a, za, ta, x, y);
-      }
-      if (!ok || (x === x0 && y === y0)) return false;
-      if (tope && (x - x0) * M.kx + (y - y0) * M.ky < COSMIN * Math.hypot(x - x0, y - y0)) return false;   // borde del mapa: es una pared
-      coloca(M, st, x, y);
-      return true;
-    }
-
-    function step(M, st, ix, iy, dt, speed) {
-      const x0 = st.x, y0 = st.y, za0 = st.za, m0 = Math.hypot(ix, iy);
-      if (m0 > 1e-9 && isFinite(m0) && dt > 0 && speed > 0) {
-        const rem = speed * dt * (m0 > 1 ? 1 : m0), n = Math.ceil(rem / SUB), ux = ix / m0, uy = iy / m0;
-        M.lado = false; M.kx = ux; M.ky = uy;                               // se paso de lado (sin nodo cercano) en este paso
-        if (st.kx * ux + st.ky * uy < 0.9) st.c = st.ex = st.ey = 0;        // tecla nueva: cuenta nueva de metros en contra
-        st.kx = ux; st.ky = uy;
-        for (let k = 0; k < n; k++) {
-          const xa = st.x, ya = st.y, sa = st.s, ta = st.t, zz = st.za, nn = st.name;
-          if (!tramo(M, st, ux, uy, rem / n)) break;
-          // en contra de la tecla: con tope y sin media vuelta (corta ciclos); de lado solo casi a nivel (el desnivel va por la rampa)
-          const ex = st.x - xa, ey = st.y - ya, b = -ex * ux - ey * uy;
-          if ((b > 0 && (st.c + b > TOPE || ex * st.ex + ey * st.ey < 0)) || (M.lado && Math.abs(st.za - za0) > SALTO)) {
-            st.x = xa; st.y = ya; st.s = sa; st.t = ta; st.za = zz; st.name = nn; break;
-          }
-          st.c = Math.max(0, st.c + (b > 0 ? b : DESC * b)); st.ex = ex; st.ey = ey;
-        }
-      } else st.c = st.ex = st.ey = 0;
-      const dz = st.za - st.z, lim = VZ * dt; st.z += dz > lim ? lim : dz < -lim ? -lim : dz;
-      st.vx = (st.x - x0) / dt; st.vy = (st.y - y0) / dt;
-      st.moving = st.x !== x0 || st.y !== y0;
-    }
-
-    return { name: "corredor+ (punto libre en capsulas, sintesis)", build, spawn, step };
-  })();
-  const yo = { persona: true, walker: true, on: false, st: null, M: null, x: 0, y: 0, z: 0, zp: 0.9, len: 0.5, big: 2.3,
-               phase: 0, wait: 1, shirt: [226, 64, 60], pants: [34, 40, 66], skin: [226, 176, 136],
-               _vis: false, _bb: null, _occ: null };
-  const teclas = new Set();  // las flechas que estan apretadas
-  let corre = false, palanca = null, mandoFijo = null, yoT = 0, yoIba = false, yoLimpia = 0, yoVuelo = null;
-  const FLECHA = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] };
-  const sueltaTeclas = () => { teclas.clear(); corre = false; };
-  // lo que pide el mando, en pantalla: [dx, dy, corre] con modulo 0..1 (la palanca es analogica; las flechas, todo o nada)
-  function mando() {
-    if (mandoFijo) return mandoFijo;
-    if (teclas.size && (ayuda.open || busca.open)) sueltaTeclas();  // con un dialogo abierto las flechas son suyas
-    if (palanca) return [palanca[0], palanca[1], false];
-    let x = 0, y = 0;
-    for (const k of teclas) { x += FLECHA[k][0]; y += FLECHA[k][1]; }
-    const m = Math.hypot(x, y);
-    return m ? [x / m, y / m, corre] : [0, 0, false];
-  }
-  const andando = () => { if (!yo.on || !yo.st) return false; const [x, y] = mando(); return Math.hypot(x, y) > 0.05; };
-  // donde cae en el suelo (z = 0) el centro de la pantalla para que un punto a la altura z quede en el medio
-  const centroPara = (x, y, z) => { const [dx, dy] = projector().dir; return [x - dx * z / 1.2, y - dy * z / 1.2]; };
-  // pone a la persona en la calle mas cercana al centro de la pantalla. La vista cruza varios pisos (meseta,
-  // bajadas, Costa Verde): se prueba el rayo del centro a cada altura y gana lo que queda mas cerca en pantalla
-  // y a la vista (no debajo de la meseta).
-  function ubicar() {
-    const M = yo.M || (yo.M = PASEO.build(scene)), P = projector(), [dx, dy] = P.dir;
-    const cx = fx.width / 2, cy = fx.height / 2;
-    let best = null;
-    for (const rmax of [70, 450]) {
-      for (let z = 0; z >= LOW_Z - 1; z -= 2.5) {
-        const st = PASEO.spawn(M, view.wx + dx * z / 1.2, view.wy + dy * z / 1.2, z, rmax);
-        if (!st) continue;
-        const [sx, sy] = P.p(st.x, st.y, st.z);
-        const tapado = isLow(st.z, st.x, st.y) && PLAT && onPlat(st.x - dx * (st.z + 0.9) / 1.2, st.y - dy * (st.z + 0.9) / 1.2);
-        const d = Math.hypot(sx - cx, sy - cy) + (tapado ? 1e6 : 0);
-        if (!best || d < best.d) best = { d, st };
-      }
-      if (best) break;
-    }
-    if (!best) return false;
-    yo.st = best.st; yo.x = best.st.x; yo.y = best.st.y; yo.z = best.st.z; yo.wait = 1;
-    return true;
-  }
-  const PASEO_Z = 2.2;  // el zoom para caminar: desde mas lejos la persona no se distingue
-  const avisoLibre = () => avisoEl.hidden || !avisoEl.querySelector("button");  // no se pisa un aviso de carga con su «Reintentar»
-  function setCaminar(on) {
-    on = !!on;
-    if (on === yo.on) return;
-    if (on) {
-      if (!scene || !shown) { if (avisoLibre()) aviso(T("El mapa todavía está cargando.", "The map is still loading."), true, true); return; }
-      if (!ubicar()) { if (avisoLibre()) aviso(T("No hay calles por aquí para caminar.", "There are no streets to walk around here."), true, true); return; }
-      yo.on = true; yoIba = false;
-      const [px, py] = projector().p(yo.x, yo.y, yo.z), zq = Math.max(view.z, PASEO_Z);
-      if (view.z < PASEO_Z - 0.01 || px < 0 || py < 0 || px > fx.width || py > fx.height) {  // lejos, o la calle mas cercana quedo fuera de la pantalla
-        const [x, y] = centroPara(yo.x, yo.y, yo.z);
-        if (!matchMedia("(prefers-reduced-motion: reduce)").matches && despegar(x, y, zq)) yoVuelo = vuelo;
-        else {
-          vuelo = null; view.wx = x; view.wy = y; view.z = zq; zoomEnds(); idleSoon(); anotar();
-        }
-      }
-      document.body.style.setProperty("--credh", document.querySelector(".credit").offsetHeight + "px");  // la palanca va encima del crédito
-      if (avisoLibre()) aviso(
-        matchMedia("(any-pointer: coarse)").matches && !matchMedia("(any-pointer: fine)").matches
-        ? T("Mueve la palanca para caminar.", "Move the stick to walk.")
-        : T("<kbd>←</kbd> <kbd>↑</kbd> <kbd>→</kbd> <kbd>↓</kbd> para caminar · <kbd>Mayús</kbd> para correr · <kbd>P</kbd> para salir",
-            "<kbd>←</kbd> <kbd>↑</kbd> <kbd>→</kbd> <kbd>↓</kbd> to walk · <kbd>Shift</kbd> to run · <kbd>P</kbd> to leave"), true, true);
-    } else {
-      yo.on = false; yo._vis = false; sueltaTeclas(); palanca = null; mandoFijo = null; anotar();
-    }
-    document.body.classList.toggle("caminando", yo.on);
-    document.getElementById("caminar").setAttribute("aria-pressed", yo.on);
-    redraw();
-  }
-  // un paso de la persona. La camara la sigue mientras camina, salvo que haya un dedo en el mapa o un vuelo.
-  function pasear(dt) {
-    if (!yo.on || !yo.st) return;
-    if (!(dt > 0)) dt = 0.001;  // el primer cuadro tras apretar llega sin tiempo: PASEO divide por dt
-    const st = yo.st, [sx, sy, run] = mando(), m = Math.hypot(sx, sy);
-    // no arranca en pleno vuelo ajeno (una busqueda, un enlace): al aterrizar aparece donde se mira. Con el vuelo propio si camina
-    const va = m > 0.05 && !(vuelo && vuelo !== yoVuelo && !yoIba);
-    if (va && !yoIba && !vuelo) {  // al arrancar, si quedo fuera de la pantalla, aparece donde se esta mirando
-      const [px, py] = projector().p(st.x, st.y, st.za);
-      if ((px < 0 || py < 0 || px > fx.width || py > fx.height) && !ubicar()) { yoIba = va; return; }
-    }
-    if (!va && yoIba) { anotar(); lastLive = 0; }  // al detenerse, la direccion de la pagina se pone al dia y la capa viva se pinta ya (quieta)
-    yoIba = va;
-    const s = yo.st;
-    if (!va) { PASEO.step(yo.M, s, 0, 0, dt, 0); yo.wait = 1; }
-    else {
-      const [wx, wy] = screenToWorld(sx, sy), wm = Math.hypot(wx, wy) || 1;
-      const k = Math.min(1, m), v = Math.min(14, Math.max(5, 75 / (3 * view.z))) * (run ? 1.8 : 1);
-      PASEO.step(yo.M, s, wx / wm * k, wy / wm * k, dt, v);
-      yo.wait = s.moving ? 0 : 1;
-      if (s.moving) yo.phase += dt * (run ? 15 : 10) * (0.5 + 0.5 * k);
-    }
-    yo.x = s.x; yo.y = s.y; yo.z = s.za;
-    if (va && !vuelo && !pointers.size) {
-      // en metros, sin pasar por la proyeccion del cuadro: a 3 * zoom pixeles por metro
-      const [tx, ty] = centroPara(s.x, s.y, s.za), dx = tx - view.wx, dy = ty - view.wy;
-      // si la camara quedo lejos (se arrastro el mapa mientras caminaba) vuelve volando; de cerca, la sigue suave
-      if (Math.hypot(dx, dy) * 3 * view.z > 0.7 * Math.max(innerWidth, innerHeight) && !matchMedia("(prefers-reduced-motion: reduce)").matches) { if (despegar(tx, ty, view.z)) yoVuelo = vuelo; }
-      else {
-        const f = matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : 1 - Math.exp(-dt * 6);
-        view.wx += dx * f; view.wy += dy * f;
-      }
-      // frame() posterga tidy en cada cuadro: en un paseo largo se llama cada tanto para soltar los cuadros que quedaron atras
-      if ((yoLimpia += dt) > 2.5) { yoLimpia = 0; tidy(false); }
-    }
-    if (va) redraw();
-  }
-  // desde el bucle: el paso lleva su propio reloj, porque camina tambien con la animacion apagada
-  function caminar(now) {
-    if (!yo.on) { yoT = 0; return; }
-    const va = andando();
-    if (!va && !yoIba) { yoT = 0; return; }
-    // en celular camina a 30 por segundo, como la capa viva: seguirla repinta el fondo y a toda la tasa calienta el telefono
-    if (TACTIL && yoT && va && now - yoT < LIVE_MS - 4) return;
-    const dt = yoT ? Math.min(0.1, Math.max(0, (now - yoT) / 1000)) : 0;
-    yoT = va ? now : 0;
-    pasear(dt);
-  }
-  // la persona con su anillo en el suelo (del color de la seleccion); va por el mismo recorte que los demas moviles
-  function drawYo(g, Q, o) {
-    const [cx, cy] = Q.p(o.x, o.y, 0), u = Q.unit, pulse = animOn ? 0.8 + 0.2 * Math.sin(performance.now() / 260) : 1;
-    g.save();
-    g.beginPath(); g.ellipse(cx, cy, Math.max(5 * dpr, 1.4 * u), Math.max(2.5 * dpr, 0.7 * u), 0, 0, Math.PI * 2);
-    filo(g, 2 * dpr);
-    g.lineWidth = 2 * dpr; g.strokeStyle = `rgba(${NEON},${0.95 * pulse})`; g.stroke();
-    g.restore();
-    drawWalker(g, Q, o);
-  }
-  // la guia: una flecha sobre la cabeza que no se tapa con nada, para no perderla detras de un edificio;
-  // de lejos (modo diminuto) la persona es un punto del color del acento
-  function guia(P, now, g = fctx) {
-    if (!yo.on || !yo.st) return;
-    const Q = lift(P, yo.z), [bx, by] = Q.p(yo.x, yo.y, 0), tiny = ISO_S * P.unit < TINY_PPM;
-    if (bx < -40 || by < -40 || bx > fx.width + 40 || by > fx.height + 40) return;
-    g.save();
-    g.lineJoin = "round";
-    if (tiny) {
-      g.beginPath(); g.arc(bx, by, 3.5 * dpr, 0, Math.PI * 2);
-      g.fillStyle = `rgb(${NEON})`; g.fill();
-      g.lineWidth = 1.5 * dpr; g.strokeStyle = "rgba(14, 13, 19, .85)"; g.stroke();
-    } else {
-      const hz = -P.hy * yo.big, a = 4.5 * dpr, bote = animOn && !yo.wait ? 0 : animOn ? Math.sin(now / 320) * 1.5 * dpr : 0;
-      const ty = by - 1.8 * hz - 5 * dpr + bote;
-      g.beginPath(); g.moveTo(bx - a, ty - a * 1.3); g.lineTo(bx + a, ty - a * 1.3); g.lineTo(bx, ty); g.closePath();
-      g.fillStyle = `rgb(${NEON})`; g.fill();
-      g.lineWidth = 1.5 * dpr; g.strokeStyle = "rgba(14, 13, 19, .85)"; g.stroke();
-    }
-    g.restore();
-  }
-  // de noche se vuelve a dibujar con luz, encima del tinte, como la seleccion
-  function yoDeNoche(P, now, g) {
-    if (!yo.on || !yo.st) return;
-    if (yo._vis) {
-      const Q = lift(P, yo.z), fn = gg => drawYo(gg, Q, yo);
-      yo._occ.length ? drawOccluded(P, yo._bb, yo._occ, fn, g) : fn(g);
-    }
-    guia(P, now, g);
-  }
-
   // el mar, las piletas y el partido viven en visor/mar.js, visor/piletas.js y visor/partido.js; lo que usan de
   // esta capa (oclusion, cajas, zonas vivas) se les pasa aca, una vez
   conectarMar({ hiddenTiny, drawBox, boxPts, drawOccluded, moverBox, occluders, turnTo });
@@ -2777,12 +2298,12 @@ import { conectarMar, seaT, seaData, surfers, SURF_STATE, setupSea, simSea, draw
     const [dx, dy] = app(invL(lin(hAim)), 0, oy / z + Math.sqrt(det(L0)) / ISO_S * ISO_SZ * l.z);
     return [l.x - dx, l.y - dy, z];
   }
-  const corta = () => { vuelo = null; };  // un gesto de la persona manda sobre el vuelo
+  const corta = () => { setVuelo(null); };  // un gesto de la persona manda sobre el vuelo
   function irA(l, suave = true) {
     const [x, y, z] = encuadre(l);
     // siempre se vuela, este cerca o lejos; con prefers-reduced-motion se salta, que el viaje es puro movimiento
     if (!(suave && !matchMedia("(prefers-reduced-motion: reduce)").matches && despegar(x, y, z))) {
-      vuelo = null; view.wx = x; view.wy = y; view.z = z; zoomEnds(); idleSoon();
+      setVuelo(null); view.wx = x; view.wy = y; view.z = z; zoomEnds(); idleSoon();
     }
     redraw();
     select(l.item ? { kind: l.k, item: l.item } : null, true);
@@ -2825,14 +2346,14 @@ import { conectarMar, seaT, seaData, surfers, SURF_STATE, setupSea, simSea, draw
   function ponerGiro(g, cargar) {
     const i = views.findIndex(v => v.heading === ((g % 360) + 360) % 360);
     if (i < 0 || (i === vi && !anim && free === null)) return;
-    vi = i; cur = views[i]; hAim = cur.heading; anim = null; free = null; twist = null;
+    vi = i; cur = views[i]; hAim = cur.heading; setAnimGiro(null); setFree(null); twist = null;
     if (cargar) { load(cur); redraw(); }
   }
   function ponerHora(val) {
     const hm = /^([01]?\d|2[0-3])[:.]([0-5]\d)$/.exec(val);
     const m = val === "ciclo" ? "auto" : Object.hasOwn(NIGHT_FIX, val) ? val : null;
     if (m) { if (nightMode !== m) setNightMode(m); }
-    else if (hm) { hour = +hm[1] + hm[2] / 60; setNightMode("fija"); }
+    else if (hm) { fijarHora(+hm[1] + hm[2] / 60); setNightMode("fija"); }
     else if (nightMode !== "ahora") setNightMode("ahora");
   }
   function ponerVista(v) {
@@ -2937,7 +2458,7 @@ import { conectarMar, seaT, seaData, surfers, SURF_STATE, setupSea, simSea, draw
     const now = performance.now();
     const moving = anim && anim.t0 !== null;
     const h0 = heading(now);
-    if (free !== null) { free = null; twist = null; }  // un boton o tecla en pleno gesto: manda el boton
+    if (free !== null) { setFree(null); twist = null; }  // un boton o tecla en pleno gesto: manda el boton
     hAim += step * STEP;
     vi = (vi + step + N) % N;
     cur = views[vi];
@@ -2948,7 +2469,7 @@ import { conectarMar, seaT, seaData, surfers, SURF_STATE, setupSea, simSea, draw
     for (const f of arc) { if (wantHi()) loadHi(f, f.heading); else load(f); }
     const dur = DUR * Math.min(2, Math.max(0.5, Math.abs(hAim - h0) / STEP));
     // si ya iba girando sigue sin pausa; si estaba quieto espera a tener los cuadros del tramo
-    anim = { h0, h1: hAim, t0: moving ? now : null, dur, born: now, arc, sig: saveData ? 0 : step };
+    setAnimGiro({ h0, h1: hAim, t0: moving ? now : null, dur, born: now, arc, sig: saveData ? 0 : step });
     lastArc = arc;
     corta(); anotar();
     redraw();
@@ -2991,7 +2512,7 @@ import { conectarMar, seaT, seaData, surfers, SURF_STATE, setupSea, simSea, draw
   function turnAt(nh, sx, sy) {
     const ox = sx - innerWidth / 2, oy = sy - innerHeight / 2;
     const [x0, y0] = screenToWorld(ox, oy);
-    free = nh;
+    setFree(nh);
     const [x1, y1] = screenToWorld(ox, oy);
     view.wx += x0 - x1; view.wy += y0 - y1;
     redraw();
@@ -2999,7 +2520,7 @@ import { conectarMar, seaT, seaData, surfers, SURF_STATE, setupSea, simSea, draw
   // al soltar: sigue hasta la vista elegida con la misma animacion de los botones, sin esperar
   function settleTwist() {
     const now = performance.now(), h0 = free, k = snapTo(twist.want);  // h0: el rumbo que se ve; la vista, por los dedos
-    free = null;
+    setFree(null);
     hAim = k * STEP;
     vi = ((k % N) + N) % N;
     cur = views[vi];
@@ -3008,7 +2529,7 @@ import { conectarMar, seaT, seaData, surfers, SURF_STATE, setupSea, simSea, draw
     if (hAim < h0) arc.reverse();
     for (const f of arc) { if (wantHi()) loadHi(f, f.heading); else load(f); }
     const dur = DUR * Math.min(2, Math.max(0.5, Math.abs(hAim - h0) / STEP));
-    anim = { h0, h1: hAim, t0: now, dur, born: now, arc };
+    setAnimGiro({ h0, h1: hAim, t0: now, dur, born: now, arc });
     lastArc = arc;
     anotar();
     redraw();
@@ -3146,8 +2667,8 @@ import { conectarMar, seaT, seaData, surfers, SURF_STATE, setupSea, simSea, draw
           twist.rot += wrap(Math.atan2(b.y - a.y, b.x - a.x) / rad - s0);
           if (Math.abs(twist.rot) >= TWIST_MIN) {  // ya es un giro: arranca desde el rumbo que se ve, sin salto
             const h = heading();
-            anim = null;
-            free = twist.want = h;
+            setAnimGiro(null);
+            setFree(twist.want = h);
             twist.px = mx; twist.py = my;
             twist.on = true;
             twist.base = Math.round(h / STEP) * STEP;
@@ -3176,7 +2697,6 @@ import { conectarMar, seaT, seaData, surfers, SURF_STATE, setupSea, simSea, draw
   });
   cv.addEventListener("pointercancel", e => { press = null; up(e); });
   cv.addEventListener("wheel", e => { e.preventDefault(); zoomAt(Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
-  const $ = id => document.getElementById(id);
   // subir el rumbo gira el mundo en sentido antihorario en la pantalla
   $("rotl").onclick = () => rotate(1);
   $("rotr").onclick = () => rotate(-1);
@@ -3201,6 +2721,8 @@ import { conectarMar, seaT, seaData, surfers, SURF_STATE, setupSea, simSea, draw
   });
   // ---- buscador: el indice de lo que hay en el testigo ----
   const busca = $("busca"), bq = $("bq"), bl = $("bl"), BMAX = 80;
+  // caminar vive en visor/caminar.js: lo que usa de aca (la camara, la capa viva, los avisos, los dialogos) se le pasa una vez
+  conectarCaminar({ view, projector, screenToWorld, pointers, despegar, zoomEnds, idleSoon, tidy, redraw, anotar, aviso, avisoEl, ayuda, busca, isLow, onPlat, drawOccluded, drawWalker });
   let hallados = [], bi = -1;
   function marcar(i) {
     const n = Math.min(hallados.length, BMAX);
@@ -3272,206 +2794,9 @@ import { conectarMar, seaT, seaData, surfers, SURF_STATE, setupSea, simSea, draw
     b.textContent = ok ? T("Enlace copiado", "Link copied") : T("No se pudo copiar", "Couldn't copy");
     setTimeout(() => { b.textContent = T("Copiar enlace", "Copy link"); }, 1800);
   };
-  // ======== sacar una muestra ========
-  // Lo que se ve (fondo, capa viva, tinte y luces, el color de la maqueta) recortado a una tarjeta apaisada 3:2
-  // o, si la pantalla es alta, vertical 4:5; debajo, la franja de la marca como en la portada: el nombre sobre
-  // fondo oscuro con lo elegido y sus datos, y el papel con la direccion y la muestra. Los pixeles del mapa
-  // pasan tal cual o agrandados por un entero, sin suavizar; el texto se dibuja ya al tamano final.
-  const ANCHOS = [[50, "ultra-condensed"], [62.5, "extra-condensed"], [75, "condensed"], [87.5, "semi-condensed"],
-    [100, "normal"], [112.5, "semi-expanded"], [125, "expanded"], [150, "extra-expanded"], [200, "ultra-expanded"]];
-  // el lienzo no acepta un ancho variable cualquiera (wdth 147.9): va la palabra clave mas cercana
-  const anchoDe = w => ANCHOS.reduce((a, b) => Math.abs(b[0] - w) < Math.abs(a[0] - w) ? b : a)[1];
-  function aLatLon(x, y) {  // metros del mundo -> grados, con la proyeccion de render.py (to_w, al reves)
-    const [S, W, N, E] = views[0].bbox, lat0 = (S + N) / 2, lon0 = (W + E) / 2;
-    return [lat0 + y / 110574, lon0 + x / (111320 * Math.cos(lat0 * Math.PI / 180))];
-  }
-  function gms(g, pos, neg) {  // 12°07'21" S: con apostrofos, que las fuentes de la marca no traen ′ ni ″
-    const s = Math.round(Math.abs(g) * 3600), dd = n => String(n).padStart(2, "0");
-    return `${s / 3600 | 0}°${dd((s / 60 | 0) % 60)}'${dd(s % 60)}" ${g < 0 ? neg : pos}`;
-  }
-  function enUna(g, t, ancho) {  // recorta con «…» lo que no cabe en una linea
-    if (g.measureText(t).width <= ancho) return t;
-    while (t.length > 1 && g.measureText(t + "…").width > ancho) t = t.slice(0, -1);
-    return t.trimEnd() + "…";
-  }
-  // la franja de abajo para una tarjeta de W px: { h, pinta(g, y) }. Las medidas van en unidades k = W/600
-  // redondeado (2 en una tarjeta de 1200): asi «tiny» (Tiny5) siempre cae en un multiplo de 8 px
-  function franja(W, d) {
-    const k = Math.max(1, Math.round(W / 600)), u = n => Math.round(n * k), pad = u(24);
-    const F = {
-      tiny: [`${24 * k}px Tiny5`, "normal", 0],
-      ciudad: [`800 ${u(24 * d.wk)}px Anybody`, d.ancho, 0],
-      tit: [`800 ${u(17)}px Anybody`, "semi-expanded", 0],  // como el titulo de la ficha (wdth 110)
-      dat: [`500 ${u(9)}px "Martian Mono"`, "normal", u(9) * .06],
-      pie: [`600 ${u(10.5)}px "Martian Mono"`, "normal", 0],  // como el pie de la portada (21 px en 1200)
-    };
-    const m = document.createElement("canvas").getContext("2d"), ops = [];
-    const usar = (g, f) => { g.font = f[0]; g.fontStretch = f[1]; g.letterSpacing = f[2] + "px"; };
-    const medir = (f, t) => { usar(m, f); const r = m.measureText(t); return { w: r.width, a: r.actualBoundingBoxAscent, b: r.actualBoundingBoxDescent }; };
-    const corto = (f, t, w) => { usar(m, f); return enUna(m, t, w); };
-    const texto = (f, t, x, y, color, al = "left") =>
-      ops.push((g, y0) => { usar(g, f); g.fillStyle = color; g.textAlign = al; g.fillText(t, x, Math.round(y0 + y)); });
-    const caja = (y, h, color) => ops.push((g, y0) => { g.fillStyle = color; g.fillRect(0, y0 + y, W, h); });
-    // banda oscura: el nombre a la izquierda y lo elegido con sus datos a la derecha (o debajo, si no cabe al lado)
-    const ti = medir(F.tiny, d.tiny), ci = medir(F.ciudad, d.ciudad), gap = u(6), sep = u(28);
-    const wmW = ti.w + gap + ci.w, wmH = Math.max(ti.a + ti.b, ci.a + ci.b);
-    const datos = d.datos.toUpperCase(), da = medir(F.dat, datos);
-    const titulo = d.titulo.toLocaleUpperCase("es"), tA = titulo ? medir(F.tit, "HÁ").a : 0;
-    const colH = titulo ? tA + u(10) + da.a : da.a, padY = u(18);
-    const lado = wmW + sep + da.w <= W - 2 * pad;
-    const bandaH = lado ? 2 * padY + Math.max(wmH, colH) : 2 * padY + wmH + u(14) + colH;
-    const wmY = lado ? Math.round((bandaH - wmH) / 2) : padY;
-    const colY = lado ? Math.round((bandaH - colH) / 2) : padY + wmH + u(14);
-    const colX = lado ? W - pad : pad, al = lado ? "right" : "left", colW = lado ? W - 2 * pad - wmW - sep : W - 2 * pad;
-    caja(0, bandaH, d.C.bg);
-    texto(F.tiny, d.tiny, pad, wmY + ti.a, d.C.acc);
-    texto(F.ciudad, d.ciudad, Math.round(pad + ti.w + gap), wmY + ci.a, d.C.ink);
-    if (titulo) texto(F.tit, corto(F.tit, titulo, colW), colX, colY + tA, d.C.ink, al);
-    texto(F.dat, corto(F.dat, datos, colW), colX, colY + colH, d.C.dim, al);
-    // papel: la direccion a la izquierda y la muestra a la derecha; en una tarjeta angosta, una debajo de la otra
-    const sub = d.sub.toUpperCase(), cap = medir(F.pie, "M").a;
-    const una = medir(F.pie, d.enlace).w + u(24) + medir(F.pie, sub).w <= W - 2 * pad;
-    const pieH = una ? u(34) : u(54), b1 = una ? (u(34) + cap) / 2 : u(14) + cap;
-    caja(bandaH, pieH, d.C.papel);
-    texto(F.pie, corto(F.pie, d.enlace, W - 2 * pad), pad, bandaH + b1, d.C.tinta);
-    if (sub) texto(F.pie, corto(F.pie, sub, W - 2 * pad), una ? W - pad : pad, bandaH + b1 + (una ? 0 : u(20)), d.C.tinta, una ? "right" : "left");
-    return { h: bandaH + pieH, pinta(g, y0) { for (const op of ops) op(g, y0); } };
-  }
-  const MUESTRA_FUENTES = ["800 24px Anybody", "24px Tiny5", '500 12px "Martian Mono"', '600 12px "Martian Mono"'];
-  // los formatos de la tarjeta: proporcion (ancho / alto) y el ancho al que tiene que llegar
-  const FORMATOS = { apaisada: { r: 3 / 2, meta: 1200 }, vertical: { r: 4 / 5, meta: 1080 }, historia: { r: 9 / 16, meta: 1080 } };
-  // la tarjeta de lo que se ve ahora: { blob, nombre, url, titulo, ancho, alto, formato }. formato: apaisada,
-  // vertical, historia o auto (vertical si la pantalla es mas alta que ancha, si no apaisada)
-  async function muestra(formato = "auto") {
-    for (let t = 0; (anim || vuelo) && t < 80; t++) await new Promise(r => setTimeout(r, 50));  // que termine el giro o el vuelo
-    if (!shown) throw new Error("el mapa todavía no se ve");
-    await Promise.all(MUESTRA_FUENTES.map(f => document.fonts.load(f)));
-    paint();  // fondo, capa viva y luces del mismo instante
-    // 1) la vista entera en pixeles del lienzo, con las capas en el orden de la pantalla; el color de la
-    // maqueta va solo en el fondo y la capa viva, como en el CSS (el desenfoque no: tapa lo que se quiere mostrar)
-    const full = document.createElement("canvas"); full.width = cv.width; full.height = cv.height;
-    const fg = full.getContext("2d");
-    if (document.body.classList.contains("maqueta")) fg.filter = "saturate(1.35) contrast(1.06)";
-    fg.drawImage(cv, 0, 0); fg.drawImage(fx, 0, 0); fg.filter = "none";
-    nightOver(fg);
-    // 2) los datos: todo sale de la pagina (letrero, ficha, direccion), nada es propio de una ciudad
-    const sign = document.querySelector(".sign"), l = sel && deItem.get(sel.item);
-    // el punto de lo elegido (un surfista no tiene direccion propia pero si donde esta) y donde cae en pantalla;
-    // si quedo fuera de la vista, la tarjeta no lo nombra: solo muestra lo que se ve
-    const P = projector(), pt = l ? [l.x, l.y, l.z || 0] : sel && sel.kind === "s" ? [sel.item.x, sel.item.y, LOW_Z] : null;
-    const en = pt && P && P.p(...pt), ve = en && en[0] >= 0 && en[1] >= 0 && en[0] <= cv.width && en[1] <= cv.height;
-    const titulo = ve && !$("card").hidden ? $("cardt").textContent.trim() : "";
-    const [lat, lon] = ve ? aLatLon(pt[0], pt[1]) : aLatLon(view.wx, view.wy);
-    const raiz = document.querySelector('link[rel="canonical"]')?.href || location.href.split("#")[0];
-    const dir = dirAhora(ve), url = raiz + (dir ? "#" + dir : "");
-    const css = getComputedStyle(document.documentElement), papel = getComputedStyle($("card"));
-    const v = (s, n) => s.getPropertyValue(n).trim();
-    const d = {
-      tiny: sign.querySelector(".wm i").textContent, ciudad: sign.querySelector(".wm b").textContent.toUpperCase(),
-      sub: sign.querySelector(".tag")?.textContent.trim() || "", titulo,
-      datos: `${gms(lat, "N", "S")} · ${gms(lon, "E", T("O", "W"))} · ${phaseName(hour)} ${fmtHour(hour)}`,
-      enlace: url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, ""),
-      wk: +v(css, "--wm-k") || 1, ancho: anchoDe(+v(css, "--wm-wdth") || 100),
-      C: { bg: v(css, "--bg"), ink: v(css, "--ink"), dim: v(css, "--dim"), acc: v(css, "--accent"),
-        papel: v(papel, "--papel"), tinta: v(papel, "--tinta") },  // de noche la ficha trae su papel mas apagado
-    };
-    // 3) el recorte: la proporcion del formato, lo mas grande que entre en pantalla y centrado en lo elegido.
-    // s: cuantas veces se agranda cada pixel, el entero mas chico con el que la tarjeta llega al ancho del
-    // formato (1200 px la apaisada, 1080 las otras); asi una red social no la agranda despues con suavizado
-    const VW = cv.width, VH = cv.height, tope = Math.min(VW, 2560);
-    const fmt = FORMATOS[formato] ? formato : VH > VW ? "vertical" : "apaisada", { r, meta } = FORMATOS[fmt];
-    let s, cw, ch, F, H, yF;
-    if (fmt === "historia") {
-      // la historia va justo en 1080 x 1920 (si la red la achica, el pixel se emborrona) y el mapa la llena
-      // entera: la franja sube 250 px para que no la tapen los botones de Instagram, arriba y abajo
-      s = [1, 2, 3, 4, 5, 6, 8].find(n => 1080 / n <= tope && 1920 / n <= VH);
-      if (s) { cw = 1080 / s; ch = 1920 / s; }
-      else { s = 8; cw = Math.max(1, Math.min(tope, Math.floor(VH * r))); ch = Math.min(VH, Math.round(cw / r)); }  // ventana diminuta
-      F = franja(cw * s, d); H = ch * s; yF = H - Math.round(H * 250 / 1920) - F.h;
-    } else {
-      for (s = Math.max(1, Math.ceil(meta / tope)); ; s++) {
-        cw = tope; F = franja(cw * s, d);
-        // pantalla baja para la proporcion: manda el alto (la franja depende del ancho, por eso se mide de nuevo)
-        for (let i = 0; i < 8 && Math.round((cw * s / r - F.h) / s) > VH; i++) {
-          cw = Math.min(tope, Math.floor((VH * s + F.h) * r / s)); F = franja(cw * s, d);
-        }
-        ch = Math.max(1, Math.min(VH, Math.round((cw * s / r - F.h) / s)));
-        if (cw * s >= meta || s >= 8) break;  // si al achicarse no llega, cada pixel se agranda una vez mas
-      }
-      H = ch * s + F.h; yF = ch * s;
-    }
-    // lo elegido cae al centro de lo que se ve libre: en la historia, entre el borde de arriba y la franja
-    const [cx, cy] = ve ? en : [VW / 2, VH / 2], yc = fmt === "historia" ? yF / 2 / s : ch / 2;
-    const sx = Math.round(Math.min(VW - cw, Math.max(0, cx - cw / 2))), sy = Math.round(Math.min(VH - ch, Math.max(0, cy - yc)));
-    const c = document.createElement("canvas"); c.width = cw * s; c.height = H;
-    const g = c.getContext("2d");
-    g.imageSmoothingEnabled = false;
-    g.drawImage(full, sx, sy, cw, ch, 0, 0, cw * s, ch * s);
-    F.pinta(g, yF);
-    const blob = await new Promise((ok, mal) => c.toBlob(b => b ? ok(b) : mal(new Error("toBlob no devolvió nada")), "image/png"));
-    const limpio = t => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-    const nombre = `${limpio(d.tiny + " " + d.ciudad)}-${ve && l ? l.slug : "muestra"}${fmt === "historia" ? "-historia" : ""}.png`;
-    return { blob, nombre, url, titulo: titulo || `${d.tiny} ${d.ciudad}`, ancho: c.width, alto: c.height, formato: fmt };
-  }
-  // el panel: el boton de la muestra lo abre; ahi se elige el formato y se saca. El formato elegido queda para
-  // la proxima vez y para la tecla S; sin elegir, va segun la pantalla
-  const FMTS = Object.keys(FORMATOS), muestras = $("muestras"), muestrab = $("muestrab"), muestrago = $("muestrago");
-  const fmtBtns = [...muestras.querySelectorAll("[data-fmt]")];
-  let formato = null;
-  try { const f = localStorage.getItem("tinyLima.muestra"); if (FMTS.includes(f)) formato = f; } catch {}
-  const fmtAhora = () => formato || (cv.height > cv.width ? "vertical" : "apaisada");
-  const compartible = () => matchMedia("(pointer: coarse)").matches  // la misma prueba que al sacarla, con un PNG vacio
-    && !!navigator.canShare?.({ files: [new File([""], "muestra.png", { type: "image/png" })] });
-  function ubicarMuestras() {  // a la izquierda del boton, con el pie a su altura y sin salirse de la pantalla
-    const b = muestrab.getBoundingClientRect(), m = 8;
-    muestras.style.left = Math.max(m, b.left - 8 - muestras.offsetWidth) + "px";
-    muestras.style.top = Math.max(m, Math.min(innerHeight - muestras.offsetHeight - m, b.bottom - muestras.offsetHeight)) + "px";
-  }
-  function abrirMuestras(abrir) {
-    if (abrir && !$("horas").hidden) $("hora").click();  // uno a la vez: en una pantalla baja se taparian
-    muestras.hidden = !abrir;
-    muestrab.setAttribute("aria-expanded", abrir);
-    if (!abrir) return;
-    const f = fmtAhora(), co = compartible();
-    for (const b of fmtBtns) b.setAttribute("aria-pressed", b.dataset.fmt === f);
-    $("muestragol").textContent = co ? T("Compartir", "Share") : T("Descargar", "Download");
-    muestrago.querySelector(".baja").style.display = co ? "none" : "";
-    muestrago.querySelector(".comparte").style.display = co ? "" : "none";
-    ubicarMuestras();
-  }
-  for (const b of fmtBtns) b.onclick = () => {
-    formato = b.dataset.fmt;
-    for (const o of fmtBtns) o.setAttribute("aria-pressed", o === b);
-    try { localStorage.setItem("tinyLima.muestra", formato); } catch {}
-  };
-  muestrab.onclick = () => abrirMuestras(muestras.hidden);
-  muestrago.onclick = () => sacarMuestra();  // sin nada antes: el menu de compartir necesita el toque reciente
-  $("hora").addEventListener("click", () => { if (!muestras.hidden) abrirMuestras(false); });
-  addEventListener("resize", () => { if (!muestras.hidden) ubicarMuestras(); });
-  // sacarla: en un telefono, al menu de compartir; si no se puede (o en una computadora), se descarga el PNG
-  let sacando = false;
-  async function sacarMuestra() {
-    if (sacando) return;
-    sacando = true;
-    for (const b of [muestrab, muestrago]) b.setAttribute("aria-busy", "true");
-    const listo = () => { if (muestras.hidden) return; abrirMuestras(false); if (muestras.contains(document.activeElement)) muestrab.focus(); };
-    try {
-      const t = await muestra(formato || "auto"), file = new File([t.blob], t.nombre, { type: "image/png" });
-      if (matchMedia("(pointer: coarse)").matches && navigator.canShare?.({ files: [file] })) {
-        try { await navigator.share({ files: [file], title: t.titulo, text: t.url }); listo(); return; }
-        catch (e) { if (e.name === "AbortError") return; }  // otro error (p. ej. se vencio el gesto): se descarga
-      }
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(t.blob); a.download = t.nombre;
-      document.body.append(a); a.click(); a.remove();
-      setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-      listo();
-      aviso(`${T("Muestra guardada", "Snapshot saved")}: <code>${t.nombre}</code>`, true, true);
-    } catch (e) {
-      console.warn("muestra:", e);
-      aviso(T("No se pudo sacar la muestra.", "Couldn't take the snapshot."), true, true);
-    } finally { sacando = false; for (const b of [muestrab, muestrago]) b.removeAttribute("aria-busy"); }
-  }
+  // sacar una muestra vive en visor/muestra.js; lo que usa de aca (la camara, el pintado, los lugares) se le pasa una vez
+  conectarMuestra({ view, views, projector, paint, aviso, dirAhora, deItem });
+  iniciarMuestras();
   zoomEnds();
   $("maqueta").onclick = () => setMaqueta(!document.body.classList.contains("maqueta"));
   $("vida").onclick = () => setAnim(!animOn);
@@ -3490,7 +2815,7 @@ import { conectarMar, seaT, seaData, surfers, SURF_STATE, setupSea, simSea, draw
     if (e.target.tagName === "INPUT") return;  // el deslizador de la hora usa las flechas y las teclas de inicio
     const PAN = { arrowleft: [1, 0], arrowright: [-1, 0], arrowup: [0, 1], arrowdown: [0, -1] }[k];
     if (PAN && yo.on) {  // caminando, las flechas llevan a la persona (y la camara la sigue)
-      teclas.add(k); corre = e.shiftKey;
+      teclas.add(k); setCorre(e.shiftKey);
       e.preventDefault(); schedule();
     }
     else if (PAN) {  // igual que arrastrar 80 px
@@ -3513,10 +2838,10 @@ import { conectarMar, seaT, seaData, surfers, SURF_STATE, setupSea, simSea, draw
     else if (k === "c") { gridOn = !gridOn; paint(); }
   });
   // soltar una flecha no pasa por los filtros de arriba: una tecla que quedara "apretada" haria caminar sola a la persona
-  addEventListener("keyup", e => { teclas.delete(e.key.toLowerCase()); if (e.key === "Shift") corre = false; });
+  addEventListener("keyup", e => { teclas.delete(e.key.toLowerCase()); if (e.key === "Shift") setCorre(false); });
   addEventListener("keydown", e => {
     if (e.key === "Meta") sueltaTeclas();  // en macOS, con Cmd abajo no llega el keyup de las flechas
-    else if (e.key === "Shift" && teclas.size) corre = true;
+    else if (e.key === "Shift" && teclas.size) setCorre(true);
   });
   for (const ev of ["blur", "pagehide"]) addEventListener(ev, () => { sueltaTeclas(); soltarPalanca(); });
   document.addEventListener("visibilitychange", () => { if (document.hidden) { sueltaTeclas(); soltarPalanca(); } });
@@ -3524,14 +2849,14 @@ import { conectarMar, seaT, seaData, surfers, SURF_STATE, setupSea, simSea, draw
   // la palanca del celular: un circulo abajo a la izquierda; el pulgar la empuja hacia donde va la persona en la pantalla
   const joy = $("joy"), perilla = joy.firstElementChild;
   let joyId = null;
-  function soltarPalanca() { joyId = null; palanca = null; perilla.style.transform = ""; }
+  function soltarPalanca() { joyId = null; setPalanca(null); perilla.style.transform = ""; }
   function empujar(e) {
     const r = joy.getBoundingClientRect(), R = r.width / 2;
     let x = (e.clientX - r.left - R) / R, y = (e.clientY - r.top - R) / R;
     const m = Math.hypot(x, y);
     if (m > 1) { x /= m; y /= m; }
     perilla.style.transform = `translate(${(x * R * 0.55).toFixed(1)}px, ${(y * R * 0.55).toFixed(1)}px)`;
-    palanca = m < 0.2 ? null : [x, y];
+    setPalanca(m < 0.2 ? null : [x, y]);
     schedule();
   }
   joy.addEventListener("pointerdown", e => {
@@ -3585,7 +2910,7 @@ import { conectarMar, seaT, seaData, surfers, SURF_STATE, setupSea, simSea, draw
     step(sec, dt = 1 / 30) { for (let t = 0; t < sec; t += dt) { simulate(dt); pasear(dt); } paint(); },
     // caminar: la persona que se maneja, entrar y salir del modo, y un mando fijo (en pantalla) para las pruebas
     get persona() { return yo.on ? yo : null; }, caminar: setCaminar,
-    mando(dx = 0, dy = 0, run = false) { mandoFijo = dx || dy ? [dx, dy, !!run] : null; schedule(); },
+    mando(dx = 0, dy = 0, run = false) { setMandoFijo(dx || dy ? [dx, dy, !!run] : null); schedule(); },
     paint, setAnim, select, proj: () => projector(),
     // lugares: el indice, la busqueda, ir a uno por su direccion y la direccion de lo que se ve
     get lugares() { return lugares; }, buscar, encuadre, dir: () => dirAhora(),
@@ -3602,479 +2927,10 @@ import { conectarMar, seaT, seaData, surfers, SURF_STATE, setupSea, simSea, draw
   };
   function paint() { const now = performance.now(); frame(now); live(now, false); }
 
-  // ======== dia y noche ========
-  // Los cuadros no se vuelven a renderizar: encima de la capa viva va un tinte (#tint, multiply) segun la hora
-  // y, encima, las luces. #glow tiene las ventanas encendidas y los faroles: se dibuja solo cuando cambia la
-  // vista o cuantas ventanas hay prendidas, con un margen alrededor de la pantalla, y al arrastrar o hacer zoom
-  // se corre y escala con CSS. #beam tiene los faros de autos y buses (y la seleccion), en cada cuadro.
-  // Oclusion de #glow: de pintor, como el render. De atras hacia adelante, cada edificio (y de cerca cada
-  // arbol) borra lo que tapa antes de prender lo suyo; lo de la Costa Verde va primero y la meseta lo borra
-  // donde la tapa. Los faros prueban un solo punto con hiddenTiny, como los moviles de lejos.
-  const tintEl = $("tint"), glow = $("glow"), beam = $("beam");
-  const gctx = glow.getContext("2d"), bctx = beam.getContext("2d");
-  const DAY_SEC = 240;  // un dia entero del ciclo, en segundos
-  const NIGHT_MODES = ["ahora", "auto", "dia", "noche"], NIGHT_FIX = { dia: 12, noche: 22 };
-  // la hora del dispositivo de quien mira (su reloj y su zona horaria), con minutos y segundos
-  const localHour = () => { const d = new Date(); return d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600; };
-  let nightMode = "ahora", hour = localHour(), nightLast = 0, nightLabel = "", tintCss = "", glowOn = false, glowOp = "";
-  // claves [hora, valores...]; entre claves, lineal
-  const TINT = [[0, 66, 78, 138], [5, 66, 78, 138], [5.75, 150, 128, 170], [6.5, 255, 196, 168], [7.5, 255, 255, 255],
-    [16.5, 255, 255, 255], [17.5, 255, 214, 160], [18.2, 240, 150, 118], [18.8, 128, 108, 168], [19.5, 66, 78, 138],
-    [24, 66, 78, 138]];
-  const LEVEL = [[0, 1], [5.4, 1], [6.4, 0], [17.6, 0], [18.7, 1], [24, 1]];  // luces: 0 apagadas, 1 de noche
-  const WINF = [[0, .22], [2, .13], [5, .12], [6, .22], [7, .2], [17, .3], [19, .5], [22, .42], [24, .22]];  // ventanas prendidas
-  function keyAt(K, h) {
-    h = ((h % 24) + 24) % 24;
-    let i = 1;
-    while (i < K.length - 1 && K[i][0] < h) i++;
-    const a = K[i - 1], b = K[i], t = clamp01((h - a[0]) / (b[0] - a[0] || 1));
-    return a.slice(1).map((v, k) => v + (b[k + 1] - v) * t);
-  }
-  // la luz a la hora h: color del tinte, nivel de las luces y fraccion de ventanas prendidas (en pasos de 5 %,
-  // para que #glow se redibuje pocas veces)
-  function lightAt(h) {
-    const t = keyAt(TINT, h).map(Math.round);
-    return { tint: t, level: keyAt(LEVEL, h)[0], win: Math.round(keyAt(WINF, h)[0] * 20) / 20 };
-  }
-  const phaseName = h => EN ? (h < 5.4 ? "Late night" : h < 7 ? "Dawn" : h < 17 ? "Day" : h < 19 ? "Dusk" : "Night")
-    : h < 5.4 ? "Madrugada" : h < 7 ? "Amanecer" : h < 17 ? "Día" : h < 19 ? "Atardecer" : "Noche";
-  function fmtHour(h) {
-    const m = Math.floor(h * 12) * 5 % 1440;  // de a 5 minutos
-    return `${String(m / 60 | 0).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
-  }
-
-  // ---- control ----
-  const horaBtn = $("hora"), horas = $("horas"), slider = $("hslider");
-  const modeBtns = [...horas.querySelectorAll("[data-modo]")];
-  function applyHour() {
-    const L = lightAt(hour), css = L.tint.join() === "255,255,255" ? "" : `rgb(${L.tint})`;
-    if (css !== tintCss) {
-      tintCss = css;
-      tintEl.style.display = css ? "" : "none";
-      if (css) tintEl.style.backgroundColor = css;
-    }
-    const label = `${phaseName(hour)} ${fmtHour(hour)}`;
-    if (label !== nightLabel) {
-      nightLabel = label;
-      $("horaf").textContent = phaseName(hour); $("horat").textContent = fmtHour(hour);
-      horaBtn.setAttribute("aria-label", T("Hora del mapa: ", "Map time: ") + label);
-      document.body.classList.toggle("noche", L.level >= .5);  // la interfaz se oscurece un punto con el mapa
-      if (document.activeElement !== slider) slider.value = Math.round(hour * 4) / 4;
-    }
-    return L;
-  }
-  function setNightMode(m) {
-    if (m === "lima") m = "ahora";  // el modo de antes (la hora de Lima) es ahora la del dispositivo
-    nightMode = m;
-    if (m in NIGHT_FIX) hour = NIGHT_FIX[m];
-    if (m === "ahora") hour = localHour();
-    for (const b of modeBtns) b.setAttribute("aria-pressed", b.dataset.modo === m);
-    applyHour();
-    anotar();
-    schedule();
-  }
-  // en el ciclo, cambiar la hora lo adelanta o atrasa; en otro modo la deja fija ahi
-  function setHour(h) {
-    hour = ((+h % 24) + 24) % 24;
-    if (nightMode !== "auto") setNightMode("fija");
-    else { applyHour(); schedule(); }
-  }
-  horaBtn.onclick = () => {
-    horas.hidden = !horas.hidden;
-    horaBtn.setAttribute("aria-expanded", !horas.hidden);
-  };
-  for (const b of modeBtns) b.onclick = () => setNightMode(b.dataset.modo);
-  slider.oninput = () => setHour(+slider.value);
-  addEventListener("keydown", e => {
-    if (e.ctrlKey || e.metaKey || e.altKey || e.target.tagName === "INPUT" || $("ayuda").open || $("busca").open || e.key.toLowerCase() !== "n") return;
-    setNightMode(NIGHT_MODES[(NIGHT_MODES.indexOf(nightMode) + 1) % NIGHT_MODES.length]);
-  });
-
-  // ---- lo que se prende: ventanas de cada edificio y faroles (se calcula una vez, la primera noche) ----
-  let lamps = null;
-  function hash(a, b) {
-    let h = Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263) | 0;
-    h = Math.imul(h ^ (h >>> 13), 1274126177);
-    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-  }
-  // ventanas como en render.py: una cada ~3.2 m por cara, un piso cada 3 m, sin la planta baja si hay pisos.
-  // Cada una tiene un umbral fijo: con mas noche se prenden las de umbral mas bajo, siempre las mismas
-  // Ademas del cuerpo base, las partes con "w" (la torre de una ficha) tambien llevan ventanas; sus caras
-  // siguen numeradas despues de las del cuerpo (pr.wo es el primer numero de cada prisma)
-  function prepWindows(b, i) {
-    if (b.t && b.t.building === "stadium") return;  // las tribunas no tienen pisos de ventanas
-    const edges = [], list = [];
-    let ne = 0;
-    b.prisms.forEach((pr, q) => {
-      const p = pr.p, n = p.length / 2, h = pr.z1 - pr.z0;
-      if ((q && !pr.w) || pr.apex || h <= 4) return;
-      const floors = Math.floor((h - 1) / 3), f0 = !q && h >= 7 ? 1 : 0;
-      pr.wo = ne;
-      for (let e = 0; e < n; e++) {
-        const j = (e + 1) % n, x0 = p[2 * e], y0 = p[2 * e + 1], dx = p[2 * j] - x0, dy = p[2 * j + 1] - y0;
-        const L = Math.hypot(dx, dy) || 1, nw = Math.floor(L / 3.2);
-        edges.push(x0, y0, dx / L, dy / L, pr.ccw ? dy : -dy, pr.ccw ? -dx : dx);
-        for (let k = 0; k < nw; k++) for (let f = f0; f < floors; f++)
-          list.push([hash(i * 131 + ne + e, k * 977 + f), ne + e, (k + 0.5) * L / nw, pr.z0 + f * 3 + 1]);
-      }
-      ne += n;
-    });
-    if (!list.length) return;
-    list.sort((u, v) => u[0] - v[0]);
-    const arr = new Float32Array(list.length * 3);
-    list.forEach((w, k) => { arr[3 * k] = w[1]; arr[3 * k + 1] = w[2]; arr[3 * k + 2] = w[3]; });
-    const r = hash(i, 7);
-    b.win = { edges, list: arr, n: list.length, face: new Uint8Array(ne),
-              col: r < .68 ? "rgb(255,204,120)" : r < .9 ? "rgb(214,228,255)" : "rgb(255,168,92)" };
-  }
-  // faroles: a lo largo de las calles, a cada lado y alternados (~30 m), y por los senderos de los parques y
-  // el malecon (~22 m); nunca dentro de un edificio ni dos casi en el mismo lugar
-  function prepNight() {
-    scene.buildings.forEach(prepWindows);
-    lamps = [];
-    const seen = new Set();
-    // las estaciones del Metropolitano: un tubo de luz fria bajo el techo de cada modulo, sobre el anden
-    const byId = new Map(scene.buildings.map(b => [b.id, b]));
-    for (const st of metroSt) for (const [id, x, y] of st.mods) {
-      const b = byId.get(id);
-      if (!b) continue;
-      seen.add(Math.round(x / 9) + "," + Math.round(y / 9));
-      lamps.push({ kind: "l", x, y, z: b.z0 + (b.nave || 0), low: b.z0 < -1, st: true });
-    }
-    const put = (x, y, z) => {
-      const key = Math.round(x / 9) + "," + Math.round(y / 9);
-      if (seen.has(key) || !bbIn(x, y)) return;
-      let inside = false;
-      gridQuery(x, y, x, y, o => { if (!inside && o.prisms && o.prisms.some(pr => inPoly(pr.p, x, y))) inside = true; });
-      if (inside) return;
-      seen.add(key);
-      lamps.push({ kind: "l", x, y, z, low: isLow(z, x, y) });
-    };
-    const along = (L, gap, off) => {
-      const p = L.p, zl = L.z;
-      let s = gap / 2, side = 1;
-      for (let i = 0; i + 3 < p.length; i += 2) {
-        const x0 = p[i], y0 = p[i + 1], dx = p[i + 2] - x0, dy = p[i + 3] - y0, len = Math.hypot(dx, dy);
-        if (!len) continue;
-        const ux = dx / len, uy = dy / len, z0 = zl ? zl[i / 2] : 0, z1 = zl ? zl[i / 2 + 1] : 0;
-        for (; s < len; s += gap, side = -side) put(x0 + ux * s + uy * off * side, y0 + uy * s - ux * off * side, z0 + (z1 - z0) * s / len);
-        s -= len;
-      }
-    };
-    for (const L of scene.roads) along(L, 30, (L.w || 6) / 2 + 1);
-    for (const L of scene.walks) if (L.pk) along(L, 22, 1.5);
-  }
-  function sprite(n, stops) {
-    const c = document.createElement("canvas");
-    c.width = c.height = n;
-    const g = c.getContext("2d"), gr = g.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2);
-    for (const [o, col] of stops) gr.addColorStop(o, col);
-    g.fillStyle = gr; g.fillRect(0, 0, n, n);
-    return c;
-  }
-  const POOL = sprite(64, [[0, "rgba(255,206,130,.5)"], [0.45, "rgba(255,190,110,.2)"], [1, "rgba(255,180,100,0)"]]);
-  const HEAD = sprite(16, [[0, "rgba(255,250,228,1)"], [0.35, "rgba(255,226,160,.8)"], [1, "rgba(255,200,120,0)"]]);
-  const STPOOL = sprite(64, [[0, "rgba(226,240,255,.65)"], [0.5, "rgba(206,228,255,.28)"], [1, "rgba(196,220,255,0)"]]);
-  const FARL = sprite(32, [[0, "rgba(255,240,200,1)"], [0.12, "rgba(255,214,150,.75)"], [0.4, "rgba(255,190,110,.25)"], [1, "rgba(255,180,100,0)"]]);
-  const CONE = (() => {  // haz de los faros en el suelo, hacia +x
-    const c = document.createElement("canvas"); c.width = 64; c.height = 32;
-    const g = c.getContext("2d"), gr = g.createLinearGradient(0, 0, 64, 0);
-    gr.addColorStop(0, "rgba(255,236,190,.5)"); gr.addColorStop(1, "rgba(255,236,190,0)");
-    g.fillStyle = gr; g.beginPath(); g.moveTo(0, 12); g.lineTo(64, 0); g.lineTo(64, 32); g.lineTo(0, 20); g.fill();
-    return c;
-  })();
-
-  // ---- #glow: ventanas y faroles, con oclusion de pintor ----
-  let gk = null, settle = 0;  // con que vista se dibujo #glow, y como se lo corre/escala ahora
-  function renderGlow(P, win) {
-    const t0 = performance.now();
-    if (!lamps) prepNight();
-    const W = fx.width, H = fx.height, M = Math.round(0.18 * Math.max(W, H)), CW = W + 2 * M, CH = H + 2 * M;
-    if (glow.width !== CW || glow.height !== CH) {
-      glow.width = CW; glow.height = CH; glow.style.width = CW / dpr + "px"; glow.style.height = CH / dpr + "px";
-    }
-    const g = gctx, [a, b, c, d] = P.G, ex = P.ex + M, ey = P.ey + M, hx = P.hx, hy = P.hy;
-    g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = "source-over"; g.globalAlpha = 1;
-    g.clearRect(0, 0, CW, CH);
-    const pxm = ISO_S * P.unit, tiny = pxm < TINY_PPM, small = pxm < 1.4, dot = Math.max(1, Math.round(pxm * 0.9));
-    const X = (x, y, z) => a * x + c * y + ex + hx * z, Y = (x, y, z) => b * x + d * y + ey + hy * z;
-    const inC = (x0, y0, x1, y1) => x1 > -M && x0 < W + M && y1 > -M && y0 < H + M;
-    // lo que hay que dibujar, en dos niveles, de atras hacia adelante
-    const low = [], up = [];
-    // caja en pantalla de cada edificio: como la proyeccion es lineal, cada termino se minimiza por separado
-    const mn = (k, u, v) => k < 0 ? k * v : k * u, mx = (k, u, v) => k < 0 ? k * u : k * v;
-    for (const o of scene.buildings) {
-      const [x0, y0, x1, y1] = o.bb, z0 = o.z0, z1 = o.top;
-      if (!inC(mn(a, x0, x1) + mn(c, y0, y1) + mn(hx, z0, z1) + ex - M, mn(b, x0, x1) + mn(d, y0, y1) + mn(hy, z0, z1) + ey - M,
-               mx(a, x0, x1) + mx(c, y0, y1) + mx(hx, z0, z1) + ex - M, mx(b, x0, x1) + mx(d, y0, y1) + mx(hy, z0, z1) + ey - M)) continue;
-      o._d = P.depth(o.cx, o.cy); (o.z0 < -1 ? low : up).push(o);
-    }
-    const lr = 9 * pxm + 2;
-    for (const o of lamps) {
-      const sx = X(o.x, o.y, o.z) - M, sy = Y(o.x, o.y, o.z) - M;
-      if (!inC(sx - lr, sy - lr - 7 * pxm, sx + lr, sy + lr)) continue;
-      o._d = P.depth(o.x, o.y) - (o.st ? 12 : 0); (o.low ? low : up).push(o);  // la estacion: despues de su techo
-    }
-    if (!tiny) for (const o of scene.trees) {
-      const sx = X(o.x, o.y, o.z + o.h) - M, sy = Y(o.x, o.y, o.z + o.h) - M, r = o.r * pxm + 1;
-      if (!inC(sx - r, sy - r, sx + r, sy + r)) continue;
-      o._d = P.depth(o.x, o.y); (o.z < -1 ? low : up).push(o);
-    }
-    // borrar (destination-out) o prender (source-over): se juntan en un solo camino hasta que cambia el modo
-    let mode = 0, style = "";
-    const flush = () => {
-      if (mode === 1) { g.globalCompositeOperation = "destination-out"; g.fillStyle = "#000"; g.fill(); }
-      else if (mode === 2) { g.globalCompositeOperation = "source-over"; g.fillStyle = style; g.fill(); }
-      mode = 0;
-    };
-    const begin = (m, s = "") => { if (m !== mode || s !== style) { flush(); mode = m; style = s; g.beginPath(); } };
-    const xs = [], ys = [];
-    const poly = (neg = false) => {  // todos con la misma orientacion: con "nonzero" se suman, nunca se anulan
-      let A = 0;                       // (salvo neg: un hueco, que resta)
-      for (let i = 0, j = xs.length - 1; i < xs.length; j = i++) A += xs[j] * ys[i] - xs[i] * ys[j];
-      if ((A >= 0) !== neg) { g.moveTo(xs[0], ys[0]); for (let i = 1; i < xs.length; i++) g.lineTo(xs[i], ys[i]); }
-      else { g.moveTo(xs[xs.length - 1], ys[ys.length - 1]); for (let i = xs.length - 2; i >= 0; i--) g.lineTo(xs[i], ys[i]); }
-      g.closePath(); xs.length = ys.length = 0;
-    };
-    const building = o => {
-      begin(1);
-      const w = o.win;
-      for (let q = 0; q < o.prisms.length; q++) {
-        const pr = o.prisms[q], p = pr.p, n = p.length / 2;
-        let cx = 0, cy = 0;
-        if (pr.apex) for (let i = 0; i < n; i++) { cx += p[2 * i] / n; cy += p[2 * i + 1] / n; }
-        else { for (let i = 0; i < n; i++) { xs.push(X(p[2 * i], p[2 * i + 1], pr.z1)); ys.push(Y(p[2 * i], p[2 * i + 1], pr.z1)); } poly(); }
-        for (let i = 0; i < n; i++) {
-          const j = (i + 1) % n, dx = p[2 * j] - p[2 * i], dy = p[2 * j + 1] - p[2 * i + 1];
-          const f = P.facing(pr.ccw ? dy : -dy, pr.ccw ? -dx : dx);
-          if (w && pr.wo !== undefined) w.face[pr.wo + i] = f;
-          if (!f && !pr.apex) continue;
-          xs.push(X(p[2 * i], p[2 * i + 1], pr.z0), X(p[2 * j], p[2 * j + 1], pr.z0));
-          ys.push(Y(p[2 * i], p[2 * i + 1], pr.z0), Y(p[2 * j], p[2 * j + 1], pr.z0));
-          if (pr.apex) { xs.push(X(cx, cy, pr.z1)); ys.push(Y(cx, cy, pr.z1)); }
-          else { xs.push(X(p[2 * j], p[2 * j + 1], pr.z1), X(p[2 * i], p[2 * i + 1], pr.z1)); ys.push(Y(p[2 * j], p[2 * j + 1], pr.z1), Y(p[2 * i], p[2 * i + 1], pr.z1)); }
-          poly();
-        }
-      }
-      if (!w || win <= 0) return;
-      const E = w.edges, Lw = w.list, nLit = Math.floor(w.n * win);
-      begin(2, w.col);
-      // de lejos, un punto por ventana (y no todas, para que no quede una mancha)
-      for (let k = 0; k < nLit; k++) {
-        const e = Lw[3 * k];
-        if (!w.face[e] || (small && k % 2)) continue;
-        const o6 = 6 * e, al = Lw[3 * k + 1], z = Lw[3 * k + 2], ux = E[o6 + 2], uy = E[o6 + 3];
-        if (small) {
-          const wx = E[o6] + ux * al, wy = E[o6 + 1] + uy * al;
-          g.rect(Math.round(X(wx, wy, z + 0.7)), Math.round(Y(wx, wy, z + 0.7)), dot, dot);
-          continue;
-        }
-        const wx = E[o6] + ux * (al - 0.65), wy = E[o6 + 1] + uy * (al - 0.65), sx = X(wx, wy, z), sy = Y(wx, wy, z);
-        const Ex = (a * ux + c * uy) * 1.3, Ey = (b * ux + d * uy) * 1.3, Ux = hx * 1.4, Uy = hy * 1.4;
-        g.moveTo(sx, sy); g.lineTo(sx + Ex, sy + Ey); g.lineTo(sx + Ex + Ux, sy + Ey + Uy); g.lineTo(sx + Ux, sy + Uy); g.closePath();
-      }
-    };
-    const R = 9 / 32, hs = Math.max(1.5, pxm * 1.1);
-    // de lejos, charco y foco en un solo sprite, sin transformar (el circulo de 9 m es una elipse alineada)
-    const rw = 9 * Math.hypot(a, c), rh = 9 * Math.hypot(b, d);
-    const lamp = o => {
-      if (mode !== 3) { flush(); mode = 3; g.globalCompositeOperation = "lighter"; }
-      const sx = X(o.x, o.y, o.z), sy = Y(o.x, o.y, o.z);
-      if (tiny) { g.drawImage(FARL, sx - rw, sy - rh, 2 * rw, 2 * rh); return; }
-      g.setTransform(a * R, b * R, c * R, d * R, sx, sy);  // el charco de luz, un circulo de 9 m en el suelo
-      g.drawImage(o.st ? STPOOL : POOL, -32, -32);
-      g.setTransform(1, 0, 0, 1, 0, 0);
-      if (o.st) return;  // la de la estacion va bajo el techo: sin foco a la vista
-      g.drawImage(HEAD, X(o.x, o.y, o.z + 6) - hs, Y(o.x, o.y, o.z + 6) - hs, 2 * hs, 2 * hs);
-    };
-    const tree = o => {
-      begin(1);
-      const cx = X(o.x, o.y, o.z + o.h), cy = Y(o.x, o.y, o.z + o.h), rx = o.r * pxm + 0.5;
-      g.moveTo(cx + rx, cy); g.ellipse(cx, cy, rx, rx * 0.85, 0, 0, Math.PI * 2);
-    };
-    const run = list => {
-      list.sort((u, v) => v._d - u._d);
-      for (const o of list) o.kind === "b" ? building(o) : o.kind === "l" ? lamp(o) : tree(o);
-    };
-    run(low);
-    if (PLAT && low.length) {  // la meseta tapa lo de abajo que queda detras de ella
-      begin(1);
-      for (const [ring, neg] of platRings()) {
-        for (let i = 0; i < ring.length; i += 2) { xs.push(X(ring[i], ring[i + 1], 0)); ys.push(Y(ring[i], ring[i + 1], 0)); }
-        poly(neg);
-      }
-    }
-    run(up);
-    flush();
-    g.globalCompositeOperation = "source-over";
-    gk = { G: P.G.slice(), ex: P.ex, ey: P.ey, hx, hy, W, H, M, win, cost: performance.now() - t0, cur: null };
-  }
-  // la vista nueva es la de #glow escalada y corrida? (zoom y arrastre si; un giro no)
-  function similar(k, P) {
-    const G = P.G, s = Math.abs(k.G[0]) > Math.abs(k.G[1]) ? G[0] / k.G[0] : G[1] / k.G[1];
-    const tol = 1e-5 * (Math.abs(G[0]) + Math.abs(G[1]) + Math.abs(G[2]) + Math.abs(G[3]));
-    for (let i = 0; i < 4; i++) if (Math.abs(G[i] - s * k.G[i]) > tol) return null;
-    if (Math.abs(P.hx - s * k.hx) > tol || Math.abs(P.hy - s * k.hy) > tol || s < 0.7 || s > 1.45) return null;
-    const tx = P.ex - s * k.ex, ty = P.ey - s * k.ey, M = k.M;  // pantalla nueva = s * pantalla vieja + t
-    if (tx - s * M > 0 || ty - s * M > 0 || s * (k.W + M) + tx < k.W || s * (k.H + M) + ty < k.H) return null;
-    return [s, tx - s * M, ty - s * M];
-  }
-  function updateGlow(P, L) {
-    let t = gk && gk.W === fx.width && gk.H === fx.height && gk.win === L.win ? similar(gk, P) : null;
-    if (!t) {
-      // girando, solo si redibujar es barato; si no, se apaga hasta que termine el giro
-      if ((anim || free !== null) && gk && gk.cost > 12) { glow.style.visibility = "hidden"; gk.win = -1; return; }
-      renderGlow(P, L.win);
-      t = [1, -gk.M, -gk.M];
-    }
-    glow.style.visibility = "";
-    if (!gk.cur || t.some((v, i) => v !== gk.cur[i])) {
-      gk.cur = t;
-      glow.style.transform = `matrix(${t[0]},0,0,${t[0]},${t[1] / dpr},${t[2] / dpr})`;
-      // con zoom, al quedarse quieto se redibuja nitido
-      clearTimeout(settle);
-      if (Math.abs(t[0] - 1) > 1e-3) settle = setTimeout(() => { if (gk) gk.win = -1; schedule(); }, 250);
-    }
-    const op = L.level.toFixed(3);
-    if (op !== glowOp) glow.style.opacity = glowOp = op;
-  }
-
-  // ---- #beam: faros, luces traseras y ventanas de los buses, en cada cuadro ----
-  const probe = { x: 0, y: 0, z: 0, zp: 0.2 };
-  const coneSeen = (P, x, y, z) => { probe.x = x; probe.y = y; probe.z = z; return !hiddenTiny(P, probe, P.depth(x, y)); };
-  function drawBeams(P, now, level) {
-    if (beam.width !== fx.width || beam.height !== fx.height) { beam.width = fx.width; beam.height = fx.height; }
-    const g = bctx, W = beam.width, H = beam.height, [a, b, c, d] = P.G;
-    g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = "source-over"; g.globalAlpha = 1;
-    g.clearRect(0, 0, W, H);
-    g.globalAlpha = level;
-    const pxm = ISO_S * P.unit, tiny = pxm < TINY_PPM, dot = Math.max(1, 0.45 * pxm), m = 16 * pxm + 4;
-    const fronts = [], tails = [], bands = [];
-    for (const o of cars) {
-      if (!viva(o)) continue;
-      const z = o.z || 0, [sx, sy] = P.p(o.x, o.y, z);
-      if (sx < -m || sx > W + m || sy < -m || sy > H + m || hiddenTiny(P, o, P.depth(o.x, o.y))) continue;
-      const lz = z + (o.bus ? 0.9 : 0.65), hw = o.wid / 2 - 0.3;
-      // cada cuerpo: [x, y, angulo, largo, lleva faros, lleva luces traseras]; el articulado tiene dos
-      const parts = o.metro ? [[o.head.x, o.head.y, o.ang, ART.front, true, false], [o.rx, o.ry, o.rang, ART.rear, false, true]]
-        : [[o.x, o.y, o.ang, o.len, true, true]];
-      for (const [x, y, ang, len, hasFront, hasBack] of parts) {
-        const ca = Math.cos(ang), sa = Math.sin(ang), hl = len / 2;
-        // el haz en el suelo, 16 m hacia adelante y 7 de ancho al final; si algo tapa la punta (o la mitad)
-        // se acorta (o no se dibuja)
-        const reach = tiny || !hasFront ? 0 : coneSeen(P, x + ca * (hl + 14), y + sa * (hl + 14), z) ? 1
-          : coneSeen(P, x + ca * (hl + 6), y + sa * (hl + 6), z) ? 0.5 : 0;
-        if (reach) {
-          const [qx, qy] = P.p(x + ca * hl, y + sa * hl, z), U = 16 / 64 * reach, V = 7 / 32 * (0.4 + 0.6 * reach);
-          g.globalCompositeOperation = "lighter";
-          g.setTransform((a * ca + c * sa) * U, (b * ca + d * sa) * U, (c * ca - a * sa) * V, (d * ca - b * sa) * V, qx, qy);
-          g.drawImage(CONE, 0, -16);
-          g.setTransform(1, 0, 0, 1, 0, 0);
-        }
-        const front = hasFront && P.facing(ca, sa), back = hasBack && P.facing(-ca, -sa);
-        for (const s of tiny ? [0] : [-1, 1]) {
-          if (front) fronts.push(P.p(x + ca * hl - sa * hw * s, y + sa * hl + ca * hw * s, lz));
-          if (back) tails.push(P.p(x - ca * hl - sa * hw * s, y - sa * hl + ca * hw * s, lz));
-        }
-        if (o.bus && !tiny) for (const s of [-1, 1]) {  // la franja de ventanas del costado que se ve
-          if (!P.facing(-sa * s, ca * s)) continue;
-          const ox = -sa * s * o.wid / 2, oy = ca * s * o.wid / 2, L2 = hl - 0.6;
-          bands.push([P.p(x - ca * L2 + ox, y - sa * L2 + oy, z + 1.8), P.p(x + ca * L2 + ox, y + sa * L2 + oy, z + 1.8),
-                      P.p(x + ca * L2 + ox, y + sa * L2 + oy, z + 2.7), P.p(x - ca * L2 + ox, y - sa * L2 + oy, z + 2.7)]);
-        }
-      }
-    }
-    g.globalCompositeOperation = "source-over";
-    if (!tiny) for (const o of fountains) {  // las piletas iluminadas: la misma agua, de colores, encima del tinte
-      if (!o._vis) continue;
-      const Q = lift(P, o.z || 0), fn = gg => drawFountain(gg, Q, o, true);
-      o._occ.length ? drawOccluded(P, o._bb, o._occ, fn, g) : fn(g);
-    }
-    if (EST && EST.roof) drawEstadioLuces(P, g, level, pxm);
-    if (bands.length) {
-      g.beginPath();
-      for (const q of bands) { q.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); }
-      g.fillStyle = "rgba(255,222,150,.8)"; g.fill();
-    }
-    const dots = (list, col) => {
-      g.beginPath();
-      for (const [x, y] of list) g.rect(x - dot / 2, y - dot / 2, dot, dot);
-      g.fillStyle = col; g.fill();
-    };
-    dots(fronts, "#fff4d8");
-    dots(tails, "#ff3a30");
-    if (sel) drawSelection(P, now, g);  // la seleccion, tambien encima del tinte
-    yoDeNoche(P, now, g);  // y la persona que se maneja
-    g.globalAlpha = 1;
-  }
-
-  // El Estadio Nacional con los reflectores prendidos: lo que se ve por la boca del techo (gradas, cancha, partido
-  // y publico) vuelve a sus colores de dia, encima del tinte, con un poco de luz calida; y en el borde de adentro
-  // del techo, los reflectores que miran a la camara (los del lado de enfrente)
-  function drawEstadioLuces(P, g, level, pxm) {
-    const ri = EST.roof[0], z = EST.roofZ, W = g.canvas.width, H = g.canvas.height, pts = [];
-    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-    for (let i = 0; i < ri.length; i += 2) {
-      const q = P.p(ri[i], ri[i + 1], z);
-      pts.push(q);
-      x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]);
-    }
-    if (x1 < 0 || y1 < 0 || x0 > W || y0 > H) return;
-    g.save();
-    g.beginPath();
-    pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y));
-    g.closePath();
-    g.clip();
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    g.globalCompositeOperation = "source-over";
-    g.globalAlpha = level * 0.85;
-    g.drawImage(cv, 0, 0);
-    g.drawImage(fx, 0, 0);
-    g.globalCompositeOperation = "lighter";
-    g.globalAlpha = level * 0.12;
-    g.fillStyle = "#ffe6b0";
-    g.fillRect(x0, y0, x1 - x0, y1 - y0);
-    g.restore();
-    // los reflectores: uno cada 3 rayos, en el canto de adentro del techo, si miran hacia la camara
-    const n = pts.length, s = Math.max(6, 7 * pxm), dot = Math.max(1, 0.6 * pxm);
-    g.globalCompositeOperation = "lighter";
-    g.globalAlpha = level;
-    g.fillStyle = "#fffbea";
-    for (let i = 0; i < n; i += 3) {
-      const j = (i + 1) % n, dx = ri[2 * j] - ri[2 * i], dy = ri[2 * j + 1] - ri[2 * i + 1];
-      if (!P.facing(-dy, dx)) continue;  // el anillo es antihorario: (-dy, dx) mira hacia la cancha
-      const [x, y] = P.p((ri[2 * i] + ri[2 * j]) / 2, (ri[2 * i + 1] + ri[2 * j + 1]) / 2, z - 0.8);
-      g.drawImage(FARL, x - s / 2, y - s / 2, s, s);
-      g.fillRect(x - dot / 2, y - dot / 2, dot, dot);
-    }
-    g.globalCompositeOperation = "source-over";
-  }
-
-  // llamado por live() en cada cuadro, despues de los moviles
-  function drawNight(P, now, advance) {
-    const dt = Math.min(0.1, Math.max(0, (now - nightLast) / 1000));  // con la pestana oculta no salta horas
-    nightLast = now;
-    if (nightMode === "auto" && advance && animOn) hour = (hour + dt * 24 / DAY_SEC) % 24;
-    else if (nightMode === "ahora") hour = localHour();
-    const L = applyHour(), on = L.level > 0.005;
-    if (on !== glowOn) { glowOn = on; glow.style.display = beam.style.display = on ? "" : "none"; }
-    if (!on) return;
-    updateGlow(P, L);
-    drawBeams(P, now, L.level);
-  }
-  // para snapshot(): tinte y luces sobre el fondo y la capa viva
-  function nightOver(g) {
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    if (tintCss) { g.globalCompositeOperation = "multiply"; g.fillStyle = tintCss; g.fillRect(0, 0, g.canvas.width, g.canvas.height); }
-    g.globalCompositeOperation = "source-over";
-    if (glowOn && gk && gk.cur && glow.style.visibility !== "hidden") {
-      const [s, tx, ty] = gk.cur;
-      g.globalAlpha = +glowOp || 1; g.setTransform(s, 0, 0, s, tx, ty); g.drawImage(glow, 0, 0);
-      g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
-    }
-    if (glowOn) g.drawImage(beam, 0, 0);
-  }
-  applyHour();
+  // dia y noche vive en visor/noche.js; lo que usa de aca (el bucle, la capa viva, la escena armada) se le pasa una vez.
+  // bbIn se arma con la escena: va envuelta para que siempre se lea la de ahora
+  conectarNoche({ schedule, anotar, hiddenTiny, drawOccluded, drawSelection, gridQuery, platRings, isLow, bbIn: (x, y) => bbIn(x, y), viva, cars, ART });
+  iniciarNoche();
   Object.defineProperties(window.tinyLima, {
     hour: { get: () => hour, set: setHour, enumerable: true },
     // pintan ya, salvo en medio de un giro (ahi el cuadro puede no estar todavia): entonces en el proximo cuadro
