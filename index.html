@@ -779,6 +779,9 @@
   let anim = null;   // { h0, h1, t0, dur, born, arc }
   let free = null;   // rumbo que llevan dos dedos mientras giran el mapa (null si no hay gesto de giro)
   let dpr = 1;
+  // celular o tableta (el puntero principal es el dedo): ahi se cuida la bateria y el calor, ver resize() y tick()
+  const TACTIL = matchMedia("(pointer: coarse)").matches, LIVE_MS = 1000 / 30;
+  let lastLive = 0;
   let drawnOff = 0;  // a cuantos grados del rumbo quedo el cuadro del ultimo pintado (0 con la vista quieta)
 
   const ease = t => t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
@@ -827,7 +830,9 @@
   }
 
   function resize() {
-    dpr = window.devicePixelRatio || 1;
+    // en celular, a lo mas 2: con el dpr 3 de un iPhone son ~3 millones de pixeles por lienzo (y hay cuatro
+    // apilados), mas del doble que a 2, y el telefono se calentaba
+    dpr = Math.min(window.devicePixelRatio || 1, TACTIL ? 2 : Infinity);
     cv.width = layer.width = fx.width = innerWidth * dpr;
     cv.height = layer.height = fx.height = innerHeight * dpr;
     redraw();
@@ -883,8 +888,13 @@
   function tick(now) {
     pending = 0;
     if (quieto) return;
+    const base = baseDirty;
     if (baseDirty) { baseDirty = false; frame(now); }
-    live(now);
+    // En celular la capa viva va a 30 por segundo cuando es lo unico que se mueve (autos, mar, luces): repintarla
+    // entera 60 o 120 veces por segundo, sin pausa, calentaba el telefono. Con el fondo cambiando (arrastre,
+    // giro, zoom, vuelo) va con el, a todo lo que da la pantalla. El margen de 4 ms es para no perder un cuadro
+    // por redondeo: a 60 Hz sale uno de cada dos, a 120 Hz uno de cada cuatro.
+    if (base || !TACTIL || now - lastLive >= LIVE_MS - 4) { lastLive = now; live(now); }
     if (scene && animOn) schedule();
   }
 

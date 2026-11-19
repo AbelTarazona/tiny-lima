@@ -108,7 +108,7 @@ Medido en una ventana de 1024×768 con el zoom inicial (`dpr` 1.25 al abrir y 1 
 
 Esa tabla es de cuando las vistas fijas eran PNG ya ampliados. Con las vistas en WebP sin pérdida y el dibujo base solo cambia el peso de los cuadros de vista; las partes nítidas del giro son las mismas. Medido en otra ventana (1024 × 768, `dpr` 1.25), así que los totales no se comparan con la tabla: al abrir **~2.2 MB** (6 cuadros, 0.7 MB, más `manifest.json` y `scene.json`) y un giro de 45° **~2.3 MB** (20 partes nítidas, ~2.0 MB, y 6 cuadros de la vista nueva, ~0.3 MB). Lo comparable: esos mismos 6 cuadros de `h0` pesaban 2.3 MB en PNG, y la vista `h45` entera pasó de 5.6 MB a 2.1 MB. Cada cuadro de vista decodificado ocupa ~3.5 MB de memoria en vez de ~14 MB (calculado por sus dimensiones, no medido en el navegador).
 
-Con el zoom alejado (`wantHi()` falso) un giro baja los 8 cuadros chicos (**~5.5 MB**, 0.7 MB cada uno) y ninguna parte nítida. Solo pasa en pantallas de `dpr` bajo: `wantHi()` es verdadero cuando `zoom × dpr > 0.375`, o sea siempre que `dpr` ≥ 2.5 (el zoom mínimo es 0.15), como en casi cualquier teléfono actual.
+Con el zoom alejado (`wantHi()` falso) un giro baja los 8 cuadros chicos (**~5.5 MB**, 0.7 MB cada uno) y ninguna parte nítida. Solo pasa en pantallas de `dpr` bajo: `wantHi()` es verdadero cuando `zoom × dpr > 0.375`, o sea siempre que `dpr` ≥ 2.5 (el zoom mínimo es 0.15). En celular el `dpr` se topa en 2 (ver [Capa viva](#capa-viva-animación)), así que ahí pasa con zoom menor a 0.19.
 
 ### Giro con dos dedos
 
@@ -224,6 +224,13 @@ Por ejemplo `tinylima.com/#huaca-pucllana&giro=90&hora=noche`.
 - **Al compartir**, la vista previa es la del sitio (portada y descripción generales), no la del lugar: el fragmento no viaja al servidor, y para una tarjeta por lugar haría falta una página por lugar.
 
 ## Capa viva (animación)
+
+**En celular o tableta** (`TACTIL`: `pointer: coarse`) se cuida el calor y la batería, porque un iPhone se calentaba con la web abierta:
+
+- La capa viva se repinta a **30 por segundo** cuando es lo único que se mueve (`tick()`, `LIVE_MS`). Antes iba en cada cuadro de pantalla, 60 o 120 por segundo, sin pausa. Si el fondo cambia (arrastre, giro, zoom, vuelo) va con él, a todo lo que da la pantalla.
+- Los lienzos se crean con `dpr` 2 como máximo (`resize()`): con el `dpr` 3 de un iPhone eran ~3 millones de píxeles por lienzo, más del doble.
+
+Comprobado en la emulación de 375 × 812 con toque (pantalla de 100 Hz): 33 repintados por segundo en reposo y 98 durante un giro; en escritorio sigue en 100. El tope de `dpr` no se pudo ejercitar (la emulación da `dpr` 2) y **no se midió la temperatura ni el consumo en un teléfono real**.
 
 Todo se genera en el navegador a partir de `scene.json`:
 
