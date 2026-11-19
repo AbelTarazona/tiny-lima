@@ -302,7 +302,7 @@
     a.textContent = EN ? "Español" : "English"; a.lang = a.hreflang = otro; a.href = "?lang=" + otro;
     a.onclick = e => { e.preventDefault(); location.replace(location.pathname + "?lang=" + otro + location.hash); };
     if (!EN) return;
-    const sub = document.querySelector(".hero > .tag"); sub.textContent = sub.textContent.replace(/^Muestra/, "Sample");
+    const sub = document.querySelector(".hero > .tag"); sub.textContent = sub.textContent.replace(/^Muestra/, "Sample");
     document.title = "About Tiny Lima · Miraflores in isometric pixel art";
     const TXT = {
       "lema": "Whole cities, sample size. Lima, and then Peru, as isometric pixel-art maps drawn by code.",
