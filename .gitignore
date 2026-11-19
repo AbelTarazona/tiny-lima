@@ -6,3 +6,6 @@ out/*
 social/tiny_lima.mp4
 .env
 tiles/
+
+# piezas para redes (imágenes de posts), se generan aparte
+social/
