@@ -14,7 +14,7 @@ que no vienen de OSM y pasan estos filtros:
 Si dos huellas de Overture se pisan mas de MAX_SELF, queda la mas grande.
 
 El filtro compara con los datos de OSM que hay en data/: si se bajan datos nuevos de OSM o
-cambia BBOX en render.py, hay que volver a correr este script y despues gem15.py.
+cambia el recuadro de la zona en zonas.py, hay que volver a correr este script y despues gem15.py.
 
 Uso:  python overture.py [data/osm_miraflores.json] [--release 2026-10-21.0]
 Hace falta duckdb y shapely (pip install duckdb shapely), solo para bajar; render.py y gem15.py
@@ -51,7 +51,6 @@ def main():
     import argparse
     import datetime
     import math
-    import re
     import time
 
     import duckdb
@@ -60,6 +59,7 @@ def main():
     from shapely.strtree import STRtree
 
     import osm_rel
+    import zonas
 
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("src", nargs="?", default="data/osm_miraflores.json")
@@ -67,10 +67,8 @@ def main():
     args = ap.parse_args()
     out_path = os.path.join(os.path.dirname(args.src), "overture_buildings.json")
 
-    # el recuadro del mapa sale de render.py, como en gem15.py
-    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "render.py"), encoding="utf-8") as f:
-        m = re.search(r"^BBOX = \(([^)]*)\)", f.read(), re.M)
-    S, W, N, E = (float(v) for v in m.group(1).split(","))
+    # el recuadro sale de zonas.py, el mismo que usa render.py para este archivo de datos
+    S, W, N, E = zonas.por_src(args.src)[1]["bbox"]
     MX, MY = 111320 * math.cos(math.radians((S + N) / 2)), 110574  # metros por grado, locales
     to_m = lambda g: Polygon([((x - W) * MX, (y - S) * MY) for x, y, *_ in g.exterior.coords])  # noqa: E731
     xy = lambda g: [((q["lon"] - W) * MX, (q["lat"] - S) * MY) for q in g]  # noqa: E731

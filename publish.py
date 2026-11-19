@@ -223,14 +223,32 @@ def by_content(m, tiles=None):
         tag(tiles / "motion", mo)
         for t in (mo.get("hi") or {}).get("tiles", []):
             tag(tiles / "motion", t)
+    # las otras zonas (ver zonas.py): sus imagenes van al mismo c/ y el visor las pide por blob
+    for z in m.get("zones", []):
+        zd = tiles / z["dir"]
+        for v in z["views"]:
+            for t in v["tiles"]:
+                tag(zd / v["dir"], t)
+        for mo in z["motion"]:
+            tag(zd / "motion", mo)
+            for t in (mo.get("hi") or {}).get("tiles", []):
+                tag(zd / "motion", t)
+        # su scene.json tambien va por contenido (c/<sha256>.json): el visor la junta con la de Miraflores
+        if (zd / "scene.json").exists():
+            z["scene"] = {"file": "scene.json"}
+            tag(zd, z["scene"])
     return m, blobs
 
 
 def refs(m):
     """Las claves de c/ que nombra un manifiesto. Uno de antes de la publicacion por contenido no nombra ninguna."""
-    items = [t for v in m.get("views", []) for t in v.get("tiles", [])]
-    for mo in m.get("motion", []):
-        items += [mo] + list((mo.get("hi") or {}).get("tiles", []))
+    items = []
+    for z in [m] + m.get("zones", []):
+        items += [t for v in z.get("views", []) for t in v.get("tiles", [])]
+        for mo in z.get("motion", []):
+            items += [mo] + list((mo.get("hi") or {}).get("tiles", []))
+        if z.get("scene"):
+            items.append(z["scene"])
     return {t["blob"] for t in items if str(t.get("blob", "")).startswith("c/")}
 
 

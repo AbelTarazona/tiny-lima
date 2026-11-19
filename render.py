@@ -30,6 +30,7 @@ from PIL import Image, ImageChops, ImageColor, ImageDraw
 
 import osm_rel
 import overture
+import zonas
 
 ap = argparse.ArgumentParser()
 ap.add_argument("src", nargs="?", default="data/osm_miraflores.json")
@@ -42,6 +43,8 @@ ARGS = ap.parse_args()
 if ARGS.preview and (ARGS.all or ARGS.motion):
     ap.error("--preview va solo, con --heading si hace falta")
 SRC = ARGS.src
+ZONA, Z = zonas.por_src(SRC)  # cada zona tiene su recuadro y su carpeta de salida (ver zonas.py)
+OUT = Z["out"]
 HEADINGS = list(range(0, 360, 45))
 MOTION_HEADINGS = [h for h in range(0, 360, 5) if h % 45]  # cuadros intermedios para girar fluido
 
@@ -67,30 +70,50 @@ if ARGS.all:
         sys.exit("las vistas no tienen los mismos objetos: " + repr(results))
     views = []
     for hd in HEADINGS:
-        with open(f"tiles/h{hd}/view.json") as f:
+        with open(f"{OUT}/h{hd}/view.json") as f:
             views.append(json.load(f))
     for v in views:  # el mismo punto del mundo debe caer donde cada vista dice
         a, b, c, d_, e_, f_ = v["affine"]
         wx, wy = views[0]["start_world"]
         px, py = a * wx + c * wy + e_, b * wx + d_ * wy + f_
         assert math.hypot(px - v["start"][0], py - v["start"][1]) < 3, (v["heading"], px, py, v["start"])
-    for name in os.listdir("tiles"):  # cuadros sueltos de la version sin rotacion
+    for name in os.listdir(OUT):  # cuadros sueltos de la version sin rotacion
         if name.endswith(".png"):
-            os.remove(os.path.join("tiles", name))
+            os.remove(os.path.join(OUT, name))
     motion = []
     for hd in MOTION_HEADINGS:
-        with open(f"tiles/motion/m{hd}.json") as f:
+        with open(f"{OUT}/motion/m{hd}.json") as f:
             motion.append(json.load(f))
-    with open("tiles/manifest.json", "w") as f:
+    with open(f"{OUT}/manifest.json", "w") as f:
         json.dump({"build": int(time.time()), "views": views, "motion": motion,
                    "start": views[0]["start_world"]}, f, indent=1)
     print(f"{len(views)} vistas listas")
+    # el manifiesto principal (tiles/) lleva ademas las otras zonas ya dibujadas, para que el visor las ponga
+    # en su lugar. Se rehace al terminar cualquier zona: asi da igual en que orden se dibujen
+    main = os.path.join(zonas.ZONAS["miraflores"]["out"], "manifest.json")
+    if os.path.exists(main):
+        with open(main) as f:
+            mm = json.load(f)
+        mm["zones"] = []
+        for slug, z in zonas.ZONAS.items():
+            zm = os.path.join(z["out"], "manifest.json")
+            if slug == "miraflores" or not os.path.exists(zm):
+                continue
+            with open(zm) as f:
+                zd = json.load(f)
+            rel = os.path.relpath(z["out"], zonas.ZONAS["miraflores"]["out"]).replace(os.sep, "/") + "/"
+            mm["zones"].append({"slug": slug, "nombre": z["nombre"], "dir": rel, "build": zd["build"], "start": zd["start"],
+                                "views": zd["views"], "motion": zd["motion"]})
+        with open(main, "w") as f:
+            json.dump(mm, f, indent=1)
+        print(f"manifiesto principal: {len(mm['zones'])} zona(s) mas: {[z['slug'] for z in mm['zones']]}")
     sys.exit(0)
 
 # ---- area y proyeccion -------------------------------------------------------------------
-BBOX = (-12.1345, -77.0450, -12.1080, -77.0245)  # sur, oeste, norte, este: de la Huaca Pucllana y Kennedy hasta el mar
-LAT0 = (BBOX[0] + BBOX[2]) / 2
-LON0 = (BBOX[1] + BBOX[3]) / 2
+BBOX = Z["bbox"]  # sur, oeste, norte, este (ver zonas.py)
+# el origen es el mismo para todas las zonas, el centro de Miraflores: asi comparten los metros del mundo
+LAT0 = (zonas.ORIGEN_BBOX[0] + zonas.ORIGEN_BBOX[2]) / 2
+LON0 = (zonas.ORIGEN_BBOX[1] + zonas.ORIGEN_BBOX[3]) / 2
 MX = 111320 * math.cos(math.radians(LAT0))  # metros por grado de longitud
 MY = 110574                                  # metros por grado de latitud
 
@@ -326,6 +349,7 @@ def centroid(pts):
 
 kennedy = next((geom(e) for e in ELEMENTS if e.get("tags", {}).get("name") == "Parque John F. Kennedy"), None)
 KENNEDY_C = centroid(kennedy) if kennedy else to_m(-12.1219, -77.0302)
+START_C = to_m(*Z["inicio"]) if "inicio" in Z else KENNEDY_C  # donde abre el visor (en Miraflores, el Kennedy)
 CHURCH_NAVE_H, CHURCH_TOWER_H = 14.0, 42.0
 
 
@@ -602,13 +626,21 @@ def _cliff_chain():
     return _resample(out, 6.0)
 
 
-CHAIN = _cliff_chain()
+def _far_line(off):
+    """Una linea recta de noroeste a sureste, `off` metros al suroeste de la esquina suroeste del recuadro:
+    en una zona sin costa hace de acantilado y de orilla, y todo el recuadro queda arriba, en la meseta."""
+    k = X0 + Y0 - off  # la recta x + y = k deja el recuadro entero del lado de la meseta (x + y mayor)
+    L = (X1 - X0) + (Y1 - Y0) + 1000
+    return _resample([(k / 2 - L, k / 2 + L), (k / 2 + L, k / 2 - L)], 6.0)
+
+
+CHAIN = _cliff_chain() if Z["costa"] else _far_line(400)
 NORMALS = []  # hacia el mar
 for i in range(len(CHAIN)):
     (ax, ay), (bx, by) = CHAIN[max(0, i - 3)], CHAIN[min(len(CHAIN) - 1, i + 3)]
     n = math.hypot(bx - ax, by - ay) or 1.0
     NORMALS.append(((by - ay) / n, -(bx - ax) / n))
-COAST = wpts(WAYS[COAST_ID])
+COAST = wpts(WAYS[COAST_ID]) if Z["costa"] else _far_line(700)
 if (COAST[-1][0] - COAST[0][0]) - (COAST[-1][1] - COAST[0][1]) < 0:
     COAST = COAST[::-1]
 _F = 3000.0
@@ -2029,7 +2061,8 @@ def paint_sea(gimg):
     """El mar: color por distancia a la orilla (campo SEA_D en metros del mundo), espuma en la
     orilla, olas paralelas a la costa y algunos brillos. Todo anclado al mundo: gira con el mapa."""
     m = Image.new("L", (W, H), 0)
-    ImageDraw.Draw(m).polygon([P(*rot(x, y)) for x, y in SEA], fill=255)
+    if len(SEA) >= 3:  # una zona sin costa no tiene mar
+        ImageDraw.Draw(m).polygon([P(*rot(x, y)) for x, y in SEA], fill=255)
     ys, xs = np.nonzero(np.array(m))
     if not len(xs):
         return gimg
@@ -2186,7 +2219,8 @@ slab_sides()
 ground_L = paint_ground("L")
 ground_U = paint_ground("U")
 mask_L = Image.new("L", (W, H), 0)
-ImageDraw.Draw(mask_L).polygon([P(*rot(x, y), LOW_Z) for x, y in LOWPOLY], fill=255)
+if len(LOWPOLY) >= 3:  # una zona sin costa no tiene parte baja
+    ImageDraw.Draw(mask_L).polygon([P(*rot(x, y), LOW_Z) for x, y in LOWPOLY], fill=255)
 mask_U = Image.new("L", (W, H), 0)
 _md = ImageDraw.Draw(mask_U)
 _md.polygon([P(*rot(x, y)) for x, y in PLAT], fill=255)
@@ -2995,20 +3029,21 @@ for _, kind, data in sorted(objects, key=lambda o: -o[0]):
         draw_tree(*data)
 
 # ---- salida ------------------------------------------------------------------------------
-VDIR = f"tiles/h{HEADING}"
+VDIR = f"{OUT}/h{HEADING}"
+ODIR = "out" if ZONA == "miraflores" else f"out/{ZONA}"  # out/full.png es el de Miraflores (lo usa marca.py)
 if ARGS.preview:
-    os.makedirs("out", exist_ok=True)
-    name = f"out/preview_{ARGS.preview}_h{HEADING}.png"
+    os.makedirs(ODIR, exist_ok=True)
+    name = f"{ODIR}/preview_{ARGS.preview}_h{HEADING}.png"
     save(img.resize((W * UPSCALE, H * UPSCALE), Image.NEAREST), name, compress_level=1)
     print(f"{name} ({W * UPSCALE}x{H * UPSCALE}; en la vista entera empieza en {FX0 * UPSCALE},{FY0 * UPSCALE})")
     sys.exit(0)
 if ARGS.motion:
     # cuadro intermedio para el giro: una imagen chica con perdida (alejado o mientras baja la nitida)
-    os.makedirs("tiles/motion", exist_ok=True)
+    os.makedirs(f"{OUT}/motion", exist_ok=True)
     name = f"m{HEADING}.webp"
     K = MOTION_K
     small = img.convert("RGB").resize((round(W * K), round(H * K)), Image.LANCZOS)
-    save(small, f"tiles/motion/{name}", quality=MOTION_Q, method=6)
+    save(small, f"{OUT}/motion/{name}", quality=MOTION_Q, method=6)
     affine = [K * S * (CO - SI), K * -S / 2 * (CO + SI), K * S * (-SI - CO), K * -S / 2 * (CO - SI),
               K * OX, K * OY]
     # version nitida: el dibujo base sin perdida (webp lossless pesa poco en pixel art), en cuadros
@@ -3021,18 +3056,18 @@ if ARGS.motion:
         for c in range(GRID):
             tname = f"m{HEADING}_{r}_{c}.webp"
             save(full.crop((c * tw, r * th, min((c + 1) * tw + 2, W), min((r + 1) * th + 2, H))),
-                 f"tiles/motion/{tname}", lossless=True, quality=50, method=1)  # sin perdida igual; ~6x mas rapido que method=4 y pesa lo mismo
+                 f"{OUT}/motion/{tname}", lossless=True, quality=50, method=1)  # sin perdida igual; ~6x mas rapido que method=4 y pesa lo mismo
             hi["tiles"].append({"row": r, "col": c, "file": tname})
-    with open(f"tiles/motion/m{HEADING}.json", "w") as f:
+    with open(f"{OUT}/motion/m{HEADING}.json", "w") as f:
         json.dump({"heading": HEADING, "file": name, "width": small.width, "height": small.height,
                    "affine": affine, "hi": hi}, f)
     print(f"{len(buildings)} edificios, {len(trees)} arboles; giro {small.width}x{small.height}")
     sys.exit(0)
-os.makedirs("out", exist_ok=True)
+os.makedirs(ODIR, exist_ok=True)
 os.makedirs(VDIR, exist_ok=True)
 if HEADING == 0:
-    save(img.resize((W // 2, H // 2), Image.LANCZOS), "out/full.png", optimize=True)
-save(img.resize((1600, round(1600 * H / W)), Image.LANCZOS), f"out/preview_h{HEADING}.png")
+    save(img.resize((W // 2, H // 2), Image.LANCZOS), f"{ODIR}/full.png", optimize=True)
+save(img.resize((1600, round(1600 * H / W)), Image.LANCZOS), f"{ODIR}/preview_h{HEADING}.png")
 U = UPSCALE
 # Los cuadros se guardan con el dibujo base (webp sin perdida) y el visor los amplia x UPSCALE sin
 # suavizar: se ve igual que guardarlos ya ampliados, pesa ~1/3 y ocupa 1/4 de memoria al decodificar.
@@ -3058,9 +3093,9 @@ for r in range(GRID):
              f"{VDIR}/{name}", lossless=True, quality=50, method=4)
         view["tiles"].append({"row": r, "col": c, "file": name})
 # donde cae el Parque Kennedy (el centro de su poligono en OSM), para que el visor abra ahi
-kx, ky = P(*KENNEDY_C)
+kx, ky = P(*START_C)
 view["start"] = [kx * U, ky * U]
-view["start_world"] = list(unrot(*KENNEDY_C))
+view["start_world"] = list(unrot(*START_C))
 with open(f"{VDIR}/view.json", "w") as f:
     json.dump(view, f, indent=1)
 
@@ -3078,6 +3113,8 @@ def sea_live():
         return float(SEA_D[r, c])
 
     pts = [p for p in _resample(COAST, 8.0) if X0 - 1 <= p[0] <= X1 + 1 and Y0 - 1 <= p[1] <= Y1 + 1]
+    if len(pts) < 3:  # una zona sin costa: no hay olas ni brillos
+        return {"tracks": [], "glint": []}
     a = np.array(pts)
     tan = np.roll(a, -2, 0) - np.roll(a, 2, 0)
     tan[:2], tan[-2:] = a[2] - a[0], a[-1] - a[-3]
@@ -3307,6 +3344,6 @@ if HEADING == 0:
         r, h, _ = tree_dims(tid)
         scene["trees"].append([round(x, 2), round(y, 2), round(r, 2), round(h, 2), round(TREE_Z.get(tid, LZ[lvl]), 1)])
     scene["terrain"]["sea"] = sea_live()
-    with open("tiles/scene.json", "w", encoding="utf-8") as f:
+    with open(f"{OUT}/scene.json", "w", encoding="utf-8") as f:
         json.dump(scene, f, ensure_ascii=False, separators=(",", ":"))
 print(f"{len(buildings)} edificios, {len(trees)} arboles; mapa {BW}x{BH}, cuadros {TW}x{TH}")

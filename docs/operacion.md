@@ -25,6 +25,8 @@ Esto es lo que se usó para generar el mapa:
 | `python overture.py` | rehace `data/overture_buildings.json` con las huellas de Overture que OSM no tiene; después hay que correr `gem15.py` | ~1 min (consulta el parquet público de Overture en S3, sin cuenta) |
 | `python gem15.py` | rehace `data/gem15_heights.json` con las alturas de GEM-15; después hay que correr `render.py --all` | ~10 s (baja ~1 MB) |
 
+| `python render.py data/estadio/osm.json --all` | dibuja la zona del Estadio Nacional en `tiles/z/estadio/` y la suma a `"zones"` del manifiesto principal (ver [arquitectura.md](arquitectura.md#zonas)). Antes van `python overture.py data/estadio/osm.json` y `python gem15.py data/estadio/osm.json` | ~5 min |
+
 Si regeneras sin `--all`, el `build` del manifiesto no cambia y el navegador puede seguir mostrando lo que tiene en caché. En ese caso recarga con Ctrl+F5 o corre `--all`.
 
 En el app de Claude, `.claude/launch.json` tiene la configuración `tiny-lima` que levanta el mismo servidor.
@@ -93,7 +95,7 @@ Cada build tiene su carpeta, así que el sitio publicado no cambia hasta que se 
 
 Cada imagen se guarda una sola vez en el bucket, con su contenido como nombre: `c/<sha256>.webp`. Todos los builds la comparten. La carpeta de un build tiene solo dos archivos, `scene.json` y `manifest.json`. El manifiesto es el de `tiles/` con un campo `blob` en cada imagen (cuadros de las vistas, cuadros de giro y sus partes nítidas) que dice qué archivo de `c/` usar. `file` queda igual porque el visor lo usa como clave del cuadro: hay cuadros idénticos dentro de una vista (las esquinas vacías de `h0`, `h90`, `h180` y `h270`) que comparten el mismo `blob`.
 
-Como un render da los mismos bytes con los mismos datos, un build nuevo sube solo las imágenes que cambiaron, más esos dos archivos (~1.6 MB). Un cuadro de `c/` no cambia nunca: el visor lo pide sin `?b=` y el navegador lo reusa de un build a otro. `tiles/` en local no cambia de forma. Sigue teniendo una carpeta por vista; el visor usa `blob` solo cuando lee del bucket.
+Como un render da los mismos bytes con los mismos datos, un build nuevo sube solo las imágenes que cambiaron, más esos dos archivos (~1.6 MB). Un cuadro de `c/` no cambia nunca: el visor lo pide sin `?b=` y el navegador lo reusa de un build a otro. Las imágenes de las zonas (`"zones"` del manifiesto) van igual a `c/`, y también su `scene.json`, como `c/<sha256>.json`. El manifiesto lo nombra en `"scene": {"file", "blob"}` de cada zona. `tiles/` en local no cambia de forma. Sigue teniendo una carpeta por vista; el visor usa `blob` solo cuando lee del bucket.
 
 `publish.py` sube primero las imágenes que faltan en `c/` (las busca por nombre y tamaño), después `scene.json` y al final `manifest.json`: si el manifiesto de un build está en el bucket, está todo lo que nombra.
 

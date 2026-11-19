@@ -25,6 +25,25 @@ render.py  (Python + Pillow + numpy + scipy, todo procedural)
 index.html  (visor: HTML + CSS + JS vanilla, Canvas 2D, sin dependencias)
 ```
 
+## Zonas
+
+El mapa puede tener más de un recuadro. `zonas.py` los define: Miraflores (`data/`, `tiles/`) y el Estadio Nacional (`data/estadio/`, `tiles/z/estadio/`), del Parque de la Reserva al de la Exposición. `render.py`, `overture.py` y `gem15.py` eligen la zona por el archivo de datos que reciben (`python render.py data/estadio/osm.json --all`).
+
+Todas usan el mismo origen de metros, el centro del recuadro de Miraflores (`ORIGEN_BBOX`). Así un punto cae en los mismos metros en todas y el visor las pone en su lugar real, sin costuras. Lo que hay entre una zona y otra no se dibuja y queda negro. Una zona sin costa (`"costa": False`) no tiene acantilado ni mar.
+
+Al dibujar una zona, `render.py` agrega su entrada al `manifest.json` principal, en `"zones"`:
+
+```jsonc
+"zones": [{"slug": "estadio", "nombre": "Estadio Nacional", "dir": "z/estadio/", "build": 1795..., "start": [x, y],
+           "views": [ /* como las de Miraflores */ ], "motion": [ /* idem */ ]}]
+```
+
+El visor pide y dibuja los cuadros de cada zona junto con el de Miraflores del mismo rumbo, pero solo los que caen en pantalla. En el buscador, cada zona aparece como lugar («Zona del mapa»). Un manifiesto sin `zones` se ve como antes.
+
+El visor también junta el `scene.json` de cada zona con el de Miraflores (`unirZonas`): edificios, parques, calles, senderos, árboles, piletas y estaciones. Así la zona tiene clic, tarjetas, buscador, autos, gente y luces de noche. Cada zona trae su recuadro y su meseta. El mar sigue siendo el de Miraflores. Los autos y la gente se reparten por largo de calle en todas las zonas, con la misma densidad. Los de una zona que no está en pantalla se quedan quietos y no se pintan, así que una zona más no encarece el cuadro. Si la escena de una zona no llega, la zona se ve igual pero sin todo eso. Lo que falta: si falla un cuadro de la zona no hay relleno de respaldo.
+
+Para agregar una zona: sumarla en `ZONAS`, bajar su OSM a la carpeta de datos (los mismos archivos que `data/`) y correr, con ese archivo, `overture.py`, `gem15.py` y `render.py --all`.
+
 ## Qué hace cada parte
 
 ### `render.py`

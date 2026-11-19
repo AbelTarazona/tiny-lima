@@ -472,7 +472,7 @@
   // compartida entre builds. Como el nombre es el contenido, no cambia nunca y no lleva ?b=. En tiles/ y en
   // los builds de antes se usa "file" dentro de la carpeta de la vista. "file" sigue siendo la clave del cuadro.
   const BUCKET = BASE.replace(/[^/]+\/$/, "");
-  const imgUrl = (dir, t) => t.blob ? BUCKET + t.blob : `${BASE}${dir}/${t.file}?b=${m.build}`;
+  const imgUrl = (dir, t, b = m.build) => t.blob ? BUCKET + t.blob : `${BASE}${dir}/${t.file}?b=${b}`;  // b: el build de la zona
   // Imagen con reintentos: un corte de red o un 429 del bucket no deja un hueco para siempre. `listo` se
   // llama cuando se resuelve el primer intento, haya cargado o no (asi un giro no se queda esperando), y
   // otra vez si un reintento la trae. Lo que se dibuja ya revisa que la imagen este completa.
@@ -513,56 +513,91 @@
   const motion = new Map((m.motion || []).map(f =>
     [f.heading, { ...f, tile_w: 0, tile_h: 0, motion: true, hi: { ...f.hi, imgs: [], got: new Set() } }]));
   const frames = [...views, ...motion.values()];
+  // Las otras zonas (zonas.py, p. ej. el Estadio Nacional): cada una trae sus vistas y cuadros de giro, con el
+  // mismo origen de metros que Miraflores, asi que caen en su lugar real. Cada cuadro de Miraflores lleva en .zs
+  // los de las zonas con su mismo rumbo, que se piden y se dibujan con el (debajo), solo si caen en pantalla.
+  // Lo que hay entre zona y zona no esta dibujado: queda el fondo negro. Sin "zones" (builds de antes) no hay nada.
+  const zonas = (m.zones || []).map(z => ({
+    ...z,
+    zv: new Map(z.views.map(v => [v.heading, { ...v, dir: z.dir + v.dir, build: z.build }])),
+    zm: new Map(z.motion.map(f => [f.heading, { ...f, tile_w: 0, tile_h: 0, motion: true, mdir: z.dir + "motion",
+      build: z.build, hi: { ...f.hi, imgs: [], got: new Set() } }])),
+  }));
+  for (const f of frames) f.zs = [];
+  for (const z of zonas) {
+    for (const v of views) { const c = z.zv.get(v.heading); if (c) { c.main = v; v.zs.push(c); } }
+    for (const f of motion.values()) { const c = z.zm.get(f.heading); if (c) { c.main = f; f.zs.push(c); } }
+  }
+  // los cuadros de zona de f que caen en pantalla con rumbo h (un cuadro de giro se mide por su version nitida)
+  const zonasDe = (f, h) => (f.zs || []).filter(z => visibleTiles(z.motion ? z.hi : z, h, VIEW_PAD).length > 0);
   let vi = 0, cur = views[0];
   let relleno = null;  // cuadro de giro chico que tapa un cuadro fallado de la vista quieta (drawSteady)
 
   // nada se baja hasta que hace falta: la vista inicial al abrir, el resto al girar hacia alla
   function load(v) {
     if (!v.motion) return loadView(v);
+    loadOne(v);
+    for (const z of zonasDe(v, v.heading)) loadOne(z);
+  }
+  function loadOne(v) {
     if (v.imgs) return;
     // se decodifica antes de usarla, asi el primer cuadro en que aparece no se traba
     // si entretanto se libero (tidy), esta respuesta ya no cuenta
     const ready = () => { if (v.imgs !== imgs) return; v.readyAt = performance.now(); redraw(); };
-    const imgs = [{ row: 0, col: 0, file: v.file, img: getImg(imgUrl("motion", v), ready) }];
+    const imgs = [{ row: 0, col: 0, file: v.file, img: getImg(imgUrl(v.mdir || "motion", v, v.build), ready) }];
     v.imgs = imgs;
   }
 
   // version nitida de un cuadro de giro: baja solo las zonas que caen en pantalla con rumbo h
   function loadHi(f, h) {
+    loadHiOne(f, h);
+    for (const z of zonasDe(f, h)) loadHiOne(z, h);
+  }
+  function loadHiOne(f, h) {
     const lv = f.hi;
     for (const t of visibleTiles(lv, h)) {
       if (lv.got.has(t.file)) continue;
       lv.got.add(t.file);
       const e = { ...t, ready: false };
-      e.img = getImg(imgUrl("motion", t), () => { e.ready = true; redraw(); });
+      e.img = getImg(imgUrl(f.mdir || "motion", t, f.build), () => { e.ready = true; redraw(); });
       lv.imgs.push(e);
     }
   }
   // `ready` dice que el primer intento ya se resolvio (para no esperar de mas); `drawable`, que se puede dibujar
   const drawable = e => e.ready && e.img.complete && e.img.naturalWidth > 0;
-  const hiReady = (f, h) => visibleTiles(f.hi, h).every(t => f.hi.imgs.some(e => e.file === t.file && drawable(e)));
+  const hiOne = (f, h) => visibleTiles(f.hi, h).every(t => f.hi.imgs.some(e => e.file === t.file && drawable(e)));
+  // un cuadro y sus zonas en pantalla: lo que se pregunte del cuadro tiene que valer tambien para ellas
+  const conZonas = one => (f, h) => one(f, h) && zonasDe(f, h ?? f.heading).every(z => one(z, h));
+  const hiReady = conZonas(hiOne);
   // ¿se puede dibujar este cuadro con rumbo h sin dejar huecos? Un cuadro de giro sirve si tiene su
   // version chica o si ya llegaron sus partes nitidas en pantalla (con zoom alto no se pide la chica)
-  const frameOk = (f, h) => f.motion ? !!f.readyAt || (f.hi.imgs.length > 0 && hiReady(f, h))
-                                     : !!f.readyAt && viewReady(f);
+  const frameOk = conZonas((f, h) => f.motion ? !!f.readyAt || (f.hi.imgs.length > 0 && hiOne(f, h))
+                                              : !!f.readyAt && viewReadyOne(f));
 
   // vista fija: tambien baja solo sus cuadros en pantalla, con un margen mas ancho (VIEW_PAD) para que
   // al arrastrar ya esten los vecinos. readyAt = cuando quedo completo lo que se ve; se borra si falta algo.
   const VIEW_PAD = 0.3;
-  const viewReady = v => !!v.imgs && visibleTiles(v, v.heading).every(t => v.imgs.some(e => e.file === t.file && e.ready));
+  const viewReadyOne = v => !!v.imgs && visibleTiles(v, v.heading).every(t => v.imgs.some(e => e.file === t.file && e.ready));
+  const viewReady = conZonas(viewReadyOne);
   // ¿todo lo que se ve de la vista se puede dibujar? Si un cuadro fallo, viewReady ya es cierto pero hay hueco
-  const viewShown = v => !!v.imgs && visibleTiles(v, v.heading).every(t => v.imgs.some(e => e.file === t.file && drawable(e)));
+  const viewShown = conZonas(v => !!v.imgs && visibleTiles(v, v.heading).every(t => v.imgs.some(e => e.file === t.file && drawable(e))));
   // El arranque cuenta lo que de verdad falta: la parte de los cuadros en pantalla que ya llegó, dicha en
   // metros del testigo de la ciudad (data-cota). Con 83 m y la mitad de los cuadros, «41 de 83 m».
   const COTA = +arranque?.dataset.cota || 0, arrN = document.getElementById("arrn"), arrB = document.getElementById("arrb");
   function avance() {
     if (!arrN || !arrB) return;
-    const ts = cur.imgs ? visibleTiles(cur, cur.heading) : [];
-    const f = ts.length ? ts.filter(t => cur.imgs.some(e => e.file === t.file && e.ready)).length / ts.length : 0;
+    // los cuadros en pantalla de la vista y de sus zonas (al abrir en el estadio no hay ninguno de Miraflores)
+    const ts = [cur, ...zonasDe(cur, cur.heading)].flatMap(v => v.imgs ? visibleTiles(v, v.heading).map(t => [v, t]) : []);
+    const f = ts.length ? ts.filter(([v, t]) => v.imgs.some(e => e.file === t.file && e.ready)).length / ts.length : 0;
     arrN.textContent = Math.round(COTA * f).toLocaleString("es-PE").replace(/[.,]/g, " ");
     arrB.style.transform = `scaleX(${f})`;
   }
   function loadView(v) {
+    let added = viewOne(v);
+    for (const z of zonasDe(v, v.heading)) added = viewOne(z) || added;
+    if (added && !viewReady(v)) v.readyAt = 0;
+  }
+  function viewOne(v) {
     if (!v.imgs) { v.imgs = []; v.got = new Set(); }
     let added = false;
     for (const t of visibleTiles(v, v.heading, VIEW_PAD)) {
@@ -572,10 +607,11 @@
       const e = { ...t, ready: false };
       // se decodifica antes de usarla, asi el primer cuadro en que aparece no se traba
       const ok = () => { e.ready = true; if (!v.readyAt && viewReady(v)) v.readyAt = performance.now(); redraw(); };
-      e.img = getImg(imgUrl(v.dir, t), ok);
+      e.img = getImg(imgUrl(v.dir, t, v.build), ok);
       v.imgs.push(e);
     }
     if (added && !viewReady(v)) v.readyAt = 0;
+    return added;
   }
 
   // parte lineal de metros del mundo -> px de imagen para cualquier rumbo h (en grados):
@@ -606,7 +642,7 @@
     return lv.tiles.filter(t => t.col * lv.tile_w < x1 + mx && (t.col + 1) * lv.tile_w > x0 - mx &&
                                 t.row * lv.tile_h < y1 + my && (t.row + 1) * lv.tile_h > y0 - my);
   }
-  for (const v of views) {
+  for (const v of [...views, ...zonas.flatMap(z => [...z.zv.values()])]) {
     const L = lin(v.heading);
     if (L.some((x, i) => Math.abs(x - v.affine[i]) > 1e-6)) console.error("rumbo no cuadra", v.heading, L, v.affine);
   }
@@ -644,8 +680,9 @@
   const off = h => { const f = nearest(h); return f ? angDist(f.heading, h) : Infinity; };
   // el cuadro que se dibuja con rumbo h. Si no hay ninguno completo a menos de MAXW (se giro justo tras
   // arrastrar), el mas cercano que tenga algo que mostrar: mejor un hueco en el borde que un cuadro estirado
-  const some = f => (f.imgs || []).concat(f.motion ? f.hi.imgs : [])
+  const someOne = f => (f.imgs || []).concat(f.motion ? f.hi.imgs : [])
     .some(e => e.ready !== false && e.img.complete && e.img.naturalWidth);
+  const some = f => someOne(f) || (f.zs || []).some(someOne);
   let good = null;   // el ultimo cuadro que se dibujo a menos de MAXW del rumbo (o la vista quieta)
   function pickBase(h) {
     let best = nearest(h), bd = best ? angDist(best.heading, h) : Infinity;
@@ -732,16 +769,20 @@
 
   // vista quieta: cada cuadro en pixeles enteros, nitido, sin rayas entre vecinos
   function drawSteady(g, v) {
+    for (const z of zonasDe(v, v.heading)) steadyOne(g, z, true);  // primero: `shown` queda con el de Miraflores
+    steadyOne(g, v, false);
+  }
+  function steadyOne(g, v, zona) {
     // si aun falta algun cuadro en pantalla (recien se arrastro), debajo va el cuadro de giro listo mas
     // cercano, deformado a este rumbo: se ve un poco menos nitido unos instantes en vez de un hueco negro
-    if (!viewShown(v)) {
+    if (!zona && !viewShown(v)) {
       let fb = null, bd = Infinity, nf = null, nd = Infinity;
       for (const f of motion.values()) {
         const d = angDist(f.heading, v.heading);
         if (d < bd && frameOk(f, v.heading)) { bd = d; fb = f; }
         if (d < nd) { nd = d; nf = f; }
       }
-      if (fb && bd <= MAXW) { drawWarped(g, fb, v.heading); drawWarped(g, fb.hi, v.heading); }
+      if (fb && bd <= MAXW) { warpedOne(g, fb, v.heading); warpedOne(g, fb.hi, v.heading); }
       // un cuadro que ya fallo (y se sigue reintentando) no deja negro: se pide el cuadro de giro chico mas
       // cercano para dibujarlo debajo. Sin esto, de noche quedaba una franja negra con solo las luces encima
       else if (nf && nd <= MAXW && viewReady(v)) { load(nf); relleno = nf; }
@@ -762,6 +803,10 @@
 
   // cuadro deformado al rumbo h: el suelo queda donde estaria si el mapa girara de verdad
   function drawWarped(g, v, h) {
+    for (const z of zonasDe(v, h)) warpedOne(g, z, h);
+    warpedOne(g, v, h);
+  }
+  function warpedOne(g, v, h) {
     const z = view.z * dpr;
     const M = mul(lin(h), invL(v.affine)).map(x => x * z);
     const [px, py] = fwd(v, view.wx, view.wy), [qx, qy] = app(M, px, py);
@@ -779,12 +824,16 @@
   // si no, la imagen chica. Lo que ya se tenga de la otra version se usa de relleno.
   function drawFrame(g, f, h) {
     if (!f.motion) return drawWarped(g, f, h);
+    for (const z of zonasDe(f, h)) frameOne(g, z, h);
+    frameOne(g, f, h);
+  }
+  function frameOne(g, f, h) {
     const hi = wantHi();
-    if (hi) loadHi(f, h); else load(f);
+    if (hi) loadHiOne(f, h); else loadOne(f);
     // si una zona nitida fallo, se pide la chica para que no quede un hueco mientras se reintenta
-    if (hi && f.hi.imgs.some(e => e.ready && !drawable(e))) load(f);
-    if (!(hi && hiReady(f, h))) drawWarped(g, f, h);  // la chica, si ya se tenia
-    if (hi || !f.readyAt) drawWarped(g, f.hi, h);
+    if (hi && f.hi.imgs.some(e => e.ready && !drawable(e))) loadOne(f);
+    if (!(hi && hiOne(f, h))) warpedOne(g, f, h);  // la chica, si ya se tenia
+    if (hi || !f.readyAt) warpedOne(g, f.hi, h);
   }
 
   function frame(now) {
@@ -855,6 +904,8 @@
   let ISO_S = 1.5, ISO_SZ = 1.25, maxTop = 0, lastNow = 0;
   // dos niveles de suelo: la meseta (z = 0) y la Costa Verde abajo (z = LOW_Z); PLAT = contorno de la meseta
   let LOW_Z = 0, PLAT = null;
+  // con zonas (zonas.py) hay una meseta por zona: TERR = [{ plat, holes, decks }]; PLAT queda como la de Miraflores
+  let PLATS = [], TERR = [];
   // la quebrada de la Bajada Balta: HOLES = contornos donde la meseta esta abierta (con las islas que quedan
   // arriba adentro) y DECKS = los tableros de los puentes que la cruzan, que siguen siendo meseta
   let HOLES = [], DECKS = [];
@@ -869,7 +920,7 @@
     for (const r of rs) if (x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1 && inPoly(r.p, x, y)) n++;
     return n;
   };
-  const onGround = (x, y) => !PLAT || (inPoly(PLAT, x, y) && !(inRings(HOLES, x, y) & 1));  // el suelo de la meseta
+  const onGround = (x, y) => !PLAT || (PLATS.some(q => inPoly(q, x, y)) && !(inRings(HOLES, x, y) & 1));  // el suelo de la meseta
   const onPlat = (x, y) => onGround(x, y) || inRings(DECKS, x, y) > 0;  // lo que se ve a z = 0: suelo o tablero
   // un proyector igual al de la vista, pero con todo subido o bajado z metros
   const lift = (P, z) => z ? { ...P, p: (x, y, zz = 0) => P.p(x, y, zz + z) } : P;
@@ -994,11 +1045,14 @@
   }
   // la silueta de la meseta: su contorno, menos los huecos de la quebrada, mas los tableros de los puentes.
   // Se pinta con "nonzero", asi que cada anillo va orientado: igual que la meseta suma, al reves resta
-  const PLAT_SIGN = () => Math.sign(area2(PLAT));
   function platRings() {
-    const s = PLAT_SIGN(), out = [[PLAT, false]];
-    for (const r of HOLES) out.push([r.p, Math.sign(area2(r.p)) !== s]);
-    for (const r of DECKS) out.push([r.p, false]);
+    const out = [];
+    for (const t of TERR) {  // los huecos de cada zona se orientan contra su propia meseta
+      const s = Math.sign(area2(t.plat));
+      out.push([t.plat, false]);
+      for (const r of t.holes) out.push([r.p, Math.sign(area2(r.p)) !== s]);
+      for (const r of t.decks) out.push([r.p, false]);
+    }
     return out;
   }
   function silPlat(g, P) {
@@ -1074,6 +1128,18 @@
   const SKIN = [[214, 168, 130], [180, 128, 92], [140, 96, 66], [232, 196, 166]];
   const CAT_COLORS = [[214, 130, 52], [214, 130, 52], [34, 32, 36], [236, 232, 226], [128, 128, 136]];
   let kennedy = null, bbIn = null;
+  // con zonas: el recuadro de cada una (0 = Miraflores) y cuales caen ahora en pantalla. Los autos, buses y gente
+  // de una zona que no se ve se quedan quietos y no se pintan: asi una zona mas no encarece el cuadro de las otras
+  let BBS = [], vivas = null;
+  const zonaDe = o => { for (let k = 0; k < BBS.length; k++) { const b = BBS[k]; if (o.x >= b[0] && o.x <= b[2] && o.y >= b[1] && o.y <= b[3]) return k; } return 0; };
+  const viva = o => !vivas || vivas[zonaDe(o)];
+  function zonasVivas() {
+    if (BBS.length < 2) return null;
+    const out = [visibleTiles(cur, cur.heading, VIEW_PAD).length > 0];
+    const zs = zonasDe(cur, cur.heading);
+    for (const z of zonas) out.push(zs.some(c => c.dir.startsWith(z.dir)));
+    return out;
+  }
 
   function graph(lines, isRoad) {
     const nodes = new Map(), out = [];
@@ -1104,8 +1170,12 @@
 
   function setupScene(sc) {
     ISO_S = sc.S; ISO_SZ = sc.SZ;
-    const [X0, Y0, X1, Y1] = sc.bbox;
-    bbIn = (x, y) => x > X0 + 3 && x < X1 - 3 && y > Y0 + 3 && y < Y1 - 3;
+    // con zonas, la escena junta varios recuadros (unirZonas): adentro es estar en alguno; la grilla los cubre a todos
+    const bbs = sc.bboxes || [sc.bbox], nz = bbs.length;
+    BBS = bbs;
+    bbIn = (x, y) => bbs.some(([X0, Y0, X1, Y1]) => x > X0 + 3 && x < X1 - 3 && y > Y0 + 3 && y < Y1 - 3);
+    const X0 = Math.min(...bbs.map(b => b[0])), Y0 = Math.min(...bbs.map(b => b[1]));
+    const X1 = Math.max(...bbs.map(b => b[2])), Y1 = Math.max(...bbs.map(b => b[3]));
     GX0 = X0 - 150; GY0 = Y0 - 150;
     GNX = Math.ceil((X1 - X0 + 300) / CELL); GNY = Math.ceil((Y1 - Y0 + 300) / CELL);
     grid = Array.from({ length: GNX * GNY }, () => []);
@@ -1125,9 +1195,12 @@
       maxTop = Math.max(maxTop, b.top);
       gridAdd(b, x0, y0, x1, y1);
     }
-    if (sc.terrain) {
-      LOW_Z = sc.terrain.z; PLAT = sc.terrain.plateau;
-      HOLES = (sc.terrain.holes || []).map(ringBox); DECKS = (sc.terrain.decks || []).map(ringBox);
+    const ters = (sc.terrains || [sc.terrain]).filter(t => t && t.plateau);
+    if (ters.length) {
+      LOW_Z = ters[0].z;
+      TERR = ters.map(t => ({ plat: t.plateau, holes: (t.holes || []).map(ringBox), decks: (t.decks || []).map(ringBox) }));
+      PLATS = TERR.map(t => t.plat); PLAT = PLATS[0];
+      HOLES = TERR.flatMap(t => t.holes); DECKS = TERR.flatMap(t => t.decks);
     }
     sc.trees = sc.trees.map(([x, y, r, h, z = 0]) => {
       const t = { kind: "t", x, y, r, h, z };
@@ -1143,12 +1216,12 @@
     const anyRoad = sampler(roads, e => e.len * (RANK[e.L.hw] || 1));
     const busRoads = roads.filter(e => BUSROAD.has(e.L.hw));
     const anyBus = busRoads.length ? sampler(busRoads, e => e.len) : anyRoad;
-    const nCars = Math.round(Math.max(40, Math.min(150, total / 75)));
+    const nCars = Math.round(Math.max(40, Math.min(150 * nz, total / 75)));
     for (let i = 0; i < nCars; i++) {
       cars.push(spawn({ car: true, len: 4.2, wid: 1.8, zp: 0.6, color: CAR_COLORS[i % CAR_COLORS.length],
                         vf: rnd(0.85, 1.12), pick: anyRoad }));
     }
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < 7 * nz; i++) {
       cars.push(spawn({ car: true, bus: true, len: 12, wid: 2.5, zp: 1.4, vf: rnd(0.9, 1.05), pick: anyBus, laneSign: 1 }));
     }
     setupMetro(sc, allRoads.filter(e => e.L.hw === "busway"));
@@ -1157,7 +1230,7 @@
     const inPark = walks.filter(e => e.L.pk), other = walks.filter(e => !e.L.pk);
     const parkW = inPark.length ? sampler(inPark, e => e.len) : null, otherW = other.length ? sampler(other, e => e.len) : null;
     const pickWalk = () => (parkW && (Math.random() < 0.7 || !otherW) ? parkW : otherW)();
-    if (parkW || otherW) for (let i = 0; i < 110; i++) {
+    if (parkW || otherW) for (let i = 0; i < 110 * nz; i++) {
       walkers.push(spawn({ walker: true, len: 0.5, zp: 0.9, side: rnd(-0.6, 0.6), vf: rnd(0.75, 1.25), pick: pickWalk,
         shirt: SHIRTS[(Math.random() * SHIRTS.length) | 0], pants: PANTS[(Math.random() * PANTS.length) | 0],
         skin: SKIN[(Math.random() * SKIN.length) | 0], phase: Math.random() * 9 }));
@@ -1342,9 +1415,11 @@
   function simulate(dt) {
     if (!scene || dt <= 0) return;
     fountT += dt;
+    vivas = zonasVivas();
     const byEdge = new Map();
     for (const c of cars) { let l = byEdge.get(c.e); if (!l) byEdge.set(c.e, l = []); l.push(c); }
     for (const c of cars) {
+      if (!viva(c)) continue;
       if (c.wait > 0) { c.wait -= dt; c.v = 0; move(c, dt); continue; }  // el articulado en la estacion
       // sigue al de adelante en su carril (en su tramo o en el siguiente)
       let gap = Infinity;
@@ -1374,6 +1449,7 @@
       if (!gone) move(c, dt);
     }
     for (const w of walkers) {
+      if (!viva(w)) continue;
       w.phase += dt * 7 * (w.wait > 0 ? 0 : 1);
       if (w.wait > 0) { w.wait -= dt; continue; }
       w.s += w.vmax * dt;
@@ -1591,7 +1667,9 @@
   function drawMovers(P) {
     const W = fx.width, H = fx.height, list = [], tiny = ISO_S * P.unit < TINY_PPM;
     for (const f of fountains) f._vis = false;
+    vivas = zonasVivas();
     for (const arr of [cars, walkers, cats, surfers, fountains]) for (const o of arr) {
+      if (!viva(o)) continue;
       const bb = moverBox(P, o);
       if (bb[2] < 0 || bb[0] > W || bb[3] < 0 || bb[1] > H) continue;
       list.push({ o, bb, d: P.depth(o.x, o.y) });
@@ -2239,6 +2317,8 @@
       }
       pon("c", null, name, "Vía", "", "calle", [x, y, x, y], z, Math.min(260, Math.max(c[2] - c[0], c[3] - c[1])) / 0.85);
     }
+    // cada zona como un lugar: queda lejos y entre medio esta negro, asi que se llega buscandola
+    for (const z of zonas) if (z.start) pon("z", null, z.nombre, "Zona del mapa", "", "zona barrio", [...z.start, ...z.start], 0, 500);
     // la direccion de cada uno: su nombre; si se repite (siete BBVA), con su numero de OSM; sin nombre, solo el numero
     const veces = new Map();
     for (const l of lista) if (l.base) veces.set(l.base, (veces.get(l.base) || 0) + 1);
@@ -2561,6 +2641,19 @@
       if (d > 1) { if (v.imgs) { v.imgs.forEach(drop); v.imgs = null; v.readyAt = 0; } }
       else { trim(v, v.heading); if (d && pre) loadView(v); }
     });
+    // las zonas, igual que su cuadro de Miraflores (lo que se adelanta ya lo pidieron loadHi y loadView)
+    for (const z of zonas) {
+      for (const f of z.zm.values()) {
+        if (f.imgs && !last.has(f.main)) { f.imgs.forEach(drop); f.imgs = null; f.readyAt = 0; }
+        if (near.has(f.main)) trim(f.hi, f.heading);
+        else if (f.hi.imgs.length) { f.hi.imgs.forEach(drop); f.hi.imgs = []; f.hi.got.clear(); }
+      }
+      for (const v of z.zv.values()) {
+        const i = views.indexOf(v.main), d = Math.min((i - vi + N) % N, (vi - i + N) % N);
+        if (i < 0 || d > 1) { if (v.imgs) { v.imgs.forEach(drop); v.imgs = null; v.readyAt = 0; } }
+        else trim(v, v.heading);
+      }
+    }
   }
 
   // pasa un desplazamiento de pantalla (px css) a metros del suelo con el rumbo actual
@@ -3387,6 +3480,7 @@
     const pxm = ISO_S * P.unit, tiny = pxm < TINY_PPM, dot = Math.max(1, 0.45 * pxm), m = 16 * pxm + 4;
     const fronts = [], tails = [], bands = [];
     for (const o of cars) {
+      if (!viva(o)) continue;
       const z = o.z || 0, [sx, sy] = P.p(o.x, o.y, z);
       if (sx < -m || sx > W + m || sy < -m || sy > H + m || hiddenTiny(P, o, P.depth(o.x, o.y))) continue;
       const lz = z + (o.bus ? 0.9 : 0.65), hw = o.wid / 2 - 0.3;
@@ -3478,7 +3572,23 @@
 
   // la escena (edificios, calles, senderos) llega despues del primer cuadro: no retrasa el mapa
   const sceneUrl = `${BASE}scene.json?b=${m.build}`;
-  const escena = getJSON(sceneUrl).catch(() => new Promise(r => setTimeout(r, 2000)).then(() => getJSON(sceneUrl)));
+  const escenaMira = getJSON(sceneUrl).catch(() => new Promise(r => setTimeout(r, 2000)).then(() => getJSON(sceneUrl)));
+  // la de cada zona (publicada por contenido en c/, o en tiles/z/<zona>/): si no llega, la zona se ve igual, sin fichas
+  const escenasZona = zonas.map(z => getJSON(z.scene?.blob ? BUCKET + z.scene.blob : `${BASE}${z.dir}scene.json?b=${z.build}`)
+    .catch(e => { console.error("escena de " + z.slug, e); return null; }));
+  const escena = Promise.all([escenaMira, ...escenasZona]).then(([sc, ...zs]) => unirZonas(sc, zs.filter(Boolean)));
+  // junta las escenas de las zonas con la de Miraflores: todas estan en los mismos metros y sus ids no se repiten
+  // (los recuadros no se tocan). El mar sigue siendo el de Miraflores; cada zona trae su meseta y su recuadro.
+  function unirZonas(sc, zs) {
+    sc.bboxes = [sc.bbox, ...zs.map(z => z.bbox)];
+    sc.terrains = [sc.terrain, ...zs.map(z => z.terrain)];
+    for (const z of zs) for (const k of ["buildings", "parks", "roads", "walks", "trees", "fountains", "metro"]) {
+      const a = z[k] || [];
+      if (!sc[k]) sc[k] = [];
+      for (const x of a) sc[k].push(x);
+    }
+    return sc;
+  }
   // la direccion con que se abrio: el giro y la hora se ponen ya; el lugar necesita la escena para saber donde queda
   const dir0 = leerDir();
   if (dir0.lugar) {

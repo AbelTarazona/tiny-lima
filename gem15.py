@@ -24,7 +24,6 @@ import datetime
 import json
 import math
 import os
-import re
 import sys
 
 import numpy as np
@@ -36,6 +35,7 @@ from rasterio.windows import from_bounds  # noqa: E402
 from scipy.ndimage import map_coordinates  # noqa: E402
 
 import osm_rel  # noqa: E402
+import zonas  # noqa: E402
 import overture  # noqa: E402
 
 SRC = sys.argv[1] if len(sys.argv) > 1 else "data/osm_miraflores.json"
@@ -44,10 +44,8 @@ ROOT = "https://storage.googleapis.com/climate-and-sustainability/gem-15"
 MARGIN = 0.002  # grados (~200 m) alrededor del mapa, para los edificios del borde
 ATTRIBUTION = "This dataset is produced by Google"
 
-# el recuadro del mapa sale de render.py, para no tener dos copias que se desfasen
-with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "render.py"), encoding="utf-8") as f:
-    m = re.search(r"^BBOX = \(([^)]*)\)", f.read(), re.M)
-S, W, N, E = (float(v) for v in m.group(1).split(","))
+# el recuadro sale de zonas.py, el mismo que usa render.py para este archivo de datos
+S, W, N, E = zonas.por_src(SRC)[1]["bbox"]
 
 # GEM-15 esta cortado en celdas de 1 grado, agrupadas de a 10: m20_m80/wm78sm13 es
 # lat -13..-12, lon -78..-77. El nombre solo se comprobo para el hemisferio sur y oeste.
