@@ -145,10 +145,7 @@
     }
     if (IDIOMAS.includes(q)) { l = q; try { localStorage.setItem("tinyLima.idioma", q); } catch {} }
     if (!l) try { const g = localStorage.getItem("tinyLima.idioma"); if (IDIOMAS.includes(g)) l = g; } catch {}
-    if (!l) for (const x of navigator.languages?.length ? navigator.languages : [navigator.language || ""]) {
-      const b = String(x).slice(0, 2).toLowerCase(); if (IDIOMAS.includes(b)) { l = b; break; }
-    }
-    document.documentElement.lang = l || "en";
+    document.documentElement.lang = l || "es";
   })();
 </script>
 </head>

@@ -333,7 +333,7 @@ Con el foco en el deslizador de la hora los atajos no corren (las flechas mueven
 
 El visor y `/about` están en castellano y en inglés. El HTML va en castellano (es lo que escribe `marca.py` y lo que leen los buscadores); en inglés, el script lo reemplaza al abrir, antes del primer cuadro: la tabla `PON` al principio del script para lo fijo, y `T(es, en)` en cada texto que se arma después (avisos, ficha, buscador, hora, muestra). En `/about` cada texto lleva `data-i` y su versión en inglés está en el script del final.
 
-- **Cuál se usa:** `?lang=es|en` (se guarda en `localStorage`, clave `tinyLima.idioma`, y se quita de la dirección); si no, lo guardado; si no, el del navegador: castellano si lo trae, si no inglés.
+- **Cuál se usa:** `?lang=es|en` (se guarda en `localStorage`, clave `tinyLima.idioma`, y se quita de la dirección); si no, lo guardado; si no, castellano. El idioma del navegador no cuenta: el inglés solo sale si se elige.
 - **Cambiarlo:** el enlace English / Español de la línea de créditos (en `/about`, arriba). Recarga la página con el lugar, el giro y la hora en el fragmento, así nada queda a medio traducir.
 - **Lo que no se traduce:** las direcciones (`#huaca-pucllana&giro=90&hora=noche`), los nombres de OSM y los nombres de archivo. El buscador encuentra por el tipo en los dos idiomas («hotels» y «hoteles» dan lo mismo).
 - **Al agregar un texto:** si está en el HTML, sumar su fila a `PON`; si lo arma el script, envolverlo en `T()`.

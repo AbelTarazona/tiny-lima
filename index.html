@@ -414,9 +414,7 @@
     }
     if (IDIOMAS.includes(q)) { try { localStorage.setItem("tinyLima.idioma", q); } catch {} return q; }
     try { const g = localStorage.getItem("tinyLima.idioma"); if (IDIOMAS.includes(g)) return g; } catch {}
-    const nav = navigator.languages?.length ? navigator.languages : [navigator.language || ""];
-    for (const l of nav) { const b = String(l).slice(0, 2).toLowerCase(); if (IDIOMAS.includes(b)) return b; }
-    return "en";
+    return "es";
   })();
   const EN = idioma === "en", T = (es, en) => EN ? en : es;
   {
