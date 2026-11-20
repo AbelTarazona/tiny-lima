@@ -41,4 +41,5 @@ Lo que está roto o a medias. Las novedades que se podrían agregar están en [i
   - Los buses no entran a calles chicas, pero en una avenida de un sentido que acaba en calles chicas no pueden dar la vuelta: salen del mapa y aparecen en otra avenida.
   - El Metropolitano no mira los semáforos.
   - Postes: algunas entradas no tienen poste porque no hubo sitio libre cerca (la luz igual funciona). En una vía de calzadas separadas el poste puede quedar a la izquierda, en medio, sin que se dibuje la berma. Con el dibujo de lejos no se dibujan, y con menos de 6 px por metro se prueba si se tapan solo en un punto, así que un poste tapado a medias se ve entero o no se ve. No tienen ficha ni se pueden seleccionar.
+  - Los postes solo se miraron de día: no se comprobó cómo se leen las luces bajo el tinte de la noche. No llevan resplandor de noche: las piletas se dibujan otra vez en `#beam`, encima del tinte, y los postes no.
   - No se midió en un teléfono de verdad ni con el panel visible (solo el tiempo de JavaScript de `paint`, ver [visor.md](visor.md#rendimiento-medido)).
