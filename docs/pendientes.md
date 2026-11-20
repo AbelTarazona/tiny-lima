@@ -33,12 +33,11 @@ Lo que está roto o a medias. Las novedades que se podrían agregar están en [i
   - En una pantalla baja la historia recorta poco mapa y lo agranda mucho: en una ventana de 700 × 360, solo 360 × 640 px del lienzo, × 3. Se ve menos que en un teléfono.
 - **Combis y micros** (ver [visor.md](visor.md#capa-viva-animación)):
   - Las rutas son simuladas: en los datos del mapa no hay relaciones `route=bus` de OSM. Son caminos creíbles por las avenidas, no las rutas reales, y ni el código ni el nombre son los de una empresa.
-  - Cada ruta va en un solo sentido, de un borde del mapa a otro, y vuelve a entrar por el mismo comienzo: no hay viaje de vuelta. Si la ruta cambia de zona del mapa, su vehículo deja de moverse mientras esa zona no se ve, como los demás.
+  - Cada ruta va en un solo sentido, de un borde del mapa a otro, y vuelve a entrar por el mismo comienzo: no hay viaje de vuelta. Cada zona del mapa tiene sus propias rutas, y sus vehículos se quedan quietos mientras esa zona no se ve, como los demás.
   - Las paradas son al azar en las esquinas, no donde la gente las pide de verdad, y nadie sube ni baja: solo se abre la puerta. La puerta es un hueco oscuro en el costado derecho, así que en las vistas que muestran el lado izquierdo no se ve.
   - Paran en su carril. Los de atrás esperan, no las pasan, y nadie se cierra para recoger gente como en la realidad.
-  - El nombre de la ruta puede repetir una avenida (por ejemplo «Armendáriz > Armendáriz» en `avenidas`) cuando un tramo sin nombre la corta.
   - No tienen ficha al hacer click ni letrero con la ruta.
-  - Una corrida de la prueba `semaforos`, mientras se hacían, falló con 1 auto que «ya no alcanzaba a frenar». Las corridas siguientes pasaron con 0 y no se pudo repetir: puede ser una prueba que falla de vez en cuando.
+  - Una corrida de la prueba `semaforos`, mientras se hacían, falló con 1 auto que «ya no alcanzaba a frenar». Después se corrieron `semaforos` y `combis` 10 veces seguidas y pasaron las 20, con 0: no se pudo repetir, pero puede ser una prueba que falla de vez en cuando.
 - **Semáforos y tráfico** (ver [visor.md](visor.md#semáforos-y-pares)):
   - Los semáforos y los pares salen del grafo de calles, no de OSM: hay semáforo donde se cruzan dos avenidas con nombre, aunque en la realidad no lo haya, y falta donde una avenida cruza una calle chica que sí lo tiene. También salen en las rotondas (Óvalo Gutiérrez, Plaza Centroamérica), que en la realidad se manejan distinto.
   - Dentro del cruce nadie mira a nadie: dos autos de grupos distintos no se cruzan porque las luces no les dan paso a la vez, pero el que dobla no cede el paso a los peatones ni al que viene de frente, y uno que pasó en amarillo puede seguir en el cruce cuando el otro grupo ya tiene verde.

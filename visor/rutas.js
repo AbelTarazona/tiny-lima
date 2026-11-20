@@ -39,9 +39,10 @@ const FLOTA = { combi: 2, coaster: 1, micro: 1 };
 
 const sinAv = n => (n || "").replace(/^(Avenida|Av\.|Jir[oó]n|Calle|Paseo|Malec[oó]n)\s+/i, "").trim();
 
-// roads: los tramos del grafo (ya con e.b.inc puesto por armarCruces). puede(e): si un vehiculo de ruta puede ir por
-// e (no una calle chica). principal(e): si es una avenida de buses. borde(x, y): metros al borde del mapa.
-export function armarRutas(roads, { puede, principal, RANK, borde, n = 8, sem = 20251120 }) {
+// roads: los tramos del grafo donde pueden empezar (ya con e.b.inc puesto por armarCruces). puede(e): si un vehiculo
+// de ruta puede ir por e (no una calle chica). principal(e): si es una avenida de buses. borde(x, y): metros al borde
+// del mapa. id0: cuantas rutas hay ya (de otras zonas), para seguir la numeracion, los tipos y los colores
+export function armarRutas(roads, { puede, principal, RANK, borde, n = 8, sem = 20251120, id0 = 0 }) {
   const rng = semilla(sem);
   const sale = e => e.b.out.filter(f => f.ok && f !== e.rev && puede(f));
   const llega = e => (e.a.inc || []).filter(f => f !== e.rev && puede(f));
@@ -85,14 +86,14 @@ export function armarRutas(roads, { puede, principal, RANK, borde, n = 8, sem = 
     if (mayor && rutas.some(r => r.mayor === mayor.n)) continue;
     for (const f of tramos) usado.add(f);
     const de = pasa.length ? pasa[0].n : "?", a = pasa.length ? pasa[pasa.length - 1].n : "?";
-    const i = rutas.length, tipo = SERVICIO[i % SERVICIO.length];
+    const i = id0 + rutas.length, tipo = SERVICIO[i % SERVICIO.length];
     const sig = new Map();
     for (let k = 0; k + 1 < tramos.length; k++) sig.set(tramos[k], tramos[k + 1]);
     rutas.push({
       id: i + 1, codigo: `R-${String(i + 1).padStart(2, "0")}`, nombre: de === a ? de : `${de} - ${a}`,
       tipo, flota: FLOTA[tipo], libreaN: i % LIBREAS.length, librea: LIBREAS[i % LIBREAS.length],
       tramos, sig, set: new Set(tramos), largo, mayor: mayor && mayor.n,
-      avenidas: pasa.filter(p => p.m > 80).map(p => p.n),
+      avenidas: pasa.filter(p => p.m > 80).map(p => p.n).filter((nm, k, a) => nm !== a[k - 1]),  // sin el pedazo corto que la corta
     });
   }
   return rutas;

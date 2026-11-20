@@ -290,9 +290,14 @@ export function setupScene(sc) {
 const DE_RUTA = e => !CHICA.has(e.L.hw) && !/busway|motorway/.test(e.L.hw);
 function setupRutas(roads, bbs) {
   rutas.length = 0;
-  // metros al borde del mapa: con zonas, al de la zona en la que cae (o la que mas adentro lo tiene)
-  const borde = (x, y) => Math.max(...bbs.map(([X0, Y0, X1, Y1]) => Math.min(x - X0, X1 - x, y - Y0, Y1 - y)));
-  rutas.push(...armarRutas(roads, { puede: DE_RUTA, principal: e => BUSROAD.has(e.L.hw), RANK, n: 8 * bbs.length, borde }));
+  // cada zona arma las suyas aparte (empiezan en ella, a menos de 130 m de su borde), asi las de una zona no cambian
+  // cuando se agrega otra al final; la semilla de cada zona es la primera mas su numero, y la numeracion sigue de una a otra
+  bbs.forEach(([X0, Y0, X1, Y1], k) => {
+    const dentro = (x, y) => x >= X0 && x <= X1 && y >= Y0 && y <= Y1;
+    const borde = (x, y) => Math.min(x - X0, X1 - x, y - Y0, Y1 - y);
+    rutas.push(...armarRutas(roads.filter(e => dentro(e.a.x, e.a.y)),
+      { puede: DE_RUTA, principal: e => BUSROAD.has(e.L.hw), RANK, borde, n: 8, sem: 20251120 + k, id0: rutas.length }));
+  });
   for (const rt of rutas) {
     const T = TIPOS[rt.tipo], todo = sampler(rt.tramos, e => e.len), inicio = () => rt.tramos[0];
     for (let i = 0; i < rt.flota; i++) {
