@@ -1,5 +1,5 @@
 // El minimapa: la zona entera en chico, en una esquina, con el recuadro de lo que se ve. Un clic o un
-// arrastre ahi lleva la vista a ese punto; los botones de arriba saltan (volando) de una zona a otra.
+// arrastre ahi lleva la vista a ese punto; la lista de arriba salta (volando) de una zona a otra.
 // Se dibuja con la misma proyeccion que el mapa (lin(h), sin alturas), asi que gira con el y el recuadro
 // de la pantalla es siempre un rectangulo derecho. El dibujo de fondo se guarda y solo se rehace si cambia
 // el rumbo, la zona o el tamano; en cada cuadro se pega y encima va el recuadro.
@@ -18,6 +18,7 @@ let ZS = [];          // las zonas con recuadro: { nombre, start, bbox, c: centr
 let capas = null;     // Path2D en metros: edificios, parques, meseta, huecos
 let calles = [];      // [ancho en px css, lista de calles] de mas finas a mas gruesas
 let clave = "", W = 0, Hh = 0, zi = 0, listo = false;
+let lista = null;     // el <select> de zonas
 let arrastre = null;  // el puntero que esta moviendo la vista desde el minimapa
 
 const MAYOR = new Set(["motorway", "trunk", "primary", "busway"]), MEDIA = new Set(["secondary", "tertiary", "motorway_link", "primary_link"]);
@@ -44,17 +45,19 @@ export function iniciarMinimapa(sc, zonas) {
   const fina = [], media = [], mayor = [];
   for (const r of sc.roads || []) (MAYOR.has(r.hw) ? mayor : MEDIA.has(r.hw) ? media : fina).push(r.p);
   calles = [[0.6, fina, "rgba(190, 182, 164, .55)"], [1.1, media, "#d8d0bb"], [1.7, mayor, "#ece6cc"]];
-  // botones de zona: solo si hay mas de una
-  zonasEl.textContent = "";
-  if (ZS.length > 1) ZS.forEach((z, i) => {
-    const b = document.createElement("button");
-    b.type = "button"; b.className = "btn";
-    b.textContent = z.nombre.split(" ")[0];  // no caben los nombres enteros: la primera palabra, y el nombre entero en el title
-    b.setAttribute("aria-label", z.nombre);
-    b.title = T(`Ir a ${z.nombre}`, `Go to ${z.nombre}`);
-    b.onclick = () => irZona(i);
-    zonasEl.append(b);
-  });
+  // la lista de zonas, por nombre: solo si hay mas de una. Una lista y no un boton por zona: con varias
+  // no caben y los nombres quedaban cortados en una letra
+  zonasEl.textContent = ""; lista = null;
+  if (ZS.length > 1) {
+    lista = document.createElement("select");
+    lista.className = "btn";
+    lista.setAttribute("aria-label", T("Ir a otra zona", "Go to another zone"));
+    lista.title = lista.getAttribute("aria-label");
+    ZS.map((z, i) => [z.nombre, i]).sort((a, b) => a[0].localeCompare(b[0], "es"))
+      .forEach(([n, i]) => lista.add(new Option(n, i)));
+    lista.onchange = () => irZona(+lista.value);
+    zonasEl.append(lista);
+  }
   listo = true;
   let plegado = matchMedia("(max-width: 600px)").matches;
   try { const s = localStorage.getItem("tinyLima.minimapa"); if (s === "0" || s === "1") plegado = s === "0"; } catch {}
@@ -114,8 +117,11 @@ function dibujarBase(z, M) {
   bg.fillStyle = "#0e0d13"; bg.fillRect(0, 0, base.width, base.height);
   const enMetros = () => bg.setTransform(dpr * a, dpr * b, dpr * c, dpr * d, dpr * ex, dpr * ey);
   enMetros();
-  // el recuadro de la zona: lo que queda bajo la meseta (playa y mar) va de mar
+  // el recuadro de la zona: lo que queda bajo la meseta (playa y mar) va de mar. Todo se recorta a el: las
+  // capas traen todas las zonas, y lo de una vecina (o un parque que sale del recuadro) no es de esta
   const [x0, y0, x1, y1] = z.bbox;
+  bg.save();
+  bg.beginPath(); bg.rect(x0, y0, x1 - x0, y1 - y0); bg.clip();
   bg.fillStyle = "#24506a"; bg.fillRect(x0, y0, x1 - x0, y1 - y0);
   bg.fillStyle = "#5a554d"; bg.fill(capas.mes);
   bg.fillStyle = "#24506a"; bg.fill(capas.hue, "evenodd");
@@ -129,6 +135,7 @@ function dibujarBase(z, M) {
     bg.setTransform(dpr, 0, 0, dpr, 0, 0);
     bg.lineWidth = w; bg.lineCap = bg.lineJoin = "round"; bg.strokeStyle = color; bg.stroke();
   }
+  bg.restore();
 }
 
 // lo llama frame() en cada pintado del fondo, con el rumbo que se dibujo
@@ -145,7 +152,7 @@ export function pintarMinimapa(h) {
   const M = matriz(z, h);
   const k = `${zi}|${h.toFixed(2)}|${cv.width}x${cv.height}`;
   if (k !== clave) { clave = k; dibujarBase(z, M); }
-  [...zonasEl.children].forEach((b, i) => b.setAttribute("aria-pressed", i === zi));
+  if (lista && lista.value !== String(zi)) lista.value = zi;
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.drawImage(base, 0, 0);
   // el recuadro de la pantalla: en el minimapa mide la pantalla por k / zoom (la misma lin, otra escala)
