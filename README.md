@@ -112,3 +112,5 @@ tiny-lima/
 Los datos del mapa son © [colaboradores de OpenStreetMap](https://www.openstreetmap.org/copyright) y están bajo licencia ODbL. Si se publica el mapa, hay que mantener esa atribución; el visor muestra «© OpenStreetMap» en la esquina de abajo, con un enlace a los créditos completos en [`/about`](about/index.html#creditos).
 
 Las alturas estimadas de los edificios salen de [GEM-15](https://developers.google.com/earth-engine/datasets/catalog/projects_climate-and-sustainability_assets_gem-15_v1) (CC-BY 4.0): «This dataset is produced by Google». Esa atribución está en la ayuda del visor (`?`) y en `/about`.
+
+El clima y el oleaje que siguen la garúa y el mar del visor vienen de [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0), también acreditado en la ayuda y en `/about`.

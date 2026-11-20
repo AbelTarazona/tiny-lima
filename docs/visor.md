@@ -14,6 +14,8 @@ El HTML, el CSS y el núcleo del JS están en `index.html`, en un `<script type=
 | `visor/mar.js`, `visor/piletas.js`, `visor/partido.js` | El mar con sus surfistas, las piletas y el partido del Estadio Nacional. |
 | `visor/caminar.js` | La persona que se maneja por las calles, con la cámara detrás. |
 | `visor/noche.js` | Día y noche: la hora y su modo, el tinte, las luces y los controles de la hora. |
+| `visor/clima.js` | El clima: lo pide a Open-Meteo (o lo simula según la fecha), el modo (real, sol o garúa) y su control. No dibuja. |
+| `visor/garua.js` | La garúa: el velo gris de la panza de burro (`#cielo`), la neblina del mar y la llovizna. |
 | `visor/muestra.js` | Sacar una muestra: la tarjeta con la franja de la marca y el menú de formatos. |
 | `visor/terreno.js` | El terreno de la escena: la meseta, la quebrada y sus puentes (`onPlat`, `onGround`), y el techo más alto (`maxTop`). |
 | `visor/siluetas.js` | Geometría (`rayPrism`), la rejilla del mundo (`gridQuery`) y las siluetas con que se borra lo que queda detrás de un edificio o un árbol (`drawOccluded`). |
@@ -27,8 +29,8 @@ El HTML, el CSS y el núcleo del JS están en `index.html`, en un `<script type=
 Tres reglas al tocar esto:
 
 - Un módulo no puede reasignar lo que importa. El estado compartido se lee importándolo (el `import` siempre ve el valor actual) y se cambia con su función: `setSel(s)`, no `sel = s`. Lo que es de un solo módulo se queda en él, también con su función (`setSinLugares()`, `subeTope()`).
-- Los módulos usan funciones que siguen en `index.html` (la cámara, el pintado, la dirección de la página, los avisos). No las pueden importar, así que `index.html` se las pasa una vez con `conectarTransito()`, `conectarFicha()`, `conectarBuscador()`, `conectarCaminar()`, `conectarNoche()` y `conectarMuestra()`. Entre módulos sí se importan.
-- Un módulo no engancha botones ni teclas al cargarse: lo hace en su `iniciarBuscador()`, `iniciarNoche()` o `iniciarMuestras()`, que `index.html` llama justo después de conectarlo. Así los escuchas quedan en el mismo orden que antes y nada corre sin lo que necesita. Los ganchos de prueba de `window.tinyLima` se arman en `index.html`.
+- Los módulos usan funciones que siguen en `index.html` (la cámara, el pintado, la dirección de la página, los avisos). No las pueden importar, así que `index.html` se las pasa una vez con `conectarTransito()`, `conectarFicha()`, `conectarBuscador()`, `conectarCaminar()`, `conectarNoche()`, `conectarClima()` y `conectarMuestra()`. Entre módulos sí se importan.
+- Un módulo no engancha botones ni teclas al cargarse: lo hace en su `iniciarBuscador()`, `iniciarNoche()`, `iniciarClima()` o `iniciarMuestras()`, que `index.html` llama justo después de conectarlo. Así los escuchas quedan en el mismo orden que antes y nada corre sin lo que necesita. Los ganchos de prueba de `window.tinyLima` se arman en `index.html`.
 
 En `index.html` queda el núcleo, unas 1340 líneas de JS: la carga de `manifest.json` y de las imágenes, la cámara con el giro y los gestos, el pintado de cada cuadro (`frame()`, `live()`), el encuadre y el vuelo a un lugar (`encuadre()`, `irA()`), la dirección de la página y el cableado de botones y teclas. Va junto a propósito: todo eso lee y escribe el mismo estado de cámara (`vi`, `hAim`, `twist`, `view`), y la carga espera a `manifest.json` antes de seguir, así que partirlo sería pasar ese estado de un lado a otro sin ganar nada.
 
@@ -40,6 +42,7 @@ En `index.html` queda el núcleo, unas 1340 líneas de JS: la carga de `manifest
 | `#fx` | olas y destellos del mar, selección neón, autos, buses, peatones, gatos, surfistas, chorros de las piletas | en cada `requestAnimationFrame` mientras la animación está prendida |
 | `#tint` | un `div` de un solo color con `mix-blend-mode: multiply`: el tinte del día y la noche | al cambiar la hora (solo cambia su color CSS) |
 | `#glow` | ventanas encendidas, faroles y la luz de las estaciones del Metropolitano (luz de noche fija) | solo al cambiar la vista o el paso de ventanas; en el resto se mueve con un `transform` CSS (ver [Día y noche](#día-y-noche)) |
+| `#cielo` | un `div` con un degradado gris: el velo de la garúa, que apaga los colores (de noche, pardo anaranjado). Encima de las luces y debajo de los faros | al cambiar el cielo o la hora (solo cambia su CSS); sin garúa, `display: none` (ver [Garúa y clima](#garúa-y-clima)) |
 | `#beam` | faros, luces traseras, conos de luz de autos y buses (en el articulado, faros adelante y luces atrás), ventanas de los buses (en los dos cuerpos del articulado), piletas iluminadas, y la selección encima | en cada cuadro, solo de noche |
 
 Encima de los canvas está el efecto **maqueta** (tilt-shift): franjas arriba y abajo con `backdrop-filter: blur` (1.5 px y 4 px) más `saturate(1.35) contrast(1.06)` sobre el canvas. Es solo CSS y se prende o apaga con `M`.
@@ -242,6 +245,7 @@ El sitio es estático y no tiene rutas, así que todo va en el fragmento:
 | `#<lugar>` | el edificio, parque, playa o calle en que abre: `#huaca-pucllana`, `#parque-john-f-kennedy`, `#avenida-jose-larco` |
 | `&giro=<grados>` | la vista: 45, 90… 315. En 0 no se escribe |
 | `&hora=ciclo`, `dia`, `noche` o `HH:MM` | la hora. Con la del dispositivo (lo normal) no se escribe; `lima` de direcciones viejas abre con la del dispositivo |
+| `&clima=soleado` o `garua` | el cielo forzado. Con el clima de verdad (lo normal) no se escribe; lo que no se entiende abre con el de verdad |
 | `v=<x>,<y>,<zoom>` | sin lugar elegido: el punto del suelo que está al centro, en metros del mundo, y la escala. En el inicio no se escribe |
 
 Por ejemplo `tinylima.com/#huaca-pucllana&giro=90&hora=noche`.
@@ -270,8 +274,8 @@ Todo se genera en el navegador a partir de `scene.json`:
 - **Peatones**: 110. El 70 % camina por los senderos de los parques y el resto por las veredas.
 - **Altura**: cada nodo del grafo tiene su `z` (0 en la meseta, −55 abajo, intermedia en las bajadas). Los autos y la gente la interpolan al avanzar, así que bajan por las pistas del acantilado y circulan por el Circuito de Playas. A lo que está abajo se le borra la silueta de la meseta para que el borde lo tape bien al girar. La meseta son ~10 400 puntos en ~1 000 anillos: se proyectan una vez por cuadro (`platScreen`) y a cada móvil solo se le suma lo que cae en su recuadro (`silPlat`): se saltan los anillos que no lo tocan y, de los demás, cada tramo de vértices que queda entero a un mismo lado del recuadro se reemplaza por su cuerda.
 - **Gatos**: 10 en el Parque Kennedy (un guiño a los famosos gatos del parque). Pasean, se detienen y vuelven a andar.
-- **Mar**: olas que llegan a la orilla y rompen en espuma, más destellos del sol mar adentro. Salen de `terrain.sea` en `scene.json` (ver [datos-osm.md](datos-osm.md#formato-de-scenejson)). Cada ~8 m de la orilla hay un «carril» con su normal hacia el mar. Por cada carril pasan 3 crestas a la vez, que tardan `SEA_PERIOD = 13` s en llegar desde 90 m (o menos, si un muelle o la otra orilla están más cerca). La fase cambia despacio a lo largo de la costa para que las olas no lleguen todas paralelas. La línea cambia de color al acercarse (mar de fondo, rompiente, espuma, espuma que se apaga) y se corta a tramos que cambian en cada ola. En una esquina de la costa la ola se corta en vez de doblarse sobre sí misma. Todo está en metros del mundo a `z = LOW_Z` y se proyecta con `P`, así que sigue la costa en las 8 vistas y en los cuadros del giro. Si la meseta, un edificio o un árbol tapa un punto, ese punto no se dibuja; se prueba con `hiddenTiny` y se guarda por rumbo. Los 150 destellos son puntos fijos que brillan un instante de vez en cuando.
-- **Surfistas**: 16, repartidos en las playas de la Costa Verde que OSM marca con `sport=surfing` (más Waikiki): Makaha, Waikiki, La Pampilla, Redondo y Punta Roquitas. Tienen tabla de color y traje oscuro. Esperan sentados en la tabla a 48–66 m de la orilla, mirando al mar y meciéndose. Cuando les pasa una ola por su sitio la toman (45 %) o la dejan pasar. Al correrla van de pie, de costado, con la cresta hacia la orilla y avanzando a lo largo de ella, con espuma y estela. Al final se echan en la tabla y reman mar adentro, con salpicaduras, hasta volver a su sitio. Se tapan con el mismo `moverBox` / `occluders` que los autos. Al hacer click se ve la ficha «Surfista» (playa, si espera, rema o corre la ola, y el largo de la tabla).
+- **Mar**: olas que llegan a la orilla y rompen en espuma, más destellos del sol mar adentro. Salen de `terrain.sea` en `scene.json` (ver [datos-osm.md](datos-osm.md#formato-de-scenejson)). Cada ~8 m de la orilla hay un «carril» con su normal hacia el mar. Por cada carril pasan 3 crestas a la vez, que tardan el periodo del oleaje en llegar desde 90 m (ver [Garúa y clima](#garúa-y-clima)) (o menos, si un muelle o la otra orilla están más cerca). La fase cambia despacio a lo largo de la costa para que las olas no lleguen todas paralelas. La línea cambia de color al acercarse (mar de fondo, rompiente, espuma, espuma que se apaga) y se corta a tramos que cambian en cada ola. En una esquina de la costa la ola se corta en vez de doblarse sobre sí misma. Todo está en metros del mundo a `z = LOW_Z` y se proyecta con `P`, así que sigue la costa en las 8 vistas y en los cuadros del giro. Si la meseta, un edificio o un árbol tapa un punto, ese punto no se dibuja; se prueba con `hiddenTiny` y se guarda por rumbo. Los 150 destellos son puntos fijos que brillan un instante de vez en cuando; con el cielo cerrado casi no brillan.
+- **Surfistas**: hasta 16 (cuántos están en el agua depende del oleaje), repartidos en las playas de la Costa Verde que OSM marca con `sport=surfing` (más Waikiki): Makaha, Waikiki, La Pampilla, Redondo y Punta Roquitas. Tienen tabla de color y traje oscuro. Esperan sentados en la tabla a 48–66 m de la orilla, mirando al mar y meciéndose. Cuando les pasa una ola por su sitio la toman (30–60 %, más con más mar) o la dejan pasar. Al correrla van de pie, de costado, con la cresta hacia la orilla y avanzando a lo largo de ella, con espuma y estela. Al final se echan en la tabla y reman mar adentro, con salpicaduras, hasta volver a su sitio. Se tapan con el mismo `moverBox` / `occluders` que los autos. Al hacer click se ve la ficha «Surfista» (playa, si espera, rema o corre la ola, y el largo de la tabla).
 - **Piletas**: las 7 que OSM marca con `amenity=fountain`, entre ellas la del Óvalo de Miraflores (8 × 11 m); todas llevan chorros. `render.py` dibuja su agua en los cuadros y las exporta en `fountains` de `scene.json`; el visor les pone encima los chorros (`setupFountains`). Cada una tiene una columna al centro que sube y baja (de ~4 a ~9 m en la del Óvalo y en las más grandes, la mitad en las más chicas) con un penacho de 6 chorros, un anillo de chorros cortos que suben en ola y 8 arcos que van del borde hacia el centro, con gotas que caen con la gravedad, espuma y destellos en el agua. El ancho sale del radio `r` que cabe dentro de la pileta y el alto de `k = r / 4`, entre 0.5 y 1 (las de menos de 0.8 m de radio no llevan chorros). Con menos de 5 px por metro se dibujan solo la columna y los arcos, porque el penacho y el anillo se vuelven una mancha. Son móviles quietos: se ordenan y se tapan con el mismo `moverBox` / `occluders` que los autos, así que un árbol o un edificio delante las tapa. Su reloj (`fountT`) avanza solo con la animación prendida. De noche se dibujan otra vez en `#beam`, encima del tinte, de colores que van cambiando y con un resplandor en el agua. No se pueden seleccionar.
 - **De lejos**: cuando un metro mide menos de `TINY_PPM = 0.9` px en pantalla (`ISO_S · unit`, o sea con casi todo el mapa a la vista), la capa viva usa un dibujo simple. Los autos y buses se dibujan como una caja sin sombra, las personas como dos rayitas (pantalón y polo), los gatos como un punto de 1 px, los surfistas como la raya de la tabla (con una rayita encima si están sentados o de pie) y las piletas como un hilo de agua de 1 px de ancho, sin luces de noche. Las olas se dibujan igual pero más tenues. La oclusión se prueba solo en el centro de cada uno, con el rayo contra los prismas y un óvalo por árbol, en vez de borrar siluetas en un lienzo aparte. A ese tamaño se ve igual y cuesta ~15 veces menos.
 
@@ -298,7 +302,67 @@ Cómo se dibuja, sin regenerar ni redibujar los cuadros del mapa:
 - **Oclusión**: `#glow` se pinta como el mapa, de atrás hacia adelante. Primero lo de abajo (Costa Verde), luego se borra la silueta de la meseta (`PLAT`), después lo de arriba. Antes de cada edificio se borran su techo y sus caras visibles (`destination-out`), y de cerca también la copa de los árboles; así una luz detrás de un edificio queda tapada en las 8 vistas y en cada cuadro del giro (todo sale del proyector `P`). En `#beam` los faros y conos usan el mismo rayo que la capa viva de lejos (`hiddenTiny`), con el cono más corto si su punta queda tapada.
 - **Caché de `#glow`**: se pinta con un margen del 18 % alrededor de la pantalla. Al arrastrar o hacer zoom (escala entre 0.7 y 1.45) solo se mueve con un `transform` CSS, y se vuelve a pintar 250 ms después de que el zoom se detiene, al salir del margen, al cambiar el paso de ventanas o en cada cuadro de un giro. Si pintarlo costó más de 12 ms, durante el giro se oculta y aparece al llegar.
 - **De lejos** (`TINY_PPM`): las ventanas se dibujan como puntitos de 1 px, los faroles como un brillo chico (`FARL`) y los autos y buses con un solo punto de luz y sin cono; no se borran los árboles.
-- `snapshot()` incluye el tinte y las luces.
+- `snapshot()` incluye el tinte, las luces y el velo de la garúa.
+
+## Garúa y clima
+
+De junio a octubre Lima vive bajo la panza de burro: nubes bajas y grises, una neblina que sube del mar y se pega al acantilado, y la garúa, una llovizna tan fina que casi no moja. El visor la dibuja según el clima de verdad, y el mar sigue al oleaje de verdad.
+
+**De dónde sale el clima** (`visor/clima.js`): de [Open-Meteo](https://open-meteo.com/) (CC BY 4.0), sin clave, desde el navegador. Son dos pedidos, que solo llevan coordenadas:
+
+- El pronóstico en −12.12, −77.03 (Miraflores): temperatura, humedad, nubes (totales y bajas), visibilidad, precipitación, código del tiempo y viento.
+- El oleaje en −12.14, −77.06 (mar adentro; el modelo lo resuelve en −12.125, −77.125): altura, periodo y dirección de las olas.
+
+Se pide al abrir y después cada 30 min, y nunca con la pestaña oculta: se revisa cada minuto y al volver a la pestaña. La última respuesta se guarda en `localStorage` (`tinylima.clima`). Si tiene menos de 30 min se usa sin pedir; si tiene menos de 6 h sirve cuando el pedido falla. Cada pedido se corta a los 8 s.
+
+**Sin datos** (sin red, Open-Meteo caído o más de 6 h sin respuesta) se simula según la fecha del dispositivo (`simular()`):
+
+- Por mes: gris de 0.9–0.95 de junio a septiembre, y 0.1–0.15 de enero a marzo, interpolado entre meses.
+- Por hora: más cerrado en la mañana; en las tardes de verano abre el sol.
+- Viento: la brisa del sur-suroeste (200°), de 9 a 18 km/h, más fuerte a las 15:00.
+- Oleaje: el mar de fondo del sur, de 1.2 m y 12 s en verano a 1.8 m y 14 s en invierno.
+
+Nunca sale un aviso: el letrero bajo los botones del clima dice de dónde viene lo que se ve («Open-Meteo · 18 °C · olas 1,8 m», «Open-Meteo (guardado)…» o «Simulado según la fecha…»).
+
+**Del clima al cielo** (`cieloReal()`): tres números entre 0 y 1, en `cielo`.
+
+- `gris` sale de las nubes bajas, y es al menos 0.9 con neblina (códigos 45 y 48).
+- `bruma` sale del gris, de la visibilidad (menos de 10 km) y de la humedad (sobre 80 %).
+- `llovizna` sale de los códigos de llovizna (51–57) o de lluvia (61–82). Con el cielo muy cerrado y la humedad sobre 88 %, va una garúa fina (0.25) aunque el modelo no la marque: casi nunca la marca.
+
+Lo que se ve (`cieloVisto`) va hacia lo pedido en unos segundos (sin animación, de una vez), así que un cambio de clima no salta.
+
+**El control**: en el panel de la hora (botón de la hora, arriba a la derecha) hay tres botones más y el letrero:
+
+| Modo | Qué hace |
+|---|---|
+| **Real** (`real`) | el clima de Open-Meteo, o el simulado. Es el modo con que abre el mapa |
+| **Sol** (`soleado`) | siempre despejado: sin velo, sin neblina, sin garúa |
+| **Garúa** (`garua`) | siempre la panza de burro: gris 0.95, neblina 0.8, garúa 0.7 |
+
+`G` pasa de un modo al siguiente (Real → Sol → Garúa → Real). El modo va a la dirección como `&clima=…`. El oleaje es siempre el de verdad (o el simulado), con cualquier modo.
+
+**Cómo se dibuja** (`visor/garua.js`, llamado por `live()` después de `drawNight`), sin tocar los cuadros del mapa:
+
+- **El velo** (`#cielo`): un degradado vertical, más denso arriba de la pantalla (lo lejano), de opacidad hasta ~0.45 con el gris al máximo. De día es gris azulado. De noche es pardo anaranjado y más tenue: el sodio de la ciudad rebotando en las nubes. Así el gris tiñe también las ventanas y los faroles, que quedan debajo; los faros de `#beam` van encima. Solo se tocan los estilos cuando cambia el color redondeado. `cieloOver()` pinta lo mismo en `snapshot()` y en la muestra.
+- **La neblina del mar**: manchas suaves (un solo sprite de degradado radial, aplastado) en `#fx`, una cada 4 carriles del mar a 12–50 m mar adentro y a 3–12 m de alto. En el 70 % de los carriles va además otra pegada al pie del acantilado, a 16–42 m de alto. Van y vienen a lo largo de la orilla y respiran despacio. Viven en metros del mundo, así que siguen la costa en las 8 vistas. Si un edificio o la meseta tapa el centro de una mancha, no se dibuja (`hiddenTiny`, guardado por rumbo como el mar).
+- **La garúa**: hasta 420 rayitas claras de 11 px (según el área de la pantalla), apenas visibles. Caen despacio y se corren de lado según el viento proyectado en la pantalla, así que cambian con el giro. Van en un solo trazo.
+- **El sol**: con el cielo cerrado los destellos del mar casi no brillan.
+
+La neblina y la garúa tienen su propio reloj, que solo avanza con la animación prendida.
+
+**El mar** sigue al oleaje de `clima.olas` (el de verdad o el simulado, con cualquier modo del cielo), siempre dentro de un rango que se vea bien:
+
+- **El periodo** (9 a 17 s) es lo que tarda una ola en llegar desde 90 m. La fase se acumula (`seaU`), así que un periodo nuevo no hace saltar las crestas.
+- **La altura** da una fuerza `seaForce()`: 0 con 0.4 m o menos, 1 con 2.6 m o más. Con la fuerza suben:
+  - cuántos tramos rompen: del 45 al 95 %;
+  - lo blanca y ancha que es la espuma;
+  - lo lejos de la orilla que rompe: de ×0.7 a ×1.3;
+  - cuántos surfistas hay en el agua: de 4 a 16;
+  - qué tan seguido toman una ola: del 30 al 60 %.
+- **Los surfistas que sobran** (`fuera`) salen del agua solo mientras esperan, nunca a media ola ni el elegido. No se simulan, no se dibujan ni se pueden elegir. Los que faltan entran remando desde 8–20 m de la orilla.
+
+El viento queda en `clima.viento` para quien lo necesite: `vel` en km/h; `dir` en grados, de dónde viene (como en meteorología); y `vx`, `vy` en m/s hacia dónde sopla, en los ejes del mundo (x al este, y al norte). Se actualiza en el mismo objeto.
 
 ## Sacar una muestra
 
@@ -346,7 +410,7 @@ Los colores, la tipografía, los estados y los componentes están en [design-sys
 | Zona | Controles |
 |---|---|
 | Arriba a la izquierda | Letrero con el nombre y el distrito. El distrito, su número de muestra y su cota son los de la zona que se mira (`rotulo()`: la del punto de inicio más cercano al centro de la vista); los de las zonas que no son la principal los deja `marca.py` en `data-zonas`, y la muestra que se saca lleva el mismo. Si no cabe junto a los botones de arriba, `letrero()` primero quita el distrito (clase `corto`) y después achica el nombre hasta que quepa |
-| Arriba a la derecha | **Animación** (`#vida`), **Maqueta** (`#maqueta`) y la hora (`#hora`, abre `#horas`) |
+| Arriba a la derecha | **Animación** (`#vida`), **Maqueta** (`#maqueta`) y la hora (`#hora`, abre `#horas`, con la hora y el clima) |
 | Abajo a la derecha | Brújula (`#norte`), girar (`#rotl`, `#rotr`), zoom (`#zin`, `#zout`), buscar (`#buscab`), sacar una muestra (`#muestrab`, abre `#muestras`), caminar (`#caminar`), inicio (`#home`) y ayuda (`#ayudab`) |
 | Abajo a la izquierda, solo caminando en pantalla táctil | La palanca (`#joy`), encima del crédito y de la ficha |
 | Abajo a la izquierda | Ficha (`#card`) y crédito de los datos |
@@ -373,7 +437,7 @@ La tabla de la ayuda (`#ayuda`) tiene tres columnas: acción, «Mouse o dedo» y
 | `+` / `-` | Acercar y alejar |
 | `Q` / `E` | Girar 45° |
 | `H` o `0` | Volver al Parque Kennedy |
-| `A`, `M`, `N` | Animación, maqueta y modo de la hora |
+| `A`, `M`, `N`, `G` | Animación, maqueta, modo de la hora y clima (real, sol o garúa) |
 | `C` | Mostrar u ocultar los cuadrantes (ver abajo) |
 | `/` | Buscar un lugar |
 | `S` | Sacar una muestra con el formato elegido, sin abrir el panel (ver [Sacar una muestra](#sacar-una-muestra)) |
@@ -389,7 +453,7 @@ Con el foco en el deslizador de la hora los atajos no corren (las flechas mueven
 El visor y `/about` están en castellano y en inglés. El HTML va en castellano (es lo que escribe `marca.py` y lo que leen los buscadores); en inglés, el script lo reemplaza al abrir, antes del primer cuadro: la tabla `PON` al principio del script para lo fijo, y `T(es, en)` en cada texto que se arma después (avisos, ficha, buscador, hora, muestra). En `/about` cada texto lleva `data-i` y su versión en inglés está en el script del final.
 
 - **Cuál se usa:** `?lang=es|en` (se guarda en `localStorage`, clave `tinyLima.idioma`, y se quita de la dirección); si no, lo guardado; si no, castellano. El idioma del navegador no cuenta: el inglés solo sale si se elige.
-- **Cambiarlo:** el enlace English / Español de la línea de créditos (en `/about`, arriba). Recarga la página con el lugar, el giro y la hora en el fragmento, así nada queda a medio traducir.
+- **Cambiarlo:** el enlace English / Español de la línea de créditos (en `/about`, arriba). Recarga la página con el lugar, el giro, la hora y el clima en el fragmento, así nada queda a medio traducir.
 - **Lo que no se traduce:** las direcciones (`#huaca-pucllana&giro=90&hora=noche`), los nombres de OSM y los nombres de archivo. El buscador encuentra por el tipo en los dos idiomas («hotels» y «hoteles» dan lo mismo).
 - **Al agregar un texto:** si está en el HTML, sumar su fila a `PON`; si lo arma el script, envolverlo en `T()`.
 
@@ -409,7 +473,7 @@ Sirven para probar desde la consola o con automatización:
 | `tidy()` | soltar lo que ya no hace falta y adelantar los giros vecinos ahora, sin esperar los 400 ms de reposo |
 | `setAnim(on)`, `step(seg)` | prender o apagar la capa viva; avanzar la simulación `seg` segundos a mano (también camina la persona, si hay un mando puesto) |
 | `caminar(on)`, `persona`, `mando(dx, dy, corre)` | entrar o salir de [caminar](#caminar); la persona que se maneja (`null` si no se camina; `x`, `y`, `z` en metros y `st`, su estado en la red de calles); dejar puesto un mando en pantalla (`dx` a la derecha, `dy` hacia abajo, `mando()` lo suelta) |
-| `scene`, `cars`, `walkers`, `cats`, `surfers` | escena y agentes vivos (cada surfista tiene `state`: `wait`, `paddle` o `ride`) |
+| `scene`, `cars`, `walkers`, `cats`, `surfers` | escena y agentes vivos (cada surfista tiene `state`: `wait`, `paddle` o `ride`, y `fuera` si el oleaje lo dejó fuera del agua) |
 | `seaT`, `sea()` | reloj del mar en segundos; los carriles de olas y los destellos ya preparados (`tr`, `glint`) |
 | `sel`, `pick(x, y)`, `select(s)` | selección actual; seleccionar lo que hay en el punto de pantalla (x, y) en px CSS (devuelve el nombre); seleccionar un resultado de pick |
 | `proj()` | proyector actual mundo → pantalla |
@@ -423,6 +487,10 @@ Sirven para probar desde la consola o con automatización:
 | `hour`, `setHour(h)` | hora actual (0–24); fijar la hora `h` y pintar (si el modo era `auto` sigue avanzando desde ahí, si no pasa a `fija`). `hour = h` hace lo mismo sin pintar |
 | `nightMode`, `setNight(m)` | modo de la hora: `ahora`, `auto`, `dia`, `noche` o `fija`; cambiarlo y pintar (`lima` se toma como `ahora`) |
 | `lightAt(h)` | la luz a la hora `h`: `{ tint: [r, g, b], level, win }` |
+| `clima` | `{ clima, cielo, visto, modo }`: lo medido o simulado (`fuente`: `open-meteo`, `guardado` o `simulado`, con `viento` y `olas`), lo que se pide dibujar, lo que se ve ahora y el modo |
+| `setClima(m)` | modo del clima: `real`, `soleado` o `garua`; cambiarlo y pintar |
+| `simularClima(d)` | poner el clima simulado de la fecha `d` (`new Date(2026, 6, 15, 9)`: julio a las 9:00) y pintar; dura hasta el próximo pedido |
+| `pedirClima()` | pedir ya a Open-Meteo; promesa del clima que quedó |
 | `night` | datos de la noche: `lamps` (faroles), `glowMs` (lo que costó el último pintado de `#glow`), `glowScale` |
 
 ## Rendimiento medido
@@ -451,3 +519,4 @@ Sirven para probar desde la consola o con automatización:
   | `ZMIN` (0.15) | 1.9 / 3.0 ms | 2.0 / 3.3 ms | 2.7 / 9.8 ms | 3.7 / 4.2 ms | 30 / 93 ms |
 
   De día no cuesta nada extra. De noche el caso común (caché) sube menos de 1 ms. Repintar `#glow` cuesta ~6 ms de cerca y ~21 ms de lejos (unas 5 600 luces), con algún pico mayor la primera vez en un zoom nuevo; solo pasa al soltar el zoom, al salir del margen, cuando cambia el paso de ventanas o durante un giro. `paint` no mide la composición de las tres capas nuevas, que hace el navegador.
+- **Garúa** (20 nov 2026; 1024×768, `dpr` 1.25, panel oculto, de cerca en la costa con giro 90°; promedio de 60 `paint()` seguidos, 3 tandas): con sol 1.66–1.71 ms, con la garúa al máximo (gris 0.95, neblina 0.8, garúa 0.7) 1.61–2.01 ms. La diferencia queda dentro del ruido. No se midió la composición del velo, que hace el navegador, ni en un teléfono de verdad.

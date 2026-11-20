@@ -12,9 +12,10 @@ import { drawSelection } from "./ficha.js";
 import { hiddenTiny, isLow } from "./moviles.js";
 
 // lo que viene de index.html (el bucle y la direccion de la pagina): se conecta una vez, al cargar
-let schedule, anotar;
+let schedule, anotar, cieloOver = () => {};
 export function conectarNoche(d) {
   ({ schedule, anotar } = d);
+  if (d.cieloOver) cieloOver = d.cieloOver;  // el velo de la garua (visor/garua.js), entre las luces y los faros
 }
 
 // ======== dia y noche ========
@@ -485,7 +486,7 @@ export function drawNight(P, now, advance) {
   updateGlow(P, L);
   drawBeams(P, now, L.level);
 }
-// para snapshot(): tinte y luces sobre el fondo y la capa viva
+// para snapshot() y la muestra: tinte, luces y el velo de la garua sobre el fondo y la capa viva
 export function nightOver(g) {
   g.setTransform(1, 0, 0, 1, 0, 0);
   if (tintCss) { g.globalCompositeOperation = "multiply"; g.fillStyle = tintCss; g.fillRect(0, 0, g.canvas.width, g.canvas.height); }
@@ -495,5 +496,7 @@ export function nightOver(g) {
     g.globalAlpha = +glowOp || 1; g.setTransform(s, 0, 0, s, tx, ty); g.drawImage(glow, 0, 0);
     g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
   }
+  cieloOver(g);
+  g.setTransform(1, 0, 0, 1, 0, 0);
   if (glowOn) g.drawImage(beam, 0, 0);
 }

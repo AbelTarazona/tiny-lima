@@ -212,7 +212,7 @@ export function drawMovers(P) {
   refrescarVivas();
   drawPublico(P);  // antes que los jugadores: esta en las gradas, detras de la cancha
   for (const arr of [cars, walkers, cats, surfers, fountains, jugadores]) for (const o of arr) {
-    if (!viva(o)) continue;
+    if (!viva(o) || o.fuera) continue;
     const bb = moverBox(P, o);
     if (bb[2] < 0 || bb[0] > W || bb[3] < 0 || bb[1] > H) continue;
     list.push({ o, bb, d: P.depth(o.x, o.y) });

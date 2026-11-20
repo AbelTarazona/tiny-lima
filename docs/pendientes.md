@@ -15,6 +15,14 @@ Lo que está roto o a medias. Las novedades que se podrían agregar están en [i
 - **Mar**: es un dibujo (degradado, olas y espuma calculadas con la distancia a la costa), no batimetría real. Las olas animadas y los sitios de los surfistas tampoco siguen las rompientes reales: salen de la forma de la costa y de las playas con `sport=surfing` en OSM. La esquina suroeste del mapa es casi todo mar.
 - **Pestaña oculta**: los cuadros solo cuentan como listos cuando `img.decode()` termina. Con la pestaña o el panel oculto, el navegador puede dejar `decode()` pendiente hasta que se vuelva a ver, así que en pruebas automáticas con el panel oculto el mapa no avanza. Al volver a mostrarse sigue normal.
 - **Sin tests automáticos**: las pruebas se hicieron a mano con `window.tinyLima`.
+- **Garúa y clima** (ver [visor.md](visor.md#garúa-y-clima)):
+  - Las sombras del sol vienen dibujadas en los cuadros del mapa, así que bajo la panza de burro siguen ahí. El velo las apaga, pero no las quita.
+  - Open-Meteo casi nunca marca llovizna en Lima, así que la garúa fina sale de una regla propia: cielo muy cerrado y humedad sobre 88 %. Puede salir garúa cuando no la hay o faltar cuando sí.
+  - El pronóstico es de una celda de unos kilómetros y el oleaje de un punto mar adentro (−12.125, −77.125), no de las rompientes de Miraflores. La dirección de las olas se guarda pero no se usa: las crestas siguen llegando de frente a la costa.
+  - Cuando el oleaje cambia, los surfistas que sobran desaparecen y los que faltan aparecen en el agua, sin salir ni entrar por la playa.
+  - Una mancha de neblina se tapa o no según su centro: si un edificio tapa solo una parte, se dibuja entera encima.
+  - No se comparó píxel a píxel el velo de `snapshot()` con el de la pantalla (las pruebas se hicieron con el panel oculto, donde `snapshot()` no termina).
+  - No se midió en un teléfono de verdad: el velo es un `div` a pantalla completa que el navegador compone en cada cuadro, y la garúa son hasta 420 trazos.
 - **Sacar una muestra** (ver [visor.md](visor.md#sacar-una-muestra)):
   - El menú de compartir no se probó en un teléfono de verdad: solo con `navigator.share` simulado (compartir, cancelar y fallar). Safari pide que `share()` salga de un toque reciente. La tarjeta tarda unos cientos de ms en armarse, así que puede caducar y caer en «NotAllowedError»: en ese caso se baja el PNG en vez de compartir. Habría que medirlo en iOS y, si pasa, armar la tarjeta antes (al abrir la ficha) o pedir un segundo toque.
   - `ctx.filter` (el color de la maqueta), `ctx.fontStretch` y `ctx.letterSpacing` no existen en todos los navegadores (no se probó en Safari ni en iOS). Donde falten, la tarjeta sale sin el color de la maqueta, que está prendida por omisión, con la ciudad de ancho normal y los datos sin espaciado.
