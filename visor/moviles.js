@@ -74,9 +74,26 @@ function drawArticulated(g, P, c) {
   parts.sort((a, b) => b[0] - a[0]);  // de atras hacia adelante
   for (const [, fn] of parts) fn();
 }
+// combi, coaster o micro: carroceria del color de su ruta con sus dos franjas y la de ventanas; cuando para en la
+// esquina, la puerta del costado derecho (el de la vereda) abierta, si ese costado se ve
+const VIDRIO = [52, 64, 78];
+function drawRuta(g, P, c, ca, sa) {
+  const T = c.tipo, L = c.librea, body = boxPts(c.x, c.y, ca, sa, c.len, c.wid);
+  shadow(g, P, body, T.alto);
+  drawBox(g, P, boxPts(c.x, c.y, ca, sa, c.len - 0.8, c.wid - 0.3), 0.05, 0.35, [24, 24, 28], [24, 24, 28]);
+  drawBox(g, P, body, 0.35, T.alto, L.techo, L.cuerpo,
+          [[T.franjas[0][0], T.franjas[0][1], L.franjas[0], 0], [T.franjas[1][0], T.franjas[1][1], L.franjas[1], 0],
+           [T.ven[0], T.ven[1], VIDRIO, 0.3]]);
+  if (c.wait > 0 && P.facing(sa, -ca)) {
+    const off = c.len / 2 - (c.len > 6 ? 1.6 : 1.9), w = c.wid / 2 + 0.02;
+    drawBox(g, P, boxPts(c.x + ca * off + sa * w, c.y + sa * off - ca * w, ca, sa, 0.9, 0.04), 0.4, T.alto - 0.25,
+            [20, 22, 26], [20, 22, 26]);
+  }
+}
 function drawCar(g, P, c) {
   const ca = Math.cos(c.ang), sa = Math.sin(c.ang);
   if (c.metro) return drawArticulated(g, P, c);
+  if (c.rt) return drawRuta(g, P, c, ca, sa);
   if (c.bus) {
     const body = boxPts(c.x, c.y, ca, sa, c.len, c.wid);
     shadow(g, P, body, 3.2);
@@ -173,7 +190,7 @@ export function moverBox(P, o) {
   if (o.fountain) return fountainBox(P, o);
   // el parapente: el ala (que se inclina al virar) llega ~7 m a los lados y ~8 m sobre el piloto
   const r = o.persona ? 3.4 : o.parapente ? 7.5 : o.poste ? 0.6 : (o.len || 1) / 2 + 1.2, z0 = o.z || 0;
-  const top = o.persona ? 5.2 : o.parapente ? 8.5 : o.poste ? 3.7 : o.bus ? 3.4 : o.car ? 1.7 : o.walker || o.surfer ? 2.6 : 1;
+  const top = o.persona ? 5.2 : o.parapente ? 8.5 : o.poste ? 3.7 : o.bus ? (o.alto || 3.2) + 0.2 : o.car ? 1.7 : o.walker || o.surfer ? 2.6 : 1;
   const pad = o.persona ? 8 * dpr : 2;  // su anillo tiene un minimo en pixeles
   let a = Infinity, c = Infinity, e = -Infinity, f = -Infinity;
   for (const [x, y] of [[o.x - r, o.y - r], [o.x + r, o.y - r], [o.x - r, o.y + r], [o.x + r, o.y + r]]) for (const z of [z0, z0 + top]) {
@@ -226,7 +243,8 @@ function drawTiny(g, P, o) {
   if (o.metro) {
     drawBox(g, P, boxPts(o.rx, o.ry, Math.cos(o.rang), Math.sin(o.rang), ART.rear, o.wid), 0, 3.2, METRO_TOP, METRO_SIDE);
     drawBox(g, P, boxPts(o.head.x, o.head.y, ca, sa, ART.front, o.wid), 0, 3.2, METRO_TOP, METRO_SIDE);
-  } else if (o.bus) drawBox(g, P, body, 0, 3.2, [214, 216, 222], [232, 234, 238]);
+  } else if (o.rt) drawBox(g, P, body, 0, o.alto, o.librea.franjas[0], o.librea.cuerpo);  // de lejos: el color de la ruta
+  else if (o.bus) drawBox(g, P, body, 0, 3.2, [214, 216, 222], [232, 234, 238]);
   else drawBox(g, P, body, 0, 1.3, o.color, o.color);
 }
 export function drawMovers(P) {

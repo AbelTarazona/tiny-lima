@@ -378,7 +378,7 @@ function drawBeams(P, now, level) {
     if (!viva(o)) continue;
     const z = o.z || 0, [sx, sy] = P.p(o.x, o.y, z);
     if (sx < -m || sx > W + m || sy < -m || sy > H + m || hiddenTiny(P, o, P.depth(o.x, o.y))) continue;
-    const lz = z + (o.bus ? 0.9 : 0.65), hw = o.wid / 2 - 0.3;
+    const lz = z + (o.luz || (o.bus ? 0.9 : 0.65)), hw = o.wid / 2 - 0.3, [v0, v1] = o.ven || [1.8, 2.7];
     // cada cuerpo: [x, y, angulo, largo, lleva faros, lleva luces traseras]; el articulado tiene dos
     const parts = o.metro ? [[o.head.x, o.head.y, o.ang, ART.front, true, false], [o.rx, o.ry, o.rang, ART.rear, false, true]]
       : [[o.x, o.y, o.ang, o.len, true, true]];
@@ -403,8 +403,8 @@ function drawBeams(P, now, level) {
       if (o.bus && !tiny) for (const s of [-1, 1]) {  // la franja de ventanas del costado que se ve
         if (!P.facing(-sa * s, ca * s)) continue;
         const ox = -sa * s * o.wid / 2, oy = ca * s * o.wid / 2, L2 = hl - 0.6;
-        bands.push([P.p(x - ca * L2 + ox, y - sa * L2 + oy, z + 1.8), P.p(x + ca * L2 + ox, y + sa * L2 + oy, z + 1.8),
-                    P.p(x + ca * L2 + ox, y + sa * L2 + oy, z + 2.7), P.p(x - ca * L2 + ox, y - sa * L2 + oy, z + 2.7)]);
+        bands.push([P.p(x - ca * L2 + ox, y - sa * L2 + oy, z + v0), P.p(x + ca * L2 + ox, y + sa * L2 + oy, z + v0),
+                    P.p(x + ca * L2 + ox, y + sa * L2 + oy, z + v1), P.p(x - ca * L2 + ox, y - sa * L2 + oy, z + v1)]);
       }
     }
   }

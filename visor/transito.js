@@ -8,6 +8,7 @@ import { setCaminar, yo } from "./caminar.js";
 import { setupPartido, simPartido, simPublico } from "./partido.js";
 import { setupSea, simSea } from "./mar.js";
 import { setupParapentes, simParapentes } from "./parapentes.js";
+import { TIPOS, armarRutas } from "./rutas.js";
 
 // lo que viene de index.html (que imagenes hay a la vista y de que zona): se conecta una vez, al cargar
 let visibleTiles, VIEW_PAD, zonas, zonasDe;
@@ -21,6 +22,8 @@ export const cars = [], walkers = [], cats = [];
 // cuentas para las pruebas: los que reaparecieron por quedarse trabados, los que salieron por una calle sin salida
 // (o por el borde) y los que cruzaron en rojo porque ya no alcanzaban a frenar
 export const trafico = { trabados: 0, salidas: 0, enRojo: 0 };
+// las rutas de combis y micros (simuladas, de rutas.js): cada vehiculo de ruta lleva o.rt y sus cuentas propias
+export const rutas = [];
 const SPEED = { motorway: 15, motorway_link: 9, trunk: 13, primary: 11, primary_link: 8, secondary: 10,
   secondary_link: 8, tertiary: 9, tertiary_link: 7, residential: 7, unclassified: 7, living_street: 4, busway: 15 };
 const RANK = { motorway: 4, trunk: 4, primary: 3.5, busway: 3, secondary: 3, tertiary: 2, primary_link: 1.5,
@@ -139,7 +142,7 @@ function armarCruces(roads) {
     if (!entran.some(e => esAv(e) && g(e) === 0) || !entran.some(e => esAv(e) && g(e) === 1)) return;
     const vA = rnd(25, 35), vB = rnd(15, 25), ciclo = vA + vB + 2 * (AMARILLO + TODO_ROJO);
     const sm = { x: 0, y: 0, z: 0, nodos: grupo[i], entradas: entran, vA, vB, ciclo, off: rnd(0, ciclo) };
-    for (const n of grupo[i]) { sm.x += n.x / C.size; sm.y += n.y / C.size; sm.z += n.z / C.size; conSemaforo.add(n); }
+    for (const n of grupo[i]) { n.sm = sm; sm.x += n.x / C.size; sm.y += n.y / C.size; sm.z += n.z / C.size; conSemaforo.add(n); }
     for (const e of entran) {
       e.alto = { sm, g: g(e), d0: linea(e) };
       const p = ponerPoste(e, libre);
@@ -251,6 +254,7 @@ export function setupScene(sc) {
   for (let i = 0; i < 7 * nz; i++) {
     cars.push(spawn({ car: true, bus: true, len: 12, wid: 2.5, zp: 1.4, vf: rnd(0.9, 1.05), pick: anyBus, laneSign: 1 }));
   }
+  setupRutas(roads, bbs);
   setupMetro(sc, allRoads.filter(e => e.L.hw === "busway"));
   // gente: casi toda en los senderos de los parques, algo en las veredas
   const walks = graph(sc.walks, false);
@@ -278,6 +282,41 @@ export function setupScene(sc) {
   yo.M = null;  // las calles por las que se camina se arman de nuevo con la escena
   document.getElementById("caminar").setAttribute("aria-disabled", "false");
   setScene(sc);
+}
+
+// ---- combis, coasters y micros: cada uno con su ruta fija, de borde a borde del mapa ----
+// van por las avenidas de los buses (o, si la ruta no tiene otra, por una que no sea chica), nunca por calles chicas
+// ni por la Via Expresa. Paran un rato en las esquinas a recoger gente (no hay paraderos fijos). Ver docs/visor.md
+const DE_RUTA = e => !CHICA.has(e.L.hw) && !/busway|motorway/.test(e.L.hw);
+function setupRutas(roads, bbs) {
+  rutas.length = 0;
+  // cada zona arma las suyas aparte (empiezan en ella, a menos de 130 m de su borde), asi las de una zona no cambian
+  // cuando se agrega otra al final; la semilla de cada zona es la primera mas su numero, y la numeracion sigue de una a otra
+  bbs.forEach(([X0, Y0, X1, Y1], k) => {
+    const dentro = (x, y) => x >= X0 && x <= X1 && y >= Y0 && y <= Y1;
+    const borde = (x, y) => Math.min(x - X0, X1 - x, y - Y0, Y1 - y);
+    rutas.push(...armarRutas(roads.filter(e => dentro(e.a.x, e.a.y)),
+      { puede: DE_RUTA, principal: e => BUSROAD.has(e.L.hw), RANK, borde, n: 8, sem: 20251120 + k, id0: rutas.length }));
+  });
+  for (const rt of rutas) {
+    const T = TIPOS[rt.tipo], todo = sampler(rt.tramos, e => e.len), inicio = () => rt.tramos[0];
+    for (let i = 0; i < rt.flota; i++) {
+      const c = spawn({ car: true, bus: true, rt, tipo: T, librea: rt.librea, len: T.len, wid: T.wid, alto: T.alto,
+                        ven: T.ven, luz: T.luz, zp: Math.min(1.3, T.alto / 2), vf: rnd(...T.vf), pick: todo, laneSign: 1,
+                        trabas: 0, rojos: 0, salidas: 0, paradas: 0, rec: 0, ultParada: -Infinity });
+      c.pick = inicio; c.fromStart = true;  // al terminar el recorrido vuelve a entrar por el comienzo de su ruta
+      cars.push(c);
+    }
+  }
+}
+// al entrar a un tramo, si para en la esquina: un poco despues de doblar, con la cola fuera del cruce, en un tramo
+// largo (que la parada no llegue a la linea del semaforo de adelante), no dentro de un cruce con semaforo y no mas
+// seguido que cada 150 m
+function planParada(o, e) {
+  o.parada = null;
+  if (o.rec - o.ultParada < 150 || (e.a.sm && e.a.sm === e.b.sm) || Math.random() > o.tipo.para) return;
+  const s = Math.max(o.len / 2 + rnd(4, 9), (o.v || 0) ** 2 / (2 * 2.5) + 2);
+  if (s < e.len - 15 - (e.alto ? e.alto.d0 : 0)) o.parada = s;
 }
 
 // ---- el Metropolitano: articulados que van solo por su carril y paran en las estaciones ----
@@ -388,6 +427,7 @@ function laneFor(o, e) {
   return o.laneSign * w / 4;
 }
 function chooseNext(o, e) {
+  if (o.rt) return o.rt.sig.get(e) || null;  // combis y micros: su ruta, y al final salen del mapa
   // el carril del Metropolitano solo para sus buses, y ellos sin dar media vuelta
   let opts = e.b.out.filter(n => n.ok && n !== e.rev && (n.L.hw === "busway") === !!o.metro
                                  && (!o.metro || e.ux * n.ux + e.uy * n.uy > 0));
@@ -418,6 +458,7 @@ function enter(o, e) {
   o.lane = laneFor(o, e);
   o.vmax = o.walker ? 1.3 * o.vf : (SPEED[e.L.hw] || 7) * o.vf * (o.bus && !o.metro ? 0.8 : 1) * 0.8;
   if (o.walker) { o.next = chooseNext(o, e); return; }
+  if (o.rt) planParada(o, e);
   const r = o.ruta ||= [];
   if (r[0] === e) r.shift(); else r.length = 0;
   let ult = r.length ? r[r.length - 1] : e, lejos = r.reduce((s, x) => s + x.len, 0);
@@ -435,7 +476,12 @@ function spawn(o) {
     const s = o.fromStart ? 0 : rnd(0, e.len);
     // que no aparezca encima de otro
     const clash = cars.some(c => c !== o && c.e === e && Math.abs(c.s - s) < (c.len + (o.len || 4)) / 2 + 2);
-    if (!clash || k === 7) { enter(o, e); o.s = s; break; }
+    if (!clash || k === 7) {
+      enter(o, e); o.s = s;
+      // la combi que entra al mapa con otro en la entrada: aparece detras de el (un poco fuera del borde) y lo sigue
+      if (clash && o.rt && o.fromStart) for (const c of cars) if (c !== o && c.e === e) o.s = Math.min(o.s, c.s - (c.len + o.len) / 2 - 2);
+      break;
+    }
   }
   o.v = o.walker ? o.vmax : o.vmax * rnd(0.5, 1);
   o.stuck = 0; o.wait = 0; o.libre = null; o.pare = 0;
@@ -483,7 +529,7 @@ function debeParar(c, dt, byEdge) {
     if (l === "v") return false;
     if (dLinea > c.v * c.v / (2 * (l === "a" ? 4 : 8)) - 0.5) return true;
     c.libre = altoE;
-    if (l === "r") trafico.enRojo++;
+    if (l === "r") { trafico.enRojo++; if (c.rt) c.rojos++; }
     return false;
   }
   if (dLinea > 1.5 || c.v > 0.5) return true;
@@ -516,6 +562,13 @@ export function simulate(dt) {
       for (const o of byEdge.get(c.next) || []) if (o !== c) gap = Math.min(gap, rest + o.s - (o.len + c.len) / 2);
     }
     let want = gap < 1.5 ? 0 : Math.min(c.vmax, (gap - 1.5) * 1.1);
+    if (c.parada != null) {  // la combi que para en la esquina: frena suave y espera que suba la gente
+      const d = c.parada - c.s;
+      if (d < -1) c.parada = null;  // ya se la paso
+      else if (d < 0.6 && c.v < 1) {
+        c.wait = rnd(2, 5); c.v = 0; c.parada = null; c.paradas++; c.ultParada = c.rec; move(c, dt); continue;
+      } else want = Math.min(want, Math.sqrt(2 * 2.5 * Math.max(0, d - 0.3)));
+    }
     const st = c.metro && nextStop(c, rest);
     if (st) {  // frena suave hasta su modulo y espera que suba y baje la gente
       if (st.d < 0.6 && c.v < 1) { c.wait = rnd(12, 22); c.v = 0; c.done.add(st.cl); move(c, dt); continue; }
@@ -528,14 +581,15 @@ export function simulate(dt) {
     // el que espera la luz o el pare no esta trabado, y los de la cola detras de el tampoco (de ahi el tope largo:
     // mas que un rojo entero y lo que tarda en salir la cola)
     c.stuck = c.v < 0.2 && !hold ? c.stuck + dt : 0;
-    if (c.stuck > (c.metro ? 60 : 75)) { trafico.trabados++; spawn(c); continue; }  // trabado mucho rato: aparece en otra calle
+    if (c.stuck > (c.metro ? 60 : 75)) { trafico.trabados++; if (c.rt) c.trabas++; spawn(c); continue; }  // trabado mucho rato: aparece en otra calle
     let paso = c.v * dt;
     if (hold && paso > dLinea) { paso = Math.max(0, dLinea); c.v = paso / dt; }  // con un paso largo, no se pasa la linea
     c.s += paso;
+    if (c.rt) c.rec += paso;
     let gone = false;
     while (c.s >= c.e.len) {
       c.s -= c.e.len;
-      if (!c.next) { trafico.salidas++; spawn(c); gone = true; break; }
+      if (!c.next) { trafico.salidas++; if (c.rt) c.salidas++; spawn(c); gone = true; break; }
       enter(c, c.next);
     }
     if (!gone) move(c, dt);
