@@ -9,6 +9,7 @@ Estas son notas para retomar el proyecto sin tener que volver a descubrir cómo 
 5. [visor.md](visor.md): cómo funciona `index.html` por dentro.
 6. [decisiones.md](decisiones.md): por qué se eligió este método y cuánto costaría hacerlo con IA.
 7. [pendientes.md](pendientes.md): qué falta y qué está roto.
+8. [ideas.md](ideas.md): novedades posibles para agregar.
 
 ## Lo esencial
 

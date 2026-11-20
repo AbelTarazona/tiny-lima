@@ -105,6 +105,7 @@ tiny-lima/
 | [docs/operacion.md](docs/operacion.md) | Comandos, tiempos, pesos y problemas conocidos al trabajar en el proyecto |
 | [docs/decisiones.md](docs/decisiones.md) | Por qué se eligió este método, qué hace Tiny Las Vegas y cuánto costaría con IA |
 | [docs/pendientes.md](docs/pendientes.md) | Limitaciones actuales e ideas para seguir |
+| [docs/ideas.md](docs/ideas.md) | Novedades posibles: capa viva, más mapa, explorar y compartir |
 
 ## Créditos y licencia de los datos
 
