@@ -1,0 +1,26 @@
+{
+  "version": 0.6,
+  "generator": "Overpass API 0.7.62.11 87bfad18",
+  "osm3s": {
+    "timestamp_osm_base": "2026-07-24T11:04:51Z",
+    "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL."
+  },
+  "elements": [
+
+{
+  "type": "relation",
+  "id": 10976019,
+  "bounds": {
+    "minlat": -11.7776242,
+    "minlon": -77.1671577,
+    "maxlat": -11.7773295,
+    "maxlon": -77.1667644
+  },
+  "tags": {
+    "building": "yes",
+    "type": "multipolygon"
+  }
+}
+
+  ]
+}

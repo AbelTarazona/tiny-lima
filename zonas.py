@@ -55,7 +55,10 @@ ZONAS = {
         "bbox": (-11.7822, -77.1869, -11.7657, -77.1671),
         "src": "data/ancon/osm.json",
         "out": "tiles/z/ancon",
-        "costa": False,  # tiene mar: falta elegir los ways del acantilado y la orilla
+        # tiene mar, pero el motor todavia no lo puede dibujar: OSM no trae natural=cliff (es playa a nivel del
+        # mar y LOW_Z es -55 fijo), la orilla son dos ways (695839728, 695839732) y la bahia queda al norte y al
+        # oeste del pueblo, no al suroeste como asume el motor. Mientras tanto el agua sale como suelo.
+        "costa": False,
         "inicio": (-11.77391, -77.17663),
     },
     "ate": {
