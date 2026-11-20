@@ -97,7 +97,7 @@ function drawLlovizna(P, t, l) {
   for (let j = 0; j < n; j++) {
     const a = hash01(j, 7, 1), b = hash01(j, 2, 9), c = hash01(j, 5, 5), vel = H * (0.18 + 0.12 * c), len = L * (0.6 + 0.8 * c);
     const y = (b * (H + len) + t * vel) % (H + len), x = ((a * W + y * lado) % W + W) % W;
-    g.moveTo(x, y - len); g.lineTo(x - lado * len, y);
+    g.moveTo(x - lado * len, y - len); g.lineTo(x, y);  // la cola arriba y atras: se inclina hacia donde se corre
   }
   g.stroke();
 }

@@ -308,7 +308,7 @@ Cómo se dibuja, sin regenerar ni redibujar los cuadros del mapa:
 
 De junio a octubre Lima vive bajo la panza de burro: nubes bajas y grises, una neblina que sube del mar y se pega al acantilado, y la garúa, una llovizna tan fina que casi no moja. El visor la dibuja según el clima de verdad, y el mar sigue al oleaje de verdad.
 
-**De dónde sale el clima** (`visor/clima.js`): de [Open-Meteo](https://open-meteo.com/) (CC BY 4.0), sin clave, desde el navegador. Son dos pedidos, que solo llevan coordenadas:
+**De dónde sale el clima** (`visor/clima.js`): de [Open-Meteo](https://open-meteo.com/) (CC BY 4.0; gratis para uso no comercial), sin clave, desde el navegador. Son dos pedidos, que solo llevan coordenadas:
 
 - El pronóstico en −12.12, −77.03 (Miraflores): temperatura, humedad, nubes (totales y bajas), visibilidad, precipitación, código del tiempo y viento.
 - El oleaje en −12.14, −77.06 (mar adentro; el modelo lo resuelve en −12.125, −77.125): altura, periodo y dirección de las olas.

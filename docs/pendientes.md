@@ -21,7 +21,8 @@ Lo que está roto o a medias. Las novedades que se podrían agregar están en [i
   - El pronóstico es de una celda de unos kilómetros y el oleaje de un punto mar adentro (−12.125, −77.125), no de las rompientes de Miraflores. La dirección de las olas se guarda pero no se usa: las crestas siguen llegando de frente a la costa.
   - Cuando el oleaje cambia, los surfistas que sobran desaparecen y los que faltan aparecen en el agua, sin salir ni entrar por la playa.
   - Una mancha de neblina se tapa o no según su centro: si un edificio tapa solo una parte, se dibuja entera encima.
-  - No se comparó píxel a píxel el velo de `snapshot()` con el de la pantalla (las pruebas se hicieron con el panel oculto, donde `snapshot()` no termina).
+  - No se comparó píxel a píxel el velo de `snapshot()` y de la muestra con el de la pantalla (las pruebas se hicieron con el panel oculto, donde `snapshot()` no termina). Por el código, los dos lo pintan siempre (de día y de noche) sobre un lienzo del tamaño de la pantalla, así que el degradado debería calzar.
+  - Open-Meteo es gratis solo para uso no comercial. Si Tiny Lima pasa a ser comercial, hay que tomar su plan pagado o cambiar de fuente.
   - No se midió en un teléfono de verdad: el velo es un `div` a pantalla completa que el navegador compone en cada cuadro, y la garúa son hasta 420 trazos.
 - **Sacar una muestra** (ver [visor.md](visor.md#sacar-una-muestra)):
   - El menú de compartir no se probó en un teléfono de verdad: solo con `navigator.share` simulado (compartir, cancelar y fallar). Safari pide que `share()` salga de un toque reciente. La tarjeta tarda unos cientos de ms en armarse, así que puede caducar y caer en «NotAllowedError»: en ese caso se baja el PNG en vez de compartir. Habría que medirlo en iOS y, si pasa, armar la tarjeta antes (al abrir la ficha) o pedir un segundo toque.
