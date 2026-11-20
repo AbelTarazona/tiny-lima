@@ -285,6 +285,25 @@
   .busca .tag { flex: none; margin: 0; padding: var(--s3); }
   .busca ul:not([hidden]) + .tag { border-top: 1px solid var(--line); padding: var(--s2) var(--s3); }
 
+  /* el minimapa: abajo a la derecha, a la izquierda de las herramientas (--toolsw lo mide minimapa.js) */
+  .mini { right: calc(var(--er) + var(--toolsw, 44px) + var(--s2)); bottom: var(--eb); padding: 6px;
+    display: grid; gap: 6px; justify-items: end; }
+  .mini[hidden] { display: none; }
+  #minic { display: block; width: 236px; height: 136px; cursor: crosshair; filter: none; border-radius: var(--r-s); }
+  #minic.drag { cursor: grabbing; }
+  .mini .cab { display: flex; gap: 4px; align-items: center; width: 0; min-width: 100%; }  /* el ancho lo da el lienzo */
+  #minizonas { display: flex; gap: 4px; flex: 1; min-width: 0; }
+  #minizonas .btn { min-height: 28px; min-width: 0; padding: 0 8px; font-size: 12px; white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis; display: block; line-height: 26px; }
+  #miniplegar { width: 28px; height: 28px; min-height: 28px; margin-left: auto; }
+  #miniplegar svg { transition: transform .2s; }
+  .mini.plegado { padding: 0; }
+  .mini.plegado .cab { width: auto; min-width: 0; }
+  @media (max-width: 760px) { body.ficha .mini { display: none; } }  /* la ficha de abajo a la izquierda no le deja lugar */
+  .mini.plegado #minic, .mini.plegado #minizonas { display: none; }
+  .mini.plegado #miniplegar { width: var(--tap); height: var(--tap); }
+  .mini.plegado #miniplegar svg { transform: rotate(180deg); }
+
   /* pantallas angostas: botones de arriba solo con icono y ficha a lo ancho, con las herramientas encima */
   @media (max-width: 600px) {
     .sign { --u: 19px; --tiny: 16px; padding: 12px 11px 11px; }
@@ -297,6 +316,10 @@
       max-height: calc(100dvh - var(--et) - var(--eb) - var(--tap) - var(--credh, 40px) - 32px - var(--cardh, 170px)); }
     body.ficha .aviso.leve { bottom: calc(var(--eb) + var(--credh, 40px) + 16px + var(--cardh, 170px)); }
     .arranque { --u: 32px; --tiny: 24px; }
+    .mini { bottom: calc(var(--eb) + var(--credh, 40px) + var(--s2)); }
+    #minic { width: 212px; height: 118px; }
+    #minizonas .btn { padding: 0 8px; font-size: 11px; }
+    body.caminando .mini { display: none; }
     .busca { --arriba: var(--et); }
     .busca[open] { max-height: min(560px, 54dvh); }  /* lo de abajo es del teclado */
   }
@@ -352,6 +375,10 @@
   </div>
   <button class="btn" id="muestrago"><svg class="ic baja" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><svg class="ic comparte" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M7.5 8.5L12 4l4.5 4.5M6 12H5v8h14v-8h-1"/></svg><span id="muestragol">Descargar</span></button>
 </div>
+<div class="ui panel mini" id="mini" hidden>
+  <div class="cab"><div id="minizonas"></div><button type="button" class="btn ico" id="miniplegar" aria-expanded="true" aria-controls="minic"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg></button></div>
+  <canvas id="minic" aria-label="Minimapa: un clic o un arrastre lleva la vista ahí"></canvas>
+</div>
 <div class="ui tools">
   <button class="btn ico compass" id="norte" aria-label="Poner el norte arriba" title="Norte arriba"><i id="needle"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path class="f" d="M12 3l4.5 9h-9z"/><path d="M7.5 12L12 21l4.5-9" opacity=".5"/></svg></i></button>
   <div class="grp v" role="group" aria-label="Girar">
@@ -386,6 +413,7 @@
     <tr><th>Para</th><th>Mouse o dedo</th><th>Teclado</th></tr>
     <tr><td>Mover el mapa</td><td>Arrastrar</td><td><kbd>←</kbd> <kbd>↑</kbd> <kbd>→</kbd> <kbd>↓</kbd></td></tr>
     <tr><td>Acercar y alejar</td><td>Rueda o pellizco</td><td><kbd>+</kbd> <kbd>−</kbd></td></tr>
+    <tr><td>Ir rápido a otra parte</td><td>Clic o arrastrar en el minimapa</td><td></td></tr>
     <tr><td>Girar 45°</td><td>Botones de giro, o girar dos dedos sobre el mapa</td><td><kbd>Q</kbd> <kbd>E</kbd></td></tr>
     <tr><td>Norte arriba</td><td>Brújula</td><td></td></tr>
     <tr><td>Volver al Parque Kennedy</td><td>Botón de la casa</td><td><kbd>H</kbd> <kbd>0</kbd></td></tr>
@@ -435,6 +463,7 @@ import { conectarNoche, iniciarNoche, NIGHT_FIX, nightMode, hour, fijarHora, set
 import { conectarMuestra, iniciarMuestras, muestra, muestras, muestrab, abrirMuestras, sacarMuestra } from "./visor/muestra.js";
 import { conectarTransito, cars, walkers, cats, bbIn, BBS, viva, setupScene, simulate } from "./visor/transito.js";
 import { drawMovers } from "./visor/moviles.js";
+import { conectarMinimapa, iniciarMinimapa, pintarMinimapa } from "./visor/minimapa.js";
 import { conectarFicha, drawSelection, pickAt, hover, setHoverOn, select } from "./visor/ficha.js";
 import { lugares, sinLugares, setSinLugares, deItem, indexar, lugarDe, buscar } from "./visor/lugares.js";
 import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./visor/buscador.js";
@@ -466,6 +495,7 @@ import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./
       ["#vida", "aria-label", "Animation"], ["#vida", "title", "Cars, people and cats (A)"], ["#vida .lbl", "text", "Animation"],
       ["#maqueta", "aria-label", "Miniature"], ["#maqueta", "title", "Miniature effect (M)"], ["#maqueta .lbl", "text", "Miniature"],
       ["#hora", "title", "Day and night (N)"],
+      ["#minic", "aria-label", "Minimap: click or drag to move the view there"],
       ["#horas", "aria-label", "Time of day"],
       ['[data-modo="ahora"]', "text", "Now"], ['[data-modo="ahora"]', "title", "Your device's time"],
       ['[data-modo="auto"]', "text", "Cycle"], ['[data-modo="auto"]', "title", "Time runs by itself, one day every 4 minutes"],
@@ -501,6 +531,7 @@ import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./
     <tr><th>To</th><th>Mouse or finger</th><th>Keyboard</th></tr>
     <tr><td>Move the map</td><td>Drag</td><td><kbd>←</kbd> <kbd>↑</kbd> <kbd>→</kbd> <kbd>↓</kbd></td></tr>
     <tr><td>Zoom in and out</td><td>Wheel or pinch</td><td><kbd>+</kbd> <kbd>−</kbd></td></tr>
+    <tr><td>Jump somewhere else</td><td>Click or drag on the minimap</td><td></td></tr>
     <tr><td>Rotate 45°</td><td>Rotate buttons, or twist two fingers on the map</td><td><kbd>Q</kbd> <kbd>E</kbd></td></tr>
     <tr><td>North up</td><td>Compass</td><td></td></tr>
     <tr><td>Back to Parque Kennedy</td><td>House button</td><td><kbd>H</kbd> <kbd>0</kbd></td></tr>
@@ -1104,6 +1135,7 @@ import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./
     }
     malla(ctx, h);
     setNeedle(h);
+    pintarMinimapa(h);
     if (!anim) idleSoon();
     if (arranqueOn) avance();
     if (arranqueOn && !anim && viewReady(cur)) quitarArranque();  // ya hay mapa que mostrar
@@ -1591,6 +1623,8 @@ import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./
   };
   // sacar una muestra vive en visor/muestra.js; lo que usa de aca (la camara, el pintado, la direccion) se le pasa una vez
   conectarMuestra({ view, views, projector, paint, aviso, dirAhora });
+  // el minimapa (visor/minimapa.js) mueve la misma camara: se le pasa como y se lo arranca cuando llega la escena
+  conectarMinimapa({ view, lin, heading, corta, redraw, idleSoon, anotar, zoomAt, despegar, zoomEnds });
   iniciarMuestras();
   zoomEnds();
   $("maqueta").onclick = () => setMaqueta(!document.body.classList.contains("maqueta"));
@@ -1778,6 +1812,8 @@ import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./
   escena.then(sc => {
     try { indexar(sc, zonas); } catch (e) { setSinLugares(true); console.error("lugares", e); }  // sin indice no hay buscador, pero si autos y fichas
     setupScene(sc); lastNow = performance.now(); schedule();
+    try { iniciarMinimapa(sc, [{ nombre: "Miraflores", start: m.start }, ...zonas.map(z => ({ nombre: z.nombre, start: z.start }))]); }
+    catch (e) { console.error("minimapa", e); }
     irPendiente(false);
     if (busca.open) listar();
   }).catch(e => {
