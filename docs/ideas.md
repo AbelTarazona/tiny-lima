@@ -6,7 +6,7 @@ Estas son novedades posibles para Tiny Lima, sin orden de compromiso. Lo que est
 
 Estas ideas van en el visor (`visor/`) y no tocan `tiles/`, así que no hay que volver a correr `render.py` ni `gem15.py`.
 
-- **Combis y micros** con los colores de su ruta, además de ambulantes y el carrito del heladero en el Parque Kennedy. Se moverían como los buses y los gatos que ya existen.
+- **Ambulantes y el carrito del heladero** en el Parque Kennedy. Se moverían como los gatos que ya existen.
 - **Fechas del calendario.** Banderas y escarapelas en Fiestas Patrias, la procesión morada del Señor de los Milagros en octubre y fuegos artificiales en la Costa Verde en Año Nuevo. Se activarían solas según la fecha del dispositivo, como ya pasa con la hora.
 - **Sonido ambiente opcional:** el mar cerca de la costa, el tráfico y el público del estadio cuando hay partido. Debe estar apagado por omisión.
 
@@ -46,3 +46,4 @@ Todo esto cambia el mapa, así que hay que seguir los pasos de GEM-15 del [CLAUD
 - **Mar y clima con Open-Meteo** (noviembre de 2026). La garúa y el mar siguen el clima real, sin clave. Si Open-Meteo no responde, se simulan según la fecha. Ver [visor.md](visor.md#garúa-y-clima).
 - **Pruebas automáticas** (noviembre de 2026). `python pruebas/correr.py` abre el visor en Chrome sin ventana y corre 8 pruebas con `window.tinyLima`. Una de ellas comprueba que 8 giros de ida y 8 de vuelta dejan la imagen idéntica píxel a píxel. Ver [visor.md](visor.md#pruebas-automáticas).
 - **Semáforos y tráfico más realista** (noviembre de 2026). Hay 154 semáforos con sus postes en los cruces de avenidas y pares donde una calle chica llega a una avenida. Los buses ya no doblan hacia calles residenciales. Ver [visor.md](visor.md#semáforos-y-pares).
+- **Combis y micros** (noviembre de 2026). 31 combis, coasters y micros recorren 20 rutas fijas con los colores de su ruta y paran un rato en las esquinas. Las rutas son simuladas, porque OSM no trae las de verdad. Ver [visor.md](visor.md#capa-viva-animación).

@@ -120,6 +120,24 @@ prueba("moviles", "Los autos, la gente y los gatos avanzan con step()", async ()
   return txt;
 });
 
+// de la trompa a la linea del tramo e (que puede caer en el tramo de antes, donde va el auto); null si ya no va a e
+const aLinea = (c, e) => c.e === e ? e.len - e.alto.d0 - c.len / 2 - c.s
+  : c.next === e ? c.e.len - c.s + e.len - e.alto.d0 - c.len / 2 : null;
+// un paso de paso s; cuenta los de la lista que cruzan una linea con la luz en rojo
+function cruzaEnRojo(lista, paso) {
+  const antes = lista.map(c => {
+    const e = [c.e, c.next].find(e => e && e.alto && e.alto.sm && c.libre !== e && aLinea(c, e) >= 0);
+    return e ? [c, e, TL.luz(e.alto.sm, e.alto.g)] : null;
+  });
+  TL.step(paso, paso);
+  let n = 0;
+  for (const x of antes) if (x) {
+    const [c, e, l] = x, d = aLinea(c, e);
+    if (l === "r" && d !== null && d < -1e-6) n++;
+  }
+  return n;
+}
+
 // 3 minutos de transito, mirando cada segundo: los dos grupos de cada semaforo nunca tienen paso a la vez y los dos
 // llegan a verde; hay autos parados en rojo; ninguno cruza la linea en rojo (ni con pasos de 0.1 s, como el bucle
 // con la pestana lenta) y casi ninguno se queda trabado hasta reaparecer en otra calle
@@ -134,28 +152,12 @@ prueba("semaforos", "Los autos paran en los semáforos y el tránsito no se trab
   let choque = 0, enRojoMax = 0;
   // el que esta parado antes de la linea de un semaforo en rojo (en su tramo o en el siguiente)
   const esperaRojo = c => [c.e, c.next].some(e => e && e.alto && e.alto.sm && TL.luz(e.alto.sm, e.alto.g) === "r");
-  // de la trompa a la linea del tramo e (que puede caer en el tramo de antes, donde va el auto); null si ya no va a e
-  const aLinea = (c, e) => c.e === e ? e.len - e.alto.d0 - c.len / 2 - c.s
-    : c.next === e ? c.e.len - c.s + e.len - e.alto.d0 - c.len / 2 : null;
-  const cruzaEnRojo = paso => {  // pasos de paso s; cuenta los que cruzan una linea con la luz en rojo
-    const antes = autos.map(c => {
-      const e = [c.e, c.next].find(e => e && e.alto && e.alto.sm && c.libre !== e && aLinea(c, e) >= 0);
-      return e ? [c, e, TL.luz(e.alto.sm, e.alto.g)] : null;
-    });
-    TL.step(paso, paso);
-    let n = 0;
-    for (const x of antes) if (x) {
-      const [c, e, l] = x, d = aLinea(c, e);
-      if (l === "r" && d !== null && d < -1e-6) n++;
-    }
-    return n;
-  };
   const P = TL.postes, colores = P.map(() => new Set());  // los postes que se dibujan: cada uno pasa por verde y rojo
   if (!P.length) falla("no hay postes de semáforo");
   let cruzan = 0;
   for (let k = 0; k < 180; k++) {
     P.forEach((p, i) => colores[i].add(TL.luz(p.sm, p.g)));
-    for (let i = 0; i < 30; i++) cruzan += cruzaEnRojo(1 / 30);
+    for (let i = 0; i < 30; i++) cruzan += cruzaEnRojo(autos, 1 / 30);
     S.forEach((s, i) => {
       const a = TL.luz(s, 0), b = TL.luz(s, 1);
       if (a !== "r" && b !== "r") choque++;
@@ -164,7 +166,7 @@ prueba("semaforos", "Los autos paran en los semáforos y el tránsito no se trab
     });
     enRojoMax = Math.max(enRojoMax, autos.filter(c => c.v < 0.2 && esperaRojo(c)).length);
   }
-  for (let k = 0; k < 600; k++) cruzan += cruzaEnRojo(0.1);
+  for (let k = 0; k < 600; k++) cruzan += cruzaEnRojo(autos, 0.1);
   const sinVerde = verde.filter(v => !v[0] || !v[1]).length, trab = T.trabados - t0.trabados, rojo = T.enRojo - t0.enRojo;
   const fijos = colores.filter(c => !c.has("v") || !c.has("r")).length, sinPoste = S.filter(s => !P.some(p => p.sm === s)).length;
   const txt = `${S.length} semáforos con ${P.length} postes (${sinPoste} sin poste); hasta ${enRojoMax} de ${autos.length} autos esperando en rojo a la vez; en 4 min, ${trab} trabados ` +
@@ -193,6 +195,43 @@ prueba("buses", "Los buses no doblan a calles residenciales", async () => {
   }
   const txt = `${buses.length} buses en 4 min, por ${[...vistos].join(", ")}`;
   if (malos.length) falla(`entraron a ${[...new Set(malos)].slice(0, 5).join(", ")}; ` + txt);
+  return txt;
+});
+
+// combis, coasters y micros (las rutas simuladas de visor/rutas.js): 4 minutos con pasos de 0.1 s. Avanzan, no salen
+// de los tramos de su ruta, no entran a calles chicas, no cruzan la linea en rojo, no se traban hasta reaparecer
+// y paran en las esquinas
+prueba("combis", "Las combis y micros siguen su ruta, paran en las esquinas y respetan el rojo", async () => {
+  await fijar();
+  const R = TL.rutas || [];
+  if (!R.length) falla("no se armó ninguna ruta");
+  const todas = TL.cars.filter(c => c.rt), vs = todas.filter(c => TL.viva(c));
+  if (!vs.length) noCorre(`ninguna de las ${todas.length} combis y micros está en una zona que se simula`);
+  const chica = new Set(["residential", "unclassified", "living_street"]), malos = new Set(), fuera = new Set();
+  const cuenta = k => vs.reduce((s, c) => s + c[k], 0);
+  const t0 = { trabas: cuenta("trabas"), paradas: cuenta("paradas"), salidas: cuenta("salidas") };
+  const pos = vs.map(c => [c, c.x, c.y]);
+  const mira = () => {
+    for (const c of vs) {
+      if (chica.has(c.e.L.hw)) malos.add(`${c.e.L.n || "sin nombre"} (${c.e.L.hw})`);
+      if (!c.rt.set.has(c.e)) fuera.add(c.rt.codigo);
+    }
+  };
+  let cruzan = 0;
+  for (let i = 0; i < 200; i++) { cruzan += cruzaEnRojo(vs, 0.1); mira(); }
+  const movidos = pos.filter(([o, x, y]) => Math.hypot(o.x - x, o.y - y) > 0.5).length;
+  for (let i = 0; i < 2200; i++) { cruzan += cruzaEnRojo(vs, 0.1); if (i % 10 === 0) mira(); }
+  const trab = cuenta("trabas") - t0.trabas, par = cuenta("paradas") - t0.paradas, vuel = cuenta("salidas") - t0.salidas;
+  const tipos = {};
+  for (const c of vs) tipos[c.rt.tipo] = (tipos[c.rt.tipo] || 0) + 1;
+  const txt = `${R.length} rutas, ${vs.length} vehículos (${Object.entries(tipos).map(([k, n]) => `${n} ${k}`).join(", ")}); ` +
+    `en 20 s se movieron ${movidos}; en 4 min ${par} paradas en esquinas, ${vuel} recorridos terminados, ${trab} trabados, ${cruzan} cruzaron en rojo`;
+  if (movidos < vs.length * 0.6) falla(txt);
+  if (malos.size) falla(`entraron a ${[...malos].slice(0, 5).join(", ")}; ` + txt);
+  if (fuera.size) falla(`salieron de su ruta (${[...fuera].join(", ")}); ` + txt);
+  if (cruzan) falla(txt);
+  if (trab) falla(txt);
+  if (!par) falla("ninguna paró en una esquina; " + txt);
   return txt;
 });
 
