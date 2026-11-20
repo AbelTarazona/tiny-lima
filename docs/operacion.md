@@ -64,8 +64,16 @@ R2_ACCOUNT_ID=...
 R2_ACCESS_KEY_ID=...
 R2_SECRET_ACCESS_KEY=...
 R2_BUCKET=tiny-lima
-R2_PUBLIC_URL=https://pub-xxxx.r2.dev
+R2_PUBLIC_URL=https://tiles.tinylima.com
 ```
+
+**Dominio propio y caché.** El bucket `tiny-lima` se sirve en `https://tiles.tinylima.com` en vez de la dirección `r2.dev`. Esa dirección tiene límite de peticiones y no pasa por la caché de Cloudflare. El dominio está registrado en Namecheap, pero sus DNS están en Cloudflare: en Namecheap, *Custom DNS* con `aisha.ns.cloudflare.com` y `felicity.ns.cloudflare.com`. En la zona `tinylima.com` de Cloudflare (plan Free):
+
+- `@` (A `216.198.79.1`) y `www` (CNAME a Vercel) van en **DNS only** (nube gris), porque los sirve Vercel. Los registros MX y SPF son del reenvío de correo de Namecheap y se dejan como están.
+- `tiles` lo creó solo R2 al conectar el dominio, en R2 → `tiny-lima` → Settings → Custom Domains.
+- La Cache Rule «tiles: cache R2 (inmutable)», en Caching → Cache Rules, marca como *Eligible for cache* todo `https://tiles.tinylima.com/*`. Sin ella Cloudflare no guarda los `.json`. Respeta el `Cache-Control: public, max-age=31536000, immutable` que pone `publish.py`. No pasa nada por cachear tanto tiempo, porque cada build tiene su carpeta y cada imagen su hash.
+
+Con `curl -sI https://tiles.tinylima.com/<build>/manifest.json`, la cabecera `cf-cache-status` dice `MISS` la primera vez y `HIT` después. La dirección `r2.dev` sigue encendida para los `publish.json` viejos y se puede apagar.
 
 Cada vez que cambie el mapa:
 
