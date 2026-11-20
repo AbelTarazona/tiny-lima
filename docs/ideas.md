@@ -16,14 +16,15 @@ Estas ideas van en el visor (`visor/`) y no tocan `tiles/`, así que no hay que 
 
 Todo esto cambia el mapa, así que hay que seguir los pasos de GEM-15 del [CLAUDE.md](../CLAUDE.md) (`overture.py`, `gem15.py`, `render.py --all` y revisar la cobertura).
 
-- **Larcomar y Barranco hasta el Puente de los Suspiros.** Continúa Miraflores hacia el sur. Barranco ya tiene su recuadro en `zonas.py`.
+- **Ampliar Miraflores:** Larcomar y el malecón hacia Barranco, hasta el Puente de los Suspiros, y la Av. Pardo hacia San Isidro. Ya se amplió al norte hasta la Huaca Pucllana, y Barranco ya tiene su recuadro en `zonas.py`. Hay que cambiar el `bbox`, bajar OSM con margen, agregar los ways del acantilado a la `costa` de la zona en `zonas.py` si cambian y quizás subir `GRID`. El tiempo, la memoria del render y el peso de `tiles/` crecen con el área: el estirón al norte (+45 % de área) subió `tiles/` de ~158 a ~235 MB, y cada `--all` que cambia el dibujo suma eso a `.git`.
 - **Centro Histórico** con la Plaza de Armas, la Catedral, el Palacio de Gobierno y los balcones, dibujados a mano en `lugares/` como el Estadio Nacional. Es probablemente lo que más se compartiría.
-- **Más íconos a mano:** el Hilton, el AC Hotel, las torres altas del malecón y el Faro de la Marina.
+- **Más íconos a mano.** Ya están la iglesia, el JW Marriott, la Rosa Náutica, la Huaca Pucllana y el Estadio Nacional (ver [datos-osm.md](datos-osm.md#casos-especiales)). Siguen el AC Hotel Lima, el Hilton, las torres altas del malecón (algunas sin nombre en OSM), el Faro de la Marina y el Larcomar si se amplía la zona.
 - **Viajar entre zonas en el Metropolitano o la Línea 1.** El minimapa ya salta de una zona a otra. Un «viaje» por la línea las uniría como una sola ciudad en vez de recuadros sueltos.
 
 ## Para explorar y compartir
 
 - **Recorrido guiado.** El mapa vuela de un ícono a otro con una frase corta en cada uno. Aprovecha el vuelo a un lugar que ya existe (ver [visor.md](visor.md#lugares-el-buscador-y-la-dirección-de-cada-uno)) y sirve para grabar videos para redes.
+- **Vista previa propia para el enlace de cada lugar.** Hoy `…/#huaca-pucllana` se comparte con la portada general: el fragmento no llega al servidor, así que haría falta una página (y una imagen) por lugar.
 - **Coleccionables al caminar:** encontrar los gatos del Kennedy y sellar un «pasaporte» en cada lugar icónico de cada zona.
 - **Capas de datos:** una capa que pinte cada edificio según su altura o su uso (vivienda, oficinas, comercio). Los datos ya están: la altura de GEM-15 y las etiquetas de OSM de cada edificio en `tiles/scene.json`.
 
@@ -31,5 +32,5 @@ Todo esto cambia el mapa, así que hay que seguir los pasos de GEM-15 del [CLAUD
 
 Estas ideas no se ven, pero bajan el riesgo de cada zona nueva. El detalle está en [pendientes.md](pendientes.md).
 
-- **Semáforos:** que los autos paren en las esquinas y que los buses no doblen hacia calles residenciales.
+- **Semáforos y tráfico más realista:** que los autos paren en las esquinas y que los buses no doblen hacia calles residenciales.
 - **Pruebas automáticas:** comprobar que un giro de 360° termina con la imagen idéntica píxel a píxel y armar algunas pruebas con `window.tinyLima`.

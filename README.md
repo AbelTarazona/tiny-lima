@@ -104,7 +104,7 @@ tiny-lima/
 | [docs/datos-osm.md](docs/datos-osm.md) | Consulta a Overpass, etiquetas que se usan, alturas estimadas, formato de `scene.json` |
 | [docs/operacion.md](docs/operacion.md) | Comandos, tiempos, pesos y problemas conocidos al trabajar en el proyecto |
 | [docs/decisiones.md](docs/decisiones.md) | Por qué se eligió este método, qué hace Tiny Las Vegas y cuánto costaría con IA |
-| [docs/pendientes.md](docs/pendientes.md) | Limitaciones actuales e ideas para seguir |
+| [docs/pendientes.md](docs/pendientes.md) | Limitaciones actuales |
 | [docs/ideas.md](docs/ideas.md) | Novedades posibles: capa viva, más mapa, explorar y compartir |
 
 ## Créditos y licencia de los datos

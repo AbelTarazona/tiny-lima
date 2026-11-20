@@ -1,4 +1,6 @@
-# Pendientes e ideas
+# Pendientes
+
+Lo que está roto o a medias. Las novedades que se podrían agregar están en [ideas.md](ideas.md).
 
 ## Limitaciones conocidas
 
@@ -21,13 +23,3 @@
   - Si la pantalla es muy ancha (más de 2 560 px del lienzo), el recorte toma solo 2 560 px alrededor de lo elegido (si se ve) o del centro, y se pierden los costados.
   - La historia (9:16) deja la franja 250 px por encima del pie para que no la tapen los botones de Instagram. Es un margen aproximado: no se probó subiendo una historia de verdad, y otras redes tapan otras zonas.
   - En una pantalla baja la historia recorta poco mapa y lo agranda mucho: en una ventana de 700 × 360, solo 360 × 640 px del lienzo, × 3. Se ve menos que en un teléfono.
-
-## Ideas para seguir
-
-Las novedades más grandes (clima, fechas, recorridos, zonas nuevas) están en [ideas.md](ideas.md).
-
-- Seguir ampliando la zona (Larcomar y el malecón hacia Barranco, la Av. Pardo hacia San Isidro). Ya se amplió al norte hasta la Huaca Pucllana. Para eso hay que cambiar el `BBOX`, bajar OSM con margen, correr `gem15.py`, agregar los ways del acantilado a la `costa` de la zona en `zonas.py` si cambian y quizás subir `GRID`. El tiempo, la memoria del render y el peso de `tiles/` crecen con el área del mapa: el estirón al norte (+45 % de área) subió `tiles/` de ~158 a ~235 MB, y cada `--all` que cambia el dibujo suma eso a `.git`.
-- Seguir haciendo a mano los edificios icónicos. Ya están la iglesia, el JW Marriott, la Rosa Náutica y la Huaca Pucllana (ver [datos-osm.md](datos-osm.md#casos-especiales)). Siguen, por ejemplo, el AC Hotel Lima, el Hilton y las torres altas del malecón (algunas sin nombre en OSM), y el Larcomar si se amplía la zona.
-- Una vista previa propia para el enlace de cada lugar. Hoy `…/#huaca-pucllana` se comparte con la portada general: el fragmento no llega al servidor, así que haría falta una página (y una imagen) por lugar.
-- Hacer el semáforo y el tráfico más realistas (detenerse en las esquinas).
-- Publicarlo en un hosting estático (ver [operacion.md](operacion.md#publicar)).
