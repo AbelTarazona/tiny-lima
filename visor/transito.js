@@ -7,6 +7,7 @@ import { ponerTerreno, subeTope } from "./terreno.js";
 import { setCaminar, yo } from "./caminar.js";
 import { setupPartido, simPartido, simPublico } from "./partido.js";
 import { setupSea, simSea } from "./mar.js";
+import { setupParapentes, simParapentes } from "./parapentes.js";
 
 // lo que viene de index.html (que imagenes hay a la vista y de que zona): se conecta una vez, al cargar
 let visibleTiles, VIEW_PAD, zonas, zonasDe;
@@ -142,6 +143,7 @@ export function setupScene(sc) {
     cats.push(c);
   }
   setupSea(sc);
+  setupParapentes(sc);
   setupFountains(sc);
   setupPartido(sc);
   if (yo.on) setCaminar(false);
@@ -372,4 +374,5 @@ export function simulate(dt) {
   simPartido(dt);
   simPublico(dt);
   simSea(dt);
+  simParapentes(dt);
 }

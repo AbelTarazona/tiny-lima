@@ -6,7 +6,6 @@ Estas son novedades posibles para Tiny Lima, sin orden de compromiso. Lo que est
 
 Estas ideas van en el visor (`visor/`) y no tocan `tiles/`, así que no hay que volver a correr `render.py` ni `gem15.py`.
 
-- **Parapentes sobre el malecón.** Es lo más reconocible de Miraflores desde el aire. Serían móviles que planean sobre el acantilado, como los surfistas del mar, y solo de día.
 - **Garúa y cielo «panza de burro».** Un clima de invierno: neblina que sube desde el mar, colores apagados y bruma en el acantilado. Puede seguir la estación según la fecha del dispositivo (sol en verano, garúa de junio a octubre) y combinarse con el día y la noche de `visor/noche.js`.
 - **Combis y micros** con los colores de su ruta, además de ambulantes y el carrito del heladero en el Parque Kennedy. Se moverían como los buses y los gatos que ya existen.
 - **Fechas del calendario.** Banderas y escarapelas en Fiestas Patrias, la procesión morada del Señor de los Milagros en octubre y fuegos artificiales en la Costa Verde en Año Nuevo. Se activarían solas según la fecha del dispositivo, como ya pasa con la hora.

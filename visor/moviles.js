@@ -7,6 +7,7 @@ import { clamp01, lift, rgb } from "./util.js";
 import { drawFountain, drawFountainTiny, fountainBox, fountains } from "./piletas.js";
 import { drawOccluded, gridQuery, overlap, rayPrism, treeBox } from "./siluetas.js";
 import { drawSurferTiny, surfers, drawSurfer } from "./mar.js";
+import { drawParapente, drawParapenteTiny, enElAire, parapentes } from "./parapentes.js";
 import { drawYo, yo } from "./caminar.js";
 import { fctx, fx } from "./lienzos.js";
 
@@ -151,7 +152,9 @@ export function occluders(P, o, bb, d) {
 }
 export function moverBox(P, o) {
   if (o.fountain) return fountainBox(P, o);
-  const r = o.persona ? 3.4 : (o.len || 1) / 2 + 1.2, top = o.persona ? 5.2 : o.bus ? 3.4 : o.car ? 1.7 : o.walker || o.surfer ? 2.6 : 1, z0 = o.z || 0;
+  // el parapente: el ala (que se inclina al virar) llega ~7 m a los lados y ~8 m sobre el piloto
+  const r = o.persona ? 3.4 : o.parapente ? 7.5 : (o.len || 1) / 2 + 1.2, z0 = o.z || 0;
+  const top = o.persona ? 5.2 : o.parapente ? 8.5 : o.bus ? 3.4 : o.car ? 1.7 : o.walker || o.surfer ? 2.6 : 1;
   const pad = o.persona ? 8 * dpr : 2;  // su anillo tiene un minimo en pixeles
   let a = Infinity, c = Infinity, e = -Infinity, f = -Infinity;
   for (const [x, y] of [[o.x - r, o.y - r], [o.x + r, o.y - r], [o.x - r, o.y + r], [o.x + r, o.y + r]]) for (const z of [z0, z0 + top]) {
@@ -185,6 +188,7 @@ export function hiddenTiny(P, o, d) {
 function drawTiny(g, P, o) {
   if (o.persona) return;  // de lejos es el punto de guia()
   if (o.surfer) return drawSurferTiny(g, P, o);
+  if (o.parapente) return drawParapenteTiny(g, P, o);
   if (o.fountain) return drawFountainTiny(g, P, o);
   if (o.ball) { const [bx, by] = P.p(o.x, o.y, o.zp); g.fillStyle = "rgb(250,250,246)"; g.fillRect(Math.round(bx - 0.5), Math.round(by - 0.5), 1, 1); return; }
   if (o.walker) {
@@ -211,8 +215,8 @@ export function drawMovers(P) {
   for (const f of fountains) f._vis = false;
   refrescarVivas();
   drawPublico(P);  // antes que los jugadores: esta en las gradas, detras de la cancha
-  for (const arr of [cars, walkers, cats, surfers, fountains, jugadores]) for (const o of arr) {
-    if (!viva(o)) continue;
+  for (const arr of [cars, walkers, cats, surfers, parapentes, fountains, jugadores]) for (const o of arr) {
+    if (!viva(o) || (o.parapente && !enElAire(o))) continue;  // los parapentes, solo de dia
     const bb = moverBox(P, o);
     if (bb[2] < 0 || bb[0] > W || bb[3] < 0 || bb[1] > H) continue;
     list.push({ o, bb, d: P.depth(o.x, o.y) });
@@ -230,6 +234,7 @@ export function drawMovers(P) {
   const draw = o => g => {
     const Q = lift(P, o.z || 0);
     o.persona ? drawYo(g, Q, o) : o.car ? drawCar(g, Q, o) : o.walker ? drawWalker(g, Q, o) : o.ball ? drawBall(g, Q, o) : o.surfer ? drawSurfer(g, Q, o)
+      : o.parapente ? drawParapente(g, Q, o)
       : o.fountain ? drawFountain(g, Q, o, false) : drawCat(g, Q, o);
   };
   for (const { o, bb, d } of list) {
