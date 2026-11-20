@@ -18,6 +18,9 @@ export function conectarTransito(d) {
 // ---- escena ----
 // todo lo que se mueve por tierra: lo arma setupScene() y lo avanza simulate()
 export const cars = [], walkers = [], cats = [];
+// cuentas para las pruebas: los que reaparecieron por quedarse trabados, los que salieron por una calle sin salida
+// (o por el borde) y los que cruzaron en rojo porque ya no alcanzaban a frenar
+export const trafico = { trabados: 0, salidas: 0, enRojo: 0 };
 const SPEED = { motorway: 15, motorway_link: 9, trunk: 13, primary: 11, primary_link: 8, secondary: 10,
   secondary_link: 8, tertiary: 9, tertiary_link: 7, residential: 7, unclassified: 7, living_street: 4, busway: 15 };
 const RANK = { motorway: 4, trunk: 4, primary: 3.5, busway: 3, secondary: 3, tertiary: 2, primary_link: 1.5,
@@ -72,6 +75,81 @@ function graph(lines, isRoad) {
   return out.filter(e => e.ok);
 }
 
+// ---- semaforos y pares ----
+// semaforo donde se cruzan dos avenidas (primary, secondary o tertiary de nombres distintos); pare donde una calle
+// chica llega a una avenida. Un cruce de calzadas separadas son varios nodos: los que estan a menos de JUNTA m se
+// juntan en un solo cruce (de no mas de ANCHO m de punta a punta) con un solo semaforo. Ver docs/visor.md.
+const AVENIDA = new Set(["primary", "secondary", "tertiary"]);
+const CHICA = new Set(["residential", "unclassified", "living_street"]);
+const JUNTA = 28, ANCHO = 50, AMARILLO = 3, TODO_ROJO = 1.5;
+export const semaforos = [];
+// el reloj de los semaforos solo avanza con simulate(): con la animacion apagada (o en un giro) no cambian
+let reloj = 0;
+// la luz que ve el grupo g (0: el eje de la avenida principal, con el verde largo; 1: el otro) del semaforo sm
+export function luz(sm, g) {
+  const t = (reloj + sm.off) % sm.ciclo;
+  const t1 = g ? t - sm.vA - AMARILLO - TODO_ROJO : t, v = g ? sm.vB : sm.vA;
+  return t1 >= 0 && t1 < v ? "v" : t1 >= v && t1 < v + AMARILLO ? "a" : "r";
+}
+function armarCruces(roads) {
+  semaforos.length = 0;
+  for (const e of roads) { e.alto = null; (e.b.inc ||= []).push(e); }
+  const esAv = e => AVENIDA.has(e.L.hw);
+  const nodos = [...new Set(roads.map(e => e.b))];
+  // llegan o salen avenidas de dos nombres que se cruzan (no una que sigue de largo ni la misma que se abre en dos)
+  const cruce = n => {
+    const av = [...n.inc, ...n.out.filter(e => e.ok)].filter(esAv);
+    for (let i = 0; i < av.length; i++) for (let j = i + 1; j < av.length; j++) {
+      const a = av[i], b = av[j];
+      if (a.L.n && b.L.n && a.L.n !== b.L.n && Math.abs(a.ux * b.uy - a.uy * b.ux) > 0.5) return true;
+    }
+    return false;
+  };
+  const cand = nodos.filter(cruce);
+  // juntar los nodos cercanos, los pares mas cercanos primero y sin que el cruce se estire (si no, se encadenan
+  // por una avenida de calzadas separadas); a distinta altura no se juntan (un puente sobre la Via Expresa)
+  const raiz = cand.map((_, i) => i), grupo = cand.map(n => [n]);
+  const find = i => raiz[i] === i ? i : (raiz[i] = find(raiz[i]));
+  const pares = [];
+  for (let i = 0; i < cand.length; i++) for (let j = i + 1; j < cand.length; j++) {
+    const a = cand[i], b = cand[j], d = Math.hypot(a.x - b.x, a.y - b.y);
+    if (d < JUNTA && Math.abs(a.z - b.z) < 2) pares.push([d, i, j]);
+  }
+  pares.sort((p, q) => p[0] - q[0]);
+  const ancho = m => { let w = 0; for (const a of m) for (const b of m) w = Math.max(w, Math.hypot(a.x - b.x, a.y - b.y)); return w; };
+  for (const [, i, j] of pares) {
+    const a = find(i), b = find(j);
+    if (a === b) continue;
+    const m = [...grupo[a], ...grupo[b]];
+    if (ancho(m) > ANCHO) continue;
+    raiz[b] = a; grupo[a] = m;
+  }
+  const conSemaforo = new Set();
+  cand.forEach((_, i) => {
+    if (find(i) !== i) return;
+    const C = new Set(grupo[i]);
+    // solo se para al entrar al cruce: nunca en los tramos de adentro (entre las dos calzadas), o se traba
+    const entran = grupo[i].flatMap(n => n.inc.filter(e => !C.has(e.a)));
+    if (!entran.length) return;
+    // el eje A es el de la avenida mas importante que entra; lo que llega de costado va con el B
+    const ref = entran.reduce((r, e) => (RANK[e.L.hw] || 1) > (RANK[r.L.hw] || 1) || ((RANK[e.L.hw] || 1) === (RANK[r.L.hw] || 1) && e.len > r.len) ? e : r);
+    const g = e => Math.abs(e.ux * ref.ux + e.uy * ref.uy) >= Math.SQRT1_2 ? 0 : 1;
+    if (!entran.some(e => esAv(e) && g(e) === 0) || !entran.some(e => esAv(e) && g(e) === 1)) return;
+    const vA = rnd(25, 35), vB = rnd(15, 25), ciclo = vA + vB + 2 * (AMARILLO + TODO_ROJO);
+    const sm = { x: 0, y: 0, z: 0, nodos: grupo[i], entradas: entran, vA, vB, ciclo, off: rnd(0, ciclo) };
+    for (const n of grupo[i]) { sm.x += n.x / C.size; sm.y += n.y / C.size; sm.z += n.z / C.size; conSemaforo.add(n); }
+    for (const e of entran) e.alto = { sm, g: g(e), d0: Math.min(2.5, e.len / 2) };
+    semaforos.push(sm);
+  });
+  // pare: una calle chica que llega a una avenida (fuera de los cruces con semaforo) para, mira y sigue
+  for (const n of nodos) {
+    if (conSemaforo.has(n)) continue;
+    const cruza = n.inc.filter(esAv);
+    if (!cruza.length && !n.out.some(e => e.ok && esAv(e))) continue;
+    for (const e of n.inc) if (CHICA.has(e.L.hw)) e.alto = { pare: true, cruza, d0: Math.min(1.5, e.len / 2) };
+  }
+}
+
 export function setupScene(sc) {
   setEscala(sc.S, sc.SZ);
   // con zonas, la escena junta varios recuadros (unirZonas): adentro es estar en alguno; la grilla los cubre a todos
@@ -111,6 +189,7 @@ export function setupScene(sc) {
 
   // trafico: autos por todas las calles, buses por las avenidas; el carril del Metropolitano es solo de sus articulados
   const allRoads = graph(sc.roads, true), roads = allRoads.filter(e => e.L.hw !== "busway");
+  armarCruces(roads);
   const total = roads.reduce((s, e) => s + e.len, 0);
   const anyRoad = sampler(roads, e => e.len * (RANK[e.L.hw] || 1));
   const busRoads = roads.filter(e => BUSROAD.has(e.L.hw));
@@ -261,8 +340,15 @@ function laneFor(o, e) {
 }
 function chooseNext(o, e) {
   // el carril del Metropolitano solo para sus buses, y ellos sin dar media vuelta
-  const opts = e.b.out.filter(n => n.ok && n !== e.rev && (n.L.hw === "busway") === !!o.metro
-                                   && (!o.metro || e.ux * n.ux + e.uy * n.uy > 0));
+  let opts = e.b.out.filter(n => n.ok && n !== e.rev && (n.L.hw === "busway") === !!o.metro
+                                 && (!o.metro || e.ux * n.ux + e.uy * n.uy > 0));
+  if (o.bus && !o.metro) {
+    // los buses no entran a calles chicas: van por sus avenidas y, si no hay, por otra que no sea chica (una
+    // tertiary, una rampa). Si solo quedan calles chicas, media vuelta, y si no se puede, salen del mapa
+    const av = opts.filter(n => BUSROAD.has(n.L.hw));
+    opts = av.length ? av : opts.filter(n => !CHICA.has(n.L.hw));
+    if (!opts.length) return e.rev && e.rev.ok && !CHICA.has(e.rev.L.hw) ? e.rev : null;
+  }
   if (!opts.length) return !o.metro && e.rev && e.rev.ok ? e.rev : null;  // calle sin salida: media vuelta
   return pickW(opts, n => {
     const straight = Math.max(0, e.ux * n.ux + e.uy * n.uy);
@@ -271,16 +357,28 @@ function chooseNext(o, e) {
     if (o.bus) {
       if (n.L.n && n.L.n === e.L.n) w *= 10;
       if (n.L.bl) w *= 3;  // y si hay carril exclusivo, por ahi
-      if (!BUSROAD.has(n.L.hw)) w *= 0.03;
     }
     return w;
   });
 }
+// los vehiculos eligen el camino con VE m de anticipacion (o.ruta: los tramos que siguen), para ver a tiempo un
+// semaforo aunque quede detras de varios tramos cortos; la gente, solo el siguiente
+const VE = 60;
 function enter(o, e) {
   o.e = e;
   o.lane = laneFor(o, e);
   o.vmax = o.walker ? 1.3 * o.vf : (SPEED[e.L.hw] || 7) * o.vf * (o.bus && !o.metro ? 0.8 : 1) * 0.8;
-  o.next = chooseNext(o, e);
+  if (o.walker) { o.next = chooseNext(o, e); return; }
+  const r = o.ruta ||= [];
+  if (r[0] === e) r.shift(); else r.length = 0;
+  let ult = r.length ? r[r.length - 1] : e, lejos = r.reduce((s, x) => s + x.len, 0);
+  while (lejos < VE && r.length < 12) {
+    const n = chooseNext(o, ult);
+    if (!n) break;
+    r.push(n); lejos += n.len; ult = n;
+  }
+  o.next = r[0] || null;
+  if (o.libre && o.libre !== e && !r.includes(o.libre)) o.libre = null;
 }
 function spawn(o) {
   for (let k = 0; k < 8; k++) {
@@ -291,7 +389,7 @@ function spawn(o) {
     if (!clash || k === 7) { enter(o, e); o.s = s; break; }
   }
   o.v = o.walker ? o.vmax : o.vmax * rnd(0.5, 1);
-  o.stuck = 0; o.wait = 0;
+  o.stuck = 0; o.wait = 0; o.libre = null; o.pare = 0;
   o.x = undefined;
   if (o.metro) metroTrip(o);
   move(o, 0);
@@ -313,9 +411,46 @@ export function turnTo(o, a, r) {
   o.ang += d * (1 - Math.exp(-r));
 }
 
+// el alto (semaforo o pare) mas cercano adelante, en su tramo o en los de su ruta: queda en altoE y dLinea
+let altoE = null, dLinea = 0;
+function altoDelante(c, rest) {
+  let acc = rest;  // del centro del vehiculo al final del tramo que se mira
+  for (let i = -1; i < c.ruta.length; i++) {
+    const e = i < 0 ? c.e : c.ruta[i];
+    if (i >= 0) { if (acc > VE) break; acc += e.len; }  // acc era la distancia al comienzo de e
+    if (!e.alto || c.libre === e) continue;
+    const d = acc - e.alto.d0 - c.len / 2;
+    if (d > -1) { altoE = e; dLinea = d; return true; }  // pasada la linea, ya no la mira
+  }
+  return false;
+}
+// si tiene que parar en altoE. En amarillo para si le alcanza frenando suave y en rojo si le alcanza frenando
+// fuerte; si no, sigue (y ya no mira esa luz). En el pare, para en la linea, espera un segundo y sigue cuando no
+// viene nadie por la avenida, o a los 8 s aunque venga
+function debeParar(c, dt, byEdge) {
+  const A = altoE.alto;
+  if (A.sm) {
+    const l = luz(A.sm, A.g);
+    if (l === "v") return false;
+    if (dLinea > c.v * c.v / (2 * (l === "a" ? 4 : 8)) - 0.5) return true;
+    c.libre = altoE;
+    if (l === "r") trafico.enRojo++;
+    return false;
+  }
+  if (dLinea > 1.5 || c.v > 0.5) return true;
+  c.pare += dt;
+  if (c.pare > 1 && (c.pare > 8 || !vieneAlguien(A.cruza, byEdge))) { c.libre = altoE; c.pare = 0; return false; }
+  return true;
+}
+function vieneAlguien(tramos, byEdge) {
+  for (const f of tramos) for (const o of byEdge.get(f) || []) if (o.v > 1.5 && f.len - o.s < 25) return true;
+  return false;
+}
+
 export function simulate(dt) {
   if (!scene || dt <= 0) return;
   avanzarPiletas(dt);
+  reloj += dt;
   vivas = zonasVivas();
   const byEdge = new Map();
   for (const c of cars) { let l = byEdge.get(c.e); if (!l) byEdge.set(c.e, l = []); l.push(c); }
@@ -337,14 +472,21 @@ export function simulate(dt) {
       if (st.d < 0.6 && c.v < 1) { c.wait = rnd(12, 22); c.v = 0; c.done.add(st.cl); move(c, dt); continue; }
       want = Math.min(want, Math.sqrt(2 * 1.6 * Math.max(0, st.d - 0.3)));
     }
+    // semaforo o pare adelante: frena hasta la linea (dLinea, de la trompa a la linea) si le toca parar
+    const hold = !c.metro && altoDelante(c, rest) && debeParar(c, dt, byEdge);
+    if (hold) want = Math.min(want, Math.sqrt(2 * 3 * Math.max(0, dLinea - 0.3)));
     c.v = Math.max(0, c.v + Math.max(-9 * dt, Math.min(2.5 * dt, want - c.v)));
-    c.stuck = c.v < 0.2 ? c.stuck + dt : 0;
-    if (c.stuck > (c.metro ? 60 : 25)) { spawn(c); continue; }  // trabado mucho rato: aparece en otra calle
-    c.s += c.v * dt;
+    // el que espera la luz o el pare no esta trabado, y los de la cola detras de el tampoco (de ahi el tope largo:
+    // mas que un rojo entero y lo que tarda en salir la cola)
+    c.stuck = c.v < 0.2 && !hold ? c.stuck + dt : 0;
+    if (c.stuck > (c.metro ? 60 : 75)) { trafico.trabados++; spawn(c); continue; }  // trabado mucho rato: aparece en otra calle
+    let paso = c.v * dt;
+    if (hold && paso > dLinea) { paso = Math.max(0, dLinea); c.v = paso / dt; }  // con un paso largo, no se pasa la linea
+    c.s += paso;
     let gone = false;
     while (c.s >= c.e.len) {
       c.s -= c.e.len;
-      if (!c.next) { spawn(c); gone = true; break; }
+      if (!c.next) { trafico.salidas++; spawn(c); gone = true; break; }
       enter(c, c.next);
     }
     if (!gone) move(c, dt);
