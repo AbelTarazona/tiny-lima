@@ -431,7 +431,7 @@ addEventListener("unhandledrejection", e => __errores.push("promesa: " + (e.reas
     <tr><td>Mover el mapa</td><td>Arrastrar</td><td><kbd>←</kbd> <kbd>↑</kbd> <kbd>→</kbd> <kbd>↓</kbd></td></tr>
     <tr><td>Acercar y alejar</td><td>Rueda o pellizco</td><td><kbd>+</kbd> <kbd>−</kbd></td></tr>
     <tr><td>Ir rápido a otra parte</td><td>Clic o arrastrar en el minimapa</td><td></td></tr>
-    <tr><td>Girar 45°</td><td>Botones de giro, o girar dos dedos sobre el mapa</td><td><kbd>Q</kbd> <kbd>E</kbd></td></tr>
+    <tr><td>Girar 45°</td><td>Botones de giro</td><td><kbd>Q</kbd> <kbd>E</kbd></td></tr>
     <tr><td>Norte arriba</td><td>Brújula</td><td></td></tr>
     <tr><td>Volver al Parque Kennedy</td><td>Botón de la casa</td><td><kbd>H</kbd> <kbd>0</kbd></td></tr>
     <tr><td>Buscar un lugar</td><td>Botón de la lupa</td><td><kbd>/</kbd></td></tr>
@@ -467,11 +467,11 @@ addEventListener("unhandledrejection", e => __errores.push("promesa: " + (e.reas
 </dialog>
 <script type="module">
 import { idioma, EN, T } from "./visor/idioma.js";
-import { rad, linDe, mul, invL, app, fwd, det } from "./visor/proyeccion.js";
+import { linDe, mul, invL, app, fwd, det } from "./visor/proyeccion.js";
 import { rgb } from "./visor/util.js";
 import { $, cv, ctx, fx, fctx } from "./visor/lienzos.js";
 import { dpr, setDpr, ISO_S, ISO_SZ, LOW_Z, TINY_PPM, setTinyPpm, animOn, setAnimOn, sel, TACTIL, LIVE_MS,
-  anim, setAnimGiro, free, setFree, vuelo, setVuelo, lastLive, setLastLive, shown, setShown, scene, cur, setCur } from "./visor/estado.js";
+  anim, setAnimGiro, vuelo, setVuelo, lastLive, setLastLive, shown, setShown, scene, cur, setCur } from "./visor/estado.js";
 import { fountains } from "./visor/piletas.js";
 import { jugadores, partido, publico } from "./visor/partido.js";
 import { seaT, seaData, surfers, drawSea } from "./visor/mar.js";
@@ -557,7 +557,7 @@ import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./
     <tr><td>Move the map</td><td>Drag</td><td><kbd>←</kbd> <kbd>↑</kbd> <kbd>→</kbd> <kbd>↓</kbd></td></tr>
     <tr><td>Zoom in and out</td><td>Wheel or pinch</td><td><kbd>+</kbd> <kbd>−</kbd></td></tr>
     <tr><td>Jump somewhere else</td><td>Click or drag on the minimap</td><td></td></tr>
-    <tr><td>Rotate 45°</td><td>Rotate buttons, or twist two fingers on the map</td><td><kbd>Q</kbd> <kbd>E</kbd></td></tr>
+    <tr><td>Rotate 45°</td><td>Rotate buttons</td><td><kbd>Q</kbd> <kbd>E</kbd></td></tr>
     <tr><td>North up</td><td>Compass</td><td></td></tr>
     <tr><td>Back to Parque Kennedy</td><td>House button</td><td><kbd>H</kbd> <kbd>0</kbd></td></tr>
     <tr><td>Search for a place</td><td>Magnifier button</td><td><kbd>/</kbd></td></tr>
@@ -869,8 +869,7 @@ import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./
   const ease = t => t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
   const smooth = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
   const progress = now => anim.t0 === null ? 0 : Math.min(1, (now - anim.t0) / anim.dur);
-  const heading = (now = performance.now()) => free !== null ? free
-    : anim ? anim.h0 + (anim.h1 - anim.h0) * ease(progress(now)) : hAim;
+  const heading = (now = performance.now()) => anim ? anim.h0 + (anim.h1 - anim.h0) * ease(progress(now)) : hAim;
   const angDist = (a, b) => Math.abs(((a - b) % 360 + 540) % 360 - 180);
   // el cuadro listo mas cercano al rumbo: a lo mas 2.5 grados de distancia, casi no se nota la deformacion
   function nearest(h) {
@@ -1117,7 +1116,6 @@ import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./
         if (wantHi()) loadHi(f, f.heading); else warm(f);
       }
     }
-    if (free !== null && twist) twistTo();  // dos dedos: el rumbo avanza hacia el de los dedos si ya hay cuadro
     // el giro no pasa a un rumbo sin cuadro listo cerca: se queda en el ultimo bueno hasta que llegue
     // (antes seguia con un cuadro lejano deformado, y los edificios se veian estirados en diagonal)
     if (anim && anim.t0 !== null) {
@@ -1133,14 +1131,13 @@ import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./
       }
       anim.el = now - anim.t0;
     }
-    let h = heading(now), base = (anim || free !== null) && pickBase(h);
+    let h = heading(now), base = anim && pickBase(h);
     // los cuadros vecinos al rumbo, con las zonas que se ven a este rumbo (pudo cambiar el zoom o moverse el mapa)
     if (anim) for (const f of anim.arc) if (angDist(f.heading, h) <= 7.5) { if (wantHi()) loadHi(f, h); else load(f); }
     if (anim && progress(now) >= 1 && base === cur) setAnimGiro(null);  // llego: termina en la vista quieta
     drawnOff = base ? angDist(base.heading, h) : 0;
     good = !base ? cur : drawnOff <= MAXW ? base : good;
-    if (free !== null) { freeFrames(h); drawFrame(ctx, base, h); }  // dos dedos girando: el cuadro mas cercano, al rumbo exacto
-    else if (!anim) drawSteady(ctx, cur);
+    if (!anim) drawSteady(ctx, cur);
     else {
       drawFrame(ctx, base, h);
       // si la vista final llego tarde, aparece fundida sobre el ultimo cuadro de giro; y si los cuadros
@@ -1263,8 +1260,8 @@ import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./
   }
   function ponerGiro(g, cargar) {
     const i = views.findIndex(v => v.heading === ((g % 360) + 360) % 360);
-    if (i < 0 || (i === vi && !anim && free === null)) return;
-    vi = i; setCur(views[i]); hAim = cur.heading; setAnimGiro(null); setFree(null); twist = null;
+    if (i < 0 || (i === vi && !anim)) return;
+    vi = i; setCur(views[i]); hAim = cur.heading; setAnimGiro(null);
     if (cargar) { load(cur); redraw(); }
   }
   function ponerHora(val) {
@@ -1381,7 +1378,6 @@ import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./
     const now = performance.now();
     const moving = anim && anim.t0 !== null;
     const h0 = heading(now);
-    if (free !== null) { setFree(null); twist = null; }  // un boton o tecla en pleno gesto: manda el boton
     hAim += step * STEP;
     vi = (vi + step + N) % N;
     setCur(views[vi]);
@@ -1395,66 +1391,6 @@ import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./
     setAnimGiro({ h0, h1: hAim, t0: moving ? now : null, dur, born: now, arc, sig: saveData ? 0 : step });
     lastArc = arc;
     corta(); anotar();
-    redraw();
-  }
-
-  // ---- giro con dos dedos: el mapa sigue a los dedos y al soltar se acomoda en una vista ----
-  // Solo hay vistas cada 45 grados, pero los cuadros de giro (cada 5) deformados al rumbo exacto dejan
-  // seguir el gesto de forma continua. Mientras dura se piden los cuadros vecinos al rumbo y se sueltan
-  // los que quedaron lejos, para que una vuelta entera no los deje todos en memoria.
-  const snapTo = h => {  // a que vista se va al soltar: la siguiente si ya se paso un tercio del camino
-    const r = (h - twist.base) / STEP;
-    return twist.base / STEP + Math.sign(r) * Math.floor(Math.abs(r) + 2 / 3);
-  };
-  function freeFrames(h) {
-    // se piden los cuadros cerca del rumbo que se ve, cerca del de los dedos y hasta 45 grados entre los dos
-    const hi = wantHi(), want = twist ? twist.want : h, s = want - h;
-    for (const f of motion.values()) {
-      const d = wrap(f.heading - h), dw = angDist(f.heading, want);
-      if (Math.abs(d) <= 7.5 || dw <= 7.5 || (d * s > 0 && Math.abs(d) <= Math.min(Math.abs(s), STEP))) {
-        if (hi) loadHi(f, h); else load(f);
-      } else if (Math.abs(d) > 20 && dw > 20) {
-        if (f.imgs) { f.imgs.forEach(drop); f.imgs = null; f.readyAt = 0; }
-        if (f.hi.imgs.length) { f.hi.imgs.forEach(drop); f.hi.imgs = []; f.hi.got.clear(); }
-      }
-    }
-    if (twist) load(views[((snapTo(want) % N) + N) % N]);  // la vista donde caeria, para que este al soltar
-  }
-  // el rumbo que se ve (free) sigue al de los dedos (twist.want) solo hasta donde hay un cuadro listo a menos
-  // de MAXW; si los cuadros aun no llegan el mapa espera y alcanza a los dedos cuando llegan, sin estirarse
-  function twistTo() {
-    let h = free;
-    while (h !== twist.want) {
-      const left = twist.want - h, n = Math.abs(left) <= 2.5 ? twist.want : h + 2.5 * Math.sign(left);
-      if (off(n) > MAXW) break;
-      h = n;
-    }
-    if (h !== free) turnAt(h, twist.px, twist.py);
-  }
-  // gira al rumbo nh dejando quieto el punto del suelo que esta bajo (sx, sy), el centro de los dos dedos
-  function turnAt(nh, sx, sy) {
-    const ox = sx - innerWidth / 2, oy = sy - innerHeight / 2;
-    const [x0, y0] = screenToWorld(ox, oy);
-    setFree(nh);
-    const [x1, y1] = screenToWorld(ox, oy);
-    view.wx += x0 - x1; view.wy += y0 - y1;
-    redraw();
-  }
-  // al soltar: sigue hasta la vista elegida con la misma animacion de los botones, sin esperar
-  function settleTwist() {
-    const now = performance.now(), h0 = free, k = snapTo(twist.want);  // h0: el rumbo que se ve; la vista, por los dedos
-    setFree(null);
-    hAim = k * STEP;
-    vi = ((k % N) + N) % N;
-    setCur(views[vi]);
-    load(cur);
-    const arc = arcFrames(h0, hAim);
-    if (hAim < h0) arc.reverse();
-    for (const f of arc) { if (wantHi()) loadHi(f, f.heading); else load(f); }
-    const dur = DUR * Math.min(2, Math.max(0.5, Math.abs(hAim - h0) / STEP));
-    setAnimGiro({ h0, h1: hAim, t0: now, dur, born: now, arc });
-    lastArc = arc;
-    anotar();
     redraw();
   }
 
@@ -1548,17 +1484,9 @@ import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./
   }
 
   const pointers = new Map();
-  // giro con dos dedos: { rot, on, base }. Empieza como pellizco; pasa a girar cuando la linea entre los
-  // dedos ya giro TWIST_MIN grados en pantalla (con los dedos muy juntos el angulo salta y no cuenta).
-  let twist = null;
-  const TWIST_MIN = 10, TWIST_SEP = 48;
-  const wrap = d => ((d % 360) + 540) % 360 - 180;
-  const Li0 = invL(L0);
+  // dos dedos solo acercan, alejan y mueven el mapa: girar es con los botones o con Q y E
   let pinch = 0;
   let press = null;  // un clic es soltar sin haber arrastrado ni pellizcado
-  // angulo en el suelo de la linea entre dos dedos: lo que cambia es justo lo que cambia el rumbo
-  // (en pantalla no, porque la vista isometrica aplasta el suelo)
-  const groundAng = (a, b) => { const [x, y] = app(Li0, b.x - a.x, b.y - a.y); return Math.atan2(y, x) / rad; };
   cv.addEventListener("pointerdown", e => {
     try { cv.setPointerCapture(e.pointerId); } catch (err) { /* puntero que ya no existe: se sigue sin captura */ }
     press = pointers.size ? null : { x: e.clientX, y: e.clientY };
@@ -1574,7 +1502,6 @@ import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./
     if (pointers.size === 2) {
       const [a, b] = [...pointers.values()];
       const before = Math.hypot(a.x - b.x, a.y - b.y);
-      const s0 = Math.atan2(b.y - a.y, b.x - a.x) / rad, g0 = groundAng(a, b);
       const mx0 = (a.x + b.x) / 2, my0 = (a.y + b.y) / 2;
       p.x = e.clientX; p.y = e.clientY;
       const after = Math.hypot(a.x - b.x, a.y - b.y);
@@ -1584,20 +1511,6 @@ import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./
         const [dx, dy] = screenToWorld(mx - mx0, my - my0);
         view.wx -= dx; view.wy -= dy;
         zoomAt(after / before, mx, my);
-        if (!twist) twist = { rot: 0, on: false, base: 0 };
-        if (twist.on) { twist.want += wrap(groundAng(a, b) - g0); twist.px = mx; twist.py = my; twistTo(); redraw(); }
-        else if (Math.min(before, after) >= TWIST_SEP) {
-          twist.rot += wrap(Math.atan2(b.y - a.y, b.x - a.x) / rad - s0);
-          if (Math.abs(twist.rot) >= TWIST_MIN) {  // ya es un giro: arranca desde el rumbo que se ve, sin salto
-            const h = heading();
-            setAnimGiro(null);
-            setFree(twist.want = h);
-            twist.px = mx; twist.py = my;
-            twist.on = true;
-            twist.base = Math.round(h / STEP) * STEP;
-            redraw();
-          }
-        }
       }
       pinch = 1;
       return;
@@ -1609,7 +1522,6 @@ import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./
   });
   const up = e => {
     pointers.delete(e.pointerId); pinch = 0;
-    if (pointers.size < 2) { if (twist && twist.on && free !== null) settleTwist(); twist = null; }
     if (!pointers.size) { cv.classList.remove("drag"); idleSoon(); anotar(); }
   };
   cv.addEventListener("pointerup", e => {
@@ -1760,7 +1672,7 @@ import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./
   // para pruebas: pintar el giro en un instante dado sin depender de requestAnimationFrame
   window.tinyLima = {
     views, frames, view, rotate, wantHi, tidy,
-    get anim() { return anim; }, get free() { return free; }, get heading() { return heading(); },
+    get anim() { return anim; }, get heading() { return heading(); },
     get drawnOff() { return drawnOff; },
     at(t) { if (anim) { anim.t0 = performance.now() - t * anim.dur; paint(); } },
     finish() {
@@ -1790,7 +1702,7 @@ import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./
     // para las pruebas (pruebas/): lo que fallo desde que abrio la pagina; si la vista esta quieta y completa;
     // cuantos parapentes estan en el aire; si un movil esta en una zona que se simula (las que no se ven, no)
     get errores() { return window.__errores || []; },
-    listo: () => !!scene && !anim && free === null && !vuelo && !!cur.readyAt && viewShown(cur) && shown?.v === cur,
+    listo: () => !!scene && !anim && !vuelo && !!cur.readyAt && viewShown(cur) && shown?.v === cur,
     get volando() { return parapentes.filter(enElAire).length; },
     viva: o => { refrescarVivas(); return !!viva(o); },
     // el transito (visor/transito.js): las cuentas (trabados, salidas, enRojo), los semaforos, sus postes y la luz de cada grupo,

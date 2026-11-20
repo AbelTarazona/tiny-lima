@@ -10,7 +10,7 @@ El HTML, el CSS y el núcleo del JS están en `index.html`, en un `<script type=
 | `visor/idioma.js` | El idioma elegido (`EN`) y `T(es, en)`. |
 | `visor/util.js` | Utilidades puras: `rgb`, `rnd`, `hash01`, `inPoly`, `lift`, y sortear con pesos (`pickW`, `sampler`). |
 | `visor/lienzos.js` | Los canvas `#map` y `#fx`, el color de selección, `filo()` y `$(id)`. |
-| `visor/estado.js` | Estado que cruza entre módulos: `dpr`, `ISO_S`, `ISO_SZ`, `LOW_Z`, `TINY_PPM`, `animOn`, `sel`, el giro y el vuelo en curso (`anim`, `free`, `vuelo`), lo último pintado (`shown`, `lastLive`) la escena (`scene`, `PLAT`, `metroSt`) y la vista elegida (`cur`). |
+| `visor/estado.js` | Estado que cruza entre módulos: `dpr`, `ISO_S`, `ISO_SZ`, `LOW_Z`, `TINY_PPM`, `animOn`, `sel`, el giro y el vuelo en curso (`anim`, `vuelo`), lo último pintado (`shown`, `lastLive`) la escena (`scene`, `PLAT`, `metroSt`) y la vista elegida (`cur`). |
 | `visor/mar.js`, `visor/piletas.js`, `visor/partido.js` | El mar con sus surfistas, las piletas y el partido del Estadio Nacional. |
 | `visor/parapentes.js` | Los parapentes que planean sobre el acantilado de Miraflores, solo de día. |
 | `visor/caminar.js` | La persona que se maneja por las calles, con la cámara detrás. |
@@ -33,7 +33,7 @@ Tres reglas al tocar esto:
 - Los módulos usan funciones que siguen en `index.html` (la cámara, el pintado, la dirección de la página, los avisos). No las pueden importar, así que `index.html` se las pasa una vez con `conectarTransito()`, `conectarFicha()`, `conectarBuscador()`, `conectarCaminar()`, `conectarNoche()`, `conectarClima()` y `conectarMuestra()`. Entre módulos sí se importan.
 - Un módulo no engancha botones ni teclas al cargarse: lo hace en su `iniciarBuscador()`, `iniciarNoche()`, `iniciarClima()` o `iniciarMuestras()`, que `index.html` llama justo después de conectarlo. Así los escuchas quedan en el mismo orden que antes y nada corre sin lo que necesita. Los ganchos de prueba de `window.tinyLima` se arman en `index.html`.
 
-En `index.html` queda el núcleo, unas 1340 líneas de JS: la carga de `manifest.json` y de las imágenes, la cámara con el giro y los gestos, el pintado de cada cuadro (`frame()`, `live()`), el encuadre y el vuelo a un lugar (`encuadre()`, `irA()`), la dirección de la página y el cableado de botones y teclas. Va junto a propósito: todo eso lee y escribe el mismo estado de cámara (`vi`, `hAim`, `twist`, `view`), y la carga espera a `manifest.json` antes de seguir, así que partirlo sería pasar ese estado de un lado a otro sin ganar nada.
+En `index.html` queda el núcleo, unas 1340 líneas de JS: la carga de `manifest.json` y de las imágenes, la cámara con el giro y los gestos, el pintado de cada cuadro (`frame()`, `live()`), el encuadre y el vuelo a un lugar (`encuadre()`, `irA()`), la dirección de la página y el cableado de botones y teclas. Va junto a propósito: todo eso lee y escribe el mismo estado de cámara (`vi`, `hAim`, `view`), y la carga espera a `manifest.json` antes de seguir, así que partirlo sería pasar ese estado de un lado a otro sin ganar nada.
 
 ## Capas
 
@@ -117,7 +117,7 @@ Antes, si un cuadro del arco no había llegado al pasar su ángulo, el reloj del
 - **Los cuadros se piden en el orden del recorrido.** Antes el arco se pedía siempre de menor a mayor ángulo, así que en un giro a la derecha el primer cuadro que hacía falta era el último en llegar.
 - El cuadro de fondo con que `drawSteady` tapa los huecos de la vista también tiene el tope de `MAXW`.
 
-Con red lenta el giro puede tardar un poco más (medido con 1.5 s por imagen: ~1.72 s en vez de ~1.54 s en escritorio; a 375 px, dos giros seguidos sin nada adelantado, 1.75 s), a cambio de no mostrar nada deformado. El peor caso es peor que antes: si no llegan ni los cuadros ni la vista final, el mapa se queda quieto en la vista de partida hasta `STUCK` (8 s) y recién ahí sigue deformado; antes terminaba en ~0.9 s, deformado. No se volvió a medir la memoria retenida tras un gesto largo de dos dedos (la búsqueda adelantada de `freeFrames` pasó de 20° a 45°).
+Con red lenta el giro puede tardar un poco más (medido con 1.5 s por imagen: ~1.72 s en vez de ~1.54 s en escritorio; a 375 px, dos giros seguidos sin nada adelantado, 1.75 s), a cambio de no mostrar nada deformado. El peor caso es peor que antes: si no llegan ni los cuadros ni la vista final, el mapa se queda quieto en la vista de partida hasta `STUCK` (8 s) y recién ahí sigue deformado; antes terminaba en ~0.9 s, deformado.
 
 Medido con cada imagen retrasada 300 ms (salvo donde dice otra cosa), contando la deformación máxima de lo dibujado y el tiempo con más de 5°:
 
@@ -144,24 +144,9 @@ Esa tabla es de cuando las vistas fijas eran PNG ya ampliados. Con las vistas en
 
 Con el zoom alejado (`wantHi()` falso) un giro baja los 8 cuadros chicos (**~5.5 MB**, 0.7 MB cada uno) y ninguna parte nítida. Solo pasa en pantallas de `dpr` bajo: `wantHi()` es verdadero cuando `zoom × dpr > 0.375`, o sea siempre que `dpr` ≥ 2.5 (el zoom mínimo es 0.15). En celular el `dpr` se topa en 2 (ver [Capa viva](#capa-viva-animación)), así que ahí pasa con zoom menor a 0.19.
 
-### Giro con dos dedos
+### Sin giro con dos dedos
 
-En pantallas táctiles, girar dos dedos sobre el mapa lo gira. El mapa sigue a los dedos con los cuadros de cada 5° deformados al ángulo exacto (igual que el giro animado) y, al soltar, termina en una de las 8 vistas fijas.
-
-| Constante | Valor | Uso |
-|---|---|---|
-| `TWIST_MIN` | 10° | cuánto tiene que girar la línea entre los dedos, acumulado desde que se apoyó el segundo, para que empiece el giro. Antes de eso el gesto solo acerca, aleja y mueve |
-| `TWIST_SEP` | 48 px | con los dedos más juntos que esto el ángulo no se cuenta: ahí un temblor de pocos píxeles ya son varios grados |
-
-- Mientras dura el gesto el rumbo va en `free` (`null` el resto del tiempo) y `heading()` lo devuelve. `frame()` dibuja entonces con `drawFrame`, y `freeFrames(h)` pide los cuadros de giro a menos de 7.5° del rumbo dibujado y del de los dedos (`twist.want`), y los que hay entre los dos (hasta 45° desde el rumbo dibujado; antes eran 20°); suelta los que quedaron a más de 20° de ambos y adelanta la vista en la que caería si se soltara ahora.
-- **El mapa sigue a los dedos solo hasta donde hay cuadros** (`twistTo()`): `free` avanza hacia `twist.want` de a 2.5° mientras haya un cuadro listo a menos de `MAXW`, y si los dedos van más rápido que la red, se queda atrás y alcanza cuando llegan. Antes `free` iba siempre con los dedos y se dibujaba un cuadro deformado hasta 134°.
-- El ángulo se mide **en el suelo**, no en la pantalla: `groundAng()` pasa el vector entre los dedos por la inversa de la proyección. Por la vista isométrica, 45° de rumbo no son 45° de dedos en la pantalla (depende de hacia dónde apunten). Así el punto del mapa que está bajo cada dedo se queda bajo ese dedo, y `turnAt()` corrige `view.wx, wy` para que el giro sea alrededor del centro de los dos dedos.
-- El zoom por pellizco sigue activo durante el giro. Además, ahora el mapa se mueve con el centro de los dos dedos (antes dos dedos solo hacían zoom), que es lo que deja girar con un dedo quieto y el otro dando la vuelta.
-- **Al soltar** (`settleTwist()`): elige la vista según el ángulo de los dedos (`twist.want`), no el dibujado, y anima desde donde quedó el dibujo. Va a la vista más cercana, pero basta pasar un tercio del camino (15°) desde la vista de partida para seguir a la siguiente (`snapTo()`); con menos, vuelve. La animación dura `DUR` en proporción a lo que falta, entre la mitad y el doble.
-- Si en medio del gesto se usa un botón o tecla de giro, gana el botón. `pointercancel` termina el gesto igual que soltar.
-- Con mouse o lápiz no cambia nada: hacen falta dos punteros a la vez.
-
-Probado con eventos de puntero sintéticos (dos `pointerType: "touch"`) en el navegador de escritorio y en la emulación de 375 × 812; **no en un teléfono real**. Lo que la emulación no dice: si el umbral de 10° se siente bien con dedos de verdad y si el giro va fluido en un teléfono modesto.
+Hasta noviembre de 2026, en pantallas táctiles se podía girar el mapa girando dos dedos sobre él: seguía a los dedos con los cuadros de giro deformados y al soltar se acomodaba en una de las 8 vistas. Se quitó a pedido: ahora girar es solo con los botones de giro o con `Q` / `E`. Dos dedos siguen acercando y alejando, y el mapa se mueve con el centro de los dos dedos. Las mediciones de «Dos dedos» de la tabla de arriba son de cuando existía el gesto.
 
 ### Por qué siguen las partes nítidas
 
@@ -447,7 +432,6 @@ Los colores, la tipografía, los estados y los componentes están en [design-sys
 |---|---|
 | Arrastrar (mouse o un dedo) | Mover el mapa |
 | Rueda, o pellizco con dos dedos | Acercar y alejar |
-| Girar dos dedos | Girar el mapa; al soltar queda en una vista de 45° (ver [Giro con dos dedos](#giro-con-dos-dedos)) |
 | Clic o toque | Ver la ficha de un edificio o parque |
 
 La tabla de la ayuda (`#ayuda`) tiene tres columnas: acción, «Mouse o dedo» y «Teclado». Hasta 600 px de ancho solo caben dos: en pantallas táctiles (`hover: none`) se queda la de mouse o dedo, y en una ventana angosta de escritorio la de teclado.
@@ -488,7 +472,7 @@ Sirven para probar desde la consola o con automatización:
 | `views`, `frames`, `view` | vistas fijas, cuadros de giro, vista actual |
 | `rotate(dir)` | girar 45° (como Q/E) |
 | `anim` | el giro en curso (`null` si está quieto) |
-| `heading`, `free` | rumbo que se está dibujando, en grados; rumbo libre mientras dura un giro con dos dedos (`null` si no hay) |
+| `heading` | rumbo que se está dibujando, en grados |
 | `drawnOff` | cuántos grados se deformó el último cuadro dibujado (0 si fue la vista fija); durante un giro no debería pasar de `MAXW` |
 | `at(t)`, `finish()` | saltar a la fracción `t` (0–1) del giro; terminarlo ya |
 | `wantHi()` | si con el zoom actual se piden las partes nítidas (y no el cuadro chico) |

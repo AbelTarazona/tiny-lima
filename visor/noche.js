@@ -2,7 +2,7 @@
 import { EN, T } from "./idioma.js";
 import { clamp01, inPoly, lift } from "./util.js";
 import { $, cv, fx } from "./lienzos.js";
-import { dpr, ISO_S, TINY_PPM, animOn, sel, anim, free, scene, PLAT, metroSt } from "./estado.js";
+import { dpr, ISO_S, TINY_PPM, animOn, sel, anim, scene, PLAT, metroSt } from "./estado.js";
 import { fountains, drawFountain } from "./piletas.js";
 import { EST } from "./partido.js";
 import { yoDeNoche } from "./caminar.js";
@@ -347,7 +347,7 @@ function updateGlow(P, L) {
   let t = gk && gk.W === fx.width && gk.H === fx.height && gk.win === L.win ? similar(gk, P) : null;
   if (!t) {
     // girando, solo si redibujar es barato; si no, se apaga hasta que termine el giro
-    if ((anim || free !== null) && gk && gk.cost > 12) { glow.style.visibility = "hidden"; gk.win = -1; return; }
+    if (anim && gk && gk.cost > 12) { glow.style.visibility = "hidden"; gk.win = -1; return; }
     renderGlow(P, L.win);
     t = [1, -gk.M, -gk.M];
   }

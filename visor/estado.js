@@ -35,9 +35,6 @@ export function setLastLive(t) { lastLive = t; }
 // el giro en curso: { h0, h1, t0, dur, born, arc } o null. No confundir con animOn (la vida de la capa viva)
 export let anim = null;
 export function setAnimGiro(a) { anim = a; }
-// rumbo que llevan dos dedos mientras giran el mapa (null si no hay gesto de giro)
-export let free = null;
-export function setFree(h) { free = h; }
 // el vuelo de la camara hacia un lugar: { x0, y0, z0, x1, y1, z1, k, u, t0, dur } o null
 export let vuelo = null;
 export function setVuelo(f) { vuelo = f; }
