@@ -1,0 +1,272 @@
+// Pruebas del visor: abren index.html en un iframe y lo manejan con los ganchos de window.tinyLima.
+// Ver docs/visor.md, seccion «Pruebas automáticas». Cada prueba pasa, falla o no se pudo correr (NoCorre).
+// ?solo=giro,clima corre solo esas (por su clave). El resultado queda en window.resultado y en el titulo.
+
+const $ = id => document.getElementById(id);
+const frame = $("visor"), lista = $("lista"), estado = $("estado");
+const espera = ms => new Promise(r => setTimeout(r, ms));
+// espera hasta que cond() devuelva algo verdadero (o se acabe el tiempo: null). Con setTimeout, no con
+// requestAnimationFrame, para que la espera misma no dependa de que la pagina se vea
+async function hasta(cond, ms, paso = 100) {
+  const t0 = performance.now();
+  for (;;) {
+    try { const v = cond(); if (v) return v; } catch (e) { /* aun no esta */ }
+    if (performance.now() - t0 > ms) return null;
+    await espera(paso);
+  }
+}
+class NoCorre extends Error {}
+const falla = msg => { throw new Error(msg); };
+const noCorre = msg => { throw new NoCorre(msg); };
+
+let W, TL;  // la ventana del visor y su window.tinyLima
+// pintar como lo haria el bucle: dos paint() seguidos no siempre redibujan, asi que se deja pasar un rato
+async function pintar(veces = 2) { for (let i = 0; i < veces; i++) { TL.paint(); await espera(110); } }
+// lo que hay en un lienzo del visor, pixel a pixel
+function pixeles(id) {
+  const c = W.document.getElementById(id);
+  return c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+}
+// cuantos pixeles cambian, por cuanto como mucho y donde (los primeros, en px del lienzo)
+function diferentes(a, b, ancho) {
+  if (a.length !== b.length) return { n: Infinity, max: 255, donde: [] };
+  let n = 0, max = 0;
+  const donde = [];
+  let primero = null;
+  for (let i = 0; i < a.length; i += 4) {
+    const d = Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2]), Math.abs(a[i + 3] - b[i + 3]));
+    if (d) {
+      n++; if (d > max) max = d;
+      if (!primero) primero = [(i / 4) % ancho, Math.floor(i / 4 / ancho)];
+      if (donde.length < 4) { const k = i / 4; donde.push(`(${k % ancho},${Math.floor(k / ancho)}) ${[...a.slice(i, i + 4)]}→${[...b.slice(i, i + 4)]}`); }
+    }
+  }
+  return { n, max, donde, primero };
+}
+// como hasta(), pero pintando entre una mirada y otra: con el panel o la pestana oculta no hay
+// requestAnimationFrame y la vista (los cuadros que llegan, el giro) solo avanza si alguien llama paint()
+const hastaPintando = (cond, ms) => hasta(() => cond() || (W.tinyLima?.paint(), false), ms, 150);
+// esperar a que la vista quieta este completa (todos sus cuadros en pantalla, sin giro ni vuelo)
+async function quieta(ms = 25000) {
+  if (!await hastaPintando(() => TL.listo(), ms)) noCorre("la vista no quedó completa en " + ms / 1000 + " s");
+}
+// dejar fijo todo lo que cambia solo: sin animacion, de dia a las 12, con sol y sin nada elegido
+async function fijar() {
+  TL.setAnim(false);
+  TL.setNight("dia");
+  TL.setClima("soleado");
+  TL.select(null);
+  await pintar(3);
+}
+// que hay de la capa viva cerca de un pixel del lienzo (para decir que cambio cuando el giro no cierra)
+function cercaDe(px, py, r = 12) {
+  const P = TL.proj(), out = [];
+  for (const k of ["cars", "walkers", "cats", "surfers", "parapentes", "fountains", "jugadores"])
+    for (const o of TL[k] || []) {
+      if (o.x === undefined) continue;
+      const [x, y] = P.p(o.x, o.y, o.z || 0);
+      if (Math.hypot(x - px, y - py) < r) out.push(`${k}${o.metro ? " (metro)" : ""}${o.name ? " " + o.name : ""} a ${Math.round(Math.hypot(x - px, y - py))} px`);
+    }
+  return out.length ? out.join(", ") : "ningún móvil a menos de " + r + " px";
+}
+
+const pruebas = [];
+const prueba = (clave, nombre, fn) => pruebas.push({ clave, nombre, fn });
+
+prueba("carga", "Carga sin errores en la consola", async () => {
+  if (TL.errores.length) falla(TL.errores.slice(0, 5).join("\n"));
+  return `${TL.cars.length} autos y buses, ${TL.walkers.length} personas, ${TL.scene.roads.length} calles`;
+});
+
+prueba("giro", "Un giro de 360° termina con la imagen idéntica píxel a píxel", async () => {
+  await fijar();
+  await quieta();
+  await pintar(3);
+  const h0 = TL.heading, map0 = pixeles("map"), fx0 = pixeles("fx");
+  const det = [];
+  for (const dir of [1, -1]) {
+    let forzados = 0;
+    for (let i = 0; i < 8; i++) {
+      TL.rotate(dir);
+      // el giro de verdad, con sus cuadros; si no termina en 20 s se fuerza (y se cuenta)
+      if (!await hastaPintando(() => !TL.anim, 20000)) { forzados++; TL.finish(); }
+      await quieta();
+    }
+    await pintar(3);
+    if (Math.abs(((TL.heading - h0) % 360 + 360) % 360) > 1e-6 && Math.abs(((TL.heading - h0) % 360 + 360) % 360 - 360) > 1e-6)
+      falla(`el rumbo quedó en ${TL.heading}° (empezó en ${h0}°)`);
+    const ancho = W.document.getElementById("map").width;
+    const dm = diferentes(map0, pixeles("map"), ancho), df = diferentes(fx0, pixeles("fx"), ancho);
+    const lado = dir > 0 ? "a la derecha" : "a la izquierda";
+    if (dm.n || df.n) falla(`8 giros ${lado}: #map difiere en ${dm.n} píxeles (hasta ${dm.max} niveles), #fx en ${df.n} (hasta ${df.max}); rumbo ${h0}° → ${TL.heading}°; ${[...dm.donde.map(d => "map " + d), ...df.donde.map(d => "fx " + d)].join("; ")}; cerca: ${cercaDe(...(df.primero || dm.primero))}`);
+    det.push(`8 giros ${lado}: idéntica (${map0.length / 4} píxeles por lienzo${forzados ? `, ${forzados} giros forzados con finish()` : ""})`);
+  }
+  return det.join("; ");
+});
+
+// todos los de las zonas que se simulan (viva), no solo los que se ven: en la vista de entrada caen pocos autos
+prueba("moviles", "Los autos, la gente y los gatos avanzan con step()", async () => {
+  await fijar();
+  const pos = arr => arr.filter(o => o.x !== undefined && TL.viva(o)).map(o => [o, o.x, o.y]);
+  const autos = pos(TL.cars.filter(c => !c.metro)), gente = pos(TL.walkers), gatos = pos(TL.cats);
+  if (autos.length < 20) noCorre(`solo hay ${autos.length} autos`);
+  TL.step(20);
+  const movidos = l => l.filter(([o, x, y]) => Math.hypot(o.x - x, o.y - y) > 0.5).length;
+  const ma = movidos(autos), mg = movidos(gente), mc = movidos(gatos);
+  const txt = `se movieron ${ma} de ${autos.length} autos, ${mg} de ${gente.length} personas y ${mc} de ${gatos.length} gatos en 20 s`;
+  if (ma < autos.length * 0.6) falla(txt);
+  if (gente.length && mg < gente.length * 0.6) falla(txt);
+  if (gatos.length && !mc) falla(txt);
+  return txt;
+});
+
+// 3 minutos de transito, mirando cada segundo: los dos grupos de cada semaforo nunca tienen paso a la vez y los dos
+// llegan a verde; hay autos parados en rojo; ninguno cruza la linea en rojo (ni con pasos de 0.1 s, como el bucle
+// con la pestana lenta) y casi ninguno se queda trabado hasta reaparecer en otra calle
+prueba("semaforos", "Los autos paran en los semáforos y el tránsito no se traba", async () => {
+  await fijar();
+  const S = TL.semaforos, T = TL.trafico;
+  if (!S.length) falla("no hay semáforos");
+  const autos = TL.cars.filter(c => !c.metro && TL.viva(c));
+  if (autos.length < 20) noCorre(`solo hay ${autos.length} autos`);
+  const t0 = { ...T };
+  const verde = S.map(() => [false, false]);
+  let choque = 0, enRojoMax = 0;
+  // el que esta parado antes de la linea de un semaforo en rojo (en su tramo o en el siguiente)
+  const esperaRojo = c => [c.e, c.next].some(e => e && e.alto && e.alto.sm && TL.luz(e.alto.sm, e.alto.g) === "r");
+  // de la trompa a la linea del tramo e (que puede caer en el tramo de antes, donde va el auto); null si ya no va a e
+  const aLinea = (c, e) => c.e === e ? e.len - e.alto.d0 - c.len / 2 - c.s
+    : c.next === e ? c.e.len - c.s + e.len - e.alto.d0 - c.len / 2 : null;
+  const cruzaEnRojo = paso => {  // pasos de paso s; cuenta los que cruzan una linea con la luz en rojo
+    const antes = autos.map(c => {
+      const e = [c.e, c.next].find(e => e && e.alto && e.alto.sm && c.libre !== e && aLinea(c, e) >= 0);
+      return e ? [c, e, TL.luz(e.alto.sm, e.alto.g)] : null;
+    });
+    TL.step(paso, paso);
+    let n = 0;
+    for (const x of antes) if (x) {
+      const [c, e, l] = x, d = aLinea(c, e);
+      if (l === "r" && d !== null && d < -1e-6) n++;
+    }
+    return n;
+  };
+  const P = TL.postes, colores = P.map(() => new Set());  // los postes que se dibujan: cada uno pasa por verde y rojo
+  if (!P.length) falla("no hay postes de semáforo");
+  let cruzan = 0;
+  for (let k = 0; k < 180; k++) {
+    P.forEach((p, i) => colores[i].add(TL.luz(p.sm, p.g)));
+    for (let i = 0; i < 30; i++) cruzan += cruzaEnRojo(1 / 30);
+    S.forEach((s, i) => {
+      const a = TL.luz(s, 0), b = TL.luz(s, 1);
+      if (a !== "r" && b !== "r") choque++;
+      if (a === "v") verde[i][0] = true;
+      if (b === "v") verde[i][1] = true;
+    });
+    enRojoMax = Math.max(enRojoMax, autos.filter(c => c.v < 0.2 && esperaRojo(c)).length);
+  }
+  for (let k = 0; k < 600; k++) cruzan += cruzaEnRojo(0.1);
+  const sinVerde = verde.filter(v => !v[0] || !v[1]).length, trab = T.trabados - t0.trabados, rojo = T.enRojo - t0.enRojo;
+  const fijos = colores.filter(c => !c.has("v") || !c.has("r")).length, sinPoste = S.filter(s => !P.some(p => p.sm === s)).length;
+  const txt = `${S.length} semáforos con ${P.length} postes (${sinPoste} sin poste); hasta ${enRojoMax} de ${autos.length} autos esperando en rojo a la vez; en 4 min, ${trab} trabados ` +
+    `y ${rojo} que ya no alcanzaban a frenar; ${cruzan} cruzaron la línea en rojo`;
+  if (choque) falla(`${choque} veces con paso para los dos grupos a la vez; ` + txt);
+  if (sinVerde) falla(`${sinVerde} semáforos con un grupo que nunca tuvo verde en 3 min; ` + txt);
+  if (fijos) falla(`${fijos} postes que no pasaron por verde y rojo en 3 min; ` + txt);
+  if (!enRojoMax) falla("ningún auto paró en rojo; " + txt);
+  if (cruzan) falla(txt);
+  if (trab > autos.length * 0.02) falla(txt);
+  return txt;
+});
+
+// los buses (no los articulados del Metropolitano) no entran a calles chicas
+prueba("buses", "Los buses no doblan a calles residenciales", async () => {
+  await fijar();
+  const buses = TL.cars.filter(c => c.bus && !c.metro);
+  if (!buses.length) noCorre("no hay buses");
+  const chica = new Set(["residential", "unclassified", "living_street"]), vistos = new Set(), malos = [];
+  for (let k = 0; k < 240; k++) {
+    TL.step(1);
+    for (const b of buses) {
+      vistos.add(b.e.L.hw);
+      if (chica.has(b.e.L.hw)) malos.push(`${b.e.L.n || "sin nombre"} (${b.e.L.hw})`);
+    }
+  }
+  const txt = `${buses.length} buses en 4 min, por ${[...vistos].join(", ")}`;
+  if (malos.length) falla(`entraron a ${[...new Set(malos)].slice(0, 5).join(", ")}; ` + txt);
+  return txt;
+});
+
+prueba("parapentes", "De noche no hay parapentes", async () => {
+  await fijar();
+  const dia = TL.volando;
+  if (!TL.parapentes.length) noCorre("la escena no trae parapentes");
+  if (!dia) falla("a las 12 del día no vuela ninguno");
+  TL.setNight("noche");
+  await pintar();
+  const noche = TL.volando;
+  TL.setNight("dia");
+  if (noche) falla(`a las 22 vuelan ${noche}`);
+  return `a las 12 vuelan ${dia} de ${TL.parapentes.length}; a las 22, ninguno`;
+});
+
+prueba("clima", "setClima('soleado' | 'garua') cambia el cielo", async () => {
+  await fijar();
+  const velo = W.document.getElementById("cielo");
+  const sol = { gris: TL.clima.visto.gris, velo: velo.style.display === "none" || !velo.style.backgroundImage };
+  TL.setClima("garua");
+  await pintar();
+  const gar = { gris: TL.clima.visto.gris, velo: velo.style.display !== "none" && !!velo.style.backgroundImage };
+  TL.setClima("soleado");
+  await pintar();
+  const txt = `gris con sol ${sol.gris.toFixed(2)}, con garúa ${gar.gris.toFixed(2)}`;
+  if (!(sol.gris < 0.05 && sol.velo)) falla("con sol el cielo no queda despejado: " + txt);
+  if (!(gar.gris > 0.8 && gar.velo)) falla("con garúa no se cierra el cielo: " + txt);
+  if (TL.clima.visto.gris > 0.05) falla("al volver al sol queda gris " + TL.clima.visto.gris.toFixed(2));
+  return txt + "; el velo #cielo se prende y se apaga";
+});
+
+prueba("sinerrores", "Sin errores en la consola durante las pruebas", async () => {
+  if (TL.errores.length) falla(TL.errores.slice(0, 5).join("\n"));
+  return "ninguno";
+});
+
+// ---- correr ----
+function fila(p) {
+  const li = document.createElement("li");
+  li.innerHTML = `<span class="r">…</span> ${p.nombre} <span class="det"></span>`;
+  lista.append(li);
+  return (cls, r, det) => { li.className = cls; li.querySelector(".r").textContent = r; li.querySelector(".det").textContent = det ? "\n" + det : ""; };
+}
+async function correr() {
+  const solo = new URLSearchParams(location.search).get("solo");
+  const elegidas = solo ? pruebas.filter(p => solo.split(",").includes(p.clave)) : pruebas;
+  const res = { pasan: 0, fallan: 0, noCorren: 0, pruebas: [] };
+  window.resultado = null;
+  const marcas = elegidas.map(fila);
+  estado.textContent = "Esperando a que cargue el visor…";
+  W = frame.contentWindow;
+  TL = await hastaPintando(() => W.tinyLima && W.tinyLima.scene && W.tinyLima.listo() && W.tinyLima, 45000);
+  const t0 = performance.now();
+  for (let i = 0; i < elegidas.length; i++) {
+    const p = elegidas[i], marca = marcas[i];
+    estado.textContent = `Corriendo: ${p.nombre}…`;
+    let r;
+    if (!TL) r = { clave: p.clave, resultado: "no se pudo correr", detalle: "el visor no cargó en 45 s" };
+    else try {
+      r = { clave: p.clave, resultado: "pasa", detalle: (await p.fn()) || "" };
+    } catch (e) {
+      r = { clave: p.clave, resultado: e instanceof NoCorre ? "no se pudo correr" : "falla", detalle: e.message || String(e) };
+    }
+    res.pruebas.push(r);
+    if (r.resultado === "pasa") res.pasan++; else if (r.resultado === "falla") res.fallan++; else res.noCorren++;
+    marca(r.resultado === "pasa" ? "pasa" : r.resultado === "falla" ? "falla" : "nocorre", r.resultado, r.detalle);
+  }
+  const s = ((performance.now() - t0) / 1000).toFixed(1);
+  estado.textContent = `${res.pasan} pasan, ${res.fallan} fallan, ${res.noCorren} no se pudieron correr (${s} s).`;
+  document.title = `${res.fallan ? "✗" : res.noCorren ? "?" : "✓"} ${res.pasan}/${elegidas.length} · Pruebas del visor`;
+  console.log("pruebas del visor:", JSON.stringify(res));
+  window.resultado = res;
+  // tambien en la pagina, para leerlo sin abrirla (chrome --headless --dump-dom, ver docs/visor.md)
+  $("resultado").textContent = JSON.stringify(res, null, 1);
+}
+frame.addEventListener("load", correr, { once: true });

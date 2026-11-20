@@ -44,6 +44,7 @@ export function setupFountains(sc) {
       jets.push({ kind: 3, i, a: a + Math.PI, x: cx + Math.cos(a) * r * 0.92, y: cy + Math.sin(a) * r * 0.92, w: 0.12, nd: 8,
                   rate: rate(1.8 * k), off: i / 8 });
     }
+    jets.forEach((j, n) => { j.o = n; });  // el orden de origen: desempata el de dibujo (ver drawFountain)
     const s = r * 0.7;
     fountains.push({ fountain: true, id: f.id, x: cx, y: cy, z: f.z || 0, zp: 0.3, r, k, jets, top: 9.5 * k + 0.5,
                      ph: hash01(f.id % 9973, 3, 7) * 20, samp: [[cx, cy], [cx + s, cy], [cx - s, cy], [cx, cy + s], [cx, cy - s]] });
@@ -94,8 +95,10 @@ export function drawFountain(g, P, o, lit) {
     }
   }
   const js = o.jets;
-  for (const j of js) j.d = P.depth(j.x, j.y);
-  js.sort((a, b) => b.d - a.d);  // de atras hacia adelante
+  // de atras hacia adelante. Los chorros del centro tienen la misma profundidad (y los del anillo, casi): sin
+  // desempate quedaban en el orden que dejo la vista anterior, y tras un giro de 360° se mezclaban distinto
+  for (const j of js) j.d = Math.round(P.depth(j.x, j.y) * 1e4);
+  js.sort((a, b) => b.d - a.d || a.o - b.o);
   const dot = Math.min(3, Math.max(1, 0.24 * pxm));  // gotas: de cerca no mas que 3 px
   const far = pxm < 5;  // de lejos el penacho y el anillo se vuelven una mancha: solo la columna y los arcos
   for (const j of js) {

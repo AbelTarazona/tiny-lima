@@ -2,6 +2,10 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
+<!-- lo que sale mal en la pagina, desde antes de que cargue nada: lo leen las pruebas (tinyLima.errores, pruebas/) -->
+<script>window.__errores = []; addEventListener("error", e => __errores.push(e.message || "no cargó " + (e.target && (e.target.src || e.target.href))), true);
+addEventListener("unhandledrejection", e => __errores.push("promesa: " + (e.reason && e.reason.message || e.reason)));
+{ const ce = console.error; console.error = (...a) => { __errores.push(a.map(x => x && x.message || String(x)).join(" ")); ce.apply(console, a); }; }</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- marca:head -->
 <title>Tiny Lima · Miraflores en pixel art isométrico</title>
@@ -471,14 +475,14 @@ import { dpr, setDpr, ISO_S, ISO_SZ, LOW_Z, TINY_PPM, setTinyPpm, animOn, setAni
 import { fountains } from "./visor/piletas.js";
 import { jugadores, partido, publico } from "./visor/partido.js";
 import { seaT, seaData, surfers, drawSea } from "./visor/mar.js";
-import { parapentes } from "./visor/parapentes.js";
+import { parapentes, enElAire } from "./visor/parapentes.js";
 import { conectarCaminar, yo, teclas, sueltaTeclas, andando, setCaminar, pasear, caminar, guia, setCorre, setPalanca, setMandoFijo } from "./visor/caminar.js";
 import { conectarNoche, iniciarNoche, NIGHT_FIX, nightMode, hour, fijarHora, setNightMode,
   setHour, lightAt, fmtHour, drawNight, nightOver, lamps, gk } from "./visor/noche.js";
 import { conectarClima, iniciarClima, CLIMA_MODOS, climaModo, setClimaModo, clima, cielo, cieloVisto, simular, actualizarClima } from "./visor/clima.js";
 import { drawGarua, cieloOver } from "./visor/garua.js";
 import { conectarMuestra, iniciarMuestras, muestra, muestras, muestrab, abrirMuestras, sacarMuestra } from "./visor/muestra.js";
-import { conectarTransito, cars, walkers, cats, bbIn, BBS, viva, setupScene, simulate } from "./visor/transito.js";
+import { conectarTransito, cars, walkers, cats, bbIn, BBS, viva, refrescarVivas, setupScene, simulate, trafico, semaforos, postes, luz } from "./visor/transito.js";
 import { drawMovers } from "./visor/moviles.js";
 import { conectarMinimapa, iniciarMinimapa, pintarMinimapa } from "./visor/minimapa.js";
 import { conectarFicha, drawSelection, pickAt, hover, setHoverOn, select } from "./visor/ficha.js";
@@ -1783,6 +1787,14 @@ import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./
       const g = c.getContext("2d"); g.drawImage(cv, 0, 0); g.drawImage(fx, 0, 0); nightOver(g); return c.toDataURL();
     },
     muestra,  // la tarjeta de «Sacar una muestra», sin descargarla: { blob, nombre, url, titulo, ancho, alto }
+    // para las pruebas (pruebas/): lo que fallo desde que abrio la pagina; si la vista esta quieta y completa;
+    // cuantos parapentes estan en el aire; si un movil esta en una zona que se simula (las que no se ven, no)
+    get errores() { return window.__errores || []; },
+    listo: () => !!scene && !anim && free === null && !vuelo && !!cur.readyAt && viewShown(cur) && shown?.v === cur,
+    get volando() { return parapentes.filter(enElAire).length; },
+    viva: o => { refrescarVivas(); return !!viva(o); },
+    // el transito (visor/transito.js): las cuentas (trabados, salidas, enRojo), los semaforos, sus postes y la luz de cada grupo
+    trafico, semaforos, postes, luz,
   };
   function paint() { const now = performance.now(); frame(now); live(now, false); }
 

@@ -20,8 +20,8 @@ El HTML, el CSS y el núcleo del JS están en `index.html`, en un `<script type=
 | `visor/muestra.js` | Sacar una muestra: la tarjeta con la franja de la marca y el menú de formatos. |
 | `visor/terreno.js` | El terreno de la escena: la meseta, la quebrada y sus puentes (`onPlat`, `onGround`), y el techo más alto (`maxTop`). |
 | `visor/siluetas.js` | Geometría (`rayPrism`), la rejilla del mundo (`gridQuery`) y las siluetas con que se borra lo que queda detrás de un edificio o un árbol (`drawOccluded`). |
-| `visor/transito.js` | La escena viva: `setupScene()`, el grafo de calles, autos, buses, gente y gatos, el Metropolitano y `simulate()`. |
-| `visor/moviles.js` | El dibujo de lo que se mueve, de cerca y de lejos (`drawMovers`), y qué lo tapa (`occluders`). |
+| `visor/transito.js` | La escena viva: `setupScene()`, el grafo de calles, autos, buses, gente y gatos, el Metropolitano, los semáforos y pares (`armarCruces`, `luz`) y `simulate()`. |
+| `visor/moviles.js` | El dibujo de lo que se mueve (y de los postes de semáforo), de cerca y de lejos (`drawMovers`), y qué lo tapa (`occluders`). |
 | `visor/etiquetas.js` | Cómo se llama cada etiqueta de OSM en castellano y en inglés (`TYPE`, `useOf`, `tipoParque`). Lo usan la ficha y el índice de lugares. |
 | `visor/ficha.js` | La selección y la ficha: `pickAt()`, `hover()`, `drawSelection()`, `showCard()` y `select()`. |
 | `visor/lugares.js` | El índice de lugares: `indexar()`, `lugarDe()` y `buscar()`. |
@@ -269,8 +269,8 @@ Comprobado en la emulación de 375 × 812 con toque (pantalla de 100 Hz): 33 rep
 
 Todo se genera en el navegador a partir de `scene.json`:
 
-- **Autos**: entre 40 y 150 según el largo total de calles (`total / 75`). Recorren todas las calles con preferencia por las avenidas (`RANK`), van por su carril, respetan los sentidos únicos (`ow`) y doblan en las intersecciones del grafo.
-- **Buses**: 7, de 12 m, en avenidas (`primary`, `secondary`, `trunk`). No entran al carril del Metropolitano, y los autos tampoco. En las calles con carril exclusivo (`bl` en `scene.json`: Larco, parte de Benavides, Armendáriz y el Malecón de la Reserva) van por ese carril, el de la derecha, y prefieren seguir por calles que lo tengan; los autos van por los dos carriles de su izquierda (`laneFor`).
+- **Autos**: entre 40 y 150 según el largo total de calles (`total / 75`). Recorren todas las calles con preferencia por las avenidas (`RANK`), van por su carril, respetan los sentidos únicos (`ow`) y doblan en las intersecciones del grafo. Paran en los semáforos y en los pares (ver [Semáforos y pares](#semáforos-y-pares)).
+- **Buses**: 7, de 12 m, en avenidas (`primary`, `secondary`, `trunk`). Al doblar (`chooseNext`) prefieren seguir por una de esas avenidas; si no hay, por cualquier vía que no sea una calle chica (`residential`, `unclassified`, `living_street`). Si no les queda ninguna, dan la vuelta en U, y si tampoco pueden (una avenida de un sentido), salen del mapa y aparecen en otra avenida. No entran al carril del Metropolitano, y los autos tampoco. En las calles con carril exclusivo (`bl` en `scene.json`: Larco, parte de Benavides, Armendáriz y el Malecón de la Reserva) van por ese carril, el de la derecha, y prefieren seguir por calles que lo tengan; los autos van por los dos carriles de su izquierda (`laneFor`).
 - **Metropolitano** (`setupMetro`): 8 articulados que solo andan por el `busway` de la Vía Expresa, en el fondo de la zanja. Cada uno tiene dos cuerpos (9.6 m adelante, fuelle de 0.6 m y 7.8 m atrás, 18 m en total), blancos con faldón azul. El de adelante sigue el carril y el de atrás pisa por donde pasó el primero (`moveMetro` guarda un rastro de 20 m), así que dobla como un articulado de verdad. Entran por un extremo del carril (los tramos a los que no llega otro tramo, que vienen de fuera del mapa), lo recorren sin dar vuelta en U y, al salir, vuelven a entrar por un extremo. Las estaciones salen de `metro` en `scene.json`. Al empezar cada recorrido, el bus sortea en qué módulo de cada estación va a parar (85 %; si no, se la salta como un expreso). Frena a 1.6 m/s² hasta quedar junto al módulo y espera de 12 a 22 s. Va a 15 m/s como máximo. No se pueden seleccionar. Los módulos de las estaciones sí: la ficha dice «Metropolitano» y el nombre de la estación (Domingo Orué, Angamos y Ricardo Palma; si no hubiera nombre, «Estación del Metropolitano»); el buscador encuentra cada estación una vez, aunque sus módulos no traigan `name` (el nombre va en el primero), con los pisos de OSM aunque el techo sea otro prisma.
 - **Peatones**: 110. El 70 % camina por los senderos de los parques y el resto por las veredas.
 - **Altura**: cada nodo del grafo tiene su `z` (0 en la meseta, −55 abajo, intermedia en las bajadas). Los autos y la gente la interpolan al avanzar, así que bajan por las pistas del acantilado y circulan por el Circuito de Playas. A lo que está abajo se le borra la silueta de la meseta para que el borde lo tape bien al girar. La meseta son ~10 400 puntos en ~1 000 anillos: se proyectan una vez por cuadro (`platScreen`) y a cada móvil solo se le suma lo que cae en su recuadro (`silPlat`): se saltan los anillos que no lo tocan y, de los demás, cada tramo de vértices que queda entero a un mismo lado del recuadro se reemplaza por su cuerda.
@@ -282,6 +282,19 @@ Todo se genera en el navegador a partir de `scene.json`:
 - **De lejos**: cuando un metro mide menos de `TINY_PPM = 0.9` px en pantalla (`ISO_S · unit`, o sea con casi todo el mapa a la vista), la capa viva usa un dibujo simple. Los autos y buses se dibujan como una caja sin sombra, las personas como dos rayitas (pantalón y polo), los gatos como un punto de 1 px, los surfistas como la raya de la tabla (con una rayita encima si están sentados o de pie) las piletas como un hilo de agua de 1 px de ancho, sin luces de noche, y los parapentes como la raya del ala con un punto debajo (el piloto). Las olas se dibujan igual pero más tenues. La oclusión se prueba solo en el centro de cada uno, con el rayo contra los prismas y un óvalo por árbol, en vez de borrar siluetas en un lienzo aparte. A ese tamaño se ve igual y cuesta ~15 veces menos.
 
 Se prende y apaga con el botón **Animación** o con `A`. El reloj del mar (`seaT`) solo avanza con la animación prendida: apagada, las olas y los surfistas se quedan quietos. Los parapentes también quedan quietos en el aire, pero se siguen dibujando. Si el sistema tiene `prefers-reduced-motion: reduce`, arranca **apagada**.
+
+### Semáforos y pares
+
+Salen del grafo de calles al cargar (`armarCruces` en `visor/transito.js`), sin datos de OSM sobre semáforos:
+
+- **Dónde hay semáforo**: donde se cruzan dos avenidas (`primary`, `secondary` o `tertiary`) de nombres distintos, en ángulo (no una que sigue de largo ni la misma que se abre en dos). Un cruce de calzadas separadas son varios nodos del grafo: los que están a menos de 28 m (`JUNTA`) se juntan, los pares más cercanos primero, en un solo cruce de no más de 50 m de punta a punta (`ANCHO`) con un solo semáforo. A distinta altura no se juntan (un puente sobre la Vía Expresa). Con el mapa actual salen 154.
+- **Ciclo**: las entradas al cruce se reparten en dos grupos. El grupo 0 es el eje de la avenida más importante que entra (`RANK`) y tiene el verde largo, de 25 a 35 s; el grupo 1, lo que llega de costado, de 15 a 25 s. Cada cambio lleva 3 s de amarillo y 1.5 s de todo en rojo. Cada semáforo tiene su desfase al azar, así que no hay olas verdes. El reloj solo avanza con la simulación: con la animación apagada, o durante un giro, las luces se quedan como están. Solo se para al entrar al cruce, nunca en los tramos de adentro (entre las dos calzadas), o se traba.
+- **Línea de parada** (`linea`): antes de la calzada que se cruza (su mitad más un metro, entre ~2.5 y 8 m antes del nodo), no en medio de ella. Puede caer en el tramo anterior: el auto mira el alto más cercano en su tramo y en los de su ruta (`altoDelante`).
+- **Frenar o seguir** (`debeParar`): en amarillo para si le alcanza frenando a 4 m/s²; en rojo, si le alcanza a 8 m/s². Si no le alcanza, sigue y ya no mira esa luz (se cuenta en `trafico.enRojo` si ya era roja). Los de atrás frenan por el de adelante, así que se arma la cola.
+- **Pare**: donde una calle chica (`residential`, `unclassified`, `living_street`) llega a una avenida, fuera de los cruces con semáforo. El auto para en la línea, espera 1 s y sigue cuando por la avenida no viene nadie a más de 1.5 m/s a menos de 25 m del cruce, o a los 8 s aunque venga.
+- **Trabados**: el que espera una luz o un pare no cuenta como trabado, ni los de la cola que ven ese alto en su ruta (a menos de ~60 m, `VE`). Los que quedan más atrás sí van sumando, así que el tope para darlo por trabado subió a 75 s (60 s el Metropolitano), más que un rojo entero y lo que tarda en salir la cola. Pasado ese tiempo sin moverse, el auto reaparece en otra calle y se cuenta en `trafico.trabados`.
+- **Metropolitano**: no mira los semáforos (va por su `busway`, en la zanja).
+- **Postes**: uno por entrada al cruce (los que entran juntos comparten uno), 454 en total. Van en la vereda de la derecha, a la altura de la línea. Si ahí hay otra calzada (rotondas, calzadas separadas) o un edificio (`sitioLibre`), se corren 2 o 4 m hacia atrás o, en una vía de un sentido, a la izquierda. Si no hay sitio, esa entrada queda sin poste, aunque la luz igual funciona. El poste es gris, de 3.6 m, con una cabeza oscura arriba y la luz del grupo de esa entrada (verde, ámbar o roja) en sus cuatro caras, así se lee igual desde las 8 vistas. Se ordenan con los demás móviles. Con 6 px por metro o más (`POSTE_PPM`) se dibujan como caja y se tapan con `moverBox` / `occluders`, como los autos; con menos, son tres rectángulos y se prueba si se ven solo en un punto a 3 m de altura (`hiddenTiny`). Con el dibujo de lejos (`TINY_PPM`) no se dibujan.
 
 ## Día y noche
 
@@ -494,6 +507,42 @@ Sirven para probar desde la consola o con automatización:
 | `simularClima(d)` | poner el clima simulado de la fecha `d` (`new Date(2026, 6, 15, 9)`: julio a las 9:00) y pintar; dura hasta el próximo pedido |
 | `pedirClima()` | pedir ya a Open-Meteo; promesa del clima que quedó |
 | `night` | datos de la noche: `lamps` (faroles), `glowMs` (lo que costó el último pintado de `#glow`), `glowScale` |
+| `errores` | lo que falló desde que abrió la página: errores, promesas rechazadas, `console.error` y recursos que no cargaron (lo junta un `<script>` al principio de `index.html`, antes que los módulos) |
+| `listo()` | si la vista está quieta y completa: hay escena, no hay giro, vuelo ni giro libre, y todos los cuadros de la vista llegaron y se ven |
+| `volando` | cuántos parapentes están en el aire ahora |
+| `viva(o)` | si el móvil `o` está en una zona que se simula (las zonas que no se ven no avanzan) |
+| `trafico` | cuentas desde que abrió la página: `trabados` (reaparecieron por quedarse quietos más del tope), `salidas` (salieron por una calle sin salida o del mapa) y `enRojo` (cruzaron la línea con la luz ya en rojo porque no alcanzaban a frenar) |
+| `semaforos`, `postes`, `luz(sm, g)` | los [semáforos](#semáforos-y-pares) (`x`, `y`, `nodos`, `entradas`, `vA`, `vB`, `ciclo`, `off`); sus postes (`sm`, `g`, `tramo`, `x`, `y`, `z`); la luz que ve ahora el grupo `g` del semáforo `sm`: `"v"`, `"a"` o `"r"` |
+
+## Pruebas automáticas
+
+En `pruebas/` hay una página que abre el visor en un `<iframe>` de 1024×768 y lo maneja con estos ganchos:
+
+```powershell
+python pruebas/correr.py
+```
+
+`correr.py` usa solo la biblioteca estándar de Python. Levanta un servidor en un puerto libre, abre la página en Chrome o Edge sin ventana (`--headless --dump-dom`) y escribe una línea por prueba. Usa un perfil nuevo en cada corrida, porque con caché Chrome puede seguir usando módulos viejos. Tarda unos 20 s. Sale con 0 si todo pasa, 1 si algo falla y 2 si algo no se pudo correr. Opciones:
+
+- `--solo giro,clima` corre solo esas pruebas.
+- `--chrome RUTA` usa otro navegador.
+
+También se puede abrir `http://localhost:8642/pruebas/` con el servidor de siempre (`?solo=giro` funciona igual). El resultado queda en la lista, en el título de la pestaña (`✓ 8/8`) y en `window.resultado`. La pestaña tiene que verse: con el panel o la pestaña oculta, `img.decode()` no termina y la vista nunca queda completa, así que las pruebas salen como «no se pudo correr». Antes de cambiar algo de la capa viva o del giro, conviene correrlas.
+
+Cada prueba pasa, falla o no se pudo correr (por ejemplo, si la vista no quedó completa en 25 s):
+
+| Clave | Qué comprueba |
+|---|---|
+| `carga` | el visor carga sin nada en `errores` |
+| `giro` | con la capa viva quieta (`setAnim(false)`, de día, con sol), 8 giros a la derecha y después 8 a la izquierda dejan `#map` y `#fx` idénticos píxel a píxel. Si no, dice cuántos píxeles cambian, dónde y qué móvil está cerca |
+| `moviles` | con `step(20)`, al menos el 60 % de los autos y de las personas de las zonas simuladas se mueve más de medio metro, y algún gato también |
+| `semaforos` | en 4 min de simulación (3 con pasos de 1/30 s y 1 con pasos de 0.1 s): hay semáforos y postes; los dos grupos de un semáforo nunca tienen paso a la vez; en 3 min cada grupo tiene verde y cada poste pasa por verde y rojo; algún auto espera en rojo; ninguno cruza la línea en rojo salvo los que ya no alcanzaban a frenar (`libre`); y quedan trabados como mucho el 2 % de los autos |
+| `buses` | en 4 min (pasos de 1 s) ningún bus pisa una calle chica (`residential`, `unclassified`, `living_street`) |
+| `parapentes` | a las 12 vuela alguno; a las 22, ninguno |
+| `clima` | con `setClima('soleado')` el cielo queda despejado (`visto.gris` < 0.05, sin velo `#cielo`); con `'garua'` se cierra (> 0.8, con velo); y vuelve |
+| `sinerrores` | nada nuevo en `errores` durante las pruebas |
+
+Para agregar una prueba, se escribe `prueba(clave, nombre, async () => …)` en `pruebas/pruebas.js`. La función devuelve el detalle, y llama `falla(msg)` o `noCorre(msg)`. `fijar()` deja todo quieto y `quieta()` espera la vista completa. Mientras espera, pinta (como el bucle), así que no depende de `requestAnimationFrame`.
 
 ## Rendimiento medido
 
@@ -523,3 +572,16 @@ Sirven para probar desde la consola o con automatización:
 
   De día no cuesta nada extra. De noche el caso común (caché) sube menos de 1 ms. Repintar `#glow` cuesta ~6 ms de cerca y ~21 ms de lejos (unas 5 600 luces), con algún pico mayor la primera vez en un zoom nuevo; solo pasa al soltar el zoom, al salir del margen, cuando cambia el paso de ventanas o durante un giro. `paint` no mide la composición de las tres capas nuevas, que hace el navegador.
 - **Garúa** (20 nov 2026; 1024×768, `dpr` 1.25, panel oculto, de cerca en la costa con giro 90°; promedio de 60 `paint()` seguidos, 3 tandas): con sol 1.66–1.71 ms, con la garúa al máximo (gris 0.95, neblina 0.8, garúa 0.7) 1.61–2.01 ms. La diferencia queda dentro del ruido. No se midió la composición del velo, que hace el navegador, ni en un teléfono de verdad.
+- **Semáforos** (20 nov 2026; panel oculto, lienzo de 1482×1152 a `dpr` 1, de día, animación apagada; mediana / p95 de 150–200 `paint()` con postes y otros tantos sin ellos, intercalados, con un `step` de 1/30 s antes de cada uno). La simulación de las luces y los altos no se separó: va dentro de `step`, no de `paint`. Lo que suman los postes:
+
+  | Vista | px/m | Postes a la vista | Con postes | Sin postes |
+  |---|---|---|---|---|
+  | `600,150`, z = 0.3 | 1.1 | 32 | 15.8–16.3 / 20.3–23.0 ms | 15.0–15.8 / 19.1–20.6 ms |
+  | `600,150`, z = 0.75 | 2.8 | 10 | 5.3 / 8.7 ms | 5.2 / 9.1 ms |
+  | `600,150`, z = 1.6 | 6 | 9 | 1.9 / 4.9 ms | 1.4 / 4.2 ms |
+  | `600,150`, z = 3 | 11 | 2 | 0.8 / 1.3 ms | 0.7 / 1.0 ms |
+  | `-912,263` (el sitio con más postes), z = 0.5 | 1.9 | 23 | 5.8 / 7.7 ms | 5.6 / 8.0 ms |
+  | `-912,263`, z = 1.2 | 4.5 | 15 | 1.6 / 3.4 ms | 1.3 / 3.9 ms |
+  | `-912,263`, z = 1.6 | 6 | 15 | 1.5 / 2.0 ms | 1.0 / 1.5 ms |
+
+  O sea, la mediana sube ~0.5–0.8 ms a z = 0.3 (sobre ~15 ms, con 32 postes a la vista; el p95, 1.2–2.4 ms) y 0.5 ms o menos en las demás vistas. Con la caja y el lienzo aparte de `drawOccluded` para cada poste, a z = 0.3 el p95 subía de 19 a 57 ms: por eso, con menos de 6 px por metro, se dibujan con rectángulos y se prueban en un solo punto. Igual que en las otras mediciones con el panel oculto, esto es solo el tiempo de JavaScript, no los intervalos de cuadro con el panel visible ni un teléfono de verdad.

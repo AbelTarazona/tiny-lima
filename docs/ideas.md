@@ -39,15 +39,10 @@ Todo esto cambia el mapa, así que hay que seguir los pasos de GEM-15 del [CLAUD
 - **Coleccionables al caminar:** encontrar los gatos del Kennedy y sellar un «pasaporte» en cada lugar icónico de cada zona.
 - **Capas de datos:** una capa que pinte cada edificio según su altura o su uso (vivienda, oficinas, comercio). Los datos ya están: la altura de GEM-15 y las etiquetas de OSM de cada edificio en `tiles/scene.json`.
 
-## Antes de crecer más
-
-Estas ideas no se ven, pero bajan el riesgo de cada zona nueva. El detalle está en [pendientes.md](pendientes.md).
-
-- **Semáforos y tráfico más realista:** que los autos paren en las esquinas y que los buses no doblen hacia calles residenciales.
-- **Pruebas automáticas:** comprobar que un giro de 360° termina con la imagen idéntica píxel a píxel y armar algunas pruebas con `window.tinyLima`.
-
 ## Hechas
 
 - **Parapentes sobre el malecón** (noviembre de 2026). Seis parapentes planean de día sobre el acantilado de Miraflores. Ver [visor.md](visor.md#capa-viva-animación).
 - **Garúa y cielo «panza de burro»** (noviembre de 2026). Hay velo gris, neblina en el acantilado y llovizna que se inclina con el viento. Se elige con los botones Real, Sol y Garúa o con la tecla `G`. Ver [visor.md](visor.md#garúa-y-clima).
 - **Mar y clima con Open-Meteo** (noviembre de 2026). La garúa y el mar siguen el clima real, sin clave. Si Open-Meteo no responde, se simulan según la fecha. Ver [visor.md](visor.md#garúa-y-clima).
+- **Pruebas automáticas** (noviembre de 2026). `python pruebas/correr.py` abre el visor en Chrome sin ventana y corre 8 pruebas con `window.tinyLima`. Una de ellas comprueba que 8 giros de ida y 8 de vuelta dejan la imagen idéntica píxel a píxel. Ver [visor.md](visor.md#pruebas-automáticas).
+- **Semáforos y tráfico más realista** (noviembre de 2026). Hay 154 semáforos con sus postes en los cruces de avenidas y pares donde una calle chica llega a una avenida. Los buses ya no doblan hacia calles residenciales. Ver [visor.md](visor.md#semáforos-y-pares).
