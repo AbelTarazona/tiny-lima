@@ -99,13 +99,16 @@ def same_bytes(data, remote):
 
 
 BG = (14, 13, 19)  # el fondo de render.py: las esquinas fuera del mapa son de este color
+SEA = (44, 96, 128)  # SEA_DEEP de motor.py: mar adentro, lejos de la costa, el mar es de este solo color
+LISO = "liso"  # lo que devuelve look() para un cuadro que es solo fondo
 
 
 def look(job):
-    """Abre una imagen entera y dice que tiene de raro. job = (ruta, ancho, alto, holgura, en_borde)."""
+    """Abre una imagen entera y dice que tiene de raro. job = (ruta, ancho, alto, holgura). Si es solo fondo
+    devuelve LISO: si eso esta bien lo decide check_local() mirando a sus vecinos. Solo mar profundo vale."""
     import numpy as np
     from PIL import Image
-    path, w, h, slack, edge = job
+    path, w, h, slack = job
     try:
         with Image.open(path) as im:
             im.load()  # decodifica todo: un archivo cortado falla aqui y no en el navegador
@@ -123,10 +126,11 @@ def look(job):
     i = int(cnt.argmax())
     if cnt[i] / len(sub) > 0.99:  # un solo color
         c = (int(vals[i]) >> 16, int(vals[i]) >> 8 & 255, int(vals[i]) & 255)
-        if max(abs(x - y) for x, y in zip(c, BG)) > 3:
-            return f"es de un solo color {c}"
-        if not edge:
-            return "esta vacio (solo fondo) y no es de la orilla del mapa"
+        if max(abs(x - y) for x, y in zip(c, SEA)) <= 3:
+            return None  # mar abierto: alrededor el mar tiene un degradado leve, asi que no se pide orilla
+        if max(abs(x - y) for x, y in zip(c, BG)) <= 3:
+            return LISO
+        return f"es de un solo color {c}"
     return None
 
 
@@ -142,27 +146,48 @@ def check_local():
     except (OSError, ValueError) as e:
         return [f"manifest.json o scene.json no se pueden leer ({type(e).__name__}: {e})"]
 
+    # Un cuadro liso (solo fondo) vale si llega a la orilla de su grilla pasando solo por cuadros lisos: las
+    # esquinas fuera del mapa, que con un mapa alargado pueden entrar a la grilla. Uno liso encerrado por cuadros con
+    # dibujo es un hueco en medio del mapa. Los cuadros de giro chicos (una imagen sola) son todos orilla.
+    grids = []  # (carpeta, {(fila, col): job})
+
     def grid(folder, tiles, tw, th, slack):
-        last_r, last_c = max(t["row"] for t in tiles), max(t["col"] for t in tiles)
+        g = {}
         for t in tiles:
-            edge = t["row"] in (0, last_r) or t["col"] in (0, last_c)
-            jobs.append((folder / t["file"], tw, th, slack, edge))
+            j = (folder / t["file"], tw, th, slack)
+            jobs.append(j); g[t["row"], t["col"]] = j
+        grids.append(g)
 
     for v in m["views"]:
         s, b = v.get("scale", 1), v.get("bleed", 0)
         grid(TILES / v["dir"], v["tiles"], round(v["tile_w"] / s), round(v["tile_h"] / s), 2 * b + 6)
     for mo in m["motion"]:
-        jobs.append((TILES / "motion" / mo["file"], mo["width"], mo["height"], 2, True))
+        jobs.append((TILES / "motion" / mo["file"], mo["width"], mo["height"], 2))
         if mo.get("hi"):
             grid(TILES / "motion", mo["hi"]["tiles"], mo["hi"]["tile_w"], mo["hi"]["tile_h"], 8)
 
     missing = [j for j in jobs if not j[0].is_file()]
     bad += [f"falta {j[0].relative_to(TILES).as_posix()}" for j in missing]
     jobs = [j for j in jobs if j not in missing]
+    res = {}
     with ProcessPoolExecutor() as ex:
         for j, why in zip(jobs, ex.map(look, jobs, chunksize=16)):
-            if why:
-                bad.append(f"{j[0].relative_to(TILES).as_posix()}: {why}")
+            res[j] = why
+    for g in grids:  # los lisos que llegan a la orilla, a lo ancho desde los de la orilla
+        last_r, last_c = max(r for r, _ in g), max(c for _, c in g)
+        liso = {k for k, j in g.items() if res.get(j) == LISO}
+        vistos = [k for k in liso if k[0] in (0, last_r) or k[1] in (0, last_c)]
+        ok = set(vistos)
+        while vistos:
+            r, c = vistos.pop()
+            for k in ((r - 1, c), (r + 1, c), (r, c - 1), (r, c + 1)):
+                if k in liso and k not in ok:
+                    ok.add(k); vistos.append(k)
+        for k in liso - ok:
+            res[g[k]] = "es solo fondo y esta encerrado por cuadros con dibujo (un hueco en el mapa)"
+    for j in jobs:
+        if res[j] and res[j] != LISO:
+            bad.append(f"{j[0].relative_to(TILES).as_posix()}: {res[j]}")
     print(f"revisadas {len(jobs)} imagenes de {len(m['views'])} vistas y {len(m['motion'])} cuadros de giro")
     return bad
 
