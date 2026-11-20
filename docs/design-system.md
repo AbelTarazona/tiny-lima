@@ -168,7 +168,7 @@ El estado activo nunca depende solo del color: lleva la raya, y el botón lo dec
 
 - **Nombre** (`.wm`): `<i>tiny</i><b>Lima</b>`. Quien lo usa fija `--u`; el ancho y el factor de la cota vienen de `--wm-wdth` y `--wm-k`. Si no cabe, `letrero()` le baja `--u` (ver [La cota](#la-cota)).
 - **Botón** (`.btn`): 44 px de alto, icono de 20 px más texto. `.btn.ico` es cuadrado, solo con icono, y lleva siempre `aria-label` y `title` con el atajo.
-- **Grupo de botones** (`.grp`, `.grp.v` en vertical): un solo marco con separadores `--line`. Se usa para acciones opuestas (girar a un lado y al otro, acercar y alejar) y para los modos de la hora. Lleva `role="group"` y `aria-label`.
+- **Grupo de botones** (`.grp`, `.grp.v` en vertical): un solo marco con separadores `--line`. Se usa para acciones opuestas (girar a un lado y al otro, acercar y alejar) y para los modos de la hora y del clima. Lleva `role="group"` y `aria-label`.
 - **Panel** (`.panel`): fondo, borde, radio `--r` y sombra. Base del letrero, el panel de la hora, el de la muestra y el aviso.
 - **Letrero** (`.sign`): el nombre y, debajo, el subtítulo como etiqueta. Lo escribe `marca.py`.
 - **Ficha** (`.card`): la etiqueta que cuelga del testigo. Papel (`--papel`), esquina superior izquierda cortada, un ojal, título en `--f-marca` con una línea punteada debajo y los datos en `--f-mono`, con el nombre del dato en mayúsculas chicas. Dentro de la ficha las variables de color se redefinen a tinta sobre papel (`--ink`, `--dim`, `--accent`, `--foco`), así lo que va adentro se adapta solo. Una altura que no viene de OSM se escribe con su margen («≈ 24 m, más o menos 8») y una fila **Fuente** que dice de dónde sale. El botón de cerrar es de 44 px. Va siempre 8 px encima del crédito, cuyo alto se mide al abrirla y se guarda en `--credh` (el crédito ocupa una, dos o tres líneas según el ancho). Hasta 600 px ocupa todo el ancho y las herramientas suben encima de ella.
@@ -205,7 +205,7 @@ Los iconos de la página (pestaña, pantalla de inicio del teléfono) son el sí
 | Zona | Contenido |
 |---|---|
 | Arriba a la izquierda | Letrero: nombre y subtítulo |
-| Arriba a la derecha | Animación, Maqueta y la hora (abre su panel debajo) |
+| Arriba a la derecha | Animación, Maqueta y la hora (abre su panel debajo, con la hora y el clima: Real, Sol o Garúa, y una etiqueta `.tag` que dice de dónde viene el clima) |
 | Abajo a la derecha | Brújula, girar, zoom, buscar, sacar una muestra (abre su panel a la izquierda), caminar, inicio y ayuda, en columna |
 | Arriba al centro | El buscador, cuando se abre |
 | Abajo a la izquierda | Ficha del lugar elegido y, debajo, el crédito. Caminando en pantalla táctil, la palanca encima de los dos |

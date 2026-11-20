@@ -216,7 +216,7 @@ export function drawMovers(P) {
   refrescarVivas();
   drawPublico(P);  // antes que los jugadores: esta en las gradas, detras de la cancha
   for (const arr of [cars, walkers, cats, surfers, parapentes, fountains, jugadores]) for (const o of arr) {
-    if (!viva(o) || (o.parapente && !enElAire(o))) continue;  // los parapentes, solo de dia
+    if (!viva(o) || o.fuera || (o.parapente && !enElAire(o))) continue;  // surfistas fuera del agua y parapentes de noche
     const bb = moverBox(P, o);
     if (bb[2] < 0 || bb[0] > W || bb[3] < 0 || bb[1] > H) continue;
     list.push({ o, bb, d: P.depth(o.x, o.y) });

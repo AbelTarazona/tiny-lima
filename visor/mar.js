@@ -1,19 +1,26 @@
 // El mar vivo: olas que llegan a la orilla, destellos del sol y surfistas. Ver docs/visor.md.
 import { EN, T } from "./idioma.js";
-import { rgb, rnd, hash01, lift, SKIN } from "./util.js";
+import { rgb, rnd, hash01, lift, SKIN, clamp01 } from "./util.js";
 import { fx, fctx, NEON, filo } from "./lienzos.js";
 import { dpr, ISO_S, LOW_Z, TINY_PPM, animOn, sel } from "./estado.js";
 import { boxPts, drawBox, hiddenTiny, moverBox, occluders } from "./moviles.js";
 import { drawOccluded } from "./siluetas.js";
 import { turnTo } from "./transito.js";
+import { clima, cieloVisto } from "./clima.js";
 
 // ======== el mar vivo: olas que llegan a la orilla, destellos del sol y surfistas ========
 // scene.terrain.sea (de render.py): tracks = [x, y, nx, ny, run] cada ~8 m de la orilla, con la normal hacia
 // el mar y cuanto se puede avanzar por ella sin topar un muelle; glint = puntos de mar abierto. Todo vive en
 // metros del mundo a z = LOW_Z y se proyecta con P: sigue la costa en las 8 vistas y en los cuadros del giro.
-const SEA_PERIOD = 13, SEA_CRESTS = 3, SEA_FAR = 90;  // s que tarda una ola en llegar, olas a la vez, m mar adentro
+// El oleaje sigue al de clima.js (Open-Meteo o el simulado): el periodo marca cada cuanto llega una ola y la
+// altura (la «fuerza», 0..1) cuantos tramos rompen, cuanta espuma hay y cuantos surfistas salen. Siempre dentro
+// de un rango que se vea bien: un mar plano o una braveza no cambian el dibujo mas alla de eso.
+const SEA_CRESTS = 3, SEA_FAR = 90;  // olas a la vez, m mar adentro
 export let seaT = 0, seaData = null;  // reloj del mar (avanza solo con la animacion) y la costa
+let seaU = 0;  // vueltas de las olas: avanza 1/periodo por segundo, asi un periodo nuevo no hace saltar las crestas
 export const surfers = [];
+const seaPeriod = () => Math.max(9, Math.min(17, clima.olas.periodo || 13));  // s que tarda una ola en llegar
+export const seaForce = () => clamp01((clima.olas.alto - 0.4) / 2.2);  // 0 con 0.4 m de ola o menos, 1 con 2.6 m
 
 export function setupSea(sc) {
   const s = sc.terrain && sc.terrain.sea;
@@ -37,11 +44,11 @@ export function setupSea(sc) {
 }
 // la ola k en el punto p: a que distancia de la orilla va (de SEA_FAR a 0) y en que vuelta (cyc)
 function crest(p, k) {
-  const u = seaT / SEA_PERIOD + k / SEA_CRESTS + p.ph, cyc = Math.floor(u);
+  const u = seaU + k / SEA_CRESTS + p.ph, cyc = Math.floor(u);
   return [SEA_FAR * (1 - (u - cyc)), cyc];
 }
-// la espuma rompe a tramos (de ~4 puntos de la orilla) que cambian en cada vuelta
-const waveOn = (i, k, cyc) => hash01(i >> 2, cyc, k) < 0.78;
+// la espuma rompe a tramos (de ~4 puntos de la orilla) que cambian en cada vuelta; con mas mar, mas tramos
+const waveOn = (i, k, cyc) => hash01(i >> 2, cyc, k) < 0.45 + 0.5 * seaForce();
 // si un punto del mar se ve con el rumbo actual (la meseta, los edificios y los arboles lo tapan); se guarda por rumbo
 function seaSeen(P, cache, j, x, y) {
   let v = cache[j];
@@ -55,7 +62,10 @@ export function drawSea(P) {
   if (S.dx !== P.dir[0] || S.dy !== P.dir[1]) { S.vis.fill(0); S.gvis.fill(0); S.dx = P.dir[0]; S.dy = P.dir[1]; }
   const W = fx.width, H = fx.height, Q = lift(P, LOW_Z), px = ISO_S * P.unit, tr = S.tr, n = tr.length, M = 30;
   // cuatro tramos de color, cada uno en un solo trazo: mar de fondo, rompiente, espuma y espuma que se apaga
-  const STY = [["176,214,214", 0.45, 0.7], ["240,244,240", 0.9, 1.5], ["240,244,240", 0.6, 2.2], ["240,244,240", 0.28, 2.6]];
+  // con mas mar, la espuma es mas blanca y ancha, y rompe mas lejos de la orilla
+  const f = seaForce(), fa = 0.6 + 0.6 * f, fw = 0.8 + 0.5 * f, fb = 0.7 + 0.6 * f;
+  const STY = [["176,214,214", 0.45, 0.7], ["240,244,240", Math.min(1, 0.9 * fa), 1.5 * fw], ["240,244,240", Math.min(1, 0.6 * fa), 2.2 * fw],
+    ["240,244,240", Math.min(1, 0.28 * fa), 2.6 * fw]];
   const paths = STY.map(() => []);
   for (let k = 0; k < SEA_CRESTS; k++) {
     let prev = null;
@@ -65,7 +75,7 @@ export function drawSea(P) {
       if (d < p.run && d > 0.8 && waveOn(i, k, cyc)) {
         const x = p.x + p.nx * d, y = p.y + p.ny * d, [sx, sy] = Q.p(x, y, 0);
         if (sx > -M && sx < W + M && sy > -M && sy < H + M && seaSeen(P, S.vis, i * 10 + Math.min(9, Math.round(d / 10)), x, y)) {
-          cur = { x, y, sx, sy, cyc, tx: p.tx, ty: p.ty, b: d > 40 ? 0 : d > 16 ? 1 : d > 7 ? 2 : 3 };
+          cur = { x, y, sx, sy, cyc, tx: p.tx, ty: p.ty, b: d > 40 * fb ? 0 : d > 16 * fb ? 1 : d > 7 * fb ? 2 : 3 };
           // se va armando mar adentro: el tramo de fondo aparece de a poco
           if (d > SEA_FAR - 12) cur.b = -1;
         }
@@ -90,9 +100,10 @@ export function drawSea(P) {
     for (let j = 0; j < s.length; j += 4) { g.moveTo(s[j], s[j + 1]); g.lineTo(s[j + 2], s[j + 3]); }
     g.stroke();
   });
-  // destellos: cada punto brilla un instante de vez en cuando
-  const gl = S.glint, r = Math.max(1, 0.7 * px);
-  g.fillStyle = "rgba(240,250,252,.9)";
+  // destellos: cada punto brilla un instante de vez en cuando (con el cielo cerrado, casi nada)
+  const gl = S.glint, r = Math.max(1, 0.7 * px), sol = 1 - 0.85 * cieloVisto.gris;
+  if (sol < 0.05) return;
+  g.fillStyle = `rgba(240,250,252,${(0.9 * sol).toFixed(3)})`;
   g.beginPath();
   for (let j = 0; j < S.gw.length; j++) {
     const v = Math.sin(seaT * S.gw[j] + S.gph[j]);
@@ -114,6 +125,8 @@ export const SURF_STATE = EN ? { wait: "Waiting for a wave", paddle: "Paddling o
 function setupSurfers(sc) {
   surfers.length = 0;
   const tr = seaData.tr;
+  // los 16 estan siempre en la lista; segun el oleaje salen los primeros n y el resto queda «fuera» (no se
+  // simula, no se dibuja ni se puede elegir). Ver surfActivos().
   // las playas de la Costa Verde con tabla (OSM sport=surfing) y Waikiki
   const spots = [];
   for (const q of sc.parks) {
@@ -144,11 +157,23 @@ function surfPlace(o) {
   const p = seaData.tr[o.ti];
   o.x = p.x + p.nx * o.d + p.tx * o.u; o.y = p.y + p.ny * o.d + p.ty * o.u;
 }
+// cuantos surfistas hay en el agua: 4 con el mar plano, 16 con la braveza. Los que sobran salen solo mientras
+// esperan (no a media ola) y nunca el elegido; los que faltan entran remando desde cerca de la orilla.
+function surfActivos() {
+  const n = Math.round(4 + 12 * seaForce());
+  surfers.forEach((o, k) => {
+    if (k >= n && !o.fuera && o.state === "wait" && !(sel && sel.item === o)) o.fuera = true;
+    else if (k < n && o.fuera) { Object.assign(o, { fuera: false, state: "paddle", t: 0, d: rnd(8, 20), u: rnd(-3, 3) }); surfPlace(o); }
+  });
+}
 export function simSea(dt) {
   if (!seaData) return;
   seaT += dt;
+  seaU += dt / seaPeriod();
+  surfActivos();
   const tr = seaData.tr;
   for (const o of surfers) {
+    if (o.fuera) continue;
     let p = tr[o.ti];
     if (o.state === "wait") {
       o.d += (o.line - o.d) * Math.min(1, dt * 0.3);
@@ -157,7 +182,7 @@ export function simSea(dt) {
         for (let k = 0; k < SEA_CRESTS; k++) {
           const [d, cyc] = crest(p, k);
           if (d < o.line + 1 && d > o.line - 3 && waveOn(o.ti, k, cyc)) {
-            if (Math.random() < 0.45) Object.assign(o, { state: "ride", k, cyc, side: Math.random() < 0.5 ? -1 : 1, end: rnd(7, 15) });
+            if (Math.random() < 0.3 + 0.3 * seaForce()) Object.assign(o, { state: "ride", k, cyc, side: Math.random() < 0.5 ? -1 : 1, end: rnd(7, 15) });
             else o.t = rnd(3, 10);
             break;
           }
@@ -229,6 +254,7 @@ export function drawSurferTiny(g, P, o) {
 export function pickSurfer(P, sx, sy) {
   let best = null, bd = Math.max(9 * dpr, 2 * ISO_S * P.unit);
   for (const o of surfers) {
+    if (o.fuera) continue;
     const [x, y] = P.p(o.x, o.y, LOW_Z + 0.6), d = Math.hypot(x - sx, y - sy);
     if (d < bd && !hiddenTiny(P, o, P.depth(o.x, o.y))) { bd = d; best = o; }
   }

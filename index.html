@@ -174,8 +174,10 @@
   .card #cardx:hover, .card #cardx:focus-visible { color: var(--ink); }
 
   /* dia y noche: el tinte (multiply) y las luces van encima de la capa viva y debajo del efecto maqueta */
-  #tint, #glow, #beam { position: fixed; left: 0; top: 0; pointer-events: none; z-index: 0; }
+  #tint, #glow, #cielo, #beam { position: fixed; left: 0; top: 0; pointer-events: none; z-index: 0; }
   #tint { right: 0; bottom: 0; mix-blend-mode: multiply; }
+  /* la garua: el velo gris de la panza de burro (visor/garua.js), encima de las luces y debajo de los faros */
+  #cielo { right: 0; bottom: 0; }
   #glow { transform-origin: 0 0; }
   body.maqueta #glow, body.maqueta #beam { filter: none; }
   #hora { min-width: 10.6em; font-variant-numeric: tabular-nums; }
@@ -187,6 +189,7 @@
   .horas .grp .btn { flex: 1; }
   .horas label { display: flex; align-items: center; gap: var(--s2); color: var(--dim); font-size: var(--fs-s); }
   .horas input { flex: 1; min-width: 0; height: var(--tap); margin: 0; accent-color: var(--accent); cursor: pointer; }
+  .horas .tag { margin: 0; }
   /* el panel de la muestra: se abre a la izquierda de su boton (lo ubica ubicarMuestras, porque la columna de
      herramientas sube con la ficha y puede partirse en dos) */
   .muestras { z-index: 3; padding: 12px; display: flex; flex-direction: column; gap: var(--s2);
@@ -347,6 +350,7 @@
 <canvas id="fx" aria-hidden="true"></canvas>
 <div id="tint" aria-hidden="true" style="display:none"></div>
 <canvas id="glow" aria-hidden="true" style="display:none"></canvas>
+<div id="cielo" aria-hidden="true" style="display:none"></div>
 <canvas id="beam" aria-hidden="true" style="display:none"></canvas>
 <div class="ts" aria-hidden="true"><div class="t1"></div><div class="t2"></div><div class="b1"></div><div class="b2"></div><div class="vig"></div></div>
 <!-- marca:letrero -->
@@ -358,9 +362,9 @@
 <div class="ui toggles">
   <button class="btn" id="vida" aria-pressed="true" aria-label="Animación" title="Autos, gente y gatos (A)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5l12 7-12 7z"/></svg><span class="lbl">Animación</span></button>
   <button class="btn" id="maqueta" aria-pressed="true" aria-label="Maqueta" title="Efecto maqueta (M)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M3 19h18" opacity=".45"/><rect x="5" y="9" width="14" height="6" rx="1.5"/></svg><span class="lbl">Maqueta</span></button>
-  <button class="btn" id="hora" aria-expanded="false" aria-controls="horas" title="Día y noche (N)"><svg class="ic sol" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><svg class="ic luna" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg><span class="lbl" id="horaf">Día</span><span id="horat">15:00</span></button>
+  <button class="btn" id="hora" aria-expanded="false" aria-controls="horas" title="Día, noche y clima (N, G)"><svg class="ic sol" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><svg class="ic luna" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg><span class="lbl" id="horaf">Día</span><span id="horat">15:00</span></button>
 </div>
-<div class="ui panel horas" id="horas" role="group" aria-label="Hora del día" hidden>
+<div class="ui panel horas" id="horas" role="group" aria-label="Hora y clima" hidden>
   <div class="grp modos">
     <button class="btn" data-modo="ahora" aria-pressed="true" title="La hora de tu dispositivo">Ahora</button>
     <button class="btn" data-modo="auto" aria-pressed="false" title="El tiempo pasa solo, un día cada 4 minutos">Ciclo</button>
@@ -368,6 +372,12 @@
     <button class="btn" data-modo="noche" aria-pressed="false" title="Siempre de noche">Noche</button>
   </div>
   <label>Hora <input type="range" id="hslider" min="0" max="24" step="0.25" value="15"></label>
+  <div class="grp climas" role="group" aria-label="Clima">
+    <button class="btn" data-clima="real" aria-pressed="true" title="El clima de ahora en Lima, de Open-Meteo (G)">Real</button>
+    <button class="btn" data-clima="soleado" aria-pressed="false" title="Siempre con sol (G)">Sol</button>
+    <button class="btn" data-clima="garua" aria-pressed="false" title="Siempre gris, con garúa (G)">Garúa</button>
+  </div>
+  <p class="tag" id="climat" aria-live="polite">Simulado según la fecha</p>
 </div>
 <div class="ui panel muestras" id="muestras" role="group" aria-labelledby="muestrast" hidden>
   <p class="tag" id="muestrast">Muestra de lo que se ve</p>
@@ -407,7 +417,7 @@
 </div>
 <div class="ui panel aviso" id="aviso" role="alert" hidden></div>
 <div class="ui joy" id="joy" aria-hidden="true"><i></i></div>
-<div class="ui credit">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · <a href="about/#creditos" title="OpenStreetMap, GEM-15 (Google) y Overture Maps Foundation">Créditos</a> · <a id="idioma" href="?lang=en" hreflang="en" lang="en">English</a></div>
+<div class="ui credit">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · <a href="about/#creditos" title="OpenStreetMap, GEM-15 (Google), Overture Maps Foundation y Open-Meteo">Créditos</a> · <a id="idioma" href="?lang=en" hreflang="en" lang="en">English</a></div>
 <dialog class="ayuda" id="ayuda" aria-labelledby="ayudat">
   <button class="btn ico" id="ayudax" aria-label="Cerrar" title="Cerrar (Esc)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   <h2 id="ayudat">Cómo moverse</h2>
@@ -426,11 +436,12 @@
     <tr><td>Animación</td><td>Botón Animación</td><td><kbd>A</kbd></td></tr>
     <tr><td>Efecto maqueta</td><td>Botón Maqueta</td><td><kbd>M</kbd></td></tr>
     <tr><td>Día y noche</td><td>Botón de la hora</td><td><kbd>N</kbd></td></tr>
+    <tr><td>Clima: real, sol o garúa</td><td>Botón de la hora</td><td><kbd>G</kbd></td></tr>
     <tr><td>Sacar una muestra (imagen para guardar o compartir; el formato se elige en su botón)</td><td>Botón de la muestra</td><td><kbd>S</kbd></td></tr>
     <tr><td>Ver los cuadros del mapa</td><td>—</td><td><kbd>C</kbd></td></tr>
     <tr><td>Esta ayuda</td><td>Botón ?</td><td><kbd>?</kbd></td></tr>
   </table>
-  <p>Mapa dibujado desde datos de <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> (ODbL). Alturas estimadas con <a href="https://developers.google.com/earth-engine/datasets/catalog/projects_climate-and-sustainability_assets_gem-15_v1" target="_blank" rel="noopener">GEM-15</a> (CC-BY 4.0): «This dataset is produced by Google». Las plantas de edificios que OSM no tiene salen de Google Open Buildings vía <a href="https://overturemaps.org" target="_blank" rel="noopener">Overture Maps Foundation</a> (CC BY 4.0).</p>
+  <p>Mapa dibujado desde datos de <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> (ODbL). Alturas estimadas con <a href="https://developers.google.com/earth-engine/datasets/catalog/projects_climate-and-sustainability_assets_gem-15_v1" target="_blank" rel="noopener">GEM-15</a> (CC-BY 4.0): «This dataset is produced by Google». Las plantas de edificios que OSM no tiene salen de Google Open Buildings vía <a href="https://overturemaps.org" target="_blank" rel="noopener">Overture Maps Foundation</a> (CC BY 4.0). El clima y el oleaje, de <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0).</p>
   <p><a href="about/">Acerca del proyecto: qué es y cómo se hace</a></p>
 </dialog>
 <dialog class="ayuda busca" id="busca" aria-label="Buscar un lugar">
@@ -464,6 +475,8 @@ import { parapentes } from "./visor/parapentes.js";
 import { conectarCaminar, yo, teclas, sueltaTeclas, andando, setCaminar, pasear, caminar, guia, setCorre, setPalanca, setMandoFijo } from "./visor/caminar.js";
 import { conectarNoche, iniciarNoche, NIGHT_FIX, nightMode, hour, fijarHora, setNightMode,
   setHour, lightAt, fmtHour, drawNight, nightOver, lamps, gk } from "./visor/noche.js";
+import { conectarClima, iniciarClima, CLIMA_MODOS, climaModo, setClimaModo, clima, cielo, cieloVisto, simular, actualizarClima } from "./visor/clima.js";
+import { drawGarua, cieloOver } from "./visor/garua.js";
 import { conectarMuestra, iniciarMuestras, muestra, muestras, muestrab, abrirMuestras, sacarMuestra } from "./visor/muestra.js";
 import { conectarTransito, cars, walkers, cats, bbIn, BBS, viva, setupScene, simulate } from "./visor/transito.js";
 import { drawMovers } from "./visor/moviles.js";
@@ -498,9 +511,13 @@ import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./
       ["#arranque .barra", "aria-label", "Loading the map"],
       ["#vida", "aria-label", "Animation"], ["#vida", "title", "Cars, people and cats (A)"], ["#vida .lbl", "text", "Animation"],
       ["#maqueta", "aria-label", "Miniature"], ["#maqueta", "title", "Miniature effect (M)"], ["#maqueta .lbl", "text", "Miniature"],
-      ["#hora", "title", "Day and night (N)"],
+      ["#hora", "title", "Day, night and weather (N, G)"],
       ["#minic", "aria-label", "Minimap: click or drag to move the view there"],
-      ["#horas", "aria-label", "Time of day"],
+      ["#horas", "aria-label", "Time and weather"],
+      [".climas", "aria-label", "Weather"],
+      ['[data-clima="real"]', "text", "Live"], ['[data-clima="real"]', "title", "Lima's weather right now, from Open-Meteo (G)"],
+      ['[data-clima="soleado"]', "text", "Sun"], ['[data-clima="soleado"]', "title", "Always sunny (G)"],
+      ['[data-clima="garua"]', "text", "Drizzle"], ['[data-clima="garua"]', "title", "Always grey, with garúa drizzle (G)"],
       ['[data-modo="ahora"]', "text", "Now"], ['[data-modo="ahora"]', "title", "Your device's time"],
       ['[data-modo="auto"]', "text", "Cycle"], ['[data-modo="auto"]', "title", "Time runs by itself, one day every 4 minutes"],
       ['[data-modo="dia"]', "text", "Day"], ['[data-modo="dia"]', "title", "Always day"],
@@ -527,7 +544,7 @@ import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./
       ["#cardx", "aria-label", "Close"], ["#cardx", "title", "Close (Esc)"],
       ["#cardw", "text", "Website"], ["#cardl", "text", "View on OpenStreetMap"], ["#cardc", "text", "Copy link"],
       ['.credit a[href^="about"]', "text", "Credits"],
-      ['.credit a[href^="about"]', "title", "OpenStreetMap, GEM-15 (Google) and Overture Maps Foundation"],
+      ['.credit a[href^="about"]', "title", "OpenStreetMap, GEM-15 (Google), Overture Maps Foundation and Open-Meteo"],
       ["#ayudax", "aria-label", "Close"], ["#ayudax", "title", "Close (Esc)"],
       ["#ayudat", "text", "Getting around"],
       ["#ayudat + p", "text", "Whole cities, sample size."],
@@ -545,10 +562,11 @@ import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./
     <tr><td>Animation</td><td>Animation button</td><td><kbd>A</kbd></td></tr>
     <tr><td>Miniature effect</td><td>Miniature button</td><td><kbd>M</kbd></td></tr>
     <tr><td>Day and night</td><td>Time button</td><td><kbd>N</kbd></td></tr>
+    <tr><td>Weather: live, sun or drizzle</td><td>Time button</td><td><kbd>G</kbd></td></tr>
     <tr><td>Take a snapshot (an image to save or share; pick the format from its button)</td><td>Snapshot button</td><td><kbd>S</kbd></td></tr>
     <tr><td>Show the map tiles</td><td>—</td><td><kbd>C</kbd></td></tr>
     <tr><td>This help</td><td>? button</td><td><kbd>?</kbd></td></tr>`],
-      ["#ayuda table + p", "html", 'Map drawn from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> data (ODbL). Heights estimated with <a href="https://developers.google.com/earth-engine/datasets/catalog/projects_climate-and-sustainability_assets_gem-15_v1" target="_blank" rel="noopener">GEM-15</a> (CC-BY 4.0): “This dataset is produced by Google”. Building footprints missing from OSM come from Google Open Buildings via <a href="https://overturemaps.org" target="_blank" rel="noopener">Overture Maps Foundation</a> (CC BY 4.0).'],
+      ["#ayuda table + p", "html", 'Map drawn from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> data (ODbL). Heights estimated with <a href="https://developers.google.com/earth-engine/datasets/catalog/projects_climate-and-sustainability_assets_gem-15_v1" target="_blank" rel="noopener">GEM-15</a> (CC-BY 4.0): “This dataset is produced by Google”. Building footprints missing from OSM come from Google Open Buildings via <a href="https://overturemaps.org" target="_blank" rel="noopener">Overture Maps Foundation</a> (CC BY 4.0). Weather and swell from <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0).'],
       ['#ayuda a[href="about/"]', "text", "About the project: what it is and how it's made"],
       ["#busca", "aria-label", "Search for a place"],
       ["#bq", "aria-label", "Search for a place"], ["#bq", "placeholder", "Huaca Pucllana, hotels, Larco"],
@@ -1182,6 +1200,7 @@ import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./
   //   &giro=<grados>      la vista (0, 45, ... 315); no se escribe en 0
   //   &hora=ciclo|dia|noche|HH:MM  la hora; con la del dispositivo (lo normal) no se escribe. «lima» y
   //                                «ahora» de direcciones viejas abren con la del dispositivo
+  //   &clima=soleado|garua  el cielo forzado; con el clima de verdad (lo normal) no se escribe
   //   v=<x>,<y>,<zoom>    sin lugar elegido, el punto del suelo al centro (metros) y la escala
   // a donde hay que poner la vista para que el lugar quede al centro, y con que escala entra completo
   function encuadre(l) {
@@ -1203,7 +1222,7 @@ import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./
   }
 
   function leerDir() {
-    const d = { lugar: "", giro: 0, hora: "", v: null };
+    const d = { lugar: "", giro: 0, hora: "", clima: "", v: null };
     try {
       for (const parte of decodeURIComponent(location.hash.slice(1)).split("&")) {
         const i = parte.indexOf("=");
@@ -1211,9 +1230,10 @@ import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./
         const k = parte.slice(0, i), val = parte.slice(i + 1);
         if (k === "giro") d.giro = +val || 0;
         else if (k === "hora") d.hora = val;
+        else if (k === "clima") d.clima = val;
         else if (k === "v") { const n = val.split(",").map(Number); if (n.length === 3 && n.every(Number.isFinite)) d.v = n; }
       }
-    } catch (e) { return { lugar: "", giro: 0, hora: "", v: null }; }  // un % suelto en la direccion: se abre el mapa sin mas
+    } catch (e) { return { lugar: "", giro: 0, hora: "", clima: "", v: null }; }  // un % suelto en la direccion: se abre el mapa sin mas
     return d;
   }
   function dirAhora(conLugar = true) {  // conLugar false: la vista aunque haya algo elegido (la muestra, si no se ve)
@@ -1223,6 +1243,7 @@ import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./
       out.push(`v=${Math.round(view.wx)},${Math.round(view.wy)},${+view.z.toFixed(2)}`);
     if (cur.heading) out.push("giro=" + cur.heading);
     if (nightMode !== "ahora") out.push("hora=" + (nightMode === "fija" ? fmtHour(hour) : nightMode === "auto" ? "ciclo" : nightMode));
+    if (climaModo !== "real") out.push("clima=" + climaModo);
     return out.join("&");
   }
   // la direccion sigue a lo que se ve, sin sumar pasos al historial; se escribe cuando el mapa se queda quieto
@@ -1249,6 +1270,10 @@ import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./
     else if (hm) { fijarHora(+hm[1] + hm[2] / 60); setNightMode("fija"); }
     else if (nightMode !== "ahora") setNightMode("ahora");
   }
+  function ponerClima(val) {  // lo que no se entiende queda en el clima de verdad
+    const m = CLIMA_MODOS.includes(val) ? val : "real";
+    if (m !== climaModo) setClimaModo(m);
+  }
   function ponerVista(v) {
     const lim = n => Math.min(20000, Math.max(-20000, n));
     view.wx = lim(v[0]); view.wy = lim(v[1]); view.z = Math.min(ZMAX, Math.max(ZMIN, v[2]));
@@ -1266,7 +1291,7 @@ import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./
   addEventListener("hashchange", () => {  // alguien edito la direccion a mano o siguio un enlace a otro lugar
     const d = leerDir();
     corta();
-    ponerGiro(d.giro, true); ponerHora(d.hora);
+    ponerGiro(d.giro, true); ponerHora(d.hora); ponerClima(d.clima);
     if (d.lugar) { pendiente = sinLugares ? "" : d.lugar; if (scene) irPendiente(true); }
     else { if (sel) select(null); if (d.v) ponerVista(d.v); anotar(); }  // anotar: lo que no se entendio se va de la direccion
   });
@@ -1335,6 +1360,7 @@ import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./
     if (sel) drawSelection(P, now);
     drawMovers(P);
     drawNight(P, now, advance);  // tinte y luces segun la hora (dia y noche, mas abajo)
+    drawGarua(P, now, advance);  // la neblina, la garua y el velo gris segun el clima (visor/garua.js)
     guia(P, now);  // la flecha de la persona que se maneja, encima de todo
     if (debugOutlines) drawOutlines(P);
     if (gridOn) { fctx.setTransform(1, 0, 0, 1, 0, 0); drawGrid(); }
@@ -1761,8 +1787,11 @@ import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./
   function paint() { const now = performance.now(); frame(now); live(now, false); }
 
   // dia y noche vive en visor/noche.js; lo que usa de aca (el bucle, la direccion) se le pasa una vez
-  conectarNoche({ schedule, anotar });
+  conectarNoche({ schedule, anotar, cieloOver });
   iniciarNoche();
+  // el clima (Open-Meteo o el simulado) vive en visor/clima.js; la garua que dibuja, en visor/garua.js
+  conectarClima({ schedule, anotar });
+  iniciarClima();
   Object.defineProperties(window.tinyLima, {
     hour: { get: () => hour, set: setHour, enumerable: true },
     // pintan ya, salvo en medio de un giro (ahi el cuadro puede no estar todavia): entonces en el proximo cuadro
@@ -1770,6 +1799,12 @@ import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./
     nightMode: { get: () => nightMode, enumerable: true },
     setNight: { value: m => { setNightMode(m); anim ? schedule() : paint(); return nightMode; }, enumerable: true },  // ahora | auto | dia | noche
     lightAt: { value: lightAt, enumerable: true },
+    // el clima: clima (lo medido o simulado), cielo (lo que se pide dibujar), visto (lo que se ve ahora)
+    clima: { get: () => ({ clima, cielo, visto: cieloVisto, modo: climaModo }), enumerable: true },
+    setClima: { value: m => { setClimaModo(m); anim ? schedule() : paint(); return climaModo; }, enumerable: true },  // real | soleado | garua
+    // el simulado de una fecha (para probar julio o febrero sin esperar): simularClima(new Date(2026, 6, 15, 9))
+    simularClima: { value: (d = new Date()) => { simular(d); setClimaModo(climaModo); anim ? schedule() : paint(); return clima; }, enumerable: true },
+    pedirClima: { value: () => actualizarClima().then(() => { anim ? schedule() : paint(); return clima; }), enumerable: true },
     night: { get: () => ({ lamps: lamps ? lamps.length : 0, glowMs: gk ? +gk.cost.toFixed(2) : 0, glowScale: gk?.cur?.[0] ?? 0 }), enumerable: true },
   });
 
@@ -1798,7 +1833,7 @@ import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./
   if (dir0.lugar) {
     // se espera la escena (poco: 3 s) antes del primer cuadro, para no pedir los del Parque Kennedy y despues los del lugar
     pendiente = dir0.lugar; quieto = true;
-    try { ponerGiro(dir0.giro, false); ponerHora(dir0.hora); } catch (e) { console.error("direccion", e); }
+    try { ponerGiro(dir0.giro, false); ponerHora(dir0.hora); ponerClima(dir0.clima); } catch (e) { console.error("direccion", e); }
     const sc = await Promise.race([escena.catch(() => null), new Promise(r => setTimeout(r, 3000, null))]);
     quieto = false;
     try {
@@ -1806,7 +1841,7 @@ import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./
     } catch (e) { console.error("lugares", e); }
   } else {
     try {
-      ponerGiro(dir0.giro, false); ponerHora(dir0.hora);
+      ponerGiro(dir0.giro, false); ponerHora(dir0.hora); ponerClima(dir0.clima);
       if (dir0.v) { view.wx = Math.min(20000, Math.max(-20000, dir0.v[0])); view.wy = Math.min(20000, Math.max(-20000, dir0.v[1])); view.z = Math.min(ZMAX, Math.max(ZMIN, dir0.v[2])); zoomEnds(); }
     } catch (e) { console.error("direccion", e); }
   }
