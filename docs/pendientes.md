@@ -37,6 +37,8 @@ Lo que está roto o a medias. Las novedades que se podrían agregar están en [i
   - Las paradas son al azar en las esquinas, no donde la gente las pide de verdad, y nadie sube ni baja: solo se abre la puerta. La puerta es un hueco oscuro en el costado derecho, así que en las vistas que muestran el lado izquierdo no se ve.
   - Paran en su carril. Los de atrás esperan, no las pasan, y nadie se cierra para recoger gente como en la realidad.
   - No tienen ficha al hacer click ni letrero con la ruta.
+  - En la tercera zona del mapa (`bboxes[2]`) no sale ninguna ruta, así que no hay combis.
+  - La prueba `combis` solo mira las de Miraflores (11 de 40). Las de las otras zonas se revisaron una vez a mano, con 4 min de `step(0.1)` en cada una: 0 trabados, 0 en rojo y ninguna fuera de su ruta.
   - Una corrida de la prueba `semaforos`, mientras se hacían, falló con 1 auto que «ya no alcanzaba a frenar». Después se corrieron `semaforos` y `combis` 10 veces seguidas y pasaron las 20, con 0: no se pudo repetir, pero puede ser una prueba que falla de vez en cuando.
 - **Semáforos y tráfico** (ver [visor.md](visor.md#semáforos-y-pares)):
   - Los semáforos y los pares salen del grafo de calles, no de OSM: hay semáforo donde se cruzan dos avenidas con nombre, aunque en la realidad no lo haya, y falta donde una avenida cruza una calle chica que sí lo tiene. También salen en las rotondas (Óvalo Gutiérrez, Plaza Centroamérica), que en la realidad se manejan distinto.
