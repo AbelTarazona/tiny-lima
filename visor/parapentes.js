@@ -24,7 +24,7 @@ const SUITS = [[40, 44, 56], [70, 40, 36], [30, 60, 90], [60, 64, 60]];
 // hasta dar con la meseta; luego se suaviza (quita picos de un muelle o de la quebrada) y se recorta al recuadro
 function ridge(sc) {
   const sea = sc.terrain && sc.terrain.sea;
-  if (!sea || sea.tracks.length < 50) return null;
+  if (!sea || !sea.tracks || sea.tracks.length < 250) return null;
   const t = sea.tracks, n = t.length / 5, ax = t[0], ay = t[1], L = Math.hypot(t[5 * n - 5] - ax, t[5 * n - 4] - ay);
   if (L < 400) return null;
   const ux = (t[5 * n - 5] - ax) / L, uy = (t[5 * n - 4] - ay) / L;
@@ -61,7 +61,7 @@ function ridge(sc) {
     i0 = i + 1;
   }
   const R = pts.slice(best[0], best[1]);
-  if (R.length < 30) return null;
+  if (R.length < 40) return null;  // al menos ~400 m de borde
   for (let i = 0; i < R.length; i++) {  // la normal hacia el mar, de la tangente local
     const a = R[Math.max(0, i - 2)], c = R[Math.min(R.length - 1, i + 2)], l = Math.hypot(c.x - a.x, c.y - a.y) || 1;
     const tx = (c.x - a.x) / l, ty = (c.y - a.y) / l;
@@ -82,7 +82,7 @@ export function setupParapentes(sc) {
   const len = (RIDGE.length - 1) * STEP;
   // el despegue: el punto del borde más cercano al Parque Raimondi (si no está, el medio del borde)
   let home = len / 2;
-  const pk = sc.parks.find(q => /Raimondi/.test(q.name || (q.t && q.t.name) || ""));
+  const pk = (sc.parks || []).find(q => /Raimondi/.test(q.name || (q.t && q.t.name) || ""));
   if (pk) {
     let cx = 0, cy = 0, bd = Infinity;
     for (let i = 0; i < pk.p.length; i += 2) { cx += pk.p[i]; cy += pk.p[i + 1]; }
