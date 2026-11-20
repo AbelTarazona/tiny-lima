@@ -5,19 +5,19 @@ El mapa sale de OpenStreetMap. Para las alturas de los edificios que OSM no trae
 ## Zona
 
 ```
-"bbox": (-12.1345, -77.0450, -12.1080, -77.0245),  # sur, oeste, norte, este
+"bbox": (-12.1409, -77.0450, -12.1080, -77.0245),  # sur, oeste, norte, este
 ```
 
-Va desde la Huaca Pucllana hasta el mar: unos 2.2 km de este a oeste por 2.9 km de norte a sur. Incluye la Huaca (con ~180 m de margen al norte), el Parque Kennedy, el malecón, el acantilado, el Circuito de Playas, las playas, los muelles y la Rosa Náutica. El recuadro es el `bbox` de la zona `miraflores` en `zonas.py` (abajo, `BBOX`).
+Va desde la Huaca Pucllana hasta el mar y, al sur, hasta el borde del recuadro de Barranco: unos 2.2 km de este a oeste por 3.6 km de norte a sur (812 ha). Incluye la Huaca (con ~180 m de margen al norte), el Parque Kennedy, el malecón, Larcomar, la Quebrada de Armendáriz con el Puente de la Paz, el acantilado, el Circuito de Playas, las playas, los muelles y la Rosa Náutica. Se amplió al sur el 20 de noviembre de 2026 (antes el borde sur iba en −12.1345, 654 ha). Al noreste no se amplió: la Av. Pardo ya está dentro, al norte el recuadro topa con el de San Isidro y al este quedan ~300 m hasta el de Surquillo. El recuadro es el `bbox` de la zona `miraflores` en `zonas.py` (abajo, `BBOX`).
 
 ## Cómo bajar los datos de nuevo
 
 Son dos pasos: bajar un área algo más grande que el bbox y después recortarla.
 
-**1. Consulta a Overpass.** Se baja con margen hacia el sur y el oeste para que el acantilado y la línea de costa queden completos. La consulta trae además `natural` (acantilado, playa, costa), `man_made` (muelles, rompeolas, espigones) e `historic` (el sitio de la Huaca Pucllana):
+**1. Consulta a Overpass.** Se baja con margen hacia el sur (~670 m) y el oeste para que el acantilado y la línea de costa queden completos. La consulta trae además `natural` (acantilado, playa, costa), `man_made` (muelles, rompeolas, espigones) e `historic` (el sitio de la Huaca Pucllana):
 
 ```bash
-B='-12.1400,-77.0500,-12.1080,-77.0245'
+B='-12.1470,-77.0500,-12.1080,-77.0245'
 Q="[out:json][timeout:180];(way[\"building\"]($B);way[\"highway\"]($B);way[\"leisure\"]($B);way[\"landuse\"]($B);way[\"amenity\"]($B);way[\"natural\"]($B);way[\"man_made\"]($B);way[\"historic\"]($B);node[\"natural\"=\"tree\"]($B););out geom tags;"
 curl -sS -A "tiny-lima-prototype" --data-urlencode "data=$Q" https://overpass-api.de/api/interpreter -o data/osm_malecon_raw.json
 ```
@@ -32,19 +32,19 @@ Notas:
 
 - `out geom` trae las coordenadas dentro de cada way, así que no hace falta resolver nodos aparte.
 - Overpass a veces responde 429 o 504 cuando está saturado. Hay que reintentar con espera (se usó un bucle de 6 intentos que alterna `overpass-api.de` y `overpass.kumi.systems`).
-- Pesos: `osm_malecon_raw.json` ~6.0 MB, `osm_miraflores.json` ~4.0 MB (10 405 elementos). El recorte anterior, solo Kennedy, sigue en `data/osm_kennedy.json`.
+- Pesos: `osm_malecon_raw.json` ~6.1 MB, `osm_miraflores.json` ~4.2 MB (10 850 elementos, bajados el 20 de noviembre de 2026). El recorte anterior, solo Kennedy, sigue en `data/osm_kennedy.json`.
 - Después de bajar datos nuevos corre, en orden, `python overture.py` (ver [Huellas de Overture](#huellas-de-overture)), `python gem15.py` y `python render.py --all`.
 
 ## El terreno: qué ways lo definen
 
 | Clave de `costa` en `zonas.py` | Way(s) de OSM | Para qué |
 |---|---|---|
-| `acantilado` | 396108935, 1037768403, 170301918, 396108933, 396109499, 394438697 | la cadena `natural=cliff`: es el borde de la meseta |
-| `orilla` | 298011453 | `natural=coastline`: separa la playa del mar |
+| `acantilado` | 396108935, 1037768403, 170301918, 396108933, 396109499, 5 puntos a mano, 404391400, 400487604 | la cadena `natural=cliff`: es el borde de la meseta. En la boca de la Quebrada de Armendáriz OSM no sirve: su acantilado 394438697 se mete tierra adentro y corta la punta de la meseta donde nace el Puente de la Paz, que quedaba colgando. Ese tramo va con 5 puntos `(lat, lon)` sacados del DTM de GEM-15 (la meseta está a ~59 m y la boca a ~30 m), que cruzan la boca. Los lados de la quebrada (394399940 y 404391401) tampoco van: la quebrada se talla desde su pista |
+| `orilla` | 298011453, 143546287 | `natural=coastline`, de noroeste a sureste: separa la playa del mar |
 
-Además, las etiquetas `cutting=yes` y `bridge=*` de las calles definen la quebrada de la Bajada Balta (ver [proyeccion.md](proyeccion.md#la-quebrada-de-la-bajada-balta)): un componente de ways `cutting=yes` que sale de la meseta y llega abajo se talla como quebrada, uno que se queda en la meseta (la Vía Expresa) se talla como zanja de 7 m (ver [proyeccion.md](proyeccion.md#la-zanja-de-la-vía-expresa)), y los ways `bridge` de la meseta que los cruzan se dibujan como puente. Hoy son 8 ways de quebrada con 5 puentes (24315546, 405157186, 672335679, 1102477177, 1104706183), y 60 ways de zanja (con el Metropolitano y las veredas del medio), 9 rampas y 21 puentes más. La pasarela 406006957 no tiene `bridge` en OSM y queda dibujada en el fondo. Si se marca un `cutting` nuevo que baje a la Costa Verde, sale otra quebrada sin tocar código.
+Además, las etiquetas `cutting=yes` y `bridge=*` de las calles definen la quebrada de la Bajada Balta (ver [proyeccion.md](proyeccion.md#la-quebrada-de-la-bajada-balta)): un componente de ways `cutting=yes` que sale de la meseta y llega abajo se talla como quebrada, uno que se queda en la meseta (la Vía Expresa) se talla como zanja de 7 m (ver [proyeccion.md](proyeccion.md#la-zanja-de-la-vía-expresa)), y los ways `bridge` de la meseta que los cruzan se dibujan como puente. Hoy son 13 ways de quebrada (8 de la Bajada Balta y 5 de la Quebrada de Armendáriz) con 6 puentes (24315546, 405157186, 672335679, 1102477177, 1104706183 y el Puente de la Paz, 1379339435), y 60 ways de zanja (con el Metropolitano y las veredas del medio), 9 rampas y 21 puentes más. La pasarela 406006957 no tiene `bridge` en OSM y queda dibujada en el fondo. Si se marca un `cutting` nuevo que baje a la Costa Verde, sale otra quebrada sin tocar código. La bajada de Armendáriz no tiene `cutting` en OSM: sus ways van a mano en el conjunto `quebrada` de la zona en `zonas.py` (ver [proyeccion.md](proyeccion.md#la-quebrada-de-armendáriz)).
 
-Si OSM cambia esos ways (se parten o se renumeran), `render.py` falla con un `assert`. En ese caso hay que buscar los nuevos ids en el JSON y actualizar la `costa` de la zona en `zonas.py`. Los muelles, rompeolas y espigones (`man_made=pier|breakwater|groyne`) se marcan como tierra dentro del mar. En los datos actuales solo hay dos muelles y ninguno tiene nombre, así que `render.py` les pone uno al exportar la escena: si comparten un vértice con un local con nombre se llaman «Muelle de…» (el de la Rosa Náutica) y si no, por su material («Muelle de madera»). El muelle de madera es una línea en OSM; en `scene.json` va como la franja de 3 m que se dibuja.
+Si OSM cambia esos ways (se parten o se renumeran), `render.py` falla con un `assert`. Los puntos a mano no cambian con OSM, pero si se mueve el borde vecino conviene revisarlos con `render.py --preview 1379339435` (el Puente de la Paz). En ese caso hay que buscar los nuevos ids en el JSON y actualizar la `costa` de la zona en `zonas.py`. Los muelles, rompeolas y espigones (`man_made=pier|breakwater|groyne`) se marcan como tierra dentro del mar. En los datos actuales solo hay dos muelles y ninguno tiene nombre, así que `render.py` les pone uno al exportar la escena: si comparten un vértice con un local con nombre se llaman «Muelle de…» (el de la Rosa Náutica) y si no, por su material («Muelle de madera»). El muelle de madera es una línea en OSM; en `scene.json` va como la franja de 3 m que se dibuja.
 
 ## Licencia
 
@@ -71,7 +71,7 @@ Alrededor del **90 %** de los edificios de la zona no tiene altura en OSM. Casi 
 
 ### GEM-15
 
-Se usó **GEM-15 v1** (celda `m20_m80/wm78sm13`, el 16 de noviembre de 2026) para 5472 de los 5486 edificios del recorte, contando los 23 que son relaciones (en 2300 con el valor del centroide). Las relaciones van con la clave `"r<id>"`, porque en OSM los ids de way y de relación se numeran aparte. Además se calculó para las 889 huellas de [Overture](#huellas-de-overture), todas con altura, con la clave `"o<id>"`: en total 6361 de 6375 (2774 por el centroide). `data/gem15_heights.json` guarda la fuente, el método y la fecha.
+Se usó **GEM-15 v1** (celda `m20_m80/wm78sm13`; la última vez, el 20 de noviembre de 2026, al ampliar el mapa al sur) para 5584 de los 5598 edificios del recorte, contando los 23 que son relaciones. Las relaciones van con la clave `"r<id>"`, porque en OSM los ids de way y de relación se numeran aparte. Además se calculó para las 917 huellas de [Overture](#huellas-de-overture), todas con altura, con la clave `"o<id>"`: en total 6501 de 6515 (2819 por el centroide). `data/gem15_heights.json` guarda la fuente, el método y la fecha. En `tiles/scene.json` hay 6485 edificios dibujados: 5883 llevan `"src": "gem15"`, 586 tienen altura en OSM y 16 quedan con la tabla. Esos 16 son los mismos que antes de ampliar, todos al norte del borde viejo: la iglesia, la Rosa Náutica y la Huaca (que se dibujan a mano), 9 techos `building=roof` junto a la Rosa Náutica y otros 4 (435823774, 460122676 y 460122682 en la Av. Ricardo Palma, 443113150 en la playa). Ningún edificio de la parte nueva quedó sin GEM-15.
 
 **Zona del Estadio Nacional** (`data/estadio/`, ver [arquitectura.md](arquitectura.md#zonas)): la misma celda de GEM-15, el 18 de noviembre de 2026. `gem15.py` dio altura a los 3578 edificios del recuadro (17 relaciones y 1015 huellas de Overture incluidas). Contando solo los que se dibujan en `tiles/z/estadio/scene.json`, son 3523: 3306 llevan `"src": "gem15"` (el estadio entre ellos: su `height` 50 de OSM se ignora, ver [Casos especiales](#casos-especiales)) y los otros 217 tienen altura en OSM (entre ellos la "Antorcha", con sus partes). Ninguno queda con la tabla.
 
@@ -122,7 +122,7 @@ En total 44 edificios tienen alguna de las tres primeras (4 son relaciones: tres
 OSM describe algunos edificios por partes (`building:part`): podio y torre, volúmenes de distinta altura. No vienen en la descarga principal; están en `data/osm_parts.json`, que `render.py` lee si existe (junto al archivo de datos). Se bajó el 17 de noviembre de 2026 con el `BBOX` del mapa:
 
 ```bash
-B='-12.1345,-77.0450,-12.1080,-77.0245'
+B='-12.1409,-77.0450,-12.1080,-77.0245'
 Q="[out:json][timeout:120];(way[\"building:part\"]($B);relation[\"building\"]($B);relation[\"type\"=\"building\"]($B););out geom tags;"
 curl -sS -A "tiny-lima-prototype" --data-urlencode "data=$Q" https://overpass-api.de/api/interpreter -o data/osm_parts.json
 ```
@@ -143,7 +143,7 @@ Quedan 25 partes dibujadas en 8 edificios, entre ellos una torre de 50 m sobre s
 OSM guarda 23 edificios del recuadro como relación multipolígono (un contorno y sus patios) y no como un way: el Club Social Miraflores, el Expocentro, la Universidad Peruana Cayetano Heredia, tres volúmenes de Larcomar. Están en `data/osm_relations.json`, bajado el 17 de noviembre de 2026 con la geometría de cada miembro:
 
 ```bash
-B='-12.1345,-77.0450,-12.1080,-77.0245'
+B='-12.1409,-77.0450,-12.1080,-77.0245'
 Q="[out:json][timeout:120];(relation[\"building\"]($B);relation[\"type\"=\"building\"]($B););out geom;"
 curl -sS -A "tiny-lima-prototype" --data-urlencode "data=$Q" https://overpass-api.de/api/interpreter -o data/osm_relations.json
 ```
@@ -159,21 +159,21 @@ No duplican nada: antes de agregarlas, ningún edificio dibujado cubría siquier
 
 ## Huellas de Overture
 
-OSM no tiene todas las construcciones de Miraflores: faltan sobre todo las chicas de los interiores de manzana. [Overture Maps](https://overturemaps.org) junta OSM con huellas detectadas en imágenes satelitales, y de ahí salen las que se agregan. `overture.py` baja con DuckDB el tema `buildings` de la release `2026-10-21.0` dentro del `BBOX` (8305 huellas, ~1 min, sin cuenta) y guarda en `data/overture_buildings.json` solo las que no vienen de OSM y pasan estos filtros:
+OSM no tiene todas las construcciones de Miraflores: faltan sobre todo las chicas de los interiores de manzana. [Overture Maps](https://overturemaps.org) junta OSM con huellas detectadas en imágenes satelitales, y de ahí salen las que se agregan. `overture.py` baja con DuckDB el tema `buildings` de la release `2026-10-21.0` dentro del `BBOX` (8536 huellas, ~1 min, sin cuenta) y guarda en `data/overture_buildings.json` solo las que no vienen de OSM y pasan estos filtros:
 
 | Filtro | Descartadas |
 |---|---|
-| No vienen de OSM | 2821 de 8305 quedan |
+| No vienen de OSM | 2940 de 8536 quedan |
 | Centroide fuera del `BBOX` | 30 |
-| De Microsoft: no traen confianza (Overture conserva pocas, por inferencia porque descarta las que chocan con OSM o Google) | 121 |
-| Google Open Buildings con confianza < 0.75 | 1567 |
-| Menos de 30 m² (toldos, tanques, ruido) | 131 |
+| De Microsoft: no traen confianza (Overture conserva pocas, por inferencia porque descarta las que chocan con OSM o Google) | 128 |
+| Google Open Buildings con confianza < 0.75 | 1641 |
+| Menos de 30 m² (toldos, tanques, ruido) | 140 |
 | Pisan un edificio o parte de OSM en 2 % o más de su área | 1 |
-| 15 % o más sobre la calzada (cada calle con un ancho estimado por tipo) | 45 |
+| 15 % o más sobre la calzada (cada calle con un ancho estimado por tipo) | 46 |
 | La mitad o más dentro de parques, playas, canchas, estacionamientos, obras o el sitio de la Huaca Pucllana (sumados) | 37 |
 | Pisan más de 20 % a otra huella de Overture más grande | 0 |
 
-Quedan **889 huellas** (10.8 ha, mediana 97 m²). Se dibujan como edificios genéricos (`building=yes`, sin nombre) con altura de GEM-15: mediana 6 m, 23 de más de 20 m. Antes de adoptarlas se compararon recortes con y sin ellas: llenan manzanas que se veían vacías. Ahí se vio que una huella de 1133 m² tapaba tres canchas vecinas (por eso las áreas se suman) y que había 3 dentro del sitio de la Huaca, donde OSM ya mapea lo que hay.
+Quedan **917 huellas** (11.0 ha, mediana 96 m²; eran 889 antes de ampliar el mapa al sur). Se dibujan como edificios genéricos (`building=yes`, sin nombre) con altura de GEM-15: mediana 6 m, 25 de más de 20 m. Antes de adoptarlas se compararon recortes con y sin ellas: llenan manzanas que se veían vacías. Ahí se vio que una huella de 1133 m² tapaba tres canchas vecinas (por eso las áreas se suman) y que había 3 dentro del sitio de la Huaca, donde OSM ya mapea lo que hay.
 
 - **Ids.** El id es el GERS de Overture (un UUID), así que no choca con los de OSM. `gem15_heights.json` lo guarda como `"o<id>"` y `scene.json` marca estas huellas con `"ov": "g"`. En el visor la tarjeta dice de dónde sale la planta y no lleva el enlace a OSM, porque ahí no existen. `render.py --preview` acepta también estos ids.
 - **Lo que no son.** Overture no trae alturas propias en Miraflores (las que tiene son las de OSM), ni uso, ni dirección. Si alguien mapea en OSM una de estas construcciones, la próxima corrida de `overture.py` la descarta sola porque pisa un edificio de OSM.
@@ -232,4 +232,4 @@ Una calle de un solo sentido lleva carril exclusivo si tiene `busway:right=lane`
 - `tracks`: van de 5 en 5 números. Es la costa remuestreada cada 8 m, con la normal suavizada hacia el mar (`nx`, `ny`). `run` es cuántos metros se puede avanzar por esa normal sin topar tierra, un muelle, un espigón ni el borde del mapa, con un tope de 90. También se corta pasada la línea media con otra orilla (la distancia al mar crece menos que `0.75·d`): ahí manda la ola de esa otra orilla y los frentes no se cruzan. `run` es 0 en los costados de muelles y espigones (normal a más de 60° de la dirección media del mar), que no tienen frente propio.
 - `glint`: 150 puntos al azar (semilla fija) entre 30 y 300 m de la orilla.
 
-La zona actual tiene 6343 edificios (29 abajo, en la Costa Verde; 23 son relaciones y 889 huellas de Overture), 49 parques, playas y muelles (10 abajo), 808 tramos de calle (27 abajo o bajando), 997 senderos y 3528 árboles (101 abajo; desde el 18 nov 2026 los árboles de relleno de los parques salen de a uno, dos o tres). La costa tiene 381 puntos (105 con `run` 0). `scene.json` pesa ~1.5 MB.
+La zona actual (desde el 20 nov 2026, ampliada al sur) tiene 6485 edificios (31 abajo, en la Costa Verde; 23 son relaciones y 917 huellas de Overture), 54 parques, playas y muelles (12 abajo), 857 tramos de calle (37 abajo o bajando), 1066 senderos y 3854 árboles (172 abajo; desde el 18 nov 2026 los árboles de relleno de los parques salen de a uno, dos o tres). La costa tiene 500 puntos (128 con `run` 0). `scene.json` pesa ~1.6 MB.

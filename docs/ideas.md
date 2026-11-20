@@ -27,7 +27,7 @@ Lo que se encontró en noviembre de 2026 (falta probar cada fuente desde el nave
 
 Todo esto cambia el mapa, así que hay que seguir los pasos de GEM-15 del [CLAUDE.md](../CLAUDE.md) (`overture.py`, `gem15.py`, `render.py --all` y revisar la cobertura).
 
-- **Ampliar Miraflores:** Larcomar y el malecón hacia Barranco, hasta el Puente de los Suspiros, y la Av. Pardo hacia San Isidro. Ya se amplió al norte hasta la Huaca Pucllana, y Barranco ya tiene su recuadro en `zonas.py`. Hay que cambiar el `bbox`, bajar OSM con margen, agregar los ways del acantilado a la `costa` de la zona en `zonas.py` si cambian y quizás subir `GRID`. El tiempo, la memoria del render y el peso de `tiles/` crecen con el área: el estirón al norte (+45 % de área) subió `tiles/` de ~158 a ~235 MB, y cada `--all` que cambia el dibujo suma eso a `.git`.
+- **Ampliar Miraflores al noreste:** la Av. Pardo hacia San Isidro. La Av. Pardo ya está dentro del recuadro; lo que falta es tierra adentro, y ahí el recuadro topa al norte con el de San Isidro y al este quedan solo ~300 m hasta el de Surquillo (`zonas.py`). Antes de estirarlo habría que decidir si las zonas vecinas pueden pisarse. El sur ya se amplió (ver [Hechas](#hechas)); el Puente de los Suspiros cae en el recuadro de Barranco.
 - **Centro Histórico** con la Plaza de Armas, la Catedral, el Palacio de Gobierno y los balcones, dibujados a mano en `lugares/` como el Estadio Nacional. Es probablemente lo que más se compartiría.
 - **Más íconos a mano.** Ya están la iglesia, el JW Marriott, la Rosa Náutica, la Huaca Pucllana y el Estadio Nacional (ver [datos-osm.md](datos-osm.md#casos-especiales)). Siguen el AC Hotel Lima, el Hilton, las torres altas del malecón (algunas sin nombre en OSM), el Faro de la Marina y el Larcomar si se amplía la zona.
 - **Viajar entre zonas en el Metropolitano o la Línea 1.** El minimapa ya salta de una zona a otra. Un «viaje» por la línea las uniría como una sola ciudad en vez de recuadros sueltos.
@@ -41,6 +41,7 @@ Todo esto cambia el mapa, así que hay que seguir los pasos de GEM-15 del [CLAUD
 
 ## Hechas
 
+- **Ampliar Miraflores al sur** (noviembre de 2026). El mapa llega hasta el borde de Barranco: se suman el malecón y la playa al sur de Larcomar y la Quebrada de Armendáriz con el Puente de la Paz: 2.2 × 3.6 km, +24 % de área. Ver [datos-osm.md](datos-osm.md#zona) y [proyeccion.md](proyeccion.md#la-quebrada-de-armendáriz).
 - **Parapentes sobre el malecón** (noviembre de 2026). Seis parapentes planean de día sobre el acantilado de Miraflores. Ver [visor.md](visor.md#capa-viva-animación).
 - **Garúa y cielo «panza de burro»** (noviembre de 2026). Hay velo gris, neblina en el acantilado y llovizna que se inclina con el viento. Se elige con los botones Real, Sol y Garúa o con la tecla `G`. Ver [visor.md](visor.md#garúa-y-clima).
 - **Mar y clima con Open-Meteo** (noviembre de 2026). La garúa y el mar siguen el clima real, sin clave. Si Open-Meteo no responde, se simulan según la fecha. Ver [visor.md](visor.md#garúa-y-clima).
