@@ -6,8 +6,12 @@ Lo que está roto o a medias. Las novedades que se podrían agregar están en [i
 
 - **Alturas estimadas**: ~90 % de los edificios no tiene altura en OSM. Ahora la toman de GEM-15, que se equivoca por ~8 m en promedio y deja bajas las torres de más de 50 m. Ver [datos-osm.md](datos-osm.md#gem-15).
 - **Polígono del Parque Kennedy**: en OSM incluye una franja de calle, así que al seleccionarlo se resalta un pedazo de pista.
-- **Terreno simplificado**: la Costa Verde es un solo nivel plano (`LOW_Z = −55 m`) y la cara del acantilado tiene un perfil fijo. En la realidad la altura del acantilado varía (≈ 50–75 m) y hay quebradas, como la de Armendáriz, que no se modelan.
+- **Terreno simplificado**: la Costa Verde es un solo nivel plano (`LOW_Z = −55 m`) y la cara del acantilado tiene un perfil fijo. En la realidad la altura del acantilado varía (≈ 50–75 m). Las quebradas de la Bajada Balta y de Armendáriz se tallan a mano (abajo); otras ondas del borde no se modelan.
 - **Quebrada de la Bajada Balta**: se talla a mano con los ways de OSM, no con el DTM. La pista baja con pendiente pareja por distancia recorrida, los taludes son de 45° y los muros junto a edificios de 3:1, así que la forma es aproximada. Los pilares son ilustrativos (cada ~22 m), los edificios de la meseta no echan sombra dentro de la zanja, y en la boca, al pie del acantilado, se ve de lado la pared opuesta de la quebrada.
+- **Quebrada de Armendáriz** (ver [proyeccion.md](proyeccion.md#la-quebrada-de-armendáriz)):
+  - Sus lados son los taludes genéricos de 45°, no los del DTM, y el borde de la boca son 5 puntos puestos a mano con el DTM de GEM-15 porque el acantilado de OSM corta la meseta ahí.
+  - La ciclovía 1427250043 va junto al Puente de la Paz sin `bridge` en OSM, así que no es puente: baja como una línea roja al fondo de la quebrada.
+  - Cerca de la boca hay senderos de OSM que se dibujan rectos por la cara del acantilado.
 - **Zanja de la Vía Expresa**: tiene fondo fijo a −7 m en todo el largo (la real varía), las calzadas del fondo van sin rayas de carril y los muros siguen la grilla de 1 m, así que el borde sale en escalera. Las veredas que corren entre las calzadas bajan al fondo aunque en la realidad algunas sean pasarelas.
 - **Bajadas**: la altura de las pistas que bajan se interpola sobre el grafo de calles. Donde OSM no une bien una bajada con la meseta o con el Circuito de Playas, el tramo puede quedar con una pendiente rara.
 - **Mar**: es un dibujo (degradado, olas y espuma calculadas con la distancia a la costa), no batimetría real. Las olas animadas y los sitios de los surfistas tampoco siguen las rompientes reales: salen de la forma de la costa y de las playas con `sport=surfing` en OSM. La esquina suroeste del mapa es casi todo mar.

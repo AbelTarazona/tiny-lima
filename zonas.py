@@ -18,13 +18,26 @@ ORIGEN_BBOX = (-12.1345, -77.0450, -12.1080, -77.0245)
 ZONAS = {
     "miraflores": {
         "nombre": "Miraflores",
-        "bbox": (-12.1345, -77.0450, -12.1080, -77.0245),  # sur, oeste, norte, este: de la Huaca Pucllana y Kennedy hasta el mar
+        # sur, oeste, norte, este: de la Huaca Pucllana y Kennedy hasta el mar, y al sur hasta el borde del recuadro
+        # de Barranco (pasando Larcomar y la Quebrada de Armendariz). Al norte topa con San Isidro y al este, casi,
+        # con Surquillo
+        "bbox": (-12.1409, -77.0450, -12.1080, -77.0245),
         "src": "data/osm_miraflores.json",
         "out": "tiles",
         "costa": {  # acantilado, Costa Verde y mar; una zona sin costa lleva False
-            "acantilado": [396108935, 1037768403, 170301918, 396108933, 396109499, 394438697],  # natural=cliff, de NO a SE
-            "orilla": 298011453,  # natural=coastline: el mar queda a su derecha
+            # natural=cliff, de NO a SE. En la Quebrada de Armendariz OSM corta la punta de la meseta donde
+            # nace el Puente de la Paz (394438697 va tierra adentro y deja el puente colgando): ese tramo va
+            # con puntos (lat, lon) sacados del DTM de GEM-15 (la meseta esta a ~59 m y la boca a ~30). Los
+            # lados de la quebrada (394399940 y 404391401) tampoco van: la cadena cruza su boca y la quebrada
+            # se talla desde su pista (ver "quebrada")
+            "acantilado": [396108935, 1037768403, 170301918, 396108933, 396109499,
+                           (-12.136197, -77.028002), (-12.13674, -77.027837), (-12.137283, -77.027589),
+                           (-12.137689, -77.027313), (-12.137807, -77.027102), 404391400, 400487604],
+            "orilla": [298011453, 143546287],  # natural=coastline, de NO a SE: el mar queda a su derecha
         },
+        # pistas que van por el fondo de una quebrada aunque OSM no les ponga cutting=yes: la bajada de la
+        # Quebrada de Armendariz, de la Via Expresa al Circuito de Playas (ver docs/proyeccion.md)
+        "quebrada": {440660349, 394438700, 1152688848, 454059962, 38748324, 396103204, 14387003, 14387004},
         # nombres de las estaciones cuyos modulos no traen name en OSM: salen de los nodos
         # public_transport=station de OSM (consulta a Overpass del 2026-11-18), no de la memoria
         "estaciones": {

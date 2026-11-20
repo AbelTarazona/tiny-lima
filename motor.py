@@ -419,9 +419,13 @@ def _resample(pts, step):
 
 
 def _cliff_chain():
-    """El borde del acantilado (natural=cliff de OSM), unido en una sola linea de noroeste a sureste."""
+    """El borde del acantilado (natural=cliff de OSM), unido en una sola linea de noroeste a sureste. Un
+    elemento de la lista puede ser un punto (lat, lon) puesto a mano, donde OSM no trae el borde."""
     out = []
     for i in Z["costa"]["acantilado"]:
+        if isinstance(i, tuple):
+            out.append(to_w(*i))
+            continue
         pts = wpts(WAYS[i])
         if (pts[-1][0] - pts[0][0]) - (pts[-1][1] - pts[0][1]) < 0:
             pts = pts[::-1]
@@ -445,9 +449,19 @@ for i in range(len(CHAIN)):
     (ax, ay), (bx, by) = CHAIN[max(0, i - 3)], CHAIN[min(len(CHAIN) - 1, i + 3)]
     n = math.hypot(bx - ax, by - ay) or 1.0
     NORMALS.append(((by - ay) / n, -(bx - ax) / n))
-COAST = wpts(WAYS[Z["costa"]["orilla"]]) if Z["costa"] else _far_line(700)
-if (COAST[-1][0] - COAST[0][0]) - (COAST[-1][1] - COAST[0][1]) < 0:
-    COAST = COAST[::-1]
+def _coast_line():
+    """La orilla (natural=coastline de OSM): uno o varios ways, unidos en una sola linea de noroeste a sureste."""
+    ids = Z["costa"]["orilla"]
+    out = []
+    for i in ([ids] if isinstance(ids, int) else ids):
+        pts = wpts(WAYS[i])
+        if (pts[-1][0] - pts[0][0]) - (pts[-1][1] - pts[0][1]) < 0:
+            pts = pts[::-1]
+        out += pts[1:] if out and math.hypot(pts[0][0] - out[-1][0], pts[0][1] - out[-1][1]) < 0.01 else pts
+    return out
+
+
+COAST = _coast_line() if Z["costa"] else _far_line(700)
 _F = 3000.0
 PLAT_FULL = CHAIN + [(X1 + _F, CHAIN[-1][1]), (X1 + _F, Y1 + _F), (CHAIN[0][0], Y1 + _F)]
 LOW_FULL = CHAIN + [(CHAIN[-1][0], Y0 - _F), (X0 - _F, Y0 - _F), (X0 - _F, CHAIN[0][1])]
@@ -606,7 +620,8 @@ def _solve_way_z():
     # quebradas: pistas con cutting=yes, unidas entre si, que salen de la meseta por el acantilado (la
     # Bajada Balta). Van por el fondo de un tajo, asi que bajan desde su cabecera aunque esten dentro
     # de la meseta. Las que no llegan al acantilado (la Via Expresa) son una zanja de fondo fijo, ZANJA_Z.
-    cut = [e for e in ways if e["tags"].get("cutting") == "yes" and e["tags"]["highway"] in ROAD_W]
+    forzadas = Z.get("quebrada", set())  # las que OSM no marca con cutting (la Quebrada de Armendariz)
+    cut = [e for e in ways if (e["tags"].get("cutting") == "yes" or e["id"] in forzadas) and e["tags"]["highway"] in ROAD_W]
     owner = {}
     for e in cut:
         for p in info[e["id"]][0]:

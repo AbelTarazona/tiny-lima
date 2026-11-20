@@ -8,7 +8,7 @@ Cada dato lleva su estado:
 - **Documentación**: solo se leyó la página oficial; no se midió en Miraflores.
 - **Sin comprobar**: no se pudo abrir o exige cuenta, clave o aceptar términos.
 
-El recuadro es el `bbox` de la zona `miraflores` en `zonas.py`: sur −12.1345, oeste −77.0450, norte −12.1080, este −77.0245 (654 ha).
+El recuadro era el `bbox` de la zona `miraflores` en `zonas.py`: sur −12.1345, oeste −77.0450, norte −12.1080, este −77.0245 (654 ha). El 20 de noviembre de 2026 se amplió al sur hasta −12.1409 (812 ha); las cifras de abajo son del recuadro de antes.
 
 ## Resumen
 

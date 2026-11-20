@@ -94,6 +94,15 @@ La Bajada Balta no baja por la cara del acantilado: va metida en una zanja que e
 - **Puentes** (`BRIDGES`): los ways de la meseta con `bridge=*` sobre la quebrada. Su tablero vuelve a la máscara de la meseta (sigue a z = 0) y `draw_bridges()`, entre la fase de abajo y los objetos de la meseta, les agrega el canto del tablero (`BRIDGE_T` = 2.5 m) del lado de la cámara y las barandas. Los de pista llevan pilares (`PIERS`) cada ~22 m donde el fondo está a más de 6 m y lejos de la pista de abajo.
 - `terrain.holes` son los contornos de la quebrada abierta (los de las islas que quedan arriba van con la orientación de `plateau`, los demás al revés) y `terrain.decks` los tableros. Para el visor, un punto está sobre la meseta si está en `plateau`, no en un número impar de `holes`, **o** en un `deck`.
 
+#### La Quebrada de Armendáriz
+
+Desde que el mapa llega al sur hasta Barranco (20 nov 2026) hay una segunda quebrada, la de Armendáriz, en el borde con Barranco. Usa el mismo tallado que la Bajada Balta, con dos ayudas a mano en `zonas.py`:
+
+- **Pistas.** OSM no marca con `cutting=yes` la bajada de Armendáriz, que va de la Vía Expresa al Circuito de Playas. Sus ways van en el conjunto `quebrada` de la zona y `_solve_way_z()` los trata como si lo tuvieran.
+- **Borde.** El acantilado de OSM en la boca (394438697) se mete tierra adentro y corta la punta de la meseta donde nace el Puente de la Paz. Con él, el extremo norte del puente quedaba fuera de la meseta, el puente salía como rampa y una losa tapaba la boca. Ese tramo de la cadena va con 5 puntos `(lat, lon)` sacados del DTM de GEM-15 (`_cliff_chain()` acepta puntos además de ids de ways). Así los dos extremos del puente quedan arriba y el Puente de la Paz (1379339435) entra en `BRIDGES`, con su tablero sobre la quebrada.
+
+Los lados de la quebrada se tallan con los mismos taludes de 45° y no con el DTM, así que la forma es aproximada (ver [pendientes.md](pendientes.md)).
+
 En el visor:
 
 - **Clic:** el rayo empieza en `LOW_Z`, no en 0. Si el punto donde el rayo cruza z = 0 cae dentro de la meseta, lo de abajo se ignora, porque ahí se ve la meseta.
