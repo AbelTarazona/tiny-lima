@@ -5,7 +5,6 @@ Lo que está roto o a medias. Las novedades que se podrían agregar están en [i
 ## Limitaciones conocidas
 
 - **Alturas estimadas**: ~90 % de los edificios no tiene altura en OSM. Ahora la toman de GEM-15, que se equivoca por ~8 m en promedio y deja bajas las torres de más de 50 m. Ver [datos-osm.md](datos-osm.md#gem-15).
-- **Buses en calles residenciales**: en algunas intersecciones un bus puede doblar hacia una calle residencial porque el grafo no restringe por tipo de vía al doblar.
 - **Polígono del Parque Kennedy**: en OSM incluye una franja de calle, así que al seleccionarlo se resalta un pedazo de pista.
 - **Terreno simplificado**: la Costa Verde es un solo nivel plano (`LOW_Z = −55 m`) y la cara del acantilado tiene un perfil fijo. En la realidad la altura del acantilado varía (≈ 50–75 m) y hay quebradas, como la de Armendáriz, que no se modelan.
 - **Quebrada de la Bajada Balta**: se talla a mano con los ways de OSM, no con el DTM. La pista baja con pendiente pareja por distancia recorrida, los taludes son de 45° y los muros junto a edificios de 3:1, así que la forma es aproximada. Los pilares son ilustrativos (cada ~22 m), los edificios de la meseta no echan sombra dentro de la zanja, y en la boca, al pie del acantilado, se ve de lado la pared opuesta de la quebrada.
@@ -32,3 +31,14 @@ Lo que está roto o a medias. Las novedades que se podrían agregar están en [i
   - Si la pantalla es muy ancha (más de 2 560 px del lienzo), el recorte toma solo 2 560 px alrededor de lo elegido (si se ve) o del centro, y se pierden los costados.
   - La historia (9:16) deja la franja 250 px por encima del pie para que no la tapen los botones de Instagram. Es un margen aproximado: no se probó subiendo una historia de verdad, y otras redes tapan otras zonas.
   - En una pantalla baja la historia recorta poco mapa y lo agranda mucho: en una ventana de 700 × 360, solo 360 × 640 px del lienzo, × 3. Se ve menos que en un teléfono.
+- **Semáforos y tráfico** (ver [visor.md](visor.md#semáforos-y-pares)):
+  - Los semáforos y los pares salen del grafo de calles, no de OSM: hay semáforo donde se cruzan dos avenidas con nombre, aunque en la realidad no lo haya, y falta donde una avenida cruza una calle chica que sí lo tiene. También salen en las rotondas (Óvalo Gutiérrez, Plaza Centroamérica), que en la realidad se manejan distinto.
+  - Dentro del cruce nadie mira a nadie: dos autos de grupos distintos no se cruzan porque las luces no les dan paso a la vez, pero el que dobla no cede el paso a los peatones ni al que viene de frente, y uno que pasó en amarillo puede seguir en el cruce cuando el otro grupo ya tiene verde.
+  - Los tiempos son fijos y al azar por semáforo: no hay olas verdes ni cambian con la hora.
+  - El pare es simple: espera 1 s, mira si viene alguien por la avenida a menos de 25 m y, a los 8 s, sale aunque venga.
+  - El tope para dar a un auto por trabado subió a 75 s. Un auto que de verdad se trabe tarda más en reaparecer.
+  - La línea de parada queda a 8 m del nodo como mucho, así que en un cruce muy ancho el auto puede parar dentro de la calzada que cruza. Un auto que dobla hacia una entrada cuando ya está pasada la línea no mira esa luz.
+  - Los buses no entran a calles chicas, pero en una avenida de un sentido que acaba en calles chicas no pueden dar la vuelta: salen del mapa y aparecen en otra avenida.
+  - El Metropolitano no mira los semáforos.
+  - Postes: algunas entradas no tienen poste porque no hubo sitio libre cerca (la luz igual funciona). En una vía de calzadas separadas el poste puede quedar a la izquierda, en medio, sin que se dibuje la berma. Con el dibujo de lejos no se dibujan, y con menos de 6 px por metro se prueba si se tapan solo en un punto, así que un poste tapado a medias se ve entero o no se ve. No tienen ficha ni se pueden seleccionar.
+  - No se midió en un teléfono de verdad ni con el panel visible (solo el tiempo de JavaScript de `paint`, ver [visor.md](visor.md#rendimiento-medido)).
