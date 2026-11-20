@@ -1,6 +1,6 @@
 # Ideas de novedades
 
-Estas son novedades posibles para Tiny Lima, sin orden de compromiso. Lo que está roto o a medias va en [pendientes.md](pendientes.md). Cuando una idea se haga, se borra de aquí y se documenta donde corresponde.
+Estas son novedades posibles para Tiny Lima, sin orden de compromiso. Lo que está roto o a medias va en [pendientes.md](pendientes.md). Cuando una idea se haga, pasa a [Hechas](#hechas) con un enlace a donde está documentada.
 
 ## Muy limeño y barato (capa viva, sin volver a hacer el render)
 
@@ -45,3 +45,9 @@ Estas ideas no se ven, pero bajan el riesgo de cada zona nueva. El detalle está
 
 - **Semáforos y tráfico más realista:** que los autos paren en las esquinas y que los buses no doblen hacia calles residenciales.
 - **Pruebas automáticas:** comprobar que un giro de 360° termina con la imagen idéntica píxel a píxel y armar algunas pruebas con `window.tinyLima`.
+
+## Hechas
+
+- **Parapentes sobre el malecón** (noviembre de 2026). Seis parapentes planean de día sobre el acantilado de Miraflores. Ver [visor.md](visor.md#capa-viva-animación).
+- **Garúa y cielo «panza de burro»** (noviembre de 2026). Hay velo gris, neblina en el acantilado y llovizna que se inclina con el viento. Se elige con los botones Real, Sol y Garúa o con la tecla `G`. Ver [visor.md](visor.md#garúa-y-clima).
+- **Mar y clima con Open-Meteo** (noviembre de 2026). La garúa y el mar siguen el clima real, sin clave. Si Open-Meteo no responde, se simulan según la fecha. Ver [visor.md](visor.md#garúa-y-clima).
