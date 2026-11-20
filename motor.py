@@ -434,7 +434,9 @@ def _far_line(off):
     en una zona sin costa hace de acantilado y de orilla, y todo el recuadro queda arriba, en la meseta."""
     k = X0 + Y0 - off  # la recta x + y = k deja el recuadro entero del lado de la meseta (x + y mayor)
     L = (X1 - X0) + (Y1 - Y0) + 1000
-    return _resample([(k / 2 - L, k / 2 + L), (k / 2 + L, k / 2 - L)], 6.0)
+    cx = (X0 - Y0 + k) / 2  # el tramo se centra frente a la esquina suroeste, no en el origen: las zonas
+    cy = k - cx  # lejanas de Miraflores (Ancon esta a ~40 km) quedarian fuera de un tramo de ~5 km
+    return _resample([(cx - L, cy + L), (cx + L, cy - L)], 6.0)
 
 
 CHAIN = _cliff_chain() if Z["costa"] else _far_line(400)
