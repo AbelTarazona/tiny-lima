@@ -13,7 +13,8 @@ relacion numeran aparte y podrian coincidir. Las huellas de Overture que OSM no 
 (data/overture_buildings.json, ver overture.py) van con la clave "o<id GERS>".
 
 Lee del archivo publico de Google (COG en Cloud Storage) solo la ventana que cubre el mapa,
-unos 200 x 180 pixeles: no hace falta cuenta ni clave.
+unos 200 x 180 pixeles: no hace falta cuenta ni clave. Si el mapa cruza el borde de una celda
+de 1 grado, lee el pedazo de cada celda y los junta en una sola ventana.
 
 Uso:  python gem15.py [data/osm_miraflores.json]
 Hace falta rasterio (pip install rasterio), solo para este script; render.py no lo usa.
@@ -31,7 +32,7 @@ import numpy as np
 os.environ.setdefault("GDAL_DISABLE_READDIR_ON_OPEN", "EMPTY_DIR")  # no listar el bucket al abrir
 import rasterio  # noqa: E402
 from rasterio.warp import transform  # noqa: E402
-from rasterio.windows import from_bounds  # noqa: E402
+from rasterio.windows import Window, from_bounds  # noqa: E402
 from scipy.ndimage import map_coordinates  # noqa: E402
 
 import osm_rel  # noqa: E402
@@ -49,21 +50,51 @@ S, W, N, E = zonas.por_src(SRC)[1]["bbox"]
 
 # GEM-15 esta cortado en celdas de 1 grado, agrupadas de a 10: m20_m80/wm78sm13 es
 # lat -13..-12, lon -78..-77. El nombre solo se comprobo para el hemisferio sur y oeste.
-lat_c, lon_c = math.floor(S - MARGIN), math.floor(W - MARGIN)
-if math.floor(N + MARGIN) != lat_c or math.floor(E + MARGIN) != lon_c:
-    sys.exit("el mapa cruza dos celdas de 1 grado de GEM-15 y este script lee solo una")
-if lat_c >= 0 or lon_c >= 0:
+# Se leen todas las celdas que toca el mapa (con su margen). Las de Lima comparten la proyeccion
+# (UTM 18S) y la grilla de 15 m, y cada una trae unos 7 km de mas por lado: donde dos se pisan
+# no dan lo mismo (medio metro de diferencia en la altura, y cada una da algo mas en su propio
+# grado), asi que cada pixel sale de la celda en cuyo grado cae su centro, y las otras solo
+# llenan lo que esa no tenga.
+LATS = range(math.floor(S - MARGIN), math.floor(N + MARGIN) + 1)
+LONS = range(math.floor(W - MARGIN), math.floor(E + MARGIN) + 1)
+if LATS[-1] >= 0 or LONS[-1] >= 0:
     sys.exit("el nombre de la celda solo se comprobo al sur del ecuador y al oeste de Greenwich")
-CELL = f"m{-(lat_c // 10 * 10)}_m{-(lon_c // 10 * 10)}/wm{-lon_c}sm{-lat_c}"
+CELLS = {(la, lo): f"m{-(la // 10 * 10)}_m{-(lo // 10 * 10)}/wm{-lo}sm{-la}" for la in LATS for lo in LONS}
 
 
 def read(model):
-    """Banda 1 de dsm (superficie media del pixel) o dtm, en la ventana del mapa."""
-    with rasterio.open(f"/vsicurl/{ROOT}/{CELL}/{model}/zall/mosaic.tif") as ds:
-        xs, ys = transform("EPSG:4326", ds.crs, [W - MARGIN, E + MARGIN] * 2,
-                           [S - MARGIN] * 2 + [N + MARGIN] * 2)
-        win = from_bounds(min(xs), min(ys), max(xs), max(ys), ds.transform).round_offsets().round_lengths()
-        return ds.read(1, window=win).astype("float32"), ds.window_transform(win), ds.crs
+    """Banda 1 de dsm (superficie media del pixel) o dtm, en la ventana del mapa, en la grilla de la primera celda."""
+    pieces, tr, crs = {}, None, None
+    for key, cell in CELLS.items():
+        with rasterio.open(f"/vsicurl/{ROOT}/{cell}/{model}/zall/mosaic.tif") as ds:
+            if tr is None:
+                crs = ds.crs
+                xs, ys = transform("EPSG:4326", crs, [W - MARGIN, E + MARGIN] * 2,
+                                   [S - MARGIN] * 2 + [N + MARGIN] * 2)
+                win = from_bounds(min(xs), min(ys), max(xs), max(ys), ds.transform).round_offsets().round_lengths()
+                tr, shape = ds.window_transform(win), (int(win.height), int(win.width))
+            # donde empieza esta celda, en pixeles de la ventana
+            c0, r0 = (ds.transform.c - tr.c) / tr.a, (ds.transform.f - tr.f) / tr.e
+            assert (ds.crs == crs and ds.transform[:2] == tr[:2] and ds.transform[3:5] == tr[3:5]
+                    and c0 == round(c0) and r0 == round(r0)), f"{cell} no comparte la grilla de la primera celda"
+            c0, r0 = round(c0), round(r0)
+            ca, cb = max(0, c0), min(shape[1], c0 + ds.width)
+            ra, rb = max(0, r0), min(shape[0], r0 + ds.height)
+            a = pieces[key] = np.full(shape, np.nan, "float32")
+            if ca < cb and ra < rb:
+                a[ra:rb, ca:cb] = ds.read(1, window=Window(ca - c0, ra - r0, cb - ca, rb - ra))
+    if len(pieces) == 1:
+        return a, tr, crs
+    # el grado (lat, lon) del centro de cada pixel
+    rows, cols = np.indices(shape) + 0.5
+    lon, lat = transform(crs, "EPSG:4326", (tr.c + cols * tr.a).ravel(), (tr.f + rows * tr.e).ravel())
+    deg_lat, deg_lon = np.floor(lat).reshape(shape), np.floor(lon).reshape(shape)
+    out = np.full(shape, np.nan, "float32")
+    for (la, lo), a in pieces.items():
+        np.copyto(out, a, where=(deg_lat == la) & (deg_lon == lo))
+    for a in pieces.values():
+        np.copyto(out, a, where=np.isnan(out))
+    return out, tr, crs
 
 
 dsm, tr, crs = read("dsm")
@@ -71,7 +102,7 @@ dtm, tr2, _ = read("dtm")
 assert tr == tr2 and dsm.shape == dtm.shape, "dsm y dtm no comparten la grilla"
 H = dsm - dtm  # NaN sobre el mar
 A, C, Ey, F = tr.a, tr.c, tr.e, tr.f  # sin rotacion: x = C + col*A, y = F + row*Ey (Ey < 0)
-print(f"GEM-15 {CELL}: ventana {H.shape[1]}x{H.shape[0]} px, {np.isnan(H).mean() * 100:.0f}% sin dato (mar)")
+print(f"GEM-15 {' + '.join(CELLS.values())}: ventana {H.shape[1]}x{H.shape[0]} px, {np.isnan(H).mean() * 100:.0f}% sin dato (mar)")
 
 with open(SRC, encoding="utf-8") as f:
     ELEMENTS = json.load(f)["elements"]
@@ -137,7 +168,7 @@ vals = np.array(list(heights.values()))
 print(f"{len(heights)} de {len(ways)} edificios con altura ({len(RELS)} son relaciones y {len(OV)} huellas de Overture; {n_centroid} por el centroide); "
       f"mediana {np.median(vals):.1f} m, {np.mean(vals < 3) * 100:.0f}% bajo 3 m")
 with open(OUT, "w", encoding="utf-8") as f:
-    json.dump({"source": f"GEM-15 v1, {ROOT}/{CELL}", "attribution": ATTRIBUTION, "license": "CC-BY-4.0",
+    json.dump({"source": "GEM-15 v1, " + ", ".join(f"{ROOT}/{c}" for c in CELLS.values()), "attribution": ATTRIBUTION, "license": "CC-BY-4.0",
                "method": "max(dsm - dtm) en los pixeles cuyo centro cae en la planta; si no hay, bilineal en el centroide",
                "osm": SRC, "generated": datetime.date.today().isoformat(), "heights": heights},
               f, ensure_ascii=False, separators=(",", ":"))

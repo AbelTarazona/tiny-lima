@@ -12,4 +12,4 @@ Cada vez que se amplíe o mueva el recuadro (el `bbox` de la zona en `zonas.py`)
 2. Comprobar la cobertura en `tiles/scene.json`: cuántos edificios tienen `"src": "gem15"` frente al total, y revisar los que quedaron sin ella.
 3. Mencionar esa cifra en el resumen del trabajo y actualizar los números de [docs/datos-osm.md](docs/datos-osm.md#gem-15) si cambian.
 
-Si `gem15.py` termina con que el mapa cruza dos celdas de 1 grado de GEM-15, avisar: el script lee una sola celda.
+Si el mapa cruza el borde de una celda de 1 grado de GEM-15, `gem15.py` lee el pedazo de cada celda y los junta (ver [docs/datos-osm.md](docs/datos-osm.md#gem-15)). La primera línea que imprime dice qué celdas usó.
