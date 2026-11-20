@@ -460,6 +460,7 @@ import { dpr, setDpr, ISO_S, ISO_SZ, LOW_Z, TINY_PPM, setTinyPpm, animOn, setAni
 import { fountains } from "./visor/piletas.js";
 import { jugadores, partido, publico } from "./visor/partido.js";
 import { seaT, seaData, surfers, drawSea } from "./visor/mar.js";
+import { parapentes } from "./visor/parapentes.js";
 import { conectarCaminar, yo, teclas, sueltaTeclas, andando, setCaminar, pasear, caminar, guia, setCorre, setPalanca, setMandoFijo } from "./visor/caminar.js";
 import { conectarNoche, iniciarNoche, NIGHT_FIX, nightMode, hour, fijarHora, setNightMode,
   setHour, lightAt, fmtHour, drawNight, nightOver, lamps, gk } from "./visor/noche.js";
@@ -1737,7 +1738,7 @@ import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./
       return !anim;
     },
     // capa viva
-    get scene() { return scene; }, get sel() { return sel; }, cars, walkers, cats, surfers, fountains, jugadores, get partido() { return partido; }, get publico() { return publico; },
+    get scene() { return scene; }, get sel() { return sel; }, cars, walkers, cats, surfers, parapentes, fountains, jugadores, get partido() { return partido; }, get publico() { return publico; },
     get seaT() { return seaT; }, sea: () => seaData,
     step(sec, dt = 1 / 30) { for (let t = 0; t < sec; t += dt) { simulate(dt); pasear(dt); } paint(); },
     // caminar: la persona que se maneja, entrar y salir del modo, y un mando fijo (en pantalla) para las pruebas
