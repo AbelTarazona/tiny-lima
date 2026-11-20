@@ -44,7 +44,7 @@ El visor también junta el `scene.json` de cada zona con el de Miraflores (`unir
 
 Lo propio de cada zona va en su entrada de `ZONAS`, no en el motor: el recuadro, la costa (los ways del acantilado y de la orilla), dónde abre el visor (`inicio`), los nombres de estaciones que OSM no trae (`estaciones`) y los tramos de carril bus que OSM no marca (`carril_bus`).
 
-Para agregar una zona: sumarla en `ZONAS`, bajar su OSM a la carpeta de datos (los mismos archivos que `data/`) y correr, con ese archivo, `overture.py`, `gem15.py` y `render.py --all`.
+`ZONAS` ya tiene una entrada por cada distrito de Lima Metropolitana, con su recuadro alrededor del lugar más representativo y sin que se pisen (`zonas.py` lo comprueba al importarse); las que no tienen datos no se dibujan. Para hacer una zona: completar su entrada en `ZONAS` (la `costa`, si tiene mar), bajar su OSM a la carpeta de datos (los mismos archivos que `data/`) y correr, con ese archivo, `overture.py`, `gem15.py` y `render.py --all`.
 
 ## Qué hace cada parte
 
