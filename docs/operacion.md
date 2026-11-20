@@ -73,7 +73,7 @@ R2_PUBLIC_URL=https://tiles.tinylima.com
 - `tiles` lo creó solo R2 al conectar el dominio, en R2 → `tiny-lima` → Settings → Custom Domains.
 - La Cache Rule «tiles: cache R2 (inmutable)», en Caching → Cache Rules, marca como *Eligible for cache* todo `https://tiles.tinylima.com/*`. Sin ella Cloudflare no guarda los `.json`. Respeta el `Cache-Control: public, max-age=31536000, immutable` que pone `publish.py`. No pasa nada por cachear tanto tiempo, porque cada build tiene su carpeta y cada imagen su hash.
 
-Con `curl -sI https://tiles.tinylima.com/<build>/manifest.json`, la cabecera `cf-cache-status` dice `MISS` la primera vez y `HIT` después. La dirección `r2.dev` sigue encendida para los `publish.json` viejos y se puede apagar.
+Con `curl -sI https://tiles.tinylima.com/<build>/manifest.json`, la cabecera `cf-cache-status` dice `MISS` la primera vez y `HIT` después. La dirección `r2.dev` está apagada (Settings → Public Development URL), así que para volver a un `publish.json` anterior a este cambio hay que cambiarle la base a `tiles.tinylima.com`.
 
 Cada vez que cambie el mapa:
 
