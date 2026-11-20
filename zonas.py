@@ -21,7 +21,19 @@ ZONAS = {
         "bbox": (-12.1345, -77.0450, -12.1080, -77.0245),  # sur, oeste, norte, este: de la Huaca Pucllana y Kennedy hasta el mar
         "src": "data/osm_miraflores.json",
         "out": "tiles",
-        "costa": True,  # acantilado, Costa Verde y mar
+        "costa": {  # acantilado, Costa Verde y mar; una zona sin costa lleva False
+            "acantilado": [396108935, 1037768403, 170301918, 396108933, 396109499, 394438697],  # natural=cliff, de NO a SE
+            "orilla": 298011453,  # natural=coastline: el mar queda a su derecha
+        },
+        # nombres de las estaciones cuyos modulos no traen name en OSM: salen de los nodos
+        # public_transport=station de OSM (consulta a Overpass del 2026-11-18), no de la memoria
+        "estaciones": {
+            1409596918: "Domingo Orué",  # nodo 14152588720
+            1555355017: "Angamos",       # nodo 4437312807
+        },
+        # tramos que OSM no marca como carril bus pero que unen un carril marcado con el cruce siguiente:
+        # el ultimo trozo de Benavides (hacia el este) antes de Larco, entre 406007411 y el cruce
+        "carril_bus": {406007422},
     },
     "estadio": {
         "nombre": "Estadio Nacional",

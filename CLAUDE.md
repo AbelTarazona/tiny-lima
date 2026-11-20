@@ -6,9 +6,9 @@ Mapa isométrico en pixel art de Miraflores, dibujado por código desde OpenStre
 
 Las alturas de los edificios que OSM no trae salen de `data/gem15_heights.json`, indexado por id de OSM y generado por `gem15.py`. Si el mapa cambia y no se rehace, los edificios nuevos pasan sin aviso a la estimación por tabla (error de ~13.5 m en vez de ~8 m).
 
-Cada vez que se amplíe o mueva el recuadro (`BBOX` en `render.py`), se bajen datos nuevos de OSM, se agreguen edificios o pseudo-edificios, o cambie `building_height()`:
+Cada vez que se amplíe o mueva el recuadro (el `bbox` de la zona en `zonas.py`), se bajen datos nuevos de OSM, se agreguen edificios o pseudo-edificios, o cambie `building_height()`:
 
-1. Si cambió `BBOX` o los datos de OSM, correr primero `python overture.py` (las huellas que OSM no tiene se filtran contra lo que hay en `data/`). Después `python gem15.py` (necesita `pip install rasterio`) antes de `python render.py --all`.
+1. Si cambió el `bbox` o los datos de OSM, correr primero `python overture.py` (las huellas que OSM no tiene se filtran contra lo que hay en `data/`). Después `python gem15.py` (necesita `pip install rasterio`) antes de `python render.py --all`.
 2. Comprobar la cobertura en `tiles/scene.json`: cuántos edificios tienen `"src": "gem15"` frente al total, y revisar los que quedaron sin ella.
 3. Mencionar esa cifra en el resumen del trabajo y actualizar los números de [docs/datos-osm.md](docs/datos-osm.md#gem-15) si cambian.
 

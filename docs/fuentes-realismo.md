@@ -8,7 +8,7 @@ Cada dato lleva su estado:
 - **Documentación**: solo se leyó la página oficial; no se midió en Miraflores.
 - **Sin comprobar**: no se pudo abrir o exige cuenta, clave o aceptar términos.
 
-El recuadro es el `BBOX` de `render.py`: sur −12.1345, oeste −77.0450, norte −12.1080, este −77.0245 (654 ha).
+El recuadro es el `bbox` de la zona `miraflores` en `zonas.py`: sur −12.1345, oeste −77.0450, norte −12.1080, este −77.0245 (654 ha).
 
 ## Resumen
 
@@ -20,7 +20,7 @@ El recuadro es el `BBOX` de `render.py`: sur −12.1345, oeste −77.0450, norte
 
 ## Qué le falta hoy al dibujo
 
-Lo que decide el aspecto de un edificio está en `building_height()` y `draw_building()` de `render.py`.
+Lo que decide el aspecto de un edificio está en `building_height()` y `draw_building()` de `motor.py`.
 
 | Aspecto | Qué hace hoy | Qué le falta |
 |---|---|---|

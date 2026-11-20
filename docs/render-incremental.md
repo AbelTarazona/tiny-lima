@@ -86,7 +86,7 @@ Lo que está **probado** (ver "Resultados") es: la traza por objeto con dos rend
 
 - la lista de edificios (id, puntos, altura, color, nivel, partes), la de árboles (incluidos los que se generan dentro de las áreas verdes, porque se colocan según los anteriores) y las demás capas: calles, áreas, puentes;
 - un hash por estructura del terreno: `QB`, `QCELLS`, `QWALLS`, `WAY_Z`, `SEA_D`, `BLD_Z`, `TREE_Z` y `ZANJA_BLDS`;
-- un hash del **código** (`render.py` entero), de la paleta y de las versiones de Pillow y numpy.
+- un hash del **código** (`render.py`, `opciones.py`, `motor.py`, `zonas.py` y `lugares/` enteros), de la paleta y de las versiones de Pillow y numpy.
 
 Los objetos distintos, nuevos o borrados son los "cambiados". En cada rumbo se dibujan solo esos, con la traza encendida y sin lienzo de verdad, para tener su caja nueva. La vieja sale de la traza guardada.
 

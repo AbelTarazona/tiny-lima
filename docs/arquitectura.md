@@ -7,7 +7,7 @@ OpenStreetMap (Overpass API)
 data/osm_miraflores.json       ← datos recortados: edificios, calles, parques, árboles, acantilado, costa, muelles
         │
         ▼
-render.py  (Python + Pillow + numpy + scipy, todo procedural)
+render.py → motor.py + lugares/  (Python + Pillow + numpy + scipy, todo procedural)
         │
         ├─► tiles/h0 … h315/       8 vistas fijas, una cada 45°
         │       0_0.webp … 5_5.webp  cuadrícula 6×6 en WebP sin pérdida, con el dibujo base; el visor pide solo los que se ven y los amplía ×2
@@ -42,21 +42,46 @@ El visor pide y dibuja los cuadros de cada zona junto con el de Miraflores del m
 
 El visor también junta el `scene.json` de cada zona con el de Miraflores (`unirZonas`): edificios, parques, calles, senderos, árboles, piletas y estaciones. Así la zona tiene clic, tarjetas, buscador, autos, gente y luces de noche. Cada zona trae su recuadro y su meseta. El mar sigue siendo el de Miraflores. Los autos y la gente se reparten por largo de calle en todas las zonas, con la misma densidad. Los de una zona que no está en pantalla se quedan quietos y no se pintan, así que una zona más no encarece el cuadro. Si la escena de una zona no llega, la zona se ve igual pero sin todo eso. Lo que falta: si falla un cuadro de la zona no hay relleno de respaldo.
 
+Lo propio de cada zona va en su entrada de `ZONAS`, no en el motor: el recuadro, la costa (los ways del acantilado y de la orilla), dónde abre el visor (`inicio`), los nombres de estaciones que OSM no trae (`estaciones`) y los tramos de carril bus que OSM no marca (`carril_bus`).
+
 Para agregar una zona: sumarla en `ZONAS`, bajar su OSM a la carpeta de datos (los mismos archivos que `data/`) y correr, con ese archivo, `overture.py`, `gem15.py` y `render.py --all`.
 
 ## Qué hace cada parte
 
-### `render.py`
+### `render.py`, `opciones.py`, `motor.py` y `lugares/`
+
+`render.py` es la entrada. Con `--all` lanza cada vista en su propio proceso, varias a la vez, y al final arma el manifiesto; con una sola vista importa `motor.py`, que hace todo el dibujo. `opciones.py` lee los argumentos y elige la zona. `motor.py` corre de arriba abajo al importarse, así que no se importa desde otro script (carga todo OSM al hacerlo).
+
+Lo que el motor hace con cada vista:
 
 - Lee el JSON de Overpass y pasa lat/lon a metros con una proyección local equirectangular (`LAT0`/`LON0` es el centro del bbox).
 - Arma el terreno: la meseta (z = 0) y la Costa Verde (z = −55) separadas por el acantilado, más el mar. Los detalles están en [proyeccion.md](proyeccion.md#dos-niveles-de-suelo-meseta-y-costa-verde).
 - Dibuja de atrás hacia adelante en isometría. Primero va todo lo de abajo: el canto de la maqueta, el suelo bajo con el mar, la cara del acantilado, las bajadas y lo que hay en la playa. Después pega el suelo de la meseta y encima sus árboles, autos estacionados y edificios (fachadas con ventanas, techos y objetos de azotea). Los edificios llevan un contorno oscuro en la silueta, en un tono hondo de su propio color (`deep()`). Los emblemáticos también (en la Huaca, solo la base y la cima); las estaciones del Metropolitano todavía no. Para ordenar usa `cx + cy` en el marco ya rotado.
 - Para girar la cámara **rota el mundo**: con `--heading N` todas las coordenadas pasan por `rot()` antes de proyectarse.
 - Dibuja en pequeño (`S = 1.5` px por metro) y guarda ese dibujo base. El visor lo agranda ×2 con vecino más cercano (`UPSCALE`, el campo `scale` de `view.json`). Así sale el look de pixel art sin guardar los píxeles repetidos: los cuadros pesan ~1/3 y ocupan 1/4 de memoria al decodificarse.
-- Algunos edificios conocidos se dibujan a mano:
-  - La iglesia del Parque Kennedy (OSM way `245447349`): nave y torre con chapitel.
-  - El JW Marriott (way `28993400`), la Rosa Náutica (way `384435929`) y la pirámide de la Huaca Pucllana (way `496000353`, terrazas de adobe sobre el sitio arqueológico): sus fichas están en `LANDMARKS` (altura del cuerpo, altura total y partes) y su dibujo en `LANDMARK_DRAW`. Ver [datos-osm.md](datos-osm.md#casos-especiales).
+- Algunos edificios conocidos se dibujan a mano, cada uno en su módulo de `lugares/`:
+  - La iglesia del Parque Kennedy (OSM way `245447349`, `iglesia_virgen_milagrosa.py`): nave y torre con chapitel.
+  - El JW Marriott (way `28993400`, `marriott.py`), la Rosa Náutica (way `384435929`, `rosa_nautica.py`) y la pirámide de la Huaca Pucllana (way `496000353`, `huaca_pucllana.py`, terrazas de adobe sobre el sitio arqueológico). Ver [datos-osm.md](datos-osm.md#casos-especiales).
+  - El Estadio Nacional (relación `6560466`, `estadio_nacional.py`), con la torre Miguel Dasso y la Antorcha.
 - El tráfico **no** se dibuja en las imágenes. Lo anima el visor encima. Los autos estacionados sí van en las imágenes (`PARKED_W`): son quietos, van junto al cordón de las calles chicas de un solo sentido de la meseta (`residential` o `unclassified`), lejos de esquinas y cruces, y se dejan fuera los que quedarían mal ordenados contra un edificio en alguna de las 8 vistas.
+
+### Agregar un lugar dibujado a mano
+
+Cada módulo de `lugares/` exporta `FICHAS = {id_del_way: ficha}`. `lugares/__init__.py` los junta todos (en orden alfabético, y se detiene si dos traen el mismo id), así que un lugar nuevo es un archivo nuevo: no se toca el motor. La ficha es un diccionario:
+
+| Clave | Obligatoria | Qué es |
+|---|---|---|
+| `base` | sí | la altura del cuerpo (m); la usan la sombra y el orden de dibujo |
+| `dibujar(e, pts, h)` | sí | dibuja el edificio sobre la vista (usa `motor.d`, `motor.P`, `motor.draw_prism`…) |
+| `top` | si no hay `escena` | la altura total, para `scene.json` |
+| `parts(pts)` | no | los prismas extra (`{"p", "z0", "z1", "w"}`) para la sombra y `scene.json` |
+| `sombra(pts)` | no | proyecta una sombra más, además de la del cuerpo |
+| `escena(b, pts)` | no | arma a mano su entrada de `scene.json` (en vez de `top`/`base`/`parts`) |
+| `sitio` | no | `True` si en OSM no es `building` (un sitio arqueológico, por ejemplo) |
+| `preparar(e, pts)` | no | devuelve `(e, cx, cy)`: cambia sus etiquetas y el punto por el que se ordena |
+| `fuera(e)` | no | un polígono del mundo donde no van árboles ni senderos |
+
+Los módulos hacen `import motor` y usan `motor.X` solo dentro de las funciones: al importarse, el motor todavía no terminó de cargar. Los ids son de ways; el estadio, que es una relación, usa partes de OSM y cambia el orden de dibujo, no es una ficha: el motor llama a `estadio_nacional` por nombre en cada punto donde hace falta, y todo es un no-op si el estadio no está en el mapa.
 
 ### `tiles/manifest.json`
 

@@ -10,7 +10,7 @@ Estas fórmulas se usan **igual** en `render.py` y en el visor (`index.html` y `
   - `x = (lon − LON0) · 111320 · cos(LAT0)`
   - `y = (lat − LAT0) · 110574`
 
-  (son `MX` y `MY` en `render.py`).
+  (son `MX` y `MY` en `motor.py`).
 
 ## Giro
 
@@ -62,7 +62,7 @@ dir = (−(C + S),  S − C)      y sube 1.2 m por cada unidad de t
 El 1.2 sale de la relación `S/SZ`. Para saber qué hay bajo el cursor:
 
 1. Se toman los candidatos de la **grilla espacial** (celdas de 24 m, `CELL = 24`) que cruza el rayo.
-2. Para cada edificio, `rayPrism` intersecta el rayo con su prisma, que es el polígono extruido de `z` a `z + h` (z = 0 en la meseta, `LOW_Z` abajo). Los edificios dibujados a mano (la iglesia y los de `LANDMARKS`) usan además sus partes (`x`).
+2. Para cada edificio, `rayPrism` intersecta el rayo con su prisma, que es el polígono extruido de `z` a `z + h` (z = 0 en la meseta, `LOW_Z` abajo). Los edificios dibujados a mano (los de `lugares/`) usan además sus partes (`x`).
 3. Gana el impacto más cercano a la cámara. Si no hay ninguno, se prueba con parques (polígonos al nivel del suelo).
 
 ## Oclusión del resaltado
@@ -79,7 +79,7 @@ Miraflores está sobre un acantilado. El mapa tiene dos suelos:
 | `L` Costa Verde | `LOW_Z = −55` | el Circuito de Playas, las playas, los muelles y el mar |
 | `R` bajada | entre 0 y −55 | las pistas y escaleras que bajan por el acantilado |
 
-- La línea del borde es la cadena de ways `natural=cliff` (`CLIFF_IDS` en `render.py`). Hacia el mar, la cara baja en `SLOPE_W = 22 m` siguiendo el perfil `PROF_S`/`PROF_Z`: roca casi vertical arriba y talud de piedras abajo.
+- La línea del borde es la cadena de ways `natural=cliff` (el `acantilado` de la `costa` de la zona en `zonas.py`). Hacia el mar, la cara baja en `SLOPE_W = 22 m` siguiendo el perfil `PROF_S`/`PROF_Z`: roca casi vertical arriba y talud de piedras abajo.
 - La altura de cada punto de una bajada se calcula con una interpolación armónica sobre el grafo de calles: los nodos sobre la meseta quedan en 0, los de abajo en `LOW_Z`, y los demás se reparten de forma suave.
 - El render pinta primero todo lo de abajo (suelo bajo, mar, cara del acantilado, bajadas, edificios y árboles de la playa) y **después** pega el suelo de la meseta con la máscara del polígono `PLAT` a z = 0. Por eso la meseta siempre tapa bien lo que queda detrás del borde, en cualquier giro.
 - `scene.json` trae `terrain: {z, plateau, holes, decks}`, y los edificios, parques, árboles, calles y senderos de abajo traen su `z`.
@@ -105,7 +105,7 @@ En el visor:
 La Vía Expresa (Paseo de la República) también va en trinchera (`cutting=yes`), pero no baja a la Costa Verde: es un corte de unos 7 m en plena meseta. Usa el mismo campo `QB` y el mismo dibujo que la quebrada, con estas diferencias:
 
 - **Pistas** (`ZANJA_WAYS`): los componentes `cutting=yes` que no salen de la meseta van a un fondo fijo `ZANJA_Z` = −7 m. Lo que corre entre sus calzadas (a menos de `ZANJA_NEAR` m de una a cada lado: el Metropolitano, sus veredas y estaciones) baja con ellas. Las calles que tocan un nodo hundido son rampas (`ZANJA_LINKS`) y su `z` sale de la interpolación del grafo.
-- **Campo**: dentro de la zanja (`kz`) el fondo es plano y llega hasta los obstáculos; no hay taludes. Los edificios del medio (`ZANJA_BLDS`) no frenan el corte y se dibujan abajo (`BLD_Z`, `b.z` en `scene.json`). Son los módulos de las estaciones del Metropolitano, y `draw_station` los dibuja abiertos: un andén de 1 m con la franja amarilla en el borde, pilares, mamparas de vidrio de 1.9 m y un techo de 0.5 m que vuela 0.6 m, blanco con faja azul. Su alto es el de siempre (OSM o GEM-15). En `scene.json` el cuerpo es solo el andén (`nave` = 1) y el techo va como parte (`x`), así que en el visor un bus detrás del módulo se ve entre los dos. `render.py` junta los módulos a menos de 150 m en estaciones (`metro` en `scene.json`, ver [datos-osm.md](datos-osm.md#formato-de-scenejson)): hoy son 3 estaciones con 14 módulos: Domingo Orué, Angamos y Ricardo Palma. Solo los módulos de Ricardo Palma traen `name` en `data/`; los otros dos nombres van en `STATION_NAMES`, sacados de los nodos `public_transport=station` de OSM.
+- **Campo**: dentro de la zanja (`kz`) el fondo es plano y llega hasta los obstáculos; no hay taludes. Los edificios del medio (`ZANJA_BLDS`) no frenan el corte y se dibujan abajo (`BLD_Z`, `b.z` en `scene.json`). Son los módulos de las estaciones del Metropolitano, y `draw_station` los dibuja abiertos: un andén de 1 m con la franja amarilla en el borde, pilares, mamparas de vidrio de 1.9 m y un techo de 0.5 m que vuela 0.6 m, blanco con faja azul. Su alto es el de siempre (OSM o GEM-15). En `scene.json` el cuerpo es solo el andén (`nave` = 1) y el techo va como parte (`x`), así que en el visor un bus detrás del módulo se ve entre los dos. `render.py` junta los módulos a menos de 150 m en estaciones (`metro` en `scene.json`, ver [datos-osm.md](datos-osm.md#formato-de-scenejson)): hoy son 3 estaciones con 14 módulos: Domingo Orué, Angamos y Ricardo Palma. Solo los módulos de Ricardo Palma traen `name` en `data/`; los otros dos nombres van en las `estaciones` de la zona en `zonas.py`, sacados de los nodos `public_transport=station` de OSM.
 - **Muros**: el borde cae a plomo. Cada lado entre una celda de la zanja y una cerrada (o una abierta más alta) es un muro (`QWALLS`) de concreto oscuro con un parapeto claro arriba, dibujado solo si mira a la cámara. En el borde del mapa el muro tapa el corte.
 - **Fondo**: las pistas en asfalto y el resto en concreto gris (`ZANJA_FLOOR`), no en el beige de la meseta. Sus celdas se dibujan antes que todo lo demás de abajo, porque el fondo nunca tapa un muro, y se oscurecen donde el muro les hace sombra (el punto de la meseta en la dirección del sol está más de 2 m más arriba).
 - Las pistas hundidas no se pintan en el suelo de la meseta ni como rampas: las pintan las celdas.

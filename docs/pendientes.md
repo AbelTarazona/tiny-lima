@@ -24,7 +24,7 @@
 
 ## Ideas para seguir
 
-- Seguir ampliando la zona (Larcomar y el malecón hacia Barranco, la Av. Pardo hacia San Isidro). Ya se amplió al norte hasta la Huaca Pucllana. Para eso hay que cambiar el `BBOX`, bajar OSM con margen, correr `gem15.py`, agregar los ways del acantilado a `CLIFF_IDS` si cambian y quizás subir `GRID`. El tiempo, la memoria del render y el peso de `tiles/` crecen con el área del mapa: el estirón al norte (+45 % de área) subió `tiles/` de ~158 a ~235 MB, y cada `--all` que cambia el dibujo suma eso a `.git`.
+- Seguir ampliando la zona (Larcomar y el malecón hacia Barranco, la Av. Pardo hacia San Isidro). Ya se amplió al norte hasta la Huaca Pucllana. Para eso hay que cambiar el `BBOX`, bajar OSM con margen, correr `gem15.py`, agregar los ways del acantilado a la `costa` de la zona en `zonas.py` si cambian y quizás subir `GRID`. El tiempo, la memoria del render y el peso de `tiles/` crecen con el área del mapa: el estirón al norte (+45 % de área) subió `tiles/` de ~158 a ~235 MB, y cada `--all` que cambia el dibujo suma eso a `.git`.
 - Seguir haciendo a mano los edificios icónicos. Ya están la iglesia, el JW Marriott, la Rosa Náutica y la Huaca Pucllana (ver [datos-osm.md](datos-osm.md#casos-especiales)). Siguen, por ejemplo, el AC Hotel Lima, el Hilton y las torres altas del malecón (algunas sin nombre en OSM), y el Larcomar si se amplía la zona.
 - Una vista previa propia para el enlace de cada lugar. Hoy `…/#huaca-pucllana` se comparte con la portada general: el fragmento no llega al servidor, así que haría falta una página (y una imagen) por lugar.
 - Hacer el semáforo y el tráfico más realistas (detenerse en las esquinas).

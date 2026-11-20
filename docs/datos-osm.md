@@ -5,10 +5,10 @@ El mapa sale de OpenStreetMap. Para las alturas de los edificios que OSM no trae
 ## Zona
 
 ```
-BBOX = (-12.1345, -77.0450, -12.1080, -77.0245)   # sur, oeste, norte, este
+"bbox": (-12.1345, -77.0450, -12.1080, -77.0245),  # sur, oeste, norte, este
 ```
 
-Va desde la Huaca Pucllana hasta el mar: unos 2.2 km de este a oeste por 2.9 km de norte a sur. Incluye la Huaca (con ~180 m de margen al norte), el Parque Kennedy, el malecón, el acantilado, el Circuito de Playas, las playas, los muelles y la Rosa Náutica. El bbox está definido en `render.py`.
+Va desde la Huaca Pucllana hasta el mar: unos 2.2 km de este a oeste por 2.9 km de norte a sur. Incluye la Huaca (con ~180 m de margen al norte), el Parque Kennedy, el malecón, el acantilado, el Circuito de Playas, las playas, los muelles y la Rosa Náutica. El recuadro es el `bbox` de la zona `miraflores` en `zonas.py` (abajo, `BBOX`).
 
 ## Cómo bajar los datos de nuevo
 
@@ -22,11 +22,11 @@ Q="[out:json][timeout:180];(way[\"building\"]($B);way[\"highway\"]($B);way[\"lei
 curl -sS -A "tiny-lima-prototype" --data-urlencode "data=$Q" https://overpass-api.de/api/interpreter -o data/osm_malecon_raw.json
 ```
 
-**2. Recorte.** El resultado se guarda en `data/osm_miraflores.json`, que es lo que lee `render.py`. Se conservan:
+**2. Recorte.** El resultado se guarda en `data/osm_miraflores.json`, que es lo que lee `render.py` (el motor, `motor.py`). Se conservan:
 
 - los nodos (árboles) que caen dentro del `BBOX`;
 - los ways cuya caja envolvente se cruza con el `BBOX`;
-- **siempre** los ways del acantilado (`CLIFF_IDS`) y la costa (`COAST_ID`), aunque queden fuera, porque con ellos se arma el terreno.
+- **siempre** los ways del acantilado y de la orilla (la `costa` de la zona en `zonas.py`), aunque queden fuera, porque con ellos se arma el terreno.
 
 Notas:
 
@@ -37,14 +37,14 @@ Notas:
 
 ## El terreno: qué ways lo definen
 
-| Constante en `render.py` | Way(s) de OSM | Para qué |
+| Clave de `costa` en `zonas.py` | Way(s) de OSM | Para qué |
 |---|---|---|
-| `CLIFF_IDS` | 396108935, 1037768403, 170301918, 396108933, 396109499, 394438697 | la cadena `natural=cliff`: es el borde de la meseta |
-| `COAST_ID` | 298011453 | `natural=coastline`: separa la playa del mar |
+| `acantilado` | 396108935, 1037768403, 170301918, 396108933, 396109499, 394438697 | la cadena `natural=cliff`: es el borde de la meseta |
+| `orilla` | 298011453 | `natural=coastline`: separa la playa del mar |
 
 Además, las etiquetas `cutting=yes` y `bridge=*` de las calles definen la quebrada de la Bajada Balta (ver [proyeccion.md](proyeccion.md#la-quebrada-de-la-bajada-balta)): un componente de ways `cutting=yes` que sale de la meseta y llega abajo se talla como quebrada, uno que se queda en la meseta (la Vía Expresa) se talla como zanja de 7 m (ver [proyeccion.md](proyeccion.md#la-zanja-de-la-vía-expresa)), y los ways `bridge` de la meseta que los cruzan se dibujan como puente. Hoy son 8 ways de quebrada con 5 puentes (24315546, 405157186, 672335679, 1102477177, 1104706183), y 60 ways de zanja (con el Metropolitano y las veredas del medio), 9 rampas y 21 puentes más. La pasarela 406006957 no tiene `bridge` en OSM y queda dibujada en el fondo. Si se marca un `cutting` nuevo que baje a la Costa Verde, sale otra quebrada sin tocar código.
 
-Si OSM cambia esos ways (se parten o se renumeran), `render.py` falla con un `assert`. En ese caso hay que buscar los nuevos ids en el JSON y actualizar las constantes. Los muelles, rompeolas y espigones (`man_made=pier|breakwater|groyne`) se marcan como tierra dentro del mar. En los datos actuales solo hay dos muelles y ninguno tiene nombre, así que `render.py` les pone uno al exportar la escena: si comparten un vértice con un local con nombre se llaman «Muelle de…» (el de la Rosa Náutica) y si no, por su material («Muelle de madera»). El muelle de madera es una línea en OSM; en `scene.json` va como la franja de 3 m que se dibuja.
+Si OSM cambia esos ways (se parten o se renumeran), `render.py` falla con un `assert`. En ese caso hay que buscar los nuevos ids en el JSON y actualizar la `costa` de la zona en `zonas.py`. Los muelles, rompeolas y espigones (`man_made=pier|breakwater|groyne`) se marcan como tierra dentro del mar. En los datos actuales solo hay dos muelles y ninguno tiene nombre, así que `render.py` les pone uno al exportar la escena: si comparten un vértice con un local con nombre se llaman «Muelle de…» (el de la Rosa Náutica) y si no, por su material («Muelle de madera»). El muelle de madera es una línea en OSM; en `scene.json` va como la franja de 3 m que se dibuja.
 
 ## Licencia
 
@@ -52,7 +52,7 @@ OSM está bajo **ODbL**. Si publicas el mapa, tienes que mostrar «© colaborado
 
 ## Alturas de los edificios
 
-`building_height()` en `render.py` sigue este orden:
+`building_height()` en `motor.py` sigue este orden:
 
 1. Si existe `height`, se usa el número (mínimo 3 m).
 2. Si existe `building:levels`, la altura es `pisos × 3 + 1`.
@@ -82,7 +82,7 @@ pip install rasterio
 python gem15.py
 ```
 
-Lee del archivo público de Google solo la ventana que cubre el mapa (unos 180 × 226 píxeles, sin cuenta ni clave). Toma el recuadro del mapa de `BBOX` en `render.py`. La altura es la superficie menos el terreno (`dsm − dtm`): el máximo en los píxeles cuyo centro cae dentro de la planta o, si la planta es tan chica que no contiene ninguno (~42 %), el valor interpolado en su centroide. Si el archivo no existe, `render.py` vuelve a la estimación de la tabla.
+Lee del archivo público de Google solo la ventana que cubre el mapa (unos 180 × 226 píxeles, sin cuenta ni clave). Toma el recuadro del mapa del `bbox` de la zona en `zonas.py`. La altura es la superficie menos el terreno (`dsm − dtm`): el máximo en los píxeles cuyo centro cae dentro de la planta o, si la planta es tan chica que no contiene ninguno (~42 %), el valor interpolado en su centroide. Si el archivo no existe, `render.py` vuelve a la estimación de la tabla.
 
 Es una **estimación**, no una medición. Con los 420 edificios que sí tienen altura en OSM, GEM-15 se equivoca en promedio por ~8 m, sin sesgo, frente a ~13.5 m de la tabla. Falla más en las torres de más de 50 m, que quedan bajas, y en plantas chicas entre edificios altos, porque el píxel de 15 m mezcla la azotea con la calle. Al borde del acantilado se pasa al revés: el terreno del píxel incluye parte de la cara y los edificios salen ~7 m más altos. Aun así, ahí también se equivoca menos que la tabla, así que no se filtra.
 
@@ -98,13 +98,13 @@ Estos edificios no usan la altura estimada. Se dibujan a mano con medidas sacada
 | JW Marriott Hotel Lima | `28993400` | podio de 14 m en toda la planta; torre de vidrio de 14 a 89.5 m en una franja de la planta (`clip_band`), y una caja de máquinas hasta 92 m |
 | Rosa Náutica | `384435929` | sobre pilotes en el mar (Costa Verde, z = −55); paredes blancas de 8.5 m, techo mansarda azul hasta 12 m, un pabellón con techo cónico (16.5 m) y una torrecita con chapitel (17.5 m) |
 | Huaca Pucllana | `496000353` | el way es el sitio arqueológico (`historic=archaeological_site`, sin `building`), que se pinta de tierra apisonada. Encima va la pirámide de adobe: 7 terrazas escalonadas de 3.14 m hasta 22 m, cada una 3.5 m más adentro que la de abajo. La planta sigue la cresta que se ve en el terreno (DTM) de GEM-15: un perfil a lo largo del eje SO–NE (`HUACA_PROFILE`, en metros desde el centro del sitio) con el corrimiento y el ancho en cada punto. Se elige con clic en todo el sitio, pero se ordena para el dibujo por el centro de la pirámide. Sobre ella no hay árboles ni senderos |
-| Estadio Nacional (zona del estadio) | relación `6560466` | OSM lo trae como `building=grandstand` con `height` 50 y `min_height` 5, pero GEM-15 da 32–36 m en todo el anillo (los 47–50 m son la torre Miguel Dasso y la "Antorcha" del sur, que son otros edificios): se ignoran los dos tags y el borde va a 34 m (`ESTADIO_TOP`). Se dibuja como en las fotos (`draw_estadio`): un tazón de 13 escalones de gradas gris oscuro desde un muro de 2.5 m junto a la cancha, uno más alto y con vidrio en Oriente y Occidente (los palcos), y un pasillo de 5 m arriba; la fachada de lamas de metal gris con un zócalo y puertas cada 32 m; y el techo, un anillo de membrana blanca a 35.5 m que entra 18 m desde la fachada y vuela 1 m por fuera, en paños con costillas (`estadio_roof`). En el hueco no hay pista atlética: un borde azul y la cancha (de `291070363`) con franjas de corte y sus líneas reglamentarias. La torre Miguel Dasso (`437218037`, en la muesca de la cabecera norte) va roja y en punta: fuste hasta 42 m y chapitel hasta lo alto de sus partes de OSM (60 m). La relación `6560468` ("Antorcha", un cilindro de 50–57 m en la cabecera sur) no se dibuja: GEM-15 da 21 m ahí y en las fotos no hay torre en ese lado (`ESTADIO_SKIP`). Los edificios cuyo centro cae dentro del anillo se dibujan desde el borde hacia arriba, y ahí no van árboles ni autos |
+| Estadio Nacional (zona del estadio) | relación `6560466` | OSM lo trae como `building=grandstand` con `height` 50 y `min_height` 5, pero GEM-15 da 32–36 m en todo el anillo (los 47–50 m son la torre Miguel Dasso y la "Antorcha" del sur, que son otros edificios): se ignoran los dos tags y el borde va a 34 m (`ESTADIO_TOP`). Se dibuja como en las fotos (`draw_estadio`): un tazón de 13 escalones de gradas gris oscuro desde un muro de 2.5 m junto a la cancha, uno más alto y con vidrio en Oriente y Occidente (los palcos), y un pasillo de 5 m arriba; la fachada de lamas de metal gris con un zócalo y puertas cada 32 m; y el techo, un anillo de membrana blanca a 35.5 m que entra 18 m desde la fachada y vuela 1 m por fuera, en paños con costillas (`estadio_roof`). En el hueco no hay pista atlética: un borde azul y la cancha (de `291070363`) con franjas de corte y sus líneas reglamentarias. La torre Miguel Dasso (`437218037`, en la muesca de la cabecera norte) va roja y en punta: fuste hasta 42 m y chapitel hasta lo alto de sus partes de OSM (60 m). La Antorcha (relación `6560468`, en la cabecera sur) se dibuja aparte (`draw_antorcha`): un tambor de concreto claro con un balcón de vidrio, una columna más angosta y una corona de seis pétalos de metal (sus partes de OSM, de 50 a 57 m). Los edificios cuyo centro cae dentro del anillo se dibujan desde el borde hacia arriba, y ahí no van árboles ni autos |
 
-Las fichas de la Rosa Náutica, el Marriott y la Huaca están en `LANDMARKS`, en `render.py`; el estadio tiene su propio código (`estadio_geo`, `estadio_floor`, `draw_estadio`, `estadio_roof`, `draw_estadio_torre`). Para agregar otro se escribe su ficha (`base`, `top` y una función `parts` que devuelve los prismas) y su función de dibujo en `LANDMARK_DRAW`.
+Cada uno está en su módulo de `lugares/` (`iglesia_virgen_milagrosa.py`, `marriott.py`, `rosa_nautica.py`, `huaca_pucllana.py` y `estadio_nacional.py`). Para agregar otro se escribe un módulo nuevo con su ficha (`base`, `top`, una función `parts` que devuelve los prismas y su función de dibujo): ver [arquitectura.md](arquitectura.md#agregar-un-lugar-dibujado-a-mano).
 
 ## Aspecto: color, material y base
 
-`draw_building()` en `render.py` usa lo que OSM diga del aspecto antes de sortear. Los dibujados a mano (Marriott, Rosa Náutica, Huaca, iglesia) no cambian.
+`draw_building()` en `motor.py` usa lo que OSM diga del aspecto antes de sortear. Los dibujados a mano (Marriott, Rosa Náutica, Huaca, iglesia) no cambian.
 
 | Etiqueta | Qué hace | Edificios del mapa |
 |---|---|---:|
@@ -181,11 +181,11 @@ Hay que volver a correr `python overture.py` cada vez que cambie `BBOX` o se baj
 
 ## Carriles exclusivos de buses
 
-Una calle de un solo sentido lleva carril exclusivo si tiene `busway:right=lane` (o `busway=lane`) o si el último carril de `bus:lanes` (o `psv:lanes`), que van de izquierda a derecha, es `yes` o `designated` (`bus_lane()` en `render.py`). Hoy son 22 tramos: 14 de Larco, 4 de Benavides, 3 de Armendáriz y 1 del Malecón de la Reserva. Se suma a mano uno que OSM no marca (`BUS_LANE_EXTRA`): los 86 m de Benavides hacia el este entre el último tramo marcado y Larco (way 406007422), así que son 23. En Benavides OSM solo marca los tramos que llegan a Larco (unos 274 m hacia el oeste y 250 m hacia el este, con el agregado); el resto de la avenida queda sin carril hasta que OSM lo traiga. `render.py` pinta un carril de 3.5 m pegado al borde derecho en asfalto rojizo (`BUS_LANE`), con una línea continua que lo separa, y corre la línea discontinua al medio de los carriles de autos. En `scene.json` esas calles llevan `bl`. Si OSM marca otra calle, sale sola; no se leen los carriles de doble sentido (`busway:left`, `bus:lanes:backward`) porque en Miraflores no hay.
+Una calle de un solo sentido lleva carril exclusivo si tiene `busway:right=lane` (o `busway=lane`) o si el último carril de `bus:lanes` (o `psv:lanes`), que van de izquierda a derecha, es `yes` o `designated` (`bus_lane()` en `motor.py`). Hoy son 22 tramos: 14 de Larco, 4 de Benavides, 3 de Armendáriz y 1 del Malecón de la Reserva. Se suma a mano uno que OSM no marca (el `carril_bus` de la zona en `zonas.py`): los 86 m de Benavides hacia el este entre el último tramo marcado y Larco (way 406007422), así que son 23. En Benavides OSM solo marca los tramos que llegan a Larco (unos 274 m hacia el oeste y 250 m hacia el este, con el agregado); el resto de la avenida queda sin carril hasta que OSM lo traiga. `render.py` pinta un carril de 3.5 m pegado al borde derecho en asfalto rojizo (`BUS_LANE`), con una línea continua que lo separa, y corre la línea discontinua al medio de los carriles de autos. En `scene.json` esas calles llevan `bl`. Si OSM marca otra calle, sale sola; no se leen los carriles de doble sentido (`busway:left`, `bus:lanes:backward`) porque en Miraflores no hay.
 
 ## Etiquetas que se conservan en `scene.json`
 
-`name`, `addr:street`, `addr:housenumber`, `building`, `building:levels`, `height`, `amenity`, `shop`, `tourism`, `office`, `cuisine`, `brand`, `website`, `opening_hours`, `stars`, `leisure`, `natural`, `man_made`, `sport`, `surface`. La lista está en `KEEP`, en `render.py`.
+`name`, `addr:street`, `addr:housenumber`, `building`, `building:levels`, `height`, `amenity`, `shop`, `tourism`, `office`, `cuisine`, `brand`, `website`, `opening_hours`, `stars`, `leisure`, `natural`, `man_made`, `sport`, `surface`. La lista está en `KEEP`, en `motor.py`.
 
 ## Formato de `scene.json`
 
@@ -225,7 +225,7 @@ Una calle de un solo sentido lleva carril exclusivo si tiene `busway:right=lane`
 }
 ```
 
-`terrain.sea` es para la capa viva del visor: las olas y los surfistas. Lo arma `sea_live()` en `render.py` a partir de la línea de costa:
+`terrain.sea` es para la capa viva del visor: las olas y los surfistas. Lo arma `sea_live()` en `motor.py` a partir de la línea de costa:
 
 - `tracks`: van de 5 en 5 números. Es la costa remuestreada cada 8 m, con la normal suavizada hacia el mar (`nx`, `ny`). `run` es cuántos metros se puede avanzar por esa normal sin topar tierra, un muelle, un espigón ni el borde del mapa, con un tope de 90. También se corta pasada la línea media con otra orilla (la distancia al mar crece menos que `0.75·d`): ahí manda la ola de esa otra orilla y los frentes no se cruzan. `run` es 0 en los costados de muelles y espigones (normal a más de 60° de la dirección media del mar), que no tienen frente propio.
 - `glint`: 150 puntos al azar (semilla fija) entre 30 y 300 m de la orilla.

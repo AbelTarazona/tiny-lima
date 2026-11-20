@@ -63,7 +63,11 @@ La marca (iconos, logotipo, portada para redes y los bloques `marca:…` de `ind
 tiny-lima/
 ├── index.html          el visor: HTML, CSS y el núcleo del JS (sin dependencias ni compilación)
 ├── visor/              módulos JS que carga index.html: proyección, estado compartido, escena viva, ficha, lugares y buscador, mar, piletas, partido, caminar, día y noche y muestras
-├── render.py           genera todas las imágenes y la escena a partir de OSM
+├── render.py           genera todas las imágenes y la escena a partir de OSM (la entrada; reparte las vistas en procesos)
+├── opciones.py         los argumentos de render.py: zona, carpeta de salida y rumbos
+├── motor.py            el motor: dibuja una vista de la zona elegida (lo importa render.py)
+├── zonas.py            las zonas del mapa: recuadro, carpetas, costa y datos propios de cada una
+├── lugares/            los edificios dibujados a mano, un módulo por lugar (ver docs/arquitectura.md)
 ├── gem15.py            calcula una vez las alturas de GEM-15 (Google) por edificio
 ├── osm_rel.py          arma los edificios que OSM guarda como relación (contorno + patios)
 ├── overture.py         baja una vez las huellas de Overture que OSM no tiene
