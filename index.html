@@ -482,7 +482,7 @@ import { conectarNoche, iniciarNoche, NIGHT_FIX, nightMode, hour, fijarHora, set
 import { conectarClima, iniciarClima, CLIMA_MODOS, climaModo, setClimaModo, clima, cielo, cieloVisto, simular, actualizarClima } from "./visor/clima.js";
 import { drawGarua, cieloOver } from "./visor/garua.js";
 import { conectarMuestra, iniciarMuestras, muestra, muestras, muestrab, abrirMuestras, sacarMuestra } from "./visor/muestra.js";
-import { conectarTransito, cars, walkers, cats, bbIn, BBS, viva, refrescarVivas, setupScene, simulate, trafico, semaforos, luz } from "./visor/transito.js";
+import { conectarTransito, cars, walkers, cats, bbIn, BBS, viva, refrescarVivas, setupScene, simulate, trafico, semaforos, postes, luz } from "./visor/transito.js";
 import { drawMovers } from "./visor/moviles.js";
 import { conectarMinimapa, iniciarMinimapa, pintarMinimapa } from "./visor/minimapa.js";
 import { conectarFicha, drawSelection, pickAt, hover, setHoverOn, select } from "./visor/ficha.js";
@@ -1793,8 +1793,8 @@ import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./
     listo: () => !!scene && !anim && free === null && !vuelo && !!cur.readyAt && viewShown(cur) && shown?.v === cur,
     get volando() { return parapentes.filter(enElAire).length; },
     viva: o => { refrescarVivas(); return !!viva(o); },
-    // el transito (visor/transito.js): las cuentas (trabados, salidas, enRojo), los semaforos y la luz de cada grupo
-    trafico, semaforos, luz,
+    // el transito (visor/transito.js): las cuentas (trabados, salidas, enRojo), los semaforos, sus postes y la luz de cada grupo
+    trafico, semaforos, postes, luz,
   };
   function paint() { const now = performance.now(); frame(now); live(now, false); }
 

@@ -83,6 +83,7 @@ const AVENIDA = new Set(["primary", "secondary", "tertiary"]);
 const CHICA = new Set(["residential", "unclassified", "living_street"]);
 const JUNTA = 28, ANCHO = 50, AMARILLO = 3, TODO_ROJO = 1.5;
 export const semaforos = [];
+export const postes = [];  // un poste por entrada al cruce (los que llegan juntos comparten uno); los dibuja moviles.js
 // el reloj de los semaforos solo avanza con simulate(): con la animacion apagada (o en un giro) no cambian
 let reloj = 0;
 // la luz que ve el grupo g (0: el eje de la avenida principal, con el verde largo; 1: el otro) del semaforo sm
@@ -92,7 +93,7 @@ export function luz(sm, g) {
   return t1 >= 0 && t1 < v ? "v" : t1 >= v && t1 < v + AMARILLO ? "a" : "r";
 }
 function armarCruces(roads) {
-  semaforos.length = 0;
+  semaforos.length = 0; postes.length = 0;
   for (const e of roads) { e.alto = null; (e.b.inc ||= []).push(e); }
   const esAv = e => AVENIDA.has(e.L.hw);
   const nodos = [...new Set(roads.map(e => e.b))];
@@ -124,6 +125,7 @@ function armarCruces(roads) {
     if (ancho(m) > ANCHO) continue;
     raiz[b] = a; grupo[a] = m;
   }
+  const libre = sitioLibre(roads);
   const conSemaforo = new Set();
   cand.forEach((_, i) => {
     if (find(i) !== i) return;
@@ -138,7 +140,11 @@ function armarCruces(roads) {
     const vA = rnd(25, 35), vB = rnd(15, 25), ciclo = vA + vB + 2 * (AMARILLO + TODO_ROJO);
     const sm = { x: 0, y: 0, z: 0, nodos: grupo[i], entradas: entran, vA, vB, ciclo, off: rnd(0, ciclo) };
     for (const n of grupo[i]) { sm.x += n.x / C.size; sm.y += n.y / C.size; sm.z += n.z / C.size; conSemaforo.add(n); }
-    for (const e of entran) e.alto = { sm, g: g(e), d0: Math.min(2.5, e.len / 2) };
+    for (const e of entran) {
+      e.alto = { sm, g: g(e), d0: linea(e) };
+      const p = ponerPoste(e, libre);
+      if (p && !postes.some(q => q.sm === sm && Math.hypot(q.x - p.x, q.y - p.y) < 4)) postes.push({ poste: true, sm, g: g(e), tramo: e, ...p, zp: 3 });
+    }
     semaforos.push(sm);
   });
   // pare: una calle chica que llega a una avenida (fuera de los cruces con semaforo) para, mira y sigue
@@ -146,8 +152,51 @@ function armarCruces(roads) {
     if (conSemaforo.has(n)) continue;
     const cruza = n.inc.filter(esAv);
     if (!cruza.length && !n.out.some(e => e.ok && esAv(e))) continue;
-    for (const e of n.inc) if (CHICA.has(e.L.hw)) e.alto = { pare: true, cruza, d0: Math.min(1.5, e.len / 2) };
+    for (const e of n.inc) if (CHICA.has(e.L.hw)) e.alto = { pare: true, cruza, d0: linea(e) };
   }
+}
+// el poste del semaforo de una entrada: en la vereda de la derecha, a la altura de la linea. Si ahi hay otra calzada
+// (rotondas, cruces de calzadas separadas) o un edificio, se corre hacia atras o, si la via es de un sentido, a la
+// izquierda; si no hay sitio, ese poste no se dibuja (la luz igual funciona)
+function ponerPoste(e, libre) {
+  const w = (e.L.w || 6) / 2 + 0.8, d = e.alto.d0 - 0.2;
+  for (const [atras, lado] of [[d, w], [d + 2, w], [d + 4, w], ...(e.L.ow ? [[d, -w], [d + 2, -w]] : [])]) {
+    const x = e.b.x - e.ux * atras + e.uy * lado, y = e.b.y - e.uy * atras - e.ux * lado;
+    const z = e.b.z + (e.a.z - e.b.z) * Math.min(1, atras / e.len);
+    if (libre(x, y, z)) return { x, y, z };
+  }
+  return null;
+}
+// si en (x, y), a la altura z, no hay calzada (a menos de 2,5 m de altura: la Via Expresa va abajo, en su zanja)
+// ni edificio. Las calzadas van en una rejilla propia de CEL m
+function sitioLibre(roads) {
+  const CEL = 16, celdas = new Map(), k = (i, j) => i * 100003 + j;
+  for (const e of roads) {
+    const r = (e.L.w || 6) / 2 + 1;
+    for (let i = Math.floor((Math.min(e.a.x, e.b.x) - r) / CEL); i <= Math.floor((Math.max(e.a.x, e.b.x) + r) / CEL); i++)
+      for (let j = Math.floor((Math.min(e.a.y, e.b.y) - r) / CEL); j <= Math.floor((Math.max(e.a.y, e.b.y) + r) / CEL); j++) {
+        const c = celdas.get(k(i, j));
+        c ? c.push(e) : celdas.set(k(i, j), [e]);
+      }
+  }
+  return (x, y, z) => {
+    for (const e of celdas.get(k(Math.floor(x / CEL), Math.floor(y / CEL))) || []) {
+      if (Math.abs((e.a.z + e.b.z) / 2 - z) > 2.5) continue;
+      const t = Math.max(0, Math.min(e.len, (x - e.a.x) * e.ux + (y - e.a.y) * e.uy));
+      if (Math.hypot(x - e.a.x - e.ux * t, y - e.a.y - e.uy * t) < (e.L.w || 6) / 2 + 0.3) return false;
+    }
+    let ok = true;
+    gridQuery(x, y, x, y, b => { if (ok && b.kind === "b" && b.top > z && inPoly(b.p, x, y)) ok = false; });
+    return ok;
+  };
+}
+// la linea de parada (metros antes del nodo): antes de la calzada que se cruza (su mitad y un metro), no en medio de
+// ella. Puede caer en el tramo anterior (altoDelante mira la ruta), pero no mas atras ni a mas de 8 m
+function linea(e) {
+  const cruzan = [...e.b.inc, ...e.b.out].filter(f => f.L !== e.L && Math.abs(f.ux * e.uy - f.uy * e.ux) > 0.5);
+  const media = cruzan.length ? Math.max(...cruzan.map(f => (f.L.w || 6) / 2)) : 2;
+  const antes = e.a.inc && e.a.inc.length ? Math.min(...e.a.inc.map(f => f.len)) : 0;
+  return Math.max(Math.min(1, e.len / 2), Math.min(media + 1, 8, e.len + antes - 1));
 }
 
 export function setupScene(sc) {

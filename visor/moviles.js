@@ -1,5 +1,5 @@
 // El dibujo de lo que se mueve: autos, buses, articulados, gente y gatos, de cerca y de lejos. Ver docs/visor.md.
-import { ART, METRO_SIDE, METRO_SKIRT, METRO_TOP, cars, cats, refrescarVivas, viva, walkers } from "./transito.js";
+import { ART, METRO_SIDE, METRO_SKIRT, METRO_TOP, cars, cats, luz, postes, refrescarVivas, viva, walkers } from "./transito.js";
 import { EST, drawPublico, estTapa, jugadores, drawBall } from "./partido.js";
 import { ISO_S, PLAT, TINY_PPM, dpr } from "./estado.js";
 import { PLATO, maxTop, onGround, onPlat } from "./terreno.js";
@@ -91,6 +91,25 @@ function drawCar(g, P, c) {
   drawBox(g, P, body, 0.3, 1.0, c.color, c.color);
   drawBox(g, P, boxPts(c.x, c.y, ca, sa, 2.2, 1.6, -0.2), 1.0, 1.55, rgb(c.color, 0.95), [52, 64, 78]);
 }
+// el semaforo: poste gris y cabeza oscura con la luz (verde, ambar o rojo) en sus cuatro caras, asi se lee igual
+// desde las 8 vistas. De lejos (tiny) no se dibuja
+const LUZ = { v: [70, 225, 120], a: [255, 190, 40], r: [240, 52, 44] };
+function drawPoste(g, P, o) {
+  drawBox(g, P, boxPts(o.x, o.y, 1, 0, 0.2, 0.2), 0, 2.7, [70, 72, 78], [70, 72, 78]);
+  drawBox(g, P, boxPts(o.x, o.y, 1, 0, 0.5, 0.5), 2.7, 3.6, [34, 36, 40], [34, 36, 40], [[2.85, 3.45, LUZ[luz(o.sm, o.g)], 0.1]]);
+}
+// por debajo de POSTE_PPM px por metro la cabeza mide menos de 3 px: tres rectangulos y la oclusion probada en un
+// punto (hiddenTiny, a la altura de la cabeza) en vez de dos cajas recortadas con siluetas en el lienzo aparte, que
+// con unas decenas de postes a la vista subia paint ~2.5 ms
+const POSTE_PPM = 6;
+function drawPosteChico(g, P, o) {
+  const [bx, by] = P.p(o.x, o.y, 0), s = ISO_S * P.unit, hz = -P.hy, r = Math.round;
+  const w = Math.max(1, r(0.2 * s)), hw = Math.max(1, r(0.6 * s)), x = r(bx - w / 2), hx = r(bx - hw / 2);
+  const y0 = r(by - 2.7 * hz), y1 = r(by - 3.6 * hz), yb = r(by - 3.45 * hz);
+  g.fillStyle = "rgb(70,72,78)"; g.fillRect(x, y0, w, r(by) - y0);
+  g.fillStyle = "rgb(34,36,40)"; g.fillRect(hx, y1, hw, Math.max(1, y0 - y1));
+  g.fillStyle = rgb(LUZ[luz(o.sm, o.g)]); g.fillRect(hx, yb, hw, Math.max(1, r(by - 2.85 * hz) - yb));
+}
 export function drawWalker(g, P, w) {
   const big = w.big || 1.4;  // figuritas un poco mas grandes que la escala, como en una maqueta (la que se maneja, mas)
   const [bx, by] = P.p(w.x, w.y, 0), u = P.unit, hz = -P.hy * big;  // px por metro de altura
@@ -153,8 +172,8 @@ export function occluders(P, o, bb, d) {
 export function moverBox(P, o) {
   if (o.fountain) return fountainBox(P, o);
   // el parapente: el ala (que se inclina al virar) llega ~7 m a los lados y ~8 m sobre el piloto
-  const r = o.persona ? 3.4 : o.parapente ? 7.5 : (o.len || 1) / 2 + 1.2, z0 = o.z || 0;
-  const top = o.persona ? 5.2 : o.parapente ? 8.5 : o.bus ? 3.4 : o.car ? 1.7 : o.walker || o.surfer ? 2.6 : 1;
+  const r = o.persona ? 3.4 : o.parapente ? 7.5 : o.poste ? 0.6 : (o.len || 1) / 2 + 1.2, z0 = o.z || 0;
+  const top = o.persona ? 5.2 : o.parapente ? 8.5 : o.poste ? 3.7 : o.bus ? 3.4 : o.car ? 1.7 : o.walker || o.surfer ? 2.6 : 1;
   const pad = o.persona ? 8 * dpr : 2;  // su anillo tiene un minimo en pixeles
   let a = Infinity, c = Infinity, e = -Infinity, f = -Infinity;
   for (const [x, y] of [[o.x - r, o.y - r], [o.x + r, o.y - r], [o.x - r, o.y + r], [o.x + r, o.y + r]]) for (const z of [z0, z0 + top]) {
@@ -211,12 +230,12 @@ function drawTiny(g, P, o) {
   else drawBox(g, P, body, 0, 1.3, o.color, o.color);
 }
 export function drawMovers(P) {
-  const W = fx.width, H = fx.height, list = [], tiny = ISO_S * P.unit < TINY_PPM;
+  const W = fx.width, H = fx.height, list = [], tiny = ISO_S * P.unit < TINY_PPM, chico = ISO_S * P.unit < POSTE_PPM;
   for (const f of fountains) f._vis = false;
   refrescarVivas();
   drawPublico(P);  // antes que los jugadores: esta en las gradas, detras de la cancha
-  for (const arr of [cars, walkers, cats, surfers, parapentes, fountains, jugadores]) for (const o of arr) {
-    if (!viva(o) || o.fuera || (o.parapente && !enElAire(o))) continue;  // surfistas fuera del agua y parapentes de noche
+  for (const arr of [cars, walkers, cats, surfers, parapentes, fountains, jugadores, tiny ? [] : postes]) for (const o of arr) {
+    if (!o.poste && (!viva(o) || o.fuera || (o.parapente && !enElAire(o)))) continue;  // surfistas fuera del agua y parapentes de noche
     const bb = moverBox(P, o);
     if (bb[2] < 0 || bb[0] > W || bb[3] < 0 || bb[1] > H) continue;
     list.push({ o, bb, d: P.depth(o.x, o.y) });
@@ -233,12 +252,13 @@ export function drawMovers(P) {
   }
   const draw = o => g => {
     const Q = lift(P, o.z || 0);
-    o.persona ? drawYo(g, Q, o) : o.car ? drawCar(g, Q, o) : o.walker ? drawWalker(g, Q, o) : o.ball ? drawBall(g, Q, o) : o.surfer ? drawSurfer(g, Q, o)
+    o.persona ? drawYo(g, Q, o) : o.poste ? drawPoste(g, Q, o) : o.car ? drawCar(g, Q, o) : o.walker ? drawWalker(g, Q, o) : o.ball ? drawBall(g, Q, o) : o.surfer ? drawSurfer(g, Q, o)
       : o.parapente ? drawParapente(g, Q, o)
       : o.fountain ? drawFountain(g, Q, o, false) : drawCat(g, Q, o);
   };
   for (const { o, bb, d } of list) {
     if (o.est && estTapa(P, o)) continue;  // dentro del estadio: lo tapan las gradas o el techo
+    if (o.poste && chico) { if (!hiddenTiny(P, o, d)) drawPosteChico(fctx, lift(P, o.z || 0), o); continue; }
     const occ = occluders(P, o, bb, d);
     if (o.fountain || o.persona) { o._vis = true; o._bb = bb; o._occ = occ; }  // de noche drawBeams la vuelve a dibujar con luz
     if (occ.length) drawOccluded(P, bb, occ, draw(o));

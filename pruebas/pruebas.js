@@ -134,18 +134,27 @@ prueba("semaforos", "Los autos paran en los semáforos y el tránsito no se trab
   let choque = 0, enRojoMax = 0;
   // el que esta parado antes de la linea de un semaforo en rojo (en su tramo o en el siguiente)
   const esperaRojo = c => [c.e, c.next].some(e => e && e.alto && e.alto.sm && TL.luz(e.alto.sm, e.alto.g) === "r");
+  // de la trompa a la linea del tramo e (que puede caer en el tramo de antes, donde va el auto); null si ya no va a e
+  const aLinea = (c, e) => c.e === e ? e.len - e.alto.d0 - c.len / 2 - c.s
+    : c.next === e ? c.e.len - c.s + e.len - e.alto.d0 - c.len / 2 : null;
   const cruzaEnRojo = paso => {  // pasos de paso s; cuenta los que cruzan una linea con la luz en rojo
-    const antes = autos.map(c => { const a = c.e.alto; return a && a.sm && c.libre !== c.e ? [c, c.e, c.s, TL.luz(a.sm, a.g)] : null; });
+    const antes = autos.map(c => {
+      const e = [c.e, c.next].find(e => e && e.alto && e.alto.sm && c.libre !== e && aLinea(c, e) >= 0);
+      return e ? [c, e, TL.luz(e.alto.sm, e.alto.g)] : null;
+    });
     TL.step(paso, paso);
     let n = 0;
     for (const x of antes) if (x) {
-      const [c, e, s, l] = x, linea = e.len - e.alto.d0 - c.len / 2;
-      if (l === "r" && s <= linea && (c.e !== e || c.s > linea + 1e-6)) n++;
+      const [c, e, l] = x, d = aLinea(c, e);
+      if (l === "r" && d !== null && d < -1e-6) n++;
     }
     return n;
   };
+  const P = TL.postes, colores = P.map(() => new Set());  // los postes que se dibujan: cada uno pasa por verde y rojo
+  if (!P.length) falla("no hay postes de semáforo");
   let cruzan = 0;
   for (let k = 0; k < 180; k++) {
+    P.forEach((p, i) => colores[i].add(TL.luz(p.sm, p.g)));
     for (let i = 0; i < 30; i++) cruzan += cruzaEnRojo(1 / 30);
     S.forEach((s, i) => {
       const a = TL.luz(s, 0), b = TL.luz(s, 1);
@@ -157,10 +166,12 @@ prueba("semaforos", "Los autos paran en los semáforos y el tránsito no se trab
   }
   for (let k = 0; k < 600; k++) cruzan += cruzaEnRojo(0.1);
   const sinVerde = verde.filter(v => !v[0] || !v[1]).length, trab = T.trabados - t0.trabados, rojo = T.enRojo - t0.enRojo;
-  const txt = `${S.length} semáforos; hasta ${enRojoMax} de ${autos.length} autos esperando en rojo a la vez; en 4 min, ${trab} trabados ` +
+  const fijos = colores.filter(c => !c.has("v") || !c.has("r")).length, sinPoste = S.filter(s => !P.some(p => p.sm === s)).length;
+  const txt = `${S.length} semáforos con ${P.length} postes (${sinPoste} sin poste); hasta ${enRojoMax} de ${autos.length} autos esperando en rojo a la vez; en 4 min, ${trab} trabados ` +
     `y ${rojo} que ya no alcanzaban a frenar; ${cruzan} cruzaron la línea en rojo`;
   if (choque) falla(`${choque} veces con paso para los dos grupos a la vez; ` + txt);
   if (sinVerde) falla(`${sinVerde} semáforos con un grupo que nunca tuvo verde en 3 min; ` + txt);
+  if (fijos) falla(`${fijos} postes que no pasaron por verde y rojo en 3 min; ` + txt);
   if (!enRojoMax) falla("ningún auto paró en rojo; " + txt);
   if (cruzan) falla(txt);
   if (trab > autos.length * 0.02) falla(txt);
