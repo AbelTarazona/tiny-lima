@@ -25,7 +25,7 @@ Esto es lo que se usó para generar el mapa:
 | `python overture.py` | rehace `data/overture_buildings.json` con las huellas de Overture que OSM no tiene; después hay que correr `gem15.py` | ~1 min (consulta el parquet público de Overture en S3, sin cuenta) |
 | `python gem15.py` | rehace `data/gem15_heights.json` con las alturas de GEM-15; después hay que correr `render.py --all` | ~10 s (baja ~1 MB) |
 
-| `python render.py data/estadio/osm.json --all` | dibuja la zona del Estadio Nacional en `tiles/z/estadio/` y la suma a `"zones"` del manifiesto principal (ver [arquitectura.md](arquitectura.md#zonas)). Antes van `python overture.py data/estadio/osm.json` y `python gem15.py data/estadio/osm.json` | ~5 min |
+| `python render.py data/cercado/osm.json --all` | dibuja la zona de Breña y Cercado de Lima (con el Estadio Nacional) en `tiles/z/cercado/` y la suma a `"zones"` del manifiesto principal (ver [arquitectura.md](arquitectura.md#zonas)). Antes van `python overture.py data/cercado/osm.json` y `python gem15.py data/cercado/osm.json`. Una vista sola tarda ~82 s y llega a 2.2 GB (14 784 edificios, 1.7 veces el recuadro de Miraflores): con 8 procesos no alcanzan 10 GB libres, así que se corrió con 4 | ~27 min |
 
 Si regeneras sin `--all`, el `build` del manifiesto no cambia y el navegador puede seguir mostrando lo que tiene en caché. En ese caso recarga con Ctrl+F5 o corre `--all`.
 

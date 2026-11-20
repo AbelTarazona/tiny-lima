@@ -28,7 +28,7 @@ Lo que se encontró en noviembre de 2026 (falta probar cada fuente desde el nave
 Todo esto cambia el mapa, así que hay que seguir los pasos de GEM-15 del [CLAUDE.md](../CLAUDE.md) (`overture.py`, `gem15.py`, `render.py --all` y revisar la cobertura).
 
 - **Ampliar Miraflores al noreste:** la Av. Pardo hacia San Isidro. La Av. Pardo ya está dentro del recuadro; lo que falta es tierra adentro, y ahí el recuadro topa al norte con el de San Isidro y al este quedan solo ~300 m hasta el de Surquillo (`zonas.py`). Antes de estirarlo habría que decidir si las zonas vecinas pueden pisarse. El sur ya se amplió (ver [Hechas](#hechas)); el Puente de los Suspiros cae en el recuadro de Barranco.
-- **Centro Histórico** con la Plaza de Armas, la Catedral, el Palacio de Gobierno y los balcones, dibujados a mano en `lugares/` como el Estadio Nacional. Es probablemente lo que más se compartiría.
+- **Centro Histórico** con la Plaza de Armas, la Catedral, el Palacio de Gobierno y los balcones, dibujados a mano en `lugares/` como el Estadio Nacional. Es probablemente lo que más se compartiría. La Plaza de Armas ya cae en la zona de Breña y Cercado de Lima (`cercado`), pero con los edificios de OSM, no a mano.
 - **Más íconos a mano.** Ya están la iglesia, el JW Marriott, la Rosa Náutica, la Huaca Pucllana y el Estadio Nacional (ver [datos-osm.md](datos-osm.md#casos-especiales)). Siguen el AC Hotel Lima, el Hilton, las torres altas del malecón (algunas sin nombre en OSM), el Faro de la Marina y el Larcomar si se amplía la zona.
 - **Viajar entre zonas en el Metropolitano o la Línea 1.** El minimapa ya salta de una zona a otra. Un «viaje» por la línea las uniría como una sola ciudad en vez de recuadros sueltos.
 

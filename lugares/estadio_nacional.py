@@ -1,4 +1,4 @@
-"""El Estadio Nacional (zona estadio, ver zonas.py): el tazon de tribunas, su fachada y techo, la torre Miguel
+"""El Estadio Nacional (zona cercado, ver zonas.py): el tazon de tribunas, su fachada y techo, la torre Miguel
 Dasso y la Antorcha, su sombra y su piso, y lo que el visor necesita para el partido.
 
 No es una ficha de lugares/ (es una relacion, usa partes de OSM y cambia el orden de dibujo): motor.py lo
@@ -10,7 +10,7 @@ import math
 import motor
 
 
-# ---- el Estadio Nacional (zona estadio, ver zonas.py) ----
+# ---- el Estadio Nacional (zona cercado, ver zonas.py) ----
 # En OSM es una relacion multipoligono building=grandstand con height 50 y min_height 5: un anillo de
 # tribunas con el hueco de la cancha. Se dibuja como un tazon de gradas (draw_estadio), no como un bloque.
 ESTADIO_ID = 6560466  # la relacion (los ids de relacion y de way numeran aparte: se mira tambien el tipo)
