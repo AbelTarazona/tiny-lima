@@ -494,6 +494,38 @@ Sirven para probar desde la consola o con automatización:
 | `simularClima(d)` | poner el clima simulado de la fecha `d` (`new Date(2026, 6, 15, 9)`: julio a las 9:00) y pintar; dura hasta el próximo pedido |
 | `pedirClima()` | pedir ya a Open-Meteo; promesa del clima que quedó |
 | `night` | datos de la noche: `lamps` (faroles), `glowMs` (lo que costó el último pintado de `#glow`), `glowScale` |
+| `errores` | lo que falló desde que abrió la página: errores, promesas rechazadas, `console.error` y recursos que no cargaron (lo junta un `<script>` al principio de `index.html`, antes que los módulos) |
+| `listo()` | si la vista está quieta y completa: hay escena, no hay giro, vuelo ni giro libre, y todos los cuadros de la vista llegaron y se ven |
+| `volando` | cuántos parapentes están en el aire ahora |
+| `viva(o)` | si el móvil `o` está en una zona que se simula (las zonas que no se ven no avanzan) |
+
+## Pruebas automáticas
+
+En `pruebas/` hay una página que abre el visor en un `<iframe>` de 1024×768 y lo maneja con estos ganchos:
+
+```powershell
+python pruebas/correr.py
+```
+
+`correr.py` usa solo la biblioteca estándar de Python. Levanta un servidor en un puerto libre, abre la página en Chrome o Edge sin ventana (`--headless --dump-dom`) y escribe una línea por prueba. Usa un perfil nuevo en cada corrida, porque con caché Chrome puede seguir usando módulos viejos. Tarda unos 15 s. Sale con 0 si todo pasa, 1 si algo falla y 2 si algo no se pudo correr. Opciones:
+
+- `--solo giro,clima` corre solo esas pruebas.
+- `--chrome RUTA` usa otro navegador.
+
+También se puede abrir `http://localhost:8642/pruebas/` con el servidor de siempre (`?solo=giro` funciona igual). El resultado queda en la lista, en el título de la pestaña (`✓ 6/6`) y en `window.resultado`. La pestaña tiene que verse: con el panel o la pestaña oculta, `img.decode()` no termina y la vista nunca queda completa, así que las pruebas salen como «no se pudo correr». Antes de cambiar algo de la capa viva o del giro, conviene correrlas.
+
+Cada prueba pasa, falla o no se pudo correr (por ejemplo, si la vista no quedó completa en 25 s):
+
+| Clave | Qué comprueba |
+|---|---|
+| `carga` | el visor carga sin nada en `errores` |
+| `giro` | con la capa viva quieta (`setAnim(false)`, de día, con sol), 8 giros a la derecha y después 8 a la izquierda dejan `#map` y `#fx` idénticos píxel a píxel. Si no, dice cuántos píxeles cambian, dónde y qué móvil está cerca |
+| `moviles` | con `step(20)`, al menos el 60 % de los autos y de las personas de las zonas simuladas se mueve más de medio metro, y algún gato también |
+| `parapentes` | a las 12 vuela alguno; a las 22, ninguno |
+| `clima` | con `setClima('soleado')` el cielo queda despejado (`visto.gris` < 0.05, sin velo `#cielo`); con `'garua'` se cierra (> 0.8, con velo); y vuelve |
+| `sinerrores` | nada nuevo en `errores` durante las pruebas |
+
+Para agregar una prueba, se escribe `prueba(clave, nombre, async () => …)` en `pruebas/pruebas.js`. La función devuelve el detalle, y llama `falla(msg)` o `noCorre(msg)`. `fijar()` deja todo quieto y `quieta()` espera la vista completa. Mientras espera, pinta (como el bucle), así que no depende de `requestAnimationFrame`.
 
 ## Rendimiento medido
 
