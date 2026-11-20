@@ -5,8 +5,8 @@ import { ISO_S } from "./estado.js";
 import { viva } from "./transito.js";
 
 // ======== el partido en el Estadio Nacional ========
-// 22 jugadores, el arbitro y la pelota sobre la cancha que dibuja render.py (scene.estadio, de la zona del
-// estadio). Se juega en coordenadas de la cancha: u a lo largo (los arcos en u = ±hl) y v a lo ancho.
+// 22 jugadores, el arbitro y la pelota sobre la cancha que dibuja render.py (scene.estadio, de la zona
+// cercado). Se juega en coordenadas de la cancha: u a lo largo (los arcos en u = ±hl) y v a lo ancho.
 // Un 4-4-2 que se corre con la pelota, el mas cercano de cada equipo va a buscarla, el que la tiene avanza y
 // la pasa o patea al arco; el arquero ataja o es gol, y se vuelve a sacar del medio.
 // Lo que tapa a un jugador no es el bloque de 34 m del estadio sino las gradas y el techo (estTapa).

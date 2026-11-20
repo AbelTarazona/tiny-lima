@@ -27,14 +27,14 @@ index.html + visor/*.js  (visor: HTML + CSS + JS vanilla, Canvas 2D, sin depende
 
 ## Zonas
 
-El mapa puede tener más de un recuadro. `zonas.py` los define: Miraflores (`data/`, `tiles/`) y el Estadio Nacional (`data/estadio/`, `tiles/z/estadio/`), del Parque de la Reserva al de la Exposición. `render.py`, `overture.py` y `gem15.py` eligen la zona por el archivo de datos que reciben (`python render.py data/estadio/osm.json --all`).
+El mapa puede tener más de un recuadro. `zonas.py` los define: Miraflores (`data/`, `tiles/`) y Breña y Cercado de Lima (`data/cercado/`, `tiles/z/cercado/`), del Parque de la Reserva y el Campo de Marte, con el Estadio Nacional, a la Plaza Ramón Castilla y la Plaza de Armas. Esta zona junta, desde el 20 de noviembre de 2026, las antiguas `estadio` y `brena` con el pedazo de Cercado que había entre las dos. `render.py`, `overture.py` y `gem15.py` eligen la zona por el archivo de datos que reciben (`python render.py data/cercado/osm.json --all`).
 
 Todas usan el mismo origen de metros, el centro del recuadro de Miraflores (`ORIGEN_BBOX`). Así un punto cae en los mismos metros en todas y el visor las pone en su lugar real, sin costuras. Lo que hay entre una zona y otra no se dibuja y queda negro. Una zona sin costa (`"costa": False`) no tiene acantilado ni mar.
 
 Al dibujar una zona, `render.py` agrega su entrada al `manifest.json` principal, en `"zones"`:
 
 ```jsonc
-"zones": [{"slug": "estadio", "nombre": "Estadio Nacional", "dir": "z/estadio/", "build": 1795..., "start": [x, y],
+"zones": [{"slug": "cercado", "nombre": "Breña y Cercado de Lima", "dir": "z/cercado/", "build": 1795..., "start": [x, y],
            "views": [ /* como las de Miraflores */ ], "motion": [ /* idem */ ]}]
 ```
 

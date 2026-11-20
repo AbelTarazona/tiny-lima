@@ -48,18 +48,23 @@ ZONAS = {
         # el ultimo trozo de Benavides (hacia el este) antes de Larco, entre 406007411 y el cruce
         "carril_bus": {406007422},
     },
-    "estadio": {
-        "nombre": "Estadio Nacional",
-        # del Parque de la Reserva al Parque de la Exposicion, con el Campo de Marte; mismo oeste y este que Miraflores
-        "bbox": (-12.0760, -77.0450, -12.0595, -77.0245),
-        "src": "data/estadio/osm.json",
-        "out": "tiles/z/estadio",
+    "cercado": {
+        "nombre": "Breña y Cercado de Lima",
+        "lugar": "Estadio Nacional y Plaza Ramón Castilla",
+        # las antiguas zonas "estadio" (-12.0760, -77.0450, -12.0595, -77.0245) y "brena" (-12.0516, -77.0532, -12.0351,
+        # -77.0331) unidas el 2026-11-20, con el pedazo de Cercado que habia entre las dos: del Parque de la Reserva y
+        # el Campo de Marte al norte hasta la Plaza Ramon Castilla y la Plaza de Armas. El estadio esta en el distrito
+        # de Lima (Nominatim, relacion 1944756), y el recuadro toma la parte este del distrito de Brena (1944693). Al
+        # oeste topa con Pueblo Libre (se recorto 120 m de lo que era "brena") y al noreste se movio Rimac al este
+        "bbox": (-12.0760, -77.0520, -12.0351, -77.0245),
+        "src": "data/cercado/osm.json",
+        "out": "tiles/z/cercado",
         "costa": False,  # todo es meseta
         "inicio": (-12.0671, -77.0336),  # el centro de la cancha del estadio
     },
     # ---- los otros distritos de Lima Metropolitana (2026-11-19): todavia sin datos ni dibujo ----
     # Un recuadro por distrito alrededor de su lugar mas representativo ("lugar"; "inicio" es ese punto, sacado de
-    # Nominatim/OSM). Cada uno mide 1.8 x 2.2 km (como el del estadio), recortado donde chocaba con un vecino: los
+    # Nominatim/OSM). Cada uno mide 1.8 x 2.2 km (como el del antiguo recuadro del estadio), recortado donde chocaba con un vecino: los
     # recuadros no se tocan (ver _solapes). Cada sesion que haga una zona edita solo su entrada; si mueve el bbox,
     # tiene que seguir sin chocar. Una zona sin datos no hace nada: render.py y publish.py la saltan.
     "ancon": {
@@ -91,15 +96,6 @@ ZONAS = {
         "out": "tiles/z/barranco",
         "costa": False,  # tiene mar: falta elegir los ways del acantilado y la orilla
         "inicio": (-12.14917, -77.02259),
-    },
-    "brena": {
-        "nombre": "Breña",
-        "lugar": "Plaza Ramón Castilla",
-        "bbox": (-12.0516, -77.0532, -12.0351, -77.0331),
-        "src": "data/brena/osm.json",
-        "out": "tiles/z/brena",
-        "costa": False,
-        "inicio": (-12.04339, -77.04299),
     },
     "carabayllo": {
         "nombre": "Carabayllo",
@@ -293,7 +289,9 @@ ZONAS = {
     "rimac": {
         "nombre": "Rímac",
         "lugar": "Plaza de Acho",
-        "bbox": (-12.0497, -77.0331, -12.0332, -77.0130),
+        # corrido al este el 2026-11-20 (el oeste estaba en -77.0331) para dejarle sitio a la zona "cercado", hasta
+        # topar con El Agustino: la Plaza de Acho queda a ~130 m del borde oeste
+        "bbox": (-12.0497, -77.0245, -12.0332, -77.0071),
         "src": "data/rimac/osm.json",
         "out": "tiles/z/rimac",
         "costa": False,
