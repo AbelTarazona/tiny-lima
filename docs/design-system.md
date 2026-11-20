@@ -231,6 +231,6 @@ Arequipa a 320 px queda al 44 % de su unidad, casi en el tope y en el límite de
 - **Área táctil**: 44 × 44 px como mínimo en todos los botones, incluido cerrar; el deslizador de la hora tiene 44 px de alto.
 - **Teclado**: mover, girar, acercar, la hora y todos los botones tienen atajo o se alcanzan con `Tab`. Los lugares con nombre se eligen con el buscador (`/`); un edificio sin nombre sigue siendo solo con puntero (limitación conocida). La lista está en [visor.md](visor.md#interfaz-y-controles) y en la ayuda del propio visor (`?`).
 - **Movimiento**: con `prefers-reduced-motion: reduce` la animación del mapa arranca apagada y la interfaz no usa transiciones: la pantalla de arranque se quita de golpe y su barra avanza a saltos. Sin esa preferencia, el arranque se desvanece en 420 ms (160 ms si el mapa ya estaba en caché).
-- **Gestos**: girar con dos dedos tiene siempre alternativa de un solo toque (botones de giro) y de teclado (`Q` / `E`).
+- **Gestos**: girar el mapa es solo con un toque (botones de giro) o con teclado (`Q` / `E`); no hay giro con dos dedos. El pellizco para acercar tiene la alternativa de los botones `+` / `−` y de la rueda.
 - **Nombres**: el letrero es un `<h1>` con `aria-label="Tiny Lima"`, para que el lector no lea «tiny» y «LIMA» por separado. Cada botón de icono tiene `aria-label`; los iconos llevan `aria-hidden`. El botón de la hora anuncia «Hora del mapa: Día 15:00».
 - **Zoom del navegador y muesca**: los márgenes usan `env(safe-area-inset-*)`.
