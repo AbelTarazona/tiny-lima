@@ -12,6 +12,20 @@ Estas ideas van en el visor (`visor/`) y no tocan `tiles/`, así que no hay que 
 - **Fechas del calendario.** Banderas y escarapelas en Fiestas Patrias, la procesión morada del Señor de los Milagros en octubre y fuegos artificiales en la Costa Verde en Año Nuevo. Se activarían solas según la fecha del dispositivo, como ya pasa con la hora.
 - **Sonido ambiente opcional:** el mar cerca de la costa, el tráfico y el público del estadio cuando hay partido. Debe estar apagado por omisión.
 
+## Datos reales y en tiempo real
+
+La idea es que lo que se mueve en el mapa siga a la ciudad de verdad y no solo a una simulación. Hay dos límites:
+- El sitio es estático (Vercel + R2) y no puede llevar claves en el repositorio ni en el navegador. Una fuente que pida clave necesita una función en Vercel que la guarde y haga la consulta.
+- Si la fuente falla o no responde, el visor debe seguir con la simulación de hoy, sin avisos ni huecos.
+
+Lo que se encontró en noviembre de 2026 (falta probar cada fuente desde el navegador):
+
+- **Mar y clima:** es lo más fácil. [Open-Meteo](https://open-meteo.com/en/docs/marine-weather-api) da gratis y sin clave la altura, la dirección y el periodo de las olas, el viento, las nubes y la temperatura, para uso no comercial. Con eso, las olas, los surfistas, la garúa y los parapentes seguirían el día real.
+- **Aviones:** [OpenSky](https://openskynetwork.github.io/opensky-api/rest.html) da la posición de los aviones dentro de un recuadro (`/api/states/all` con `lamin`, `lamax`, `lomin` y `lomax`), sin cuenta y con datos cada 10 s. Se verían pasar los que entran o salen del aeropuerto Jorge Chávez. No se sabe si responde a pedidos desde otro dominio (CORS). Si no, haría falta la función de Vercel.
+- **Tráfico:** [TomTom Traffic Flow](https://developer.tomtom.com/pricing) da la velocidad real por tramo de calle, con una cuota gratis (las cifras de su página no son claras: unos 2 500 pedidos al día o un tope mensual). Pide clave, así que iría por la función de Vercel. Con la velocidad de cada tramo, los autos irían más lentos o más densos donde de verdad hay atasco.
+- **Metropolitano y metro:** no se encontró un feed público en tiempo real. Los operadores mandan su GPS a la ATU, pero la ATU no lo publica. Lo que sí se puede hacer es usar las frecuencias y los horarios publicados: buses que salen cada tantos minutos según la hora, servicios expresos solo en hora punta y nada de noche. Hay que vigilar si la ATU publica un GTFS Realtime.
+- **Tráfico típico por hora:** sin tiempo real, la cantidad de autos y buses puede seguir la curva de un día normal de Lima: hora punta en la mañana y en la tarde, calles vacías de madrugada. Es más barato y no falla nunca.
+
 ## Más mapa
 
 Todo esto cambia el mapa, así que hay que seguir los pasos de GEM-15 del [CLAUDE.md](../CLAUDE.md) (`overture.py`, `gem15.py`, `render.py --all` y revisar la cobertura).
