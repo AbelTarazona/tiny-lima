@@ -452,7 +452,7 @@ def bloques(c, m, img):
     if (MARCA / m["slug"] / "portada.png").exists():
         pw, ph = Image.open(MARCA / m["slug"] / "portada.png").size
         imagen = f"{url}{base}portada.png"
-        alt = f"{titulo}: {c['lugar']} en pixel art isométrico. {LEMA}"
+        alt = f"{titulo}: {c['nombre']} en pixel art isométrico. {LEMA}"
         head += [f'<meta property="og:image" content="{imagen}">',
                  '<meta property="og:image:type" content="image/png">',
                  f'<meta property="og:image:width" content="{pw}">',

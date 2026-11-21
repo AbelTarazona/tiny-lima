@@ -1,6 +1,6 @@
 # Tiny Lima
 
-Mapa isométrico en pixel art de Miraflores (Lima). Cubre desde la Huaca Pucllana, pasando por el Parque Kennedy, hasta el malecón, y baja por el acantilado a la Costa Verde, con sus playas, los muelles y el mar. Al sur pasa Larcomar y llega hasta la Quebrada de Armendáriz, en el borde con Barranco. Son unos 2.2 km × 3.6 km.
+Mapa isométrico en pixel art de Lima, distrito por distrito. La primera muestra es Miraflores: cubre desde la Huaca Pucllana, pasando por el Parque Kennedy, hasta el malecón, y baja por el acantilado a la Costa Verde, con sus playas, los muelles y el mar. Al sur pasa Larcomar y llega hasta la Quebrada de Armendáriz, en el borde con Barranco. Son unos 2.2 km × 3.6 km. Después se sumaron Breña y Cercado de Lima (con el Estadio Nacional), Ate y Ancón.
 
 Se puede girar en 8 vistas, tiene efecto maqueta (tilt-shift), y al hacer clic en edificios y parques muestra sus datos. Sobre las imágenes se mueven autos, buses, peatones y gatos, y se puede manejar una persona por las calles.
 

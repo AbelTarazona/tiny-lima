@@ -1,6 +1,6 @@
 # Tiny Lima
 
-Mapa isométrico en pixel art de Miraflores, dibujado por código desde OpenStreetMap (`render.py`) y mostrado en `index.html`. Ver README.md y docs/.
+Mapa isométrico en pixel art de Lima, distrito por distrito (empezando por Miraflores), dibujado por código desde OpenStreetMap (`render.py`) y mostrado en `index.html`. Ver README.md y docs/.
 
 ## Al agregar o cambiar algo del mapa, revisar también GEM-15
 
