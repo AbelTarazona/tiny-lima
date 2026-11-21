@@ -381,12 +381,13 @@ def portada(c, m, L, sim):
         escribe(L["ui"], L["ui"].avances(r, cuerpo)[0], MARGEN, y + L["ui"].base(cuerpo, alto / cuerpo), cuerpo, CLARO)
         y += alto
 
-    # la etiqueta: el dominio y la muestra, en tinta sobre papel
+    # la etiqueta: el dominio y, a la derecha, el pie de la ciudad («pie» en ciudades.json; si no hay, la muestra),
+    # en tinta sobre papel. La portada es de todo el sitio, así que no nombra una zona cuando hay varias
     d.rectangle((0, (H - PIE) * S, W * S, H * S), fill=PAPEL)
     cuerpo, mono = 21, L["mono"]
     y = H - PIE / 2 + mono.caja / mono.upm * cuerpo / 2
     izq, _ = mono.avances(c["dominio"].upper(), cuerpo, 0.05)
-    der, ancho = mono.avances(m["subtitulo"].upper(), cuerpo, 0.05)
+    der, ancho = mono.avances(c.get("pie", m["subtitulo"]).upper(), cuerpo, 0.05)
     escribe(mono, izq, MARGEN, y, cuerpo, TINTA)
     escribe(mono, der, W - MARGEN - ancho + 0.05 * cuerpo, y, cuerpo, TINTA)
     return im.reduce(S)

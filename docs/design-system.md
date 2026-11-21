@@ -21,7 +21,7 @@ La marca no se dibuja a mano: sale de tres datos de la ciudad.
 | Lema | «Ciudades enteras, tamaño muestra.» |
 | Subtítulo | «Muestra 01 / 43 · Miraflores · 83 m»: número de muestra, lugar y cota |
 | Logotipo | `marca/<ciudad>/logotipo.svg`: el nombre en trazos, sin fuentes que cargar, para usarlo fuera del visor. «tiny» en el color del piso y la ciudad en crema: va sobre fondo oscuro |
-| Portada | `marca/<ciudad>/portada.png`, 1200 × 630: la imagen que sale al compartir el enlace (`og:image`). El nombre arriba a la izquierda, el lema abajo, el testigo a la derecha y al pie una tira de papel con el dominio y el subtítulo |
+| Portada | `marca/<ciudad>/portada.png`, 1200 × 630: la imagen que sale al compartir el enlace (`og:image`). El nombre arriba a la izquierda, el lema abajo, el testigo a la derecha y al pie una tira de papel con el dominio y el `pie` de la ciudad en `ciudades.json` («Lima, distrito por distrito»; sin él, el subtítulo de la muestra) |
 | Tono | El de una ficha de laboratorio: corto, exacto y honesto con lo que no se sabe. Sin signos de exclamación. Ejemplos: «≈ 24 m, más o menos 8», «GEM-15, no una cinta métrica», «La muestra llegó incompleta: faltan 3 cuadros.» |
 
 El símbolo no se redibuja ni se recolorea a mano: si cambia el mapa, se vuelve a correr `marca.py`. Se muestra siempre con `image-rendering: pixelated` y a múltiplos enteros de su tamaño.
