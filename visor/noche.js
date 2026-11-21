@@ -11,6 +11,7 @@ import { drawOccluded, gridQuery, platRings } from "./siluetas.js";
 import { drawSelection } from "./ficha.js";
 import { hiddenTiny, isLow } from "./moviles.js";
 import { lucesAviones } from "./aviones.js";
+import { lucesAeropuerto } from "./aeropuerto.js";
 import { ahora } from "./fechas.js";
 
 // lo que viene de index.html (el bucle y la direccion de la pagina): se conecta una vez, al cargar
@@ -430,6 +431,7 @@ function drawBeams(P, now, level) {
   };
   dots(fronts, "#fff4d8");
   dots(tails, "#ff3a30");
+  lucesAeropuerto(g, P, now, level);  // y las de los simulados del aeropuerto (visor/aeropuerto.js)
   lucesAviones(g, P, now, level);  // las luces de navegacion de los aviones (visor/aviones.js)
   g.globalAlpha = level;
   if (sel) drawSelection(P, now, g);  // la seleccion, tambien encima del tinte

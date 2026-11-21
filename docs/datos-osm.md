@@ -71,6 +71,15 @@ Las calles que pasan por debajo de una pista o de una plataforma (`tunnel=*`: lo
 
 Esas dos no cuentan como `"src": "gem15"` en `scene.json`.
 
+**Para los aviones simulados.** Las pistas y el rodaje no van con las calles de `scene.json`, pero sí en su clave `aero` (`aero_scene` en `motor.py`), que el visor usa para mover los [aviones simulados](visor.md#aviones-simulados):
+
+- `nodos`: los puntos de las calles de rodaje (`aeroway=taxiway`, salvo las cerradas en anillo), aplanados como `[x0, y0, …]`. Dos ways que comparten un nodo de OSM quedan unidos.
+- `aristas`: los tramos, de a pares de índices de `nodos`.
+- `pistas`: `{ref, w, n}`, con `n` la lista de nodos de la pista en orden; los ways de una misma pista con el mismo `ref` se juntan. Un nodo de la pista que también es de rodaje es una entrada o salida.
+- `puestos`: `{ref, n, p}` por cada `aeroway=parking_position`: `n` es el nodo de rodaje donde empieza la línea de guía (si ninguna punta toca el rodaje, el más cercano) y `p` la línea hasta donde para la nariz.
+
+Con los datos de noviembre de 2026: 1 992 nodos, 2 114 tramos, la 16L/34R con 31 nodos, la 16R/34L con 11 y 166 puestos.
+
 ## Licencia
 
 OSM está bajo **ODbL**. Si publicas el mapa, tienes que mostrar «© colaboradores de OpenStreetMap» con un enlace a https://www.openstreetmap.org/copyright. El visor ya muestra «Datos © OpenStreetMap».
@@ -256,6 +265,8 @@ Una calle de un solo sentido lleva carril exclusivo si tiene `busway:right=lane`
       "nave": 14 }
   ],
   "parks":  [{ "id": 1, "name": "Parque Kennedy", "p": [...], "t": {...}, "z": -55 }],  // parques, playas y muelles; z solo abajo
+  "aero":   { "nodos": [x,y,...], "aristas": [i,j,...], "pistas": [{ "ref": "16L/34R", "w": 45, "n": [i,...] }],
+              "puestos": [{ "ref": "12", "n": i, "p": [x,y,...] }] },  // solo la zona del aeropuerto (ver El aeropuerto)
   "roads":  [{ "p": [...], "w": 7, "hw": "residential", "ow": 0, "n": "Calle ...",
               "z": [z0, z1, ...], "bl": 3.5 }],             // ow: 1 sentido, -1 inverso, 0 doble; z por punto si no es 0
                                                            // bl: ancho del carril exclusivo de buses, a la derecha

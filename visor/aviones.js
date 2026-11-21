@@ -27,6 +27,11 @@ let ultimoT = 0, prox = 0, pidiendo = false;
 export const zDibujo = alt => 40 + 260 * (1 - Math.exp(-Math.max(0, alt) / 3000));
 // y el tamaño: los de arriba se ven un poco más chicos
 const tam = alt => 1 - 0.35 * (1 - Math.exp(-Math.max(0, alt) / 4000));
+// lo mismo para los de verdad y los simulados (visor/aeropuerto.js, con o.sim): la altura real, la que se dibuja
+// (el simulado la trae hecha: en el suelo va a su altura de verdad) y la subida
+export const altDe = o => o.sim ? o.alt : o.d?.alt || 0;
+export const zDe = o => o.sim ? o.zd : zDibujo(o.z);
+const vsDe = o => o.sim ? o.vs : o.d?.vs || 0;
 
 // la cola, por la aerolínea (las 3 letras OACI del vuelo): [cola, franja]
 const COLAS = [
@@ -130,13 +135,15 @@ export function simAviones() {
 
 // ======== dibujo: encima de todo, sin que lo tapen los edificios (va mucho más alto que ellos) ========
 const BLANCO = [238, 240, 243], PANZA = [212, 216, 222], ALA = [196, 200, 208], MOTOR = [120, 124, 134];
+// los colores del avión: los simulados traen los suyos en o.pal (otra librea, para que no se confundan)
+const PAL = { cuerpo: BLANCO, panza: PANZA, ala: ALA, motor: MOTOR };
 // la transparencia: aparece y se va de a pocos, y con panza de burro los que van sobre la nube se ven a medias
-const alfa = o => o.a * (1 - 0.55 * cieloVisto.gris * clamp01(((o.d.alt || 0) - 500) / 700));
+export const alfa = o => o.a * (1 - 0.55 * cieloVisto.gris * clamp01((altDe(o) - 500) / 700));
 
 // mundo -> pantalla en el marco del avión: (lateral, adelante, arriba), con la inclinación del viraje
-function marco(P, o) {
+export function marco(P, o) {
   const ca = Math.cos(o.ang), sa = Math.sin(o.ang), lx = -sa, ly = ca, cb = Math.cos(o.bank), sb = Math.sin(o.bank);
-  const s = tam(o.d.alt || 0), zd = zDibujo(o.z);
+  const s = tam(altDe(o)), zd = zDe(o);
   return { ca, sa, lx, ly, s, zd, W: (lat, fw, up) => {
     const l = (lat * cb - up * sb) * s, h = (up * cb + lat * sb) * s;
     return P.p(o.x + lx * l + ca * fw * s, o.y + ly * l + sa * fw * s, zd + h);
@@ -144,19 +151,22 @@ function marco(P, o) {
 }
 const poly = (g, pts, col) => { g.fillStyle = col; g.beginPath(); g.moveTo(...pts[0]); for (let i = 1; i < pts.length; i++) g.lineTo(...pts[i]); g.closePath(); g.fill(); };
 
-function drawAvion(g, P, o, now) {
-  const { ca, sa, lx, ly, s, zd, W } = marco(P, o);
+export function drawAvion(g, P, o, now) {
+  const { ca, sa, lx, ly, s, zd, W } = marco(P, o), { cuerpo, panza, ala: ALA, motor: MOTOR } = o.pal || PAL;
   const ala = sg => [W(2 * sg, 4, -0.4), W(17 * sg, -7, -0.4 + 1.2), W(17 * sg, -9.5, 0.8), W(2 * sg, -4, -0.4)];  // diedro: sube a la punta
   const cola = sg => [W(1.5 * sg, -14, 0.8), W(6.5 * sg, -18, 1.1), W(6.5 * sg, -19.5, 1.1), W(1.5 * sg, -18.5, 0.8)];
   const motor = sg => drawBox(g, P, boxPts(o.x + (lx * 6 * sg + ca * 0.5) * s, o.y + (ly * 6 * sg + sa * 0.5) * s, ca, sa, 4.5 * s, 2 * s), zd - 2.6 * s, zd - 0.9 * s, MOTOR, MOTOR);
   // qué ala queda detrás: la de la punta más lejana
   const lejos = P.depth(o.x + lx * 17, o.y + ly * 17) > P.depth(o.x - lx * 17, o.y - ly * 17) ? 1 : -1;
   const kl = 0.92 + 0.08 * Math.sign(o.bank * lejos);  // el ala que sube se ve un poco más clara
+  // el tren de aterrizaje (los simulados, en el suelo y cerca): la rueda de la nariz y las dos de atrás, bajo la panza
+  if (o.tren) for (const [lat, fw] of [[0, 13], [3, -2], [-3, -2]])
+    drawBox(g, P, boxPts(o.x + (lx * lat + ca * fw) * s, o.y + (ly * lat + sa * fw) * s, ca, sa, 1.4 * s, 1.1 * s), zd - 3.3 * s, zd - 1.9 * s, [58, 60, 66], [40, 42, 48]);
   motor(lejos);
   poly(g, ala(lejos), rgb(ALA, kl * 0.94)); poly(g, cola(lejos), rgb(ALA, 0.92));
   // el fuselaje: una caja blanca con la nariz más angosta y la panza en sombra
-  drawBox(g, P, boxPts(o.x, o.y, ca, sa, 36 * s, 4 * s), zd - 2 * s, zd + 2 * s, BLANCO, PANZA, [[zd - 2 * s, zd - 1.1 * s, o.franja, 0]]);
-  drawBox(g, P, boxPts(o.x + ca * 19.2 * s, o.y + sa * 19.2 * s, ca, sa, 2.6 * s, 2.8 * s), zd - 1.4 * s, zd + 1.3 * s, BLANCO, PANZA);
+  drawBox(g, P, boxPts(o.x, o.y, ca, sa, 36 * s, 4 * s), zd - 2 * s, zd + 2 * s, cuerpo, panza, [[zd - 2 * s, zd - 1.1 * s, o.franja, 0]]);
+  drawBox(g, P, boxPts(o.x + ca * 19.2 * s, o.y + sa * 19.2 * s, ca, sa, 2.6 * s, 2.8 * s), zd - 1.4 * s, zd + 1.3 * s, cuerpo, panza);
   motor(-lejos);
   poly(g, ala(-lejos), rgb(ALA, (2 - kl) * 0.98)); poly(g, cola(-lejos), rgb(ALA, 0.98));
   // la deriva, con el color de la aerolínea
@@ -165,39 +175,42 @@ function drawAvion(g, P, o, now) {
   luces(g, P, o, now, W, false);
 }
 // de lejos: una cruz del color de la cola
-function drawAvionTiny(g, P, o) {
+export function drawAvionTiny(g, P, o) {
+  const { cuerpo, ala: ALA } = o.pal || PAL;
   const { W } = marco(P, o), u = Math.max(1.5, ISO_S * P.unit * 1.6);
   const alas = () => { g.beginPath(); g.moveTo(...W(15, -7, 0)); g.lineTo(...W(0, 1, 0)); g.lineTo(...W(-15, -7, 0)); g.stroke(); };
-  const cuerpo = () => { g.beginPath(); g.moveTo(...W(0, 19, 0)); g.lineTo(...W(0, -17, 0)); g.stroke(); };
+  const fuselaje = () => { g.beginPath(); g.moveTo(...W(0, 19, 0)); g.lineTo(...W(0, -17, 0)); g.stroke(); };
   g.lineCap = "round";
   // un borde oscuro para que se lea sobre la ciudad clara
-  g.lineWidth = u + 2; g.strokeStyle = "rgba(20,24,34,0.55)"; alas(); cuerpo();
+  g.lineWidth = u + 2; g.strokeStyle = "rgba(20,24,34,0.55)"; alas(); fuselaje();
   g.lineWidth = u;
   g.strokeStyle = rgb(ALA); alas();
-  g.strokeStyle = rgb(BLANCO); cuerpo();
+  g.strokeStyle = rgb(cuerpo); fuselaje();
   g.fillStyle = rgb(o.cola); const [tx, ty] = W(0, -18, 4); g.fillRect(Math.round(tx - u / 2), Math.round(ty - u), Math.ceil(u), Math.ceil(u * 1.5));
   g.lineCap = "butt";
 }
 // las luces: de día solo el faro rojo que destella y los estrobos blancos de las puntas; de noche (en #beam,
-// encima del tinte) también las de navegación (roja a la izquierda, verde a la derecha y blanca en la cola)
+// encima del tinte) también las de navegación (roja a la izquierda, verde a la derecha y blanca en la cola).
+// Un simulado dice cuáles lleva prendidas en o.lz: {nav, faro, estrobo, aterrizaje} (en la puerta, ninguna)
 function luces(g, P, o, now, W, noche) {
-  const t = now / 1000 + o.ph, u = ISO_S * P.unit, dot = Math.max(1, (noche ? 0.9 : 0.6) * u * tam(o.d.alt || 0) * 1.6);
+  const t = now / 1000 + o.ph, u = ISO_S * P.unit, dot = Math.max(1, (noche ? 0.9 : 0.6) * u * tam(altDe(o)) * 1.6), lz = o.lz;
   const pon = (q, col, k = 1) => { g.fillStyle = col; g.fillRect(q[0] - dot * k / 2, q[1] - dot * k / 2, dot * k, dot * k); };
-  if (noche) { pon(W(17.2, -8.2, 1.4), "#ff3a30"); pon(W(-17.2, -8.2, 1.4), "#3dff7a"); pon(W(0, -19.6, 2.2), "#fff8e0"); }
-  // bajando (y bajo), los faros de aterrizaje
-  if (noche && (o.d.vs || 0) < -1 && (o.d.alt || 0) < 1500) pon(W(0, 20.5, -0.6), "#fffbe6", 1.6);
+  if (noche && (!lz || lz.nav)) { pon(W(17.2, -8.2, 1.4), "#ff3a30"); pon(W(-17.2, -8.2, 1.4), "#3dff7a"); pon(W(0, -19.6, 2.2), "#fff8e0"); }
+  // bajando (y bajo), los faros de aterrizaje; el simulado también rodando y en la carrera de despegue
+  if (noche && (lz ? lz.aterrizaje : vsDe(o) < -1 && altDe(o) < 1500)) pon(W(0, 20.5, -0.6), "#fffbe6", 1.6);
   if (!animOn) return;  // con la animación apagada todo queda quieto: sin destellos
-  if (t % 1.1 < 0.12) pon(W(0, -2, 2.3), "#ff2a20", 1.2);  // el faro de arriba
+  if ((!lz || lz.faro) && t % 1.1 < 0.12) pon(W(0, -2, 2.3), "#ff2a20", 1.2);  // el faro de arriba
   const e = t % 1.3;
-  if (e < 0.06 || (e > 0.16 && e < 0.22)) { pon(W(17.2, -8.4, 1.4), "#ffffff", 1.4); pon(W(-17.2, -8.4, 1.4), "#ffffff", 1.4); }
+  if ((!lz || lz.estrobo) && (e < 0.06 || (e > 0.16 && e < 0.22))) { pon(W(17.2, -8.4, 1.4), "#ffffff", 1.4); pon(W(-17.2, -8.4, 1.4), "#ffffff", 1.4); }
 }
+export { luces };
 
-// los que caen en la pantalla, de atrás hacia adelante
-function aLaVista(P, W, H) {
+// los que caen en la pantalla, de atrás hacia adelante (de una lista: la de verdad o la de los simulados)
+export function aLaVista(P, W, H, lista = aviones) {
   const m = 30 * ISO_S * P.unit + 8, out = [];
-  for (const o of aviones) {
-    if (!o.d || o.a <= 0) continue;
-    const [x, y] = P.p(o.x, o.y, zDibujo(o.z));
+  for (const o of lista) {
+    if (!(o.d || o.sim) || o.a <= 0) continue;
+    const [x, y] = P.p(o.x, o.y, zDe(o));
     if (x < -m || x > W + m || y < -m || y > H + m) continue;
     out.push(o);
   }
@@ -226,9 +239,9 @@ export function lucesAviones(g, P, now, level) {
 // ======== elegirlo y su ficha (visor/ficha.js) ========
 // el que hay bajo un punto del lienzo (px del lienzo, no CSS): el más cercano a la raya de la nariz a la cola,
 // con un radio de dedo como mínimo. Se prueba antes que todo lo demás: va encima de todo
-export function pickAvion(P, sx, sy) {
+export function pickAvion(P, sx, sy, lista = aviones) {
   let best = null, bd = Infinity;
-  for (const o of aLaVista(P, fx.width, fx.height)) {
+  for (const o of aLaVista(P, fx.width, fx.height, lista)) {
     if (alfa(o) < 0.15) continue;
     const { W, s } = marco(P, o), [ax, ay] = W(0, 19, 0), [bx, by] = W(0, -19, 0);
     const dx = bx - ax, dy = by - ay, k = clamp01(((sx - ax) * dx + (sy - ay) * dy) / (dx * dx + dy * dy || 1));
@@ -240,7 +253,7 @@ export function pickAvion(P, sx, sy) {
 // lo elegido: un anillo alrededor del avión y una raya punteada hasta su punto del suelo (sin oclusión, como él)
 export function drawAvionSel(P, now, g) {
   const o = sel.item;
-  if (!o.d || o.a <= 0) return;
+  if (!(o.d || o.sim) || o.a <= 0) return;
   const { W, s } = marco(P, o), [cx, cy] = W(0, -2, 1), [px, py] = P.p(o.x, o.y, 0);
   const r = Math.max(13 * dpr, 24 * s * ISO_S * P.unit), pulse = animOn ? 0.82 + 0.18 * Math.sin(now / 280) : 1;
   g.save();
