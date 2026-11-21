@@ -10,7 +10,8 @@ import { area2, drawOccluded, gridQuery, overlap, prismPts, rayPrism, sbox, tree
 import { deItem } from "./lugares.js";
 import { inPoly } from "./util.js";
 import { ubicarMuestras } from "./muestra.js";
-import { aviones, drawAvionSel, fichaAvion, pickAvion, zDibujo } from "./aviones.js";
+import { aviones, drawAvionSel, fichaAvion, pickAvion, zDe } from "./aviones.js";
+import { fichaSimulado, pickAeropuerto, simulados } from "./aeropuerto.js";
 
 // lo que viene de index.html (la proyeccion del cuadro, la direccion de la pagina y el bucle): se conecta una vez, al cargar
 let projector, anotar, schedule;
@@ -80,7 +81,7 @@ export function drawSelection(P, now, out = fctx) {  // out: de noche tambien se
 export function pickAt(sx, sy) {
   const P = projector();
   if (!P) return null;
-  const av = pickAvion(P, sx, sy);  // vuelan por encima de todo
+  const av = pickAvion(P, sx, sy) || pickAeropuerto(P, sx, sy);  // vuelan por encima de todo: primero los de verdad, después los simulados
   if (av) return av;
   if (!scene) return null;
   const sf = pickSurfer(P, sx, sy);
@@ -120,7 +121,7 @@ export function showCard(s) {
   const t = s.item.t || {}, rows = [];
   let title, kind, avion = null;
   if (s.kind === "a") {
-    avion = fichaAvion(s.item);
+    avion = s.item.sim ? fichaSimulado(s.item) : fichaAvion(s.item);
     title = avion.titulo; kind = avion.tipo;
     rows.push(...avion.filas);
   } else if (s.kind === "s") {
@@ -194,10 +195,10 @@ export function showCard(s) {
 let fichaT = 0, fichaTxt = "";
 export function seguirFicha(now) {
   if (sel?.kind !== "a") return;
-  if (!aviones.includes(sel.item)) return select(null);
+  if (!(sel.item.sim ? simulados : aviones).includes(sel.item)) return select(null);
   if (now - fichaT < 1000) return;
   fichaT = now;
-  const txt = JSON.stringify(fichaAvion(sel.item));
+  const txt = JSON.stringify(sel.item.sim ? fichaSimulado(sel.item) : fichaAvion(sel.item));
   if (txt !== fichaTxt) { fichaTxt = txt; showCard(sel); }
 }
 // ---- la cámara sigue al avión elegido ----
@@ -231,7 +232,7 @@ export function pasoCamara(dt) {
   if (pointers.size) { cam.tx = undefined; return; }  // con dedos en la pantalla no se guarda: se compara con lo de antes
   const P = projector();
   if (!P || vuelo) { cam.tx = undefined; return guarda(); }
-  const [dx, dy] = P.dir, h = zDibujo(o.z) / 1.2;  // dir: hacia la cámara por cada 1.2 m de altura
+  const [dx, dy] = P.dir, h = zDe(o) / 1.2;  // dir: hacia la cámara por cada 1.2 m de altura
   const [ox, oy] = screenToWorld(0, innerWidth <= 600 ? -0.1 * innerHeight : 0);  // como encuadre()
   const tx = o.x - dx * h - ox, ty = o.y - dy * h - oy, x0 = view.wx, y0 = view.wy;
   if (cam.tx !== undefined) { view.wx += tx - cam.tx; view.wy += ty - cam.ty; }

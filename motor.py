@@ -1373,8 +1373,9 @@ pier_lines = [geom(e) for e in ELEMENTS if e["type"] == "way" and e.get("tags", 
 # ---- aeropuerto -------------------------------------------------------------------------------
 # Pistas (aeroway=runway), calles de rodaje (taxiway), zonas de parada al final de la pista (stopway),
 # plataformas (apron, en las areas de arriba), lineas de guia a los puestos (parking_position) y mangas
-# (jet_bridge). Solo la zona del Jorge Chavez las trae (ver docs/datos-osm.md). Se pintan aparte de las calles:
-# no van a scene.json (no hay autos en la pista) y tienen sus propias marcas
+# (jet_bridge). Solo la zona del Jorge Chavez las trae (ver docs/datos-osm.md). Se pintan aparte de las calles
+# y tienen sus propias marcas; no van con las calles de scene.json (no hay autos en la pista), sino en su clave
+# "aero" (aero_scene), con la que el visor mueve los aviones simulados
 AERO_W = {"runway": 45.0, "taxiway": 23.0, "stopway": 45.0}
 
 
@@ -1434,6 +1435,62 @@ for e in ELEMENTS:
         jet_bridges.append(pts)
 # las pistas, unidas: (ref, ancho, puntos girados, puntos del mundo sin girar)
 runways = [(ref, w, [to_m(*q) for q in ll], [to_w(*q) for q in ll]) for (ref, w), ls in _rw.items() for ll in _chain(ls)]
+
+
+def aero_scene():
+    """Lo que el visor necesita para mover los aviones simulados del aeropuerto (visor/aeropuerto.js), en metros
+    del mundo sin girar: el grafo de rodaje (los nodos que comparten los ways de OSM, y sus tramos), las pistas como
+    lista de nodos de ese grafo y los puestos, con su linea de entrada desde el nodo de rodaje hasta la nariz."""
+    idx, nodos = {}, []
+
+    def nodo(q):
+        if q not in idx:
+            idx[q] = len(nodos)
+            x, y = to_w(*q)
+            nodos.append((round(x, 1), round(y, 1)))
+        return idx[q]
+    aristas = []
+    for e in ELEMENTS:
+        t = e.get("tags", {})
+        if e["type"] != "way" or t.get("aeroway") != "taxiway" or len(e.get("geometry", [])) < 2:
+            continue
+        ll = [(q["lat"], q["lon"]) for q in e["geometry"]]
+        if len(ll) >= 4 and ll[0] == ll[-1]:
+            continue
+        for a, b in zip(ll, ll[1:]):
+            if a != b:
+                aristas += [nodo(a), nodo(b)]
+    rodaje = set(idx)
+    pistas = [{"ref": ref, "w": w, "n": [nodo(q) for q in ll]} for (ref, w), ls in _rw.items() for ll in _chain(ls)]
+    # las pistas que OSM parte en varios ways con el mismo ref (16L/34R) se juntan en una sola lista
+    juntas = {}
+    for p in pistas:
+        if p["ref"] in juntas and juntas[p["ref"]]["n"][-1] == p["n"][0]:
+            juntas[p["ref"]]["n"] += p["n"][1:]
+        elif p["ref"] in juntas and juntas[p["ref"]]["n"][0] == p["n"][-1]:
+            juntas[p["ref"]]["n"] = p["n"] + juntas[p["ref"]]["n"][1:]
+        else:
+            juntas.setdefault(p["ref"] or str(len(juntas)), p)
+    puestos = []
+    for e in ELEMENTS:
+        t = e.get("tags", {})
+        if e["type"] != "way" or t.get("aeroway") != "parking_position" or len(e.get("geometry", [])) < 2:
+            continue
+        ll = [(q["lat"], q["lon"]) for q in e["geometry"]]
+        if ll[0] == ll[-1]:
+            continue
+        # la punta que toca el rodaje es la entrada; la otra, donde para la nariz. Si ninguna lo toca, la mas cercana
+        if ll[-1] in rodaje and ll[0] not in rodaje:
+            ll = ll[::-1]
+        if ll[0] not in rodaje:
+            cerca = lambda q: min(rodaje, key=lambda r: math.dist(to_w(*q), to_w(*r)))
+            a, b = cerca(ll[0]), cerca(ll[-1])
+            if math.dist(to_w(*ll[-1]), to_w(*b)) < math.dist(to_w(*ll[0]), to_w(*a)):
+                ll, a = ll[::-1], b
+            ll = [a] + ll
+        pts = [to_w(*q) for q in ll[1:]]
+        puestos.append({"ref": t.get("ref", ""), "n": idx[ll[0]], "p": [round(v, 1) for q in pts for v in q]})
+    return {"nodos": [v for q in nodos for v in q], "aristas": aristas, "pistas": list(juntas.values()), "puestos": puestos}
 
 
 def _near_line(x, y, pts, hw):
@@ -3230,6 +3287,8 @@ if HEADING == 0:
         r, h, _ = tree_dims(tid)
         scene["trees"].append([round(x, 2), round(y, 2), round(r, 2), round(h, 2), round(TREE_Z.get(tid, LZ[lvl]), 1)])
     scene["terrain"]["sea"] = sea_live()
+    if runways:  # el grafo de rodaje, las pistas y los puestos, para los aviones simulados (visor/aeropuerto.js)
+        scene["aero"] = aero_scene()
     with open(f"{OUT}/scene.json", "w", encoding="utf-8") as f:
         json.dump(scene, f, ensure_ascii=False, separators=(",", ":"))
 print(f"{len(buildings)} edificios, {len(trees)} arboles; mapa {BW}x{BH}, cuadros {TW}x{TH}")

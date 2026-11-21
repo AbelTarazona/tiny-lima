@@ -368,6 +368,85 @@ prueba("avion", "Un avión se toca en las 8 vistas y su ficha se cierra cuando s
   return det.join("; ");
 });
 
+// los aviones simulados del Jorge Chávez (visor/aeropuerto.js): uno sale de su puerta, rueda, espera, despega y se va
+// cruzando el mapa; otro aterriza y rueda a una puerta. Se tocan, su ficha dice que son simulados y en qué están, y
+// se cierra cuando el avión se va. Con la animación apagada no se mueven
+prueba("aeropuerto", "Los aviones simulados del aeropuerto salen, aterrizan y tienen su ficha", async () => {
+  if (!TL.simulados) falla("el visor no tiene tinyLima.simulados");
+  if (!TL.scene.aero) noCorre("la escena no trae scene.aero (python render.py data/aeropuerto/osm.json --all)");
+  await fijar();
+  if (!TL.simulados.length) falla("con scene.aero no hay ningún avión simulado");
+  const det = [], card = W.document.getElementById("card"), tit = () => W.document.getElementById("cardt").textContent;
+  const dpr = W.devicePixelRatio || 1, v = TL.view, antes = [v.wx, v.wy, v.z];
+  const vivos = TL.aviones.splice(0);  // que no se elija uno de verdad que pase por ahí
+  const estado = o => { TL.select({ kind: "a", item: o }, true); return card.hidden ? "" : card.textContent; };
+  // avanzar solo el aeropuerto hasta que el avión llegue a una fase, anotando los estados de su ficha en el camino
+  // Rodar a la pista 16R son hasta 5 km y puede haber fila en la espera (cada uno hasta 140 s): el tope es holgado, y lo
+  // que de verdad falla es que se quede quieto en el suelo 400 s (trabado detrás de otro)
+  async function hastaFase(o, fases, max, vistos) {
+    let quieto = 0, px = o.x, py = o.y;
+    for (let t = 0; t < max; t += 5) {
+      TL.pasoAeropuerto(5);
+      if (!TL.simulados.includes(o)) return null;
+      quieto = o.alt < 1 && !["puerta", "espera"].includes(o.fase) && Math.hypot(o.x - px, o.y - py) < 1 ? quieto + 5 : 0;
+      [px, py] = [o.x, o.y];
+      if (quieto >= 400) falla(`${o.vuelo} quedó trabado en ${o.fase} (${Math.round(o.x)}, ${Math.round(o.y)})${o.quien ? ` detrás de ${o.quien.vuelo} (${o.quien.fase})` : ""}`);
+      const e = estado(o).match(/(En puerta|Rodando|Esperando|Despegando|En vuelo|Aterrizando)/)?.[1];
+      if (e && vistos.at(-1) !== e) vistos.push(e);
+      if (fases.includes(o.fase)) return o.fase;
+    }
+    falla(`${o.vuelo} no llegó a ${fases.join("/")} en ${max} s: quedó en ${o.fase} (${Math.round(o.x)}, ${Math.round(o.y)})`);
+  }
+  try {
+    const o = TL.forzarSalida();
+    if (!o) falla("forzarSalida() no encontró un avión en su puerta");
+    if (o.pal?.cuerpo?.join() === "238,240,243" || !o.sim) falla("el simulado no tiene su librea propia");
+    // quieto con la animación apagada
+    const p0 = [o.x, o.y];
+    await pintar(3);
+    if (o.x !== p0[0] || o.y !== p0[1]) falla("con la animación apagada el avión simulado se movió");
+    // se toca en su puerta (la vista va hasta él)
+    [v.wx, v.wy] = [o.x, o.y];
+    await quieta();
+    const [x, y] = TL.proj().p(o.x, o.y, o.zd);
+    TL.pick(x / dpr, y / dpr);
+    if (TL.sel?.item !== o) falla(`tocar el avión simulado en (${Math.round(x / dpr)}, ${Math.round(y / dpr)}) eligió ${TL.sel ? TL.sel.kind : "nada"}`);
+    const txt = card.textContent;
+    if (card.hidden || tit() !== o.vuelo) falla(`la ficha dice «${tit()}»${card.hidden ? " y está oculta" : ""}`);
+    if (!/simulado/i.test(txt) || !/En puerta/.test(txt)) falla(`la ficha no dice que es simulado y que está en puerta: «${txt.slice(0, 200)}»`);
+    if (!W.document.getElementById("carda").hidden || !W.document.getElementById("cardl").hidden) falla("la ficha del simulado tiene un enlace afuera");
+    det.push(`${o.vuelo} elegido en su puerta`);
+    // con step() (el bucle de verdad) se mueve
+    TL.step(2);
+    if (Math.hypot(o.x - p0[0], o.y - p0[1]) < 0.5) falla(`con step() el avión no se movió (fase ${o.fase})`);
+    // la salida entera: rueda, espera, despega, vuela y se va del mapa
+    const vistos = ["En puerta"];
+    await hastaFase(o, ["espera"], 2400, vistos);
+    await hastaFase(o, ["ascenso", "ruta"], 400, vistos);
+    const alto = o.alt;
+    if (await hastaFase(o, ["__"], 1500, vistos) !== null) falla("el avión no se fue");
+    TL.paint();
+    if (TL.sel) falla("el simulado se fue y su ficha sigue abierta");
+    const quiere = ["En puerta", "Rodando", "Esperando", "Despegando", "En vuelo"];
+    if (vistos.join() !== quiere.join()) falla(`la ficha de la salida pasó por ${vistos.join(" → ")} (debía ${quiere.join(" → ")})`);
+    det.push(`salida: ${vistos.join(" → ")}, subió a ${Math.round(alto)} m y la ficha se cerró al irse`);
+    // una llegada: aterriza, frena y rueda a una puerta libre
+    const l = TL.forzarLlegada(), vl = [];
+    if (!l) falla("forzarLlegada() no armó un avión");
+    if (await hastaFase(l, ["frenada"], 400, vl) !== "frenada") falla(`la llegada ${l.vuelo} se fue antes de aterrizar`);
+    if (await hastaFase(l, ["puerta"], 1500, vl) !== "puerta") falla(`la llegada ${l.vuelo} se fue sin llegar a un puesto (quedó en ${l.fase})`);
+    const ql = ["Aterrizando", "Rodando", "En puerta"];
+    if (vl.join() !== ql.join()) falla(`la ficha de la llegada pasó por ${vl.join(" → ")} (debía ${ql.join(" → ")}; fase ${l.fase}, ficha «${card.hidden ? "oculta" : card.textContent.replace(/\s+/g, " ").slice(0, 120)}»)`);
+    det.push(`llegada: ${vl.join(" → ")} (puerta ${l.puesto?.ref || "sin nombre"})`);
+  } finally {
+    TL.select(null); TL.aviones.push(...vivos);
+    [v.wx, v.wy, v.z] = antes;
+    await fijar();
+    await quieta();
+  }
+  return det.join("; ");
+});
+
 prueba("muestra", "La tarjeta de «Sacar una muestra» pone las coordenadas de lo que se ve", async () => {
   // los metros del mundo salen de motor.py: (lon - LON0) * MX, (lat - LAT0) * MY, con el origen en el centro de
   // zonas.ORIGEN_BBOX. La tarjeta los pasa a grados y los escribe con fillText; se leen de ahí

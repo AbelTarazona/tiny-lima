@@ -9,6 +9,7 @@ import { setupPartido, simPartido, simPublico } from "./partido.js";
 import { setupSea, simSea } from "./mar.js";
 import { setupParapentes, simParapentes } from "./parapentes.js";
 import { simAviones } from "./aviones.js";
+import { simAeropuerto } from "./aeropuerto.js";
 import { TIPOS, armarRutas } from "./rutas.js";
 
 // lo que viene de index.html (que imagenes hay a la vista y de que zona): se conecta una vez, al cargar
@@ -622,4 +623,5 @@ export function simulate(dt) {
   simSea(dt);
   simParapentes(dt);
   simAviones();
+  simAeropuerto(dt);  // los aviones simulados del Jorge Chávez (visor/aeropuerto.js)
 }

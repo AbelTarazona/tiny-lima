@@ -477,6 +477,7 @@ import { jugadores, partido, publico } from "./visor/partido.js";
 import { seaT, seaData, surfers, drawSea } from "./visor/mar.js";
 import { parapentes, enElAire } from "./visor/parapentes.js";
 import { aviones, cargarAviones, drawAviones, iniciarAviones } from "./visor/aviones.js";
+import { drawAeropuerto, forzarLlegada, forzarSalida, iniciarAeropuerto, simAeropuerto, simulados } from "./visor/aeropuerto.js";
 import { conectarCaminar, yo, teclas, sueltaTeclas, andando, setCaminar, pasear, caminar, guia, setCorre, setPalanca, setMandoFijo } from "./visor/caminar.js";
 import { conectarNoche, iniciarNoche, NIGHT_FIX, nightMode, hour, fijarHora, setNightMode,
   setHour, lightAt, fmtHour, drawNight, nightOver, lamps, gk } from "./visor/noche.js";
@@ -1387,6 +1388,7 @@ import { conectarFondo, iniciarFondo, fondoListo, drawFondo, recorte, ordenarFon
     drawSea(P);
     if (sel) drawSelection(P, now);
     drawMovers(P);
+    drawAeropuerto(fctx, P, now);  // los simulados del aeropuerto, ámbar (visor/aeropuerto.js)
     drawAviones(fctx, P, now);  // los aviones de verdad, encima de todo (visor/aviones.js)
     seguirFicha(now);  // la ficha de un avión elegido sigue sus datos
     drawNight(P, now, advance);  // tinte y luces segun la hora (dia y noche, mas abajo)
@@ -1742,6 +1744,10 @@ import { conectarFondo, iniciarFondo, fondoListo, drawFondo, recorte, ordenarFon
     trafico, semaforos, postes, luz, rutas,
     // los aviones (visor/aviones.js) y cargar una respuesta de /api/aviones a mano (para probar sin la funcion)
     aviones, cargarAviones(r) { const n = cargarAviones(r); paint(); return n; },
+    // los simulados del aeropuerto (visor/aeropuerto.js): la lista, que uno salga ya o aparezca en la final, y avanzar
+    // solo a ellos (un despegue entero son minutos: con step() se simularía también todo el tránsito)
+    simulados, forzarSalida, forzarLlegada,
+    pasoAeropuerto(sec, dt = 0.1) { for (let t = 0; t < sec; t += dt) simAeropuerto(dt); paint(); },
   };
   function paint() { const now = performance.now(); frame(now); live(now, false); }
 
@@ -1786,6 +1792,7 @@ import { conectarFondo, iniciarFondo, fondoListo, drawFondo, recorte, ordenarFon
     sc.bboxes = [sc.bbox, ...zs.map(z => z.bbox)];
     sc.terrains = [sc.terrain, ...zs.map(z => z.terrain)];
     for (const z of zs) if (z.estadio && !sc.estadio) sc.estadio = z.estadio;  // la cancha donde se juega el partido
+    for (const z of zs) if (z.aero && !sc.aero) sc.aero = z.aero;  // pistas, calles de rodaje y puestos del Jorge Chávez
     for (const z of zs) for (const k of ["buildings", "parks", "roads", "walks", "trees", "fountains", "metro"]) {
       const a = z[k] || [];
       if (!sc[k]) sc[k] = [];
@@ -1816,6 +1823,7 @@ import { conectarFondo, iniciarFondo, fondoListo, drawFondo, recorte, ordenarFon
   escena.then(sc => {
     try { indexar(sc, zonas); } catch (e) { setSinLugares(true); console.error("lugares", e); }  // sin indice no hay buscador, pero si autos y fichas
     setupScene(sc); setupFiestas(sc); lastNow = performance.now(); schedule();
+    try { iniciarAeropuerto(sc); } catch (e) { console.error("aeropuerto", e); }  // los aviones simulados (sin scene.aero, nada)
     try { iniciarMinimapa(sc, [{ nombre: "Miraflores", start: m.start }, ...zonas.map(z => ({ nombre: z.nombre, start: z.start }))]); }
     catch (e) { console.error("minimapa", e); }
     irPendiente(false);
