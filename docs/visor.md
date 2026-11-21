@@ -435,6 +435,7 @@ Límites:
 
 - Solo Miraflores tiene orilla (`sea.tracks`), así que en Cercado, Ate y Ancón no hay fuegos. Papá Noel y las luces de los parques sí están en todas las zonas.
 - El árbol de Navidad es solo el del Parque Kennedy.
+- Con el ciclo del día, la hora da la vuelta a las 24 pero la fecha sigue en el 31: los fuegos se cortan en esa vuelta en vez de seguir hasta las 2. Con la hora en **Ahora** o `&fecha=…T23:59` llega el 1 de enero de verdad.
 
 ## Sacar una muestra
 
@@ -599,7 +600,7 @@ Cada prueba pasa, falla o no se pudo correr (por ejemplo, si la vista no quedó 
 | `combis` | hay rutas; con `step(20)` se mueve al menos el 60 % de las combis y micros de las zonas simuladas; en 4 min más (pasos de 0.1 s) ninguno pisa una calle chica ni un tramo que no sea de su ruta, ninguno cruza en rojo ni queda trabado, y alguno para en una esquina |
 | `parapentes` | a las 12 vuela alguno; a las 22, ninguno |
 | `clima` | con `setClima('soleado')` el cielo queda despejado (`visto.gris` < 0.05, sin velo `#cielo`); con `'garua'` se cierra (> 0.8, con velo); y vuelve |
-| `fechas` | el 15 de marzo no hay fiestas ni nada dibujado; el 20 de diciembre es Navidad, Papá Noel está en pantalla a las 12 y a las 22 hay luces en la vista del Kennedy; el 1 de enero a las 0:05, en la Costa Verde, `step(6)` lanza cohetes que revientan en chispas que no están todas tapadas; al volver al 15 de marzo no queda nada |
+| `fechas` | el 15 de marzo no hay fiestas ni nada dibujado; el 20 de diciembre es Navidad, Papá Noel está en pantalla a las 12 y de noche hay luces en los parques; el 1 de enero a las 0:05, en la Costa Verde, `step(6)` lanza cohetes que revientan en chispas que no están todas tapadas; al volver al 15 de marzo no queda nada |
 | `sinerrores` | nada nuevo en `errores` durante las pruebas |
 
 Para agregar una prueba, se escribe `prueba(clave, nombre, async () => …)` en `pruebas/pruebas.js`. La función devuelve el detalle, y llama `falla(msg)` o `noCorre(msg)`. `fijar()` deja todo quieto (sin animación, a las 12, con sol y el 15 de marzo, un día sin fiestas) y `quieta()` espera la vista completa. Mientras espera, pinta (como el bucle), así que no depende de `requestAnimationFrame`.
