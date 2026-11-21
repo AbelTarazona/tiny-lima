@@ -11,6 +11,11 @@ import { drawParapente, drawParapenteTiny, enElAire, parapentes } from "./parape
 import { drawYo, yo } from "./caminar.js";
 import { fctx, fx } from "./lienzos.js";
 
+// lo que agregan las fechas del calendario (visor/fiestas.js): objetos quietos en el suelo, como el arbol de
+// Navidad del Parque Kennedy, que se ordenan y se tapan como un movil mas. Cada uno trae o.adorno = { on(),
+// r, top, draw(g, P, o), tiny(g, P, o) }: si se ve hoy, su radio y alto (para su caja) y como se dibuja
+export const adornos = [];
+
 const LIGHT = [-0.35 / Math.hypot(0.35, 0.55), 0.55 / Math.hypot(0.35, 0.55)];  // hacia el sol, en el mundo
 const SUNV = [0.35, -0.55];  // metros de sombra por metro de altura
 
@@ -189,8 +194,8 @@ export function occluders(P, o, bb, d) {
 export function moverBox(P, o) {
   if (o.fountain) return fountainBox(P, o);
   // el parapente: el ala (que se inclina al virar) llega ~7 m a los lados y ~8 m sobre el piloto
-  const r = o.persona ? 3.4 : o.parapente ? 7.5 : o.poste ? 0.6 : (o.len || 1) / 2 + 1.2, z0 = o.z || 0;
-  const top = o.persona ? 5.2 : o.parapente ? 8.5 : o.poste ? 3.7 : o.bus ? (o.alto || 3.2) + 0.2 : o.car ? 1.7 : o.walker || o.surfer ? 2.6 : 1;
+  const r = o.adorno ? o.adorno.r : o.persona ? 3.4 : o.parapente ? 7.5 : o.poste ? 0.6 : (o.len || 1) / 2 + 1.2, z0 = o.z || 0;
+  const top = o.adorno ? o.adorno.top : o.persona ? 5.2 : o.parapente ? 8.5 : o.poste ? 3.7 : o.bus ? (o.alto || 3.2) + 0.2 : o.car ? 1.7 : o.walker || o.surfer ? 2.6 : 1;
   const pad = o.persona ? 8 * dpr : 2;  // su anillo tiene un minimo en pixeles
   let a = Infinity, c = Infinity, e = -Infinity, f = -Infinity;
   for (const [x, y] of [[o.x - r, o.y - r], [o.x + r, o.y - r], [o.x - r, o.y + r], [o.x + r, o.y + r]]) for (const z of [z0, z0 + top]) {
@@ -223,6 +228,7 @@ export function hiddenTiny(P, o, d) {
 }
 function drawTiny(g, P, o) {
   if (o.persona) return;  // de lejos es el punto de guia()
+  if (o.adorno) return o.adorno.tiny(g, P, o);
   if (o.surfer) return drawSurferTiny(g, P, o);
   if (o.parapente) return drawParapenteTiny(g, P, o);
   if (o.fountain) return drawFountainTiny(g, P, o);
@@ -252,8 +258,8 @@ export function drawMovers(P) {
   for (const f of fountains) f._vis = false;
   refrescarVivas();
   drawPublico(P);  // antes que los jugadores: esta en las gradas, detras de la cancha
-  for (const arr of [cars, walkers, cats, surfers, parapentes, fountains, jugadores, tiny ? [] : postes]) for (const o of arr) {
-    if (!o.poste && (!viva(o) || o.fuera || (o.parapente && !enElAire(o)))) continue;  // surfistas fuera del agua y parapentes de noche
+  for (const arr of [cars, walkers, cats, surfers, parapentes, fountains, jugadores, tiny ? [] : postes, adornos]) for (const o of arr) {
+    if (o.adorno ? !o.adorno.on() : !o.poste && (!viva(o) || o.fuera || (o.parapente && !enElAire(o)))) continue;  // surfistas fuera del agua y parapentes de noche
     const bb = moverBox(P, o);
     if (bb[2] < 0 || bb[0] > W || bb[3] < 0 || bb[1] > H) continue;
     list.push({ o, bb, d: P.depth(o.x, o.y) });
@@ -270,7 +276,7 @@ export function drawMovers(P) {
   }
   const draw = o => g => {
     const Q = lift(P, o.z || 0);
-    o.persona ? drawYo(g, Q, o) : o.poste ? drawPoste(g, Q, o) : o.car ? drawCar(g, Q, o) : o.walker ? drawWalker(g, Q, o) : o.ball ? drawBall(g, Q, o) : o.surfer ? drawSurfer(g, Q, o)
+    o.adorno ? o.adorno.draw(g, Q, o) : o.persona ? drawYo(g, Q, o) : o.poste ? drawPoste(g, Q, o) : o.car ? drawCar(g, Q, o) : o.walker ? drawWalker(g, Q, o) : o.ball ? drawBall(g, Q, o) : o.surfer ? drawSurfer(g, Q, o)
       : o.parapente ? drawParapente(g, Q, o)
       : o.fountain ? drawFountain(g, Q, o, false) : drawCat(g, Q, o);
   };

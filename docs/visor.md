@@ -17,6 +17,8 @@ El HTML, el CSS y el núcleo del JS están en `index.html`, en un `<script type=
 | `visor/noche.js` | Día y noche: la hora y su modo, el tinte, las luces y los controles de la hora. |
 | `visor/clima.js` | El clima: lo pide a Open-Meteo (o lo simula según la fecha), el modo (real, sol o garúa) y su control. No dibuja. |
 | `visor/garua.js` | La garúa: el velo gris de la panza de burro (`#cielo`), la neblina del mar y la llovizna. |
+| `visor/fechas.js` | Las [fechas del calendario](#fechas-del-calendario): qué fiesta toca (`FIESTAS`, `fiestasEn()`) y la fecha forzada (`ahora()`, `forzarFecha()`). No dibuja ni importa nada. |
+| `visor/fiestas.js`, `visor/navidad.js`, `visor/fuegos.js` | Lo que se dibuja en cada fiesta (`drawFiestas`): el árbol del Parque Kennedy, las luces de los parques y Papá Noel; los fuegos artificiales de Año Nuevo. |
 | `visor/muestra.js` | Sacar una muestra: la tarjeta con la franja de la marca y el menú de formatos. |
 | `visor/terreno.js` | El terreno de la escena: la meseta, la quebrada y sus puentes (`onPlat`, `onGround`), y el techo más alto (`maxTop`). |
 | `visor/siluetas.js` | Geometría (`rayPrism`), la rejilla del mundo (`gridQuery`) y las siluetas con que se borra lo que queda detrás de un edificio o un árbol (`drawOccluded`). |
@@ -40,11 +42,11 @@ En `index.html` queda el núcleo, unas 1340 líneas de JS: la carga de `manifest
 | Canvas | Qué dibuja | Cuándo se redibuja |
 |---|---|---|
 | `#map` | las imágenes del mapa (vista fija o cuadro de giro) | solo cuando cambia algo (`dirty`): mover, zoom, giro, llega una imagen |
-| `#fx` | olas y destellos del mar, selección neón, autos, buses, peatones, gatos, surfistas, parapentes, chorros de las piletas | en cada `requestAnimationFrame` mientras la animación está prendida |
+| `#fx` | olas y destellos del mar, selección neón, autos, buses, peatones, gatos, surfistas, parapentes, chorros de las piletas, y en diciembre el árbol del Kennedy y (de día) Papá Noel | en cada `requestAnimationFrame` mientras la animación está prendida |
 | `#tint` | un `div` de un solo color con `mix-blend-mode: multiply`: el tinte del día y la noche | al cambiar la hora (solo cambia su color CSS) |
 | `#glow` | ventanas encendidas, faroles y la luz de las estaciones del Metropolitano (luz de noche fija) | solo al cambiar la vista o el paso de ventanas; en el resto se mueve con un `transform` CSS (ver [Día y noche](#día-y-noche)) |
 | `#cielo` | un `div` con un degradado gris: el velo de la garúa, que apaga los colores (de noche, pardo anaranjado). Encima de las luces y debajo de los faros | al cambiar el cielo o la hora (solo cambia su CSS); sin garúa, `display: none` (ver [Garúa y clima](#garúa-y-clima)) |
-| `#beam` | faros, luces traseras, conos de luz de autos y buses (en el articulado, faros adelante y luces atrás), ventanas de los buses (en los dos cuerpos del articulado), piletas iluminadas, y la selección encima | en cada cuadro, solo de noche |
+| `#beam` | faros, luces traseras, conos de luz de autos y buses (en el articulado, faros adelante y luces atrás), ventanas de los buses (en los dos cuerpos del articulado), piletas iluminadas, la selección encima, y en sus [fechas](#fechas-del-calendario) las luces de Navidad, Papá Noel de noche y los fuegos de Año Nuevo | en cada cuadro, solo de noche |
 
 Encima de los canvas está el efecto **maqueta** (tilt-shift): franjas arriba y abajo con `backdrop-filter: blur` (1.5 px y 4 px) más `saturate(1.35) contrast(1.06)` sobre el canvas. Es solo CSS y se prende o apaga con `M`.
 
@@ -232,6 +234,7 @@ El sitio es estático y no tiene rutas, así que todo va en el fragmento:
 | `&giro=<grados>` | la vista: 45, 90… 315. En 0 no se escribe |
 | `&hora=ciclo`, `dia`, `noche` o `HH:MM` | la hora. Con la del dispositivo (lo normal) no se escribe; `lima` de direcciones viejas abre con la del dispositivo |
 | `&clima=soleado` o `garua` | el cielo forzado. Con el clima de verdad (lo normal) no se escribe; lo que no se entiende abre con el de verdad |
+| `&fecha=[AAAA-]MM-DD[THH:MM]` | la fecha forzada, para ver [Navidad o Año Nuevo](#fechas-del-calendario) otro día: `&fecha=12-24`, `&fecha=2026-12-31T23:59`. Con la de verdad no se escribe; lo que no se entiende abre con la de verdad |
 | `v=<x>,<y>,<zoom>` | sin lugar elegido: el punto del suelo que está al centro, en metros del mundo, y la escala. En el inicio no se escribe |
 
 Por ejemplo `tinylima.com/#huaca-pucllana&giro=90&hora=noche`.
@@ -371,6 +374,68 @@ La neblina y la garúa tienen su propio reloj, que solo avanza con la animación
 
 El viento queda en `clima.viento` para quien lo necesite: `vel` en km/h; `dir` en grados, de dónde viene (como en meteorología); y `vx`, `vy` en m/s hacia dónde sopla, en los ejes del mundo (x al este, y al norte). Se actualiza en el mismo objeto.
 
+## Fechas del calendario
+
+Decoraciones que el visor prende solo según la fecha del dispositivo, como la hora del día. Son capas vivas: no tocan el render ni los cuadros del mapa.
+
+| Fiesta | Desde | Hasta (sin incluir) | Qué se ve |
+|---|---|---|---|
+| `navidad` | 1 de diciembre, 0:00 | 1 de enero, 2:00 | el árbol del Parque Kennedy, luces de colores en los árboles de los parques y Papá Noel cruzando el mapa |
+| `anoNuevo` | 31 de diciembre, 22:00 | 1 de enero, 2:00 | fuegos artificiales sobre la Costa Verde |
+
+Navidad dura hasta las 2 del 1 de enero para que el árbol y Papá Noel no se vayan en medio de los fuegos.
+
+**La fecha** (`visor/fechas.js`): el día sale de `ahora()`, la fecha del dispositivo, y la hora sale de la del visor (`hour`). Así, con `&hora=noche` o el ciclo, la hora elegida y la fiesta no se contradicen: el 31 con `&hora=23:30` hay fuegos.
+
+`&fecha=` o `setFecha()` fuerzan otra fecha. Es un desfase sobre el reloj: el tiempo sigue corriendo desde ahí, así que con `&fecha=12-31T23:59` (y la hora en **Ahora**) llega la medianoche como cualquier noche. La hora de `noche.js` también sale de `ahora()`. Sin `THH:MM` se queda la hora del reloj. Las fechas son en hora local, como las del dispositivo.
+
+**El árbol del Parque Kennedy** (`visor/navidad.js`):
+
+- Tiene 14 m de alto y 4 pisos de copa con guirnaldas, bolas y una estrella, más regalos al pie.
+- Se pone en el punto del parque más lejos de los árboles, los senderos y los bordes (busca con paso de 2 m).
+- Es un adorno de `drawMovers` (`adornos` en `visor/moviles.js`): se ordena y se tapa como un móvil más, en las 8 vistas y en medio del giro, y de lejos se dibuja chico.
+- De noche se le prenden en `#beam` las bolas, una espiral de 46 focos y la estrella, borrados por lo que tiene delante (`drawOccluded`).
+
+**Luces en los parques**: de noche, la mitad de los árboles de cada parque (un sorteo fijo, `hash01`) lleva puntos de luz de 5 colores con su halo, que titilan con la animación. Cada luz se tapa con el mismo rayo que los faros (`hiddenTiny`), guardado por rumbo y calculado de a 250 por cuadro.
+
+**Papá Noel**:
+
+- Vuela en su trineo con 9 renos (Rudolph adelante, con la nariz que brilla de noche) a 142 m, por encima del techo más alto (`maxTop` + 25).
+- Cada pasada cruza la pantalla en una dirección al azar, por el punto del suelo que está al centro. Sale del proyector `P`, así que se ve igual en cualquier zona y en las 8 vistas.
+- Entre pasadas espera de 5 a 12 s. Con la animación apagada se queda quieto en medio de la pantalla.
+- Se dibuja con cajas como los buses (`drawBox`). De día va en `#fx`. De noche va en `#beam`, con el tinte aclarado (lo alumbra la ciudad desde abajo), para que se lea contra el mapa oscuro.
+
+**Fuegos de Año Nuevo** (`visor/fuegos.js`):
+
+- Los cohetes salen de la orilla de la Costa Verde (`scene.terrain.sea.tracks`), entre 25 m tierra adentro y 30 m mar afuera. Revientan de 40 a 110 m sobre la meseta, unos 3 s después.
+- Cada uno abre una esfera de 52 chispas (a veces de dos colores) o una palmera de 34. Las chispas caen con gravedad y roce, dejan cola y se apagan de a pocas.
+- Solo se lanzan los que revientan a la vista.
+- El ritmo, en cohetes por segundo en toda la costa (`ritmo()`):
+
+  | Hora | Cohetes por segundo |
+  |---|---|
+  | 22:00–23:48 | 0.25 |
+  | 23:48–0:00 | la cuenta regresiva: sube hasta 2.75 |
+  | 0:00–0:20 | el reventón: 7 |
+  | 0:20–1:00 | baja a 1 |
+  | 1:00–2:00 | casi nada, hasta 0.2 |
+
+- Van en `#beam` con `"lighter"` y solo de noche. Un cohete detrás de un edificio o de la meseta se tapa entero (un `hiddenTiny` mientras sube; sus chispas heredan el de donde reventó).
+- Todo está en metros del mundo, así que se ve bien en las 8 vistas y en el giro.
+
+**Para sumar una fiesta** (Fiestas Patrias, el Señor de los Milagros):
+
+1. Agregar su línea en `FIESTAS` (`visor/fechas.js`), con `desde` y `hasta` como `[mes, día, hora]`. Si el hasta es antes que el desde, cruza el año.
+2. Escribir su módulo con `setupX(sc)` y `drawX(...)`. `drawFiestas` le pasa las horas que van desde que empezó, o `undefined` si no toca.
+3. Agregar una línea en `setupFiestas` y otra en `drawFiestas` (`visor/fiestas.js`).
+
+La prueba `fechas` comprueba los tres casos: un día normal, diciembre y la medianoche del 31.
+
+Límites:
+
+- Solo Miraflores tiene orilla (`sea.tracks`), así que en Cercado, Ate y Ancón no hay fuegos. Papá Noel y las luces de los parques sí están en todas las zonas.
+- El árbol de Navidad es solo el del Parque Kennedy.
+
 ## Sacar una muestra
 
 Arma con lo que se ve una tarjeta PNG con la franja de la marca, como la de [la portada](design-system.md#portada). El botón de la muestra (`#muestrab`, en la columna de la derecha debajo de la lupa) abre un panel para elegir el formato y sacarla; la tecla `S` la saca directo, con el último formato elegido. Ejemplos: [apaisada, de día](muestras/tiny-lima-huaca-pucllana.png) (1280 × 853, ventana de 1280 × 800), [vertical, de noche](muestras/tiny-lima-huaca-pucllana-telefono-noche.png) (1500 × 1875, teléfono de 375 px) e [historia](muestras/tiny-lima-huaca-pucllana-historia.png) (1080 × 1920, el mismo teléfono).
@@ -477,7 +542,7 @@ Sirven para probar desde la consola o con automatización:
 | `at(t)`, `finish()` | saltar a la fracción `t` (0–1) del giro; terminarlo ya |
 | `wantHi()` | si con el zoom actual se piden las partes nítidas (y no el cuadro chico) |
 | `tidy()` | soltar lo que ya no hace falta y adelantar los giros vecinos ahora, sin esperar los 400 ms de reposo |
-| `setAnim(on)`, `step(seg)` | prender o apagar la capa viva; avanzar la simulación `seg` segundos a mano (también camina la persona, si hay un mando puesto) |
+| `setAnim(on)`, `step(seg)` | prender o apagar la capa viva; avanzar la simulación `seg` segundos a mano (también camina la persona, si hay un mando puesto, y avanzan Papá Noel y los fuegos de Año Nuevo) |
 | `caminar(on)`, `persona`, `mando(dx, dy, corre)` | entrar o salir de [caminar](#caminar); la persona que se maneja (`null` si no se camina; `x`, `y`, `z` en metros y `st`, su estado en la red de calles); dejar puesto un mando en pantalla (`dx` a la derecha, `dy` hacia abajo, `mando()` lo suelta) |
 | `scene`, `cars`, `walkers`, `cats`, `surfers`, `parapentes` | escena y agentes vivos (cada surfista tiene `state`: `wait`, `paddle` o `ride`, y `fuera` si el oleaje lo dejó fuera del agua; cada parapente, `s` y `d`, su lugar a lo largo del borde y mar afuera, y `h0`–`h1`, su horario) |
 | `seaT`, `sea()` | reloj del mar en segundos; los carriles de olas y los destellos ya preparados (`tr`, `glint`) |
@@ -497,6 +562,7 @@ Sirven para probar desde la consola o con automatización:
 | `setClima(m)` | modo del clima: `real`, `soleado` o `garua`; cambiarlo y pintar |
 | `simularClima(d)` | poner el clima simulado de la fecha `d` (`new Date(2026, 6, 15, 9)`: julio a las 9:00) y pintar; dura hasta el próximo pedido |
 | `pedirClima()` | pedir ya a Open-Meteo; promesa del clima que quedó |
+| `setFecha(f)`, `fiestas` | forzar la fecha (`"12-24"`, `"2026-12-31T23:59"`; `""` vuelve a la de verdad) y pintar, como `&fecha=`; lo que se ve de las [fiestas](#fechas-del-calendario): `{ fecha, ahora, activas, navidad: { arbol, luces, santa, papaNoel, arbolEn }, fuegos: { cohetes, chispas, tapadas, lanzados, costa } }` (`luces` son las que se dibujaron en el último cuadro, `santa` si Papá Noel está en pantalla) |
 | `night` | datos de la noche: `lamps` (faroles), `glowMs` (lo que costó el último pintado de `#glow`), `glowScale` |
 | `errores` | lo que falló desde que abrió la página: errores, promesas rechazadas, `console.error` y recursos que no cargaron (lo junta un `<script>` al principio de `index.html`, antes que los módulos) |
 | `listo()` | si la vista está quieta y completa: hay escena, no hay giro, vuelo ni giro libre, y todos los cuadros de la vista llegaron y se ven |
@@ -533,9 +599,10 @@ Cada prueba pasa, falla o no se pudo correr (por ejemplo, si la vista no quedó 
 | `combis` | hay rutas; con `step(20)` se mueve al menos el 60 % de las combis y micros de las zonas simuladas; en 4 min más (pasos de 0.1 s) ninguno pisa una calle chica ni un tramo que no sea de su ruta, ninguno cruza en rojo ni queda trabado, y alguno para en una esquina |
 | `parapentes` | a las 12 vuela alguno; a las 22, ninguno |
 | `clima` | con `setClima('soleado')` el cielo queda despejado (`visto.gris` < 0.05, sin velo `#cielo`); con `'garua'` se cierra (> 0.8, con velo); y vuelve |
+| `fechas` | el 15 de marzo no hay fiestas ni nada dibujado; el 20 de diciembre es Navidad, Papá Noel está en pantalla a las 12 y a las 22 hay luces en la vista del Kennedy; el 1 de enero a las 0:05, en la Costa Verde, `step(6)` lanza cohetes que revientan en chispas que no están todas tapadas; al volver al 15 de marzo no queda nada |
 | `sinerrores` | nada nuevo en `errores` durante las pruebas |
 
-Para agregar una prueba, se escribe `prueba(clave, nombre, async () => …)` en `pruebas/pruebas.js`. La función devuelve el detalle, y llama `falla(msg)` o `noCorre(msg)`. `fijar()` deja todo quieto y `quieta()` espera la vista completa. Mientras espera, pinta (como el bucle), así que no depende de `requestAnimationFrame`.
+Para agregar una prueba, se escribe `prueba(clave, nombre, async () => …)` en `pruebas/pruebas.js`. La función devuelve el detalle, y llama `falla(msg)` o `noCorre(msg)`. `fijar()` deja todo quieto (sin animación, a las 12, con sol y el 15 de marzo, un día sin fiestas) y `quieta()` espera la vista completa. Mientras espera, pinta (como el bucle), así que no depende de `requestAnimationFrame`.
 
 ## Rendimiento medido
 

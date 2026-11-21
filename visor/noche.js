@@ -10,6 +10,7 @@ import { ART, bbIn, cars, viva } from "./transito.js";
 import { drawOccluded, gridQuery, platRings } from "./siluetas.js";
 import { drawSelection } from "./ficha.js";
 import { hiddenTiny, isLow } from "./moviles.js";
+import { ahora } from "./fechas.js";
 
 // lo que viene de index.html (el bucle y la direccion de la pagina): se conecta una vez, al cargar
 let schedule, anotar, cieloOver = () => {};
@@ -30,8 +31,9 @@ const tintEl = $("tint"), glow = $("glow"), beam = $("beam");
 const gctx = glow.getContext("2d"), bctx = beam.getContext("2d");
 const DAY_SEC = 240;  // un dia entero del ciclo, en segundos
 export const NIGHT_MODES = ["ahora", "auto", "dia", "noche"], NIGHT_FIX = { dia: 12, noche: 22 };
-// la hora del dispositivo de quien mira (su reloj y su zona horaria), con minutos y segundos
-const localHour = () => { const d = new Date(); return d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600; };
+// la hora del dispositivo de quien mira (su reloj y su zona horaria), con minutos y segundos; corrida si
+// hay una fecha forzada con hora (&fecha=12-31T23:59, visor/fechas.js)
+const localHour = () => { const d = ahora(); return d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600; };
 export let nightMode = "ahora", hour = localHour();
 let nightLast = 0, nightLabel = "", tintCss = "", glowOn = false, glowOp = "";
 // la hora tal cual, sin tocar el modo (la que viene en la direccion de la pagina); despues va setNightMode()
