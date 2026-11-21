@@ -209,15 +209,16 @@ Lo que pesa y cuánto tarda (medido en local, en Chrome sin ventana con un perfi
 | Qué | Sin maqueta (`?sinfondo`) | Con maqueta |
 |---|---|---|
 | Lo que se baja de las zonas hasta que el visor está listo | 8098 KB | los mismos archivos, 8098 KB, más lo de la maqueta (las filas de abajo). Los 3 pedidos de más que se ven a veces son los de Open-Meteo y los aviones, que no dependen de la maqueta |
-| Después, al abrir con el zoom inicial | nada | índice y contornos (200 KB) y 1 cuadro (43 KB); en reposo adelanta 3 más: 4 cuadros, 147 KB |
-| Después, en un hueco entre zonas con el zoom más alejado (0.15) | nada | índice y contornos (200 KB) y 4 cuadros (240 KB); en reposo, 12 cuadros, 602 KB |
+| De la maqueta, al abrir con el zoom inicial | nada | índice y contornos (200 KB) y 1 cuadro (43 KB); en reposo adelanta 3 más: 4 cuadros, 147 KB |
+| De la maqueta, en un hueco entre zonas con el zoom más alejado (0.15) | nada | índice y contornos (200 KB) y 4 cuadros (240 KB); en reposo, 12 cuadros, 602 KB |
 | Vuelta entera (8 giros) en ese hueco | nada | 29 a 41 cuadros bajados (1.4 a 2.1 MB); hasta 47 en memoria a la vez (~47 MB) y 16 tras `tidy()` (~16 MB) |
 | Visor listo (`tinyLima.listo()`), desde que se abre la página | 3.4 a 3.8 s | 2.5 a 3.6 s: no se nota diferencia. Los cuadros en pantalla de la maqueta llegan antes de que termine el trabajo del visor |
-| En el bucket | — | 8243 cuadros (las 8 vistas) y el índice, ~200 MB |
+| En el bucket | — | 8243 cuadros (las 8 vistas) y el índice, ~200 MB (190 MiB) |
 
 Límites:
 
 - **Hay que rehacerla con cada zona nueva**: dentro del recuadro de una zona la maqueta se aplana, y eso sale de las zonas que había al correr `maqueta.py`. Una zona agregada después queda con cerros o manzanas de la maqueta asomando en sus bordes (o, si se quitó una, un rectángulo plano). `render.py` rehace los contornos y deja el manifiesto apuntando a la maqueta que haya, pero no la vuelve a dibujar: eso es `python maqueta.py` (~10 min las 8 vistas).
+- **No está en git**: ni los datos (`data/maqueta/`, ~260 MB) ni los cuadros (`tiles/maqueta/`) ni `tiles/contornos.json`. En una carpeta nueva: `python maqueta_datos.py` (GEM-15 y OSM de toda Lima), `python maqueta.py` y `python contornos.py` (los contornos los rehace también `render.py --all`; la maqueta no). Sin eso el visor se ve como antes, con negro entre las zonas.
 - **Es gruesa**: con el zoom más alejado (`ZMIN = 0.15`) cada px de la maqueta ocupa 2.4 px CSS de pantalla, pixelado a propósito (`imageSmoothingEnabled = false`); a z = 1 son 16 px y se nota mucho. De cerca, entre zonas, se ve como manchas.
 - **Las manzanas no son edificios**: salen de restar el terreno a la superficie en celdas de 15 m, así que mezclan azoteas, patios y árboles. Los cerros van comprimidos (el que más sube, 361 m sobre su entorno, queda más bajo) para que no tapen todo.
 - **La costa y las vías no calzan del todo** en el borde de una zona: la maqueta va a 7.5 m por px y las vías de OSM son líneas de ancho fijo, así que una avenida puede correrse unos metros al pasar de la maqueta a la zona.
