@@ -15,7 +15,8 @@ Esto es lo que se usó para generar el mapa:
 
 | Comando | Qué hace | Tiempo |
 |---|---|---|
-| `python -m http.server 8642 --bind 127.0.0.1` | sirve el visor en http://127.0.0.1:8642 | — |
+| `python servidor.py 8642` | sirve el visor en http://127.0.0.1:8642, con `/api/aviones` (ver [visor.md](visor.md#aviones)). Con `--muestra pruebas/aviones_muestra.json` los aviones salen de ese archivo y no se consulta afuera | — |
+| `python -m http.server 8642 --bind 127.0.0.1` | lo mismo, sin aviones (`/api/aviones` da 404 y el visor vuelve a preguntar cada 10 min) | — |
 | `python render.py --all` | genera las 8 vistas, los 64 cuadros de giro, `scene.json` y `manifest.json` | ~11 min (8 procesos en paralelo en 6 núcleos/12 hilos; cada vista tarda ~22 s sola, pero en paralelo se reparten la CPU). Eran ~7 min antes de ampliar el mapa al sur |
 | `python render.py --heading 90` | genera solo una vista fija | ~22 s |
 | `python render.py --heading 15 --motion` | genera solo un cuadro de giro | ~22 s |
@@ -29,7 +30,7 @@ Esto es lo que se usó para generar el mapa:
 
 Si regeneras sin `--all`, el `build` del manifiesto no cambia y el navegador puede seguir mostrando lo que tiene en caché. En ese caso recarga con Ctrl+F5 o corre `--all`.
 
-En el app de Claude, `.claude/launch.json` tiene la configuración `tiny-lima` que levanta el mismo servidor.
+En el app de Claude, `.claude/launch.json` tiene la configuración `tiny-lima` que levanta `servidor.py`, y `tiny-lima-aviones` (puerto 8672) con la muestra de aviones.
 
 ## Pesos
 
@@ -50,7 +51,14 @@ El usuario no baja todo esto: solo lo que ve. Al abrir baja los cuadros en panta
 
 ## Publicar
 
-Es un sitio 100 % estático. El sitio (`index.html`) está en Vercel, que publica lo que hay en `main`. Las imágenes pueden salir de dos lugares, y el visor elige solo:
+Es un sitio estático, con una sola función: `api/aviones.py`, que Vercel publica en `/api/aviones` (ver [visor.md](visor.md#aviones)). El sitio (`index.html`) está en Vercel, que publica lo que hay en `main`.
+
+La función funciona sin configurar nada (OpenSky como anónimo y adsb.lol de respaldo). En Vercel, Settings → Environment Variables, se le pueden poner:
+
+- `OPENSKY_CLIENT_ID` y `OPENSKY_CLIENT_SECRET`: un cliente OAuth2 de una cuenta de OpenSky (se crea en la página de la cuenta). Sube el tope de 400 a 4 000 créditos al día.
+- `AVIONES_RESPALDO=no`: no preguntar a adsb.lol cuando OpenSky viene vacío o falla.
+
+Las imágenes pueden salir de dos lugares, y el visor elige solo:
 
 - **Sin `publish.json`**: lee la carpeta `tiles/` que está junto a `index.html`.
 - **Con `publish.json`**: lee la base que diga ese archivo, que es la carpeta de un `build` en un bucket de Cloudflare R2. De ahí saca `manifest.json` y `scene.json`; las imágenes las pide a `c/`, en la raíz del bucket (ver [más abajo](#publicación-por-contenido)). En `localhost` se sigue usando `tiles/` (lo recién generado); con `http://127.0.0.1:8642/?publicado` se prueba la copia del bucket desde local.

@@ -18,7 +18,6 @@ La idea es que lo que se mueve en el mapa siga a la ciudad de verdad y no solo a
 
 Lo que se encontró en noviembre de 2026 (falta probar cada fuente desde el navegador). El mar y la garúa ya siguen el clima de [Open-Meteo](https://open-meteo.com/), que sí responde desde el navegador y sin clave (ver [visor.md](visor.md#garúa-y-clima)); su viento queda listo para los parapentes:
 
-- **Aviones:** [OpenSky](https://openskynetwork.github.io/opensky-api/rest.html) da la posición de los aviones dentro de un recuadro (`/api/states/all` con `lamin`, `lamax`, `lomin` y `lomax`), sin cuenta y con datos cada 10 s. Se verían pasar los que entran o salen del aeropuerto Jorge Chávez. No se sabe si responde a pedidos desde otro dominio (CORS). Si no, haría falta la función de Vercel.
 - **Tráfico:** [TomTom Traffic Flow](https://developer.tomtom.com/pricing) da la velocidad real por tramo de calle, con una cuota gratis (las cifras de su página no son claras: unos 2 500 pedidos al día o un tope mensual). Pide clave, así que iría por la función de Vercel. Con la velocidad de cada tramo, los autos irían más lentos o más densos donde de verdad hay atasco.
 - **Metropolitano y metro:** no se encontró un feed público en tiempo real. Los operadores mandan su GPS a la ATU, pero la ATU no lo publica. Lo que sí se puede hacer es usar las frecuencias y los horarios publicados: buses que salen cada tantos minutos según la hora, servicios expresos solo en hora punta y nada de noche. Hay que vigilar si la ATU publica un GTFS Realtime.
 - **Tráfico típico por hora:** sin tiempo real, la cantidad de autos y buses puede seguir la curva de un día normal de Lima: hora punta en la mañana y en la tarde, calles vacías de madrugada. Es más barato y no falla nunca.
@@ -41,6 +40,7 @@ Todo esto cambia el mapa, así que hay que seguir los pasos de GEM-15 del [CLAUD
 
 ## Hechas
 
+- **Aviones de verdad** (noviembre de 2026). Los aviones que llegan o salen del Jorge Chávez pasan sobre el mapa con su posición real, a una altura achicada, con las luces de noche. OpenSky no responde a otro dominio (CORS) y sobre Lima casi siempre devuelve la lista vacía, así que una función de Vercel (`api/aviones.py`) le pregunta a OpenSky y, si no hay nada, a adsb.lol. Ver [visor.md](visor.md#aviones).
 - **Ampliar Miraflores al sur** (noviembre de 2026). El mapa llega hasta el borde de Barranco: se suman el malecón y la playa al sur de Larcomar y la Quebrada de Armendáriz con el Puente de la Paz: 2.2 × 3.6 km, +24 % de área. Ver [datos-osm.md](datos-osm.md#zona) y [proyeccion.md](proyeccion.md#la-quebrada-de-armendáriz).
 - **Parapentes sobre el malecón** (noviembre de 2026). Seis parapentes planean de día sobre el acantilado de Miraflores. Ver [visor.md](visor.md#capa-viva-animación).
 - **Garúa y cielo «panza de burro»** (noviembre de 2026). Hay velo gris, neblina en el acantilado y llovizna que se inclina con el viento. Se elige con los botones Real, Sol y Garúa o con la tecla `G`. Ver [visor.md](visor.md#garúa-y-clima).
