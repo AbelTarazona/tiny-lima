@@ -21,10 +21,15 @@ directo. Esta función lo hace por él, en `/api/aviones`, y devuelve una forma 
   adsb.lol (sin clave, 500 pedidos al día por IP), con CACHE_ADSB s de CDN para no pasarse.
   AVIONES_RESPALDO=no lo apaga.
 
+Con `?ruta=VUELO` devuelve de dónde viene y a dónde va ese vuelo, de adsbdb.com (sin clave), con
+CACHE_RUTA s de CDN (CACHE_SIN_RUTA si no se conoce). Está apagado salvo con RUTAS=adsbdb: la licencia
+de adsbdb no deja publicar sus rutas sin permiso de su autor (ver docs/visor.md#aviones).
+
 Solo usa la biblioteca estándar. `servidor.py` usa estas mismas funciones en local.
 """
 import json
 import os
+import re
 import time
 import urllib.error
 import urllib.parse
@@ -43,10 +48,16 @@ ESPERA = 5        # s de espera a OpenSky (desde IPs de nube puede no contestar)
 ESPERA_ADSB = 8   # s de espera a adsb.lol
 FALLO = 60        # s en la CDN de una respuesta sin datos por fallo
 AGENTE = "tiny-lima/1 (+https://tinylima.com)"
+RUTA_API = "https://api.adsbdb.com/v0/callsign/"
+CACHE_RUTA = 12 * 3600      # s en la CDN de una ruta conocida: las rutas cambian poco
+CACHE_SIN_RUTA = 6 * 3600   # s de un vuelo que adsbdb no conoce (o con las rutas apagadas)
+FALLO_RUTA = 300            # s de un fallo de adsbdb
+VUELO = re.compile(r"^[A-Z0-9]{3,8}$")
 
 _token = {"valor": None, "vence": 0.0}
 _pausa = {"opensky": 0.0}            # hora hasta la que no se pregunta a OpenSky (tras un 429)
 _ultimo = {"hasta": 0.0, "resp": None}  # última respuesta buena, mientras la función siga caliente
+_rutas = {}                          # vuelo -> (hasta, cuerpo), mientras la función siga caliente
 
 
 def _pedir_token():
@@ -179,6 +190,50 @@ def consultar():
     return 200, cuerpo, cache
 
 
+def _lugar(a):
+    return {"iata": a.get("iata_code"), "icao": a.get("icao_code"), "ciudad": a.get("municipality"),
+            "nombre": a.get("name"), "pais": a.get("country_name")}
+
+
+def ruta(vuelo):
+    """(200, {vuelo, ruta: {origen, destino} | None, fuente}, segundos de CDN) de un indicativo. Nunca lanza.
+    `ruta` es None si el vuelo no es válido, adsbdb no lo conoce, falla o las rutas están apagadas."""
+    vuelo = (vuelo or "").strip().upper()
+    if not VUELO.match(vuelo):
+        return 200, {"vuelo": None, "ruta": None, "error": "vuelo"}, CACHE_SIN_RUTA
+    if os.environ.get("RUTAS") != "adsbdb":
+        return 200, {"vuelo": vuelo, "ruta": None, "error": "apagado"}, CACHE_SIN_RUTA
+    hay = _rutas.get(vuelo)
+    if hay and time.time() < hay[0]:
+        return 200, hay[1], max(1, int(hay[0] - time.time()))
+    cuerpo, cache = {"vuelo": vuelo, "ruta": None, "fuente": "adsbdb"}, CACHE_SIN_RUTA
+    try:
+        req = urllib.request.Request(RUTA_API + vuelo, headers={"User-Agent": AGENTE})
+        with urllib.request.urlopen(req, timeout=ESPERA_ADSB) as r:
+            fr = (json.load(r).get("response") or {})
+        fr = fr.get("flightroute") if isinstance(fr, dict) else None
+        if fr and fr.get("origin") and fr.get("destination"):
+            cuerpo["ruta"] = {"origen": _lugar(fr["origin"]), "destino": _lugar(fr["destination"])}
+            cache = CACHE_RUTA
+    except urllib.error.HTTPError as e:
+        if e.code != 404:  # 404 es «unknown callsign»
+            cuerpo["error"], cache = f"adsbdb {e.code}", FALLO_RUTA
+    except Exception as e:
+        cuerpo["error"], cache = type(e).__name__, FALLO_RUTA
+    if len(_rutas) > 500:
+        _rutas.clear()
+    _rutas[vuelo] = (time.time() + cache, cuerpo)
+    return 200, cuerpo, cache
+
+
+def responder(path):
+    """(estado, dict, segundos de CDN) de un pedido a /api/aviones, con o sin ?ruta=."""
+    q = urllib.parse.parse_qs(urllib.parse.urlsplit(path).query)
+    if "ruta" in q:
+        return ruta(q["ruta"][0])
+    return consultar()
+
+
 def cabeceras(cache):
     return {
         "Content-Type": "application/json; charset=utf-8",
@@ -188,7 +243,7 @@ def cabeceras(cache):
 
 class handler(BaseHTTPRequestHandler):
     def do_GET(self):
-        estado, cuerpo, cache = consultar()
+        estado, cuerpo, cache = responder(self.path)
         datos = json.dumps(cuerpo, ensure_ascii=False, separators=(",", ":")).encode()
         self.send_response(estado)
         for k, v in cabeceras(cache).items():

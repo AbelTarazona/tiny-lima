@@ -57,6 +57,7 @@ La función funciona sin configurar nada (OpenSky como anónimo y adsb.lol de re
 
 - `OPENSKY_CLIENT_ID` y `OPENSKY_CLIENT_SECRET`: un cliente OAuth2 de una cuenta de OpenSky (se crea en la página de la cuenta). Sube el tope de 400 a 4 000 créditos al día.
 - `AVIONES_RESPALDO=no`: no preguntar a adsb.lol cuando OpenSky viene vacío o falla.
+- `RUTAS=adsbdb`: prende de dónde viene y a dónde va cada vuelo en su ficha, con las rutas de adsbdb. Solo con permiso escrito de su autor: su licencia no deja publicarlas sin él (ver [visor.md](visor.md#aviones)).
 
 Las imágenes pueden salir de dos lugares, y el visor elige solo:
 

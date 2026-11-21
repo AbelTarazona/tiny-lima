@@ -264,6 +264,32 @@ const AEROLINEAS = [
 ];
 export const aerolinea = vuelo => (AEROLINEAS.find(([re]) => re.test(vuelo || "")) || [])[1] || null;
 const FUENTES = { opensky: "OpenSky Network", "adsb.lol": "adsb.lol" };
+
+// de dónde viene y a dónde va: /api/aviones?ruta=VUELO (adsbdb, por la función), una vez por vuelo y solo al
+// abrir su ficha. Mientras se pide, o si no hay, la ficha va sin ruta; seguirFicha la redibuja cuando llega
+const rutas = new Map();  // vuelo -> undefined mientras se pide | {origen, destino} | null
+function rutaDe(vuelo) {
+  if (!/^[A-Z0-9]{3,8}$/.test(vuelo || "")) return null;
+  if (!rutas.has(vuelo)) {
+    rutas.set(vuelo, undefined);
+    const ab = new AbortController(), t = setTimeout(() => ab.abort(), ESPERA);
+    fetch(`${URL_API}?ruta=${vuelo}`, { signal: ab.signal, credentials: "omit" })
+      .then(r => r.ok ? r.json() : null).then(j => rutas.set(vuelo, j?.ruta || null))
+      .catch(() => rutas.set(vuelo, null)).finally(() => clearTimeout(t));
+  }
+  return rutas.get(vuelo) || null;
+}
+// adsbdb da la ruta por el indicativo y a veces es vieja o de la vuelta: solo se muestra si calza con lo que
+// hace el avión. Una ruta sin Lima solo si va alto (de paso); bajo, uno que sube no llega y uno que baja no sale
+const LIM = "SPJC";
+function creible(r, d) {
+  const alt = d.alt ?? 0, vs = d.vs ?? 0;
+  if (r.origen?.icao !== LIM && r.destino?.icao !== LIM) return alt > 6000;
+  if (alt < 4000 && r.destino?.icao === LIM && vs > 2) return false;
+  if (alt < 4000 && r.origen?.icao === LIM && vs < -2) return false;
+  return true;
+}
+const lugar = a => `${a.ciudad || a.nombre || "?"}${a.iata || a.icao ? ` (${a.iata || a.icao})` : ""}`;
 const RUMBOS = () => T(["el norte", "el noreste", "el este", "el sureste", "el sur", "el suroeste", "el oeste", "el noroeste"],
   ["North", "Northeast", "East", "Southeast", "South", "Southwest", "West", "Northwest"]);
 
@@ -281,8 +307,10 @@ export function fichaAvion(o) {
       : d.vs < -1 ? T(`Baja ${m} m por minuto`, `Descending ${m} m per minute`) : T("Vuela nivelado", "Flying level")]);
   }
   if (d.rumbo != null) filas.push([T("Rumbo", "Heading"), `${T("Hacia ", "")}${RUMBOS()[Math.round(d.rumbo / 45) % 8]} (${Math.round(d.rumbo)}°)`]);
+  const ruta = rutaDe(d.vuelo), conRuta = ruta && creible(ruta, d);
+  if (conRuta) filas.unshift([T("Viene de", "From"), lugar(ruta.origen)], [T("Va a", "To"), lugar(ruta.destino)]);
   const s = Math.round(edad), hace = s < 60 ? `${s} s` : `${Math.round(s / 60)} min`;
-  filas.push([T("Datos", "Data"), `${o.fuente === "muestra" ? T("Muestra de prueba", "Test sample") : FUENTES[o.fuente] || o.fuente || "?"}, ${T(`posición de hace ${hace}`, `position from ${hace} ago`)}`]);
+  filas.push([T("Datos", "Data"), `${o.fuente === "muestra" ? T("Muestra de prueba", "Test sample") : FUENTES[o.fuente] || o.fuente || "?"}, ${T(`posición de hace ${hace}`, `position from ${hace} ago`)}${conRuta ? T("; ruta de adsbdb.com", "; route from adsbdb.com") : ""}`]);
   return {
     titulo: d.vuelo || T("Vuelo sin indicativo", "Flight without a callsign"),
     tipo: aerolinea(d.vuelo) || T("Avión", "Airplane"),
