@@ -93,10 +93,15 @@ tiny-lima/
 └── .claude/launch.json configuración del servidor local para el app de Claude
 ```
 
+## Sumar tu distrito
+
+¿Quieres ver tu distrito en el mapa? [CONTRIBUTING.md](CONTRIBUTING.md) explica, paso a paso, cómo bajar sus datos, generarlo en tu máquina y mandarlo en un pull request. No necesitas acceso al sitio ni claves: tú mandas el código y los datos, y las imágenes se publican al hacer merge.
+
 ## Documentación
 
 | Documento | Para qué sirve |
 |---|---|
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Cómo sumar un distrito, dibujar un lugar a mano o mejorar las alturas en OSM |
 | [docs/arquitectura.md](docs/arquitectura.md) | Cómo encajan `render.py`, `tiles/` y el visor |
 | [docs/proyeccion.md](docs/proyeccion.md) | Fórmulas de la isometría, el giro, la profundidad, los rayos de clic y los dos niveles de suelo (meseta y Costa Verde) |
 | [docs/visor.md](docs/visor.md) | Cómo funcionan la carga, el giro, la selección, la animación, los controles y los ganchos de prueba |

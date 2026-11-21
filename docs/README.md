@@ -11,6 +11,8 @@ Estas son notas para retomar el proyecto sin tener que volver a descubrir cómo 
 7. [pendientes.md](pendientes.md): qué falta y qué está roto.
 8. [ideas.md](ideas.md): novedades posibles para agregar.
 
+Para sumar un distrito al mapa, la guía paso a paso está en [CONTRIBUTING.md](../CONTRIBUTING.md).
+
 ## Lo esencial
 
 - Se usan coordenadas de **mundo en metros**, con origen en el centro del bbox: x hacia el este, y hacia el norte. El visor y `render.py` usan exactamente las mismas fórmulas. Si cambias una constante en un lado, tienes que cambiarla en el otro.
