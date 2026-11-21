@@ -35,6 +35,13 @@ Lo que está roto o a medias. Las novedades que se podrían agregar están en [i
   - Si la pantalla es muy ancha (más de 2 560 px del lienzo), el recorte toma solo 2 560 px alrededor de lo elegido (si se ve) o del centro, y se pierden los costados.
   - La historia (9:16) deja la franja 250 px por encima del pie para que no la tapen los botones de Instagram. Es un margen aproximado: no se probó subiendo una historia de verdad, y otras redes tapan otras zonas.
   - En una pantalla baja la historia recorta poco mapa y lo agranda mucho: en una ventana de 700 × 360, solo 360 × 640 px del lienzo, × 3. Se ve menos que en un teléfono.
+- **Maqueta de fondo** (ver [visor.md](visor.md#maqueta-de-fondo)):
+  - No se rehace sola. Dentro del recuadro de cada zona se aplana, y eso sale de las zonas que había al correr `maqueta.py`: con una zona nueva (por ejemplo la del aeropuerto) hay que volver a correrlo (~10 min) además de `render.py --all`, o sus bordes quedan con cerros y manzanas de la maqueta asomando. `render.py --all` sí rehace los contornos.
+  - Al girar se funden las dos vistas vecinas deformadas, no hay cuadros de giro: a mitad del giro se ve estirada y doble, sobre todo en los cerros.
+  - Es gruesa (7.5 m por píxel) y de cerca se ve en manchas. Las manzanas salen de la superficie menos el terreno de GEM-15 en celdas de 15 m, no de edificios, y los cerros van comprimidos.
+  - En el borde de una zona, una avenida o la costa de la maqueta puede no calzar por unos metros con la de la zona.
+  - La dirección (`#v=`) limita el centro a ±20 km del origen: Pucusana y Ancón se ven al alejar, pero no se puede centrar la vista en ellos.
+  - Pesa ~206 MB en el bucket (8243 cuadros, las 8 vistas). Se midió solo en local, sin la red de verdad del bucket, y no se probó en un teléfono.
 - **Combis y micros** (ver [visor.md](visor.md#capa-viva-animación)):
   - Las rutas son simuladas: en los datos del mapa no hay relaciones `route=bus` de OSM. Son caminos creíbles por las avenidas, no las rutas reales, y ni el código ni el nombre son los de una empresa.
   - Cada ruta va en un solo sentido, de un borde del mapa a otro, y vuelve a entrar por el mismo comienzo: no hay viaje de vuelta. Cada zona del mapa tiene sus propias rutas, y sus vehículos se quedan quietos mientras esa zona no se ve, como los demás.

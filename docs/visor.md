@@ -42,7 +42,7 @@ En `index.html` queda el núcleo, unas 1340 líneas de JS: la carga de `manifest
 
 | Canvas | Qué dibuja | Cuándo se redibuja |
 |---|---|---|
-| `#map` | las imágenes del mapa (vista fija o cuadro de giro) | solo cuando cambia algo (`dirty`): mover, zoom, giro, llega una imagen |
+| `#map` | las imágenes del mapa (vista fija o cuadro de giro), y debajo la [maqueta de fondo](#maqueta-de-fondo) y la malla | solo cuando cambia algo (`dirty`): mover, zoom, giro, llega una imagen |
 | `#fx` | olas y destellos del mar, selección neón, autos, buses, peatones, gatos, surfistas, parapentes, aviones, chorros de las piletas, y en diciembre el árbol del Kennedy y (de día) Papá Noel | en cada `requestAnimationFrame` mientras la animación está prendida |
 | `#tint` | un `div` de un solo color con `mix-blend-mode: multiply`: el tinte del día y la noche | al cambiar la hora (solo cambia su color CSS) |
 | `#glow` | ventanas encendidas, faroles y la luz de las estaciones del Metropolitano (luz de noche fija) | solo al cambiar la vista o el paso de ventanas; en el resto se mueve con un `transform` CSS (ver [Día y noche](#día-y-noche)) |
@@ -82,6 +82,7 @@ Las filas simuladas salen de un servidor local que reparte el ancho de banda ent
 - Si al arrastrar falta un cuadro, debajo se dibuja el cuadro de giro ya cargado más cercano, deformado al rumbo de la vista. Se ve un poco menos nítido unos instantes en vez de un hueco negro.
 - Una vista fija cuenta como lista (`readyAt`, `viewReady`) cuando llegaron todos sus cuadros en pantalla. Si al moverse falta alguno, deja de estar lista hasta que llegue.
 - Las otras vistas **se bajan recién al girar**, y solo los cuadros que están en pantalla. En reposo, desde que la vista inicial está completa, se adelantan las dos vistas y los dos giros vecinos, y se suelta lo demás (ver [Memoria y precarga en reposo](#memoria-y-precarga-en-reposo)).
+- La [maqueta de fondo](#maqueta-de-fondo) no entra en el arranque: su índice y los contornos se piden cuando se quita la pantalla de arranque, y de ella solo los cuadros en pantalla.
 
 ### Cuando algo no carga
 
@@ -190,6 +191,37 @@ El costo: quien nunca gira baja al abrir ~8.4 MB que no usa (los dos giros y las
 Medido contra el bucket publicado (`?publicado`, 1024 × 768, `dpr` 1.25, una sola máquina y pocas repeticiones), tiempo desde apretar hasta quedar en la vista nueva: primer giro al abrir o tras mover el mapa, de ~1.4 s (con pausa y fundido) a ~0.55 s; con zoom 0.3, de ~2.1 s a ~1.25 s (ya sin fundido; lo que queda es decodificar los cuadros chicos). Dos toques seguidos (150 ms entre uno y otro) siguen saliendo lentos: 1.8 a 2.6 s en cuatro pruebas, a veces con fundido (antes ~3.5 s, una sola prueba); el segundo arco y la vista a 90° no están adelantados.
 
 Si se gira justo después de arrastrar y todavía no hay ningún cuadro completo cerca del rumbo, el giro espera (ver [Cuando los cuadros no llegan a tiempo](#cuando-los-cuadros-no-llegan-a-tiempo)) mostrando la vista de partida con lo que tenga, en vez de un cuadro lejano deformado.
+
+## Maqueta de fondo
+
+Entre zona y zona, y alrededor de todas, el mapa era negro con la malla encima. Ahora debajo de las zonas va una **maqueta**: toda Lima Metropolitana (de Pucusana a Ancón, del mar a Chosica) en grueso, para que al alejar el mapa no quede negro. No es el efecto maqueta del botón `M` (el desenfoque de [Capas](#capas)): en el código se llama *fondo* (`visor/fondo.js`) para no confundirlos.
+
+- **Qué tiene**: el mar y la costa, los ríos (Rímac, Chillón y Lurín) y canales, los parques, cementerios y chacras, las vías grandes (`motorway` a `secondary`), las pistas del aeropuerto, los cerros con su relieve y las manzanas como bloques bajos, con alturas de la grilla de GEM-15 (ver [datos-osm.md](datos-osm.md#alturas-de-la-maqueta-de-fondo)). No tiene edificios sueltos, nombres, ficha ni capa viva: no se puede seleccionar nada y no hay autos.
+- **Cómo se dibuja**: `maqueta.py` usa la proyección de `motor.py` con el mismo origen (`ORIGEN_BBOX`), así que un metro de la maqueta cae donde caería en una zona. Va a 1/8 de la densidad de las vistas (1 px de la maqueta = 16 px de una vista fija), con las 8 vistas, y en colores apagados (saturación al 42 %) para que se note que no es una zona. Su suelo está a la altura del fondo del canto de las zonas (`BASE_Z`): las zonas se ven como bloques parados sobre ella. Dentro del recuadro de cada zona ya dibujada se aplana (sin cerros ni manzanas, que asomarían sobre la zona).
+- **Debajo de todo, y solo donde no hay zona**: los cuadros de las zonas son RGB y traen negro en las esquinas; sin más, ese negro taparía la maqueta. `contornos.py` saca de cada cuadro ya dibujado (vistas fijas y cuadros de giro, nítidos y chicos) el polígono de lo dibujado y lo deja en `tiles/contornos.json`; el visor recorta cada cuadro con el suyo (`recorte`, en `drawSteady` y `drawWarped`). El orden de pintado pasa a ser: la malla (que queda solo fuera de Lima), la maqueta y las zonas recortadas. Una zona sin contorno, o cuyo contorno es de otro build, se dibuja sin recortar, como antes.
+- **Al girar**: la maqueta no tiene cuadros de giro. Se dibuja la vista de antes deformada al rumbo, como un cuadro de [warpedOne](#giro-fluido), y encima la siguiente, más opaca mientras más cerca del rumbo: a mitad del giro las dos se ven algo estiradas y una sobre la otra, sobre todo en los cerros.
+- **Carga**: no pesa en el arranque. El índice (`maqueta.json`, 3 KB) y los contornos (197 KB, 77 KB con gzip) se piden recién cuando se quita la pantalla de arranque, y de la maqueta solo los cuadros de 512 px que caen en pantalla (24 KB de promedio; los de ciudad, 40 a 60 KB). Mientras no llegan los dos, el visor dibuja como antes: zonas sin recortar y la malla encima. Un cuadro de la maqueta que no llega no avisa ni se reintenta como los de las zonas: a los 8 s se vuelve a pedir si sigue haciendo falta. Con `?sinfondo` no se pide nada (para comparar, o si algo sale mal).
+- **Memoria**: en reposo `tidy()` hace con la maqueta lo mismo que con las vistas (`ordenarFondo`): se quedan la vista del rumbo actual y sus dos vecinas, de cada una solo los cuadros cerca de la pantalla (`KEEP_PAD`), y se adelantan los que caen en pantalla de las dos vecinas. Cada cuadro decodificado ocupa 1 MB (512 × 512 × 4): en reposo son 4 MB con el zoom inicial y 12 a 16 MB con el más alejado, contra los ~170 a 190 MB que retienen las zonas tras girar (ver la tabla de abajo).
+- **Pruebas**: `listo()` espera también los cuadros de la maqueta en pantalla (`fondoCompleto`), para que `giro` no compare una imagen a medio llegar. La prueba `fondo` mira el hueco entre Surquillo, Barranco y San Juan de Miraflores.
+
+Lo que pesa y cuánto tarda (medido en local, en Chrome sin ventana con un perfil nuevo, 1024 × 768, `dpr` 1.25, contra un servidor en `127.0.0.1`: los tiempos no incluyen la red de verdad):
+
+| Qué | Sin maqueta (`?sinfondo`) | Con maqueta |
+|---|---|---|
+| Lo que se baja antes de quitar la pantalla de arranque | 43 pedidos, 8098 KB | lo mismo |
+| Después, al abrir con el zoom inicial | nada | índice y contornos (200 KB) y 1 cuadro (43 KB); en reposo adelanta 3 más: 4 cuadros, 147 KB |
+| Después, en un hueco entre zonas con el zoom más alejado (0.15) | nada | índice y contornos (200 KB) y 4 cuadros (240 KB); en reposo, 12 cuadros, 602 KB |
+| Vuelta entera (8 giros) en ese hueco | nada | 29 a 41 cuadros bajados (1.4 a 2.1 MB); hasta 47 en memoria a la vez (~47 MB) y 16 tras `tidy()` (~16 MB) |
+| Visor listo (`tinyLima.listo()`), desde que se abre la página | 3.4 a 3.8 s | 2.5 a 3.6 s: no se nota diferencia. Los cuadros en pantalla de la maqueta llegan antes de que termine el trabajo del visor |
+| En el bucket | — | 8243 cuadros (las 8 vistas), 206 MB |
+
+Límites:
+
+- **Hay que rehacerla con cada zona nueva**: dentro del recuadro de una zona la maqueta se aplana, y eso sale de las zonas que había al correr `maqueta.py`. Una zona agregada después queda con cerros o manzanas de la maqueta asomando en sus bordes (o, si se quitó una, un rectángulo plano). `render.py` rehace los contornos y deja el manifiesto apuntando a la maqueta que haya, pero no la vuelve a dibujar: eso es `python maqueta.py` (~10 min las 8 vistas).
+- **Es gruesa**: con el zoom más alejado (`ZMIN = 0.15`) cada px de la maqueta ocupa 2.4 px CSS de pantalla, pixelado a propósito (`imageSmoothingEnabled = false`); a z = 1 son 16 px y se nota mucho. De cerca, entre zonas, se ve como manchas.
+- **Las manzanas no son edificios**: salen de restar el terreno a la superficie en celdas de 15 m, así que mezclan azoteas, patios y árboles. Los cerros van comprimidos (el que más sube, 361 m sobre su entorno, queda más bajo) para que no tapen todo.
+- **La costa y las vías no calzan del todo** en el borde de una zona: la maqueta va a 7.5 m por px y las vías de OSM son líneas de ancho fijo, así que una avenida puede correrse unos metros al pasar de la maqueta a la zona.
+- **No llega a todo el recuadro de la dirección**: `#v=` limita el centro a ±20 km del origen, y Pucusana y Ancón quedan más lejos. Se ven al alejar, pero no se puede centrar la vista en ellos.
 
 ## Selección
 
@@ -628,6 +660,7 @@ Cada prueba pasa, falla o no se pudo correr (por ejemplo, si la vista no quedó 
 | `parapentes` | a las 12 vuela alguno; a las 22, ninguno |
 | `clima` | con `setClima('soleado')` el cielo queda despejado (`visto.gris` < 0.05, sin velo `#cielo`); con `'garua'` se cierra (> 0.8, con velo); y vuelve |
 | `fechas` | el 15 de marzo no hay fiestas ni nada dibujado; el 20 de diciembre es Navidad, Papá Noel está en pantalla a las 12 y de noche hay luces en los parques; el 1 de enero a las 0:05, en la Costa Verde, `step(6)` lanza cohetes que revientan en chispas que no están todas tapadas; al volver al 15 de marzo no queda nada |
+| `fondo` | con la [maqueta de fondo](#maqueta-de-fondo) cargada, en el hueco entre Surquillo, Barranco y San Juan de Miraflores (`3786,-967`, z = 0.3) queda casi negro menos del 2 % de `#map`. Si no hay maqueta (`python maqueta.py`) o no cargó en 20 s, «no se pudo correr» |
 | `sinerrores` | nada nuevo en `errores` durante las pruebas |
 
 Para agregar una prueba, se escribe `prueba(clave, nombre, async () => …)` en `pruebas/pruebas.js`. La función devuelve el detalle, y llama `falla(msg)` o `noCorre(msg)`. `fijar()` deja todo quieto (sin animación, a las 12, con sol y el 15 de marzo, un día sin fiestas) y `quieta()` espera la vista completa. Mientras espera, pinta (como el bucle), así que no depende de `requestAnimationFrame`.

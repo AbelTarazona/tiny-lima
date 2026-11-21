@@ -90,6 +90,17 @@ Es una **estimación**, no una medición. Con los 420 edificios que sí tienen a
 
 GEM-15 está bajo **CC-BY 4.0** y pide la atribución «This dataset is produced by Google». El visor la muestra en la ayuda (`?`) y en `/about`, a un clic del enlace «Créditos» que va junto a «© OpenStreetMap» en la esquina del mapa.
 
+### Alturas de la maqueta de fondo
+
+La [maqueta de fondo](visor.md#maqueta-de-fondo) (`maqueta.py`) no usa edificios ni `data/gem15_heights.json`: no tiene ids de OSM. Sus alturas salen directo de las grillas de GEM-15 de toda Lima, que baja `maqueta_datos.py gem15` a `data/maqueta/` (fuera de git, ~260 MB): la superficie (`gem15_dsm.npy`) y el terreno (`gem15_dtm.npy`) del recuadro `LIMA_BBOX` (de Pucusana a Ancón y del mar a Chosica), 4623 × 7039 píxeles de 15 m de las celdas `m20_m80/wm78sm13`, `wm78sm12`, `wm77sm13` y `wm77sm12`, juntadas como en `gem15.py`.
+
+- **Manzanas**: en cada píxel, la superficie menos el terreno (`dsm − dtm`), con una mediana de 3 × 3 para quitar el ruido. Desde 2.5 m es manzana, y su altura va en escalones de 3 m. Al pasar a la grilla de la maqueta (7.5 m) se toma el píxel más cercano. Es la misma estimación que da ~8 m de error en los edificios, pero por celda de 15 m y no por planta: en una manzana mezcla azoteas, patios y calles.
+- **Cerros**: el terreno, pero no la altura sobre el mar (Lima sube de 0 m en la costa a ~800 m en Chosica y las zonas se dibujan planas). Se usa lo que el terreno sube sobre el fondo de su entorno: el mínimo en 3 km, suavizado. Lo que sube menos de ~25 m casi no se nota (umbral suave) y desde 160 m crece como un logaritmo, para que los Andes del borde no tapen todo. Se interpola bilineal.
+- **El mar**: lo que GEM-15 deja sin dato y toca el borde oeste o sur. Los demás huecos sin dato (138 407 píxeles, nubes o bordes) se llenan con el vecino más cercano.
+- **Dentro del recuadro de cada zona ya dibujada** no hay ni cerros ni manzanas (se aplana, y el relieve vuelve de a poco en 400 m), para que nada asome sobre la zona.
+
+Encima van, planas, las capas gruesas de OSM que baja `maqueta_datos.py osm` (`data/maqueta/osm.json`, por pedazos en `osm_part/` porque una sola consulta de toda Lima da 504): ríos y canales (Rímac, Chillón, Lurín), agua, parques, golf, cementerios y chacras, las vías `motorway` a `secondary` y las pistas del aeropuerto. Los colores van apagados (saturación al 42 %) para que no se confunda con una zona.
+
 ### Casos especiales
 
 Estos edificios no usan la altura estimada. Se dibujan a mano con medidas sacadas de fotos y fichas públicas:

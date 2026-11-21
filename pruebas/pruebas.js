@@ -319,7 +319,34 @@ prueba("fechas", "Navidad y Año Nuevo aparecen solo en sus fechas", async () =>
   return det.join("; ");
 });
 
-prueba("sinerrores", "Sin errores en la consola durante las pruebas", async () => {
+// la maqueta de fondo (visor/fondo.js): en un hueco entre zonas (entre Surquillo, Barranco y San Juan de
+// Miraflores) no queda negro. Sin maqueta en el manifiesto (no se dibujo con maqueta.py) no se puede correr
+prueba("fondo", "La maqueta de fondo tapa el negro entre zonas", async () => {
+  if (!W.fondoEstado) falla("el visor no tiene fondoEstado()");
+  if (W.fondoEstado().build === null && !await hastaPintando(() => W.fondoEstado().listo, 20000))
+    noCorre("no hay maqueta de fondo (python maqueta.py) o no cargó su índice y los contornos en 20 s");
+  await fijar();
+  const v = TL.view, antes = [v.wx, v.wy, v.z];
+  const negro = () => {
+    const px = pixeles("map");
+    let n = 0;
+    for (let i = 0; i < px.length; i += 4) if (px[i] < 40 && px[i + 1] < 40 && px[i + 2] < 45) n++;
+    return n / (px.length / 4);
+  };
+  try {
+    [v.wx, v.wy, v.z] = [3786, -967, 0.3];
+    await quieta();
+    await pintar(2);
+    const f = negro(), e = W.fondoEstado();
+    if (f > 0.02) falla(`${(f * 100).toFixed(1)}% del lienzo casi negro en el hueco (${e.listos} de ${e.pedidos} cuadros de la maqueta listos)`);
+    return `${(f * 100).toFixed(2)}% casi negro en el hueco, ${e.listos} cuadros de la maqueta listos`;
+  } finally {
+    [v.wx, v.wy, v.z] = antes;
+    await quieta();
+  }
+});
+
+prueba("sinerrores","Sin errores en la consola durante las pruebas", async () => {
   if (TL.errores.length) falla(TL.errores.slice(0, 5).join("\n"));
   return "ninguno";
 });

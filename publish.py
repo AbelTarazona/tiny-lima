@@ -168,6 +168,7 @@ def check_local():
 
     missing = [j for j in jobs if not j[0].is_file()]
     bad += [f"falta {j[0].relative_to(TILES).as_posix()}" for j in missing]
+    bad += check_fondo(m)
     jobs = [j for j in jobs if j not in missing]
     res = {}
     with ProcessPoolExecutor() as ex:
@@ -189,6 +190,44 @@ def check_local():
         if res[j] and res[j] != LISO:
             bad.append(f"{j[0].relative_to(TILES).as_posix()}: {res[j]}")
     print(f"revisadas {len(jobs)} imagenes de {len(m['views'])} vistas y {len(m['motion'])} cuadros de giro")
+    return bad
+
+
+def maqueta_files(m, tiles=None):
+    """Los archivos de la maqueta de fondo (maqueta.py) que nombra el manifiesto: {ruta dentro de maqueta/: ruta
+    local}, con maqueta.json. Vacio si el manifiesto no la trae. Cada vista lista por fila de que columna a cual
+    hay cuadros (spans), y el visor arma el nombre {fila}_{col}.webp."""
+    tiles = tiles or TILES
+    if not m.get("maqueta"):
+        return {}
+    d = tiles / "maqueta"
+    idx = json.loads((d / "maqueta.json").read_text(encoding="utf-8"))
+    out = {"maqueta.json": d / "maqueta.json"}
+    for v in idx["views"]:
+        for r, sp in enumerate(v["spans"]):
+            for c in range(sp[0], sp[1] + 1) if sp else ():
+                out[f"{v['dir']}/{r}_{c}.webp"] = d / v["dir"] / f"{r}_{c}.webp"
+    return out
+
+
+def check_fondo(m):
+    """La maqueta de fondo y los contornos: que esten los archivos y que sean del build que dice el manifiesto.
+    Sus imagenes no se abren una por una (son miles y la mayoria son mar o cerro de un color)."""
+    bad = []
+    if m.get("contornos") and not (TILES / m["contornos"]["file"]).is_file():
+        bad.append(f"falta {m['contornos']['file']} (corre 'python contornos.py')")
+    if m.get("maqueta"):
+        try:
+            idx = json.loads((TILES / "maqueta" / "maqueta.json").read_text(encoding="utf-8"))
+            files = maqueta_files(m)
+        except (OSError, ValueError, KeyError) as e:
+            return bad + [f"maqueta/maqueta.json no se puede leer ({type(e).__name__}: {e})"]
+        if idx["build"] != m["maqueta"]["build"]:
+            bad.append(f"maqueta/maqueta.json es del build {idx['build']} y el manifiesto dice {m['maqueta']['build']}")
+        lost = [k for k, p in files.items() if not p.is_file()]
+        bad += [f"falta maqueta/{k}" for k in lost[:20]] + ([f"... y {len(lost) - 20} mas de la maqueta"] if len(lost) > 20 else [])
+        if m.get("contornos") is None:
+            bad.append("la maqueta esta pero no los contornos: el visor no la mostraria (corre 'python contornos.py')")
     return bad
 
 
@@ -262,6 +301,15 @@ def by_content(m, tiles=None):
         if (zd / "scene.json").exists():
             z["scene"] = {"file": "scene.json"}
             tag(zd, z["scene"])
+    # la maqueta de fondo: los contornos por contenido, como un scene.json; la maqueta entera en m/<su build>/
+    # (son miles de cuadros que el visor nombra por fila y columna, y solo cambian al rehacerla)
+    if m.get("contornos"):
+        tag(tiles, m["contornos"])
+    if m.get("maqueta"):
+        mb = m["maqueta"]["build"]
+        m["maqueta"]["root"] = f"m/{mb}/"
+        for k, p in maqueta_files(m, tiles).items():
+            blobs[f"m/{mb}/{k}"] = p
     return m, blobs
 
 
@@ -274,7 +322,15 @@ def refs(m):
             items += [mo] + list((mo.get("hi") or {}).get("tiles", []))
         if z.get("scene"):
             items.append(z["scene"])
+    if m.get("contornos"):
+        items.append(m["contornos"])
     return {t["blob"] for t in items if str(t.get("blob", "")).startswith("c/")}
+
+
+def maqueta_of(k):
+    """El build de la maqueta de una clave de m/ ("m/123/h0/0_1.webp" -> "123"), o None si no es de m/."""
+    head, _, rest = k.partition("/")
+    return rest.partition("/")[0] if head == "m" and rest else None
 
 
 def build_of(k):
@@ -287,10 +343,14 @@ def build_of(k):
 def prune_plan(keys, keep, manifests):
     """Que borrar. keys: todas las claves del bucket. keep: builds que se conservan. manifests: {build:
     manifiesto} de los builds conservados que tienen manifiesto. Se borran las carpetas de los builds que
-    no se conservan y las imagenes de c/ que no nombra ninguno de esos manifiestos. Nada mas se toca."""
+    no se conservan, las imagenes de c/ que no nombra ninguno de esos manifiestos y las maquetas de fondo (m/)
+    que no usa ninguno. Nada mas se toca."""
     used = set().union(*map(refs, manifests.values()))
     drop = [k for k in keys if build_of(k) and build_of(k) not in keep]
     drop += [k for k in keys if k.startswith("c/") and k not in used]
+    # las maquetas de fondo que no usa ninguno de esos manifiestos
+    maq = {str(mf["maqueta"]["build"]) for mf in manifests.values() if mf.get("maqueta")}
+    drop += [k for k in keys if maqueta_of(k) and maqueta_of(k) not in maq]
     return sorted(drop)
 
 
@@ -426,7 +486,10 @@ def main():
     mf_bytes = (json.dumps(mine, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8")
     scene = TILES / "scene.json"
     total = sum(p.stat().st_size for p in blobs.values())
-    print(f"build {build}: {len(blobs)} imagenes distintas ({total / 1048576:.1f} MB), mas scene.json y manifest.json")
+    nm = sum(k.startswith("m/") for k in blobs)
+    print(f"build {build}: {len(blobs) - nm} imagenes distintas"
+          + (f" y {nm} archivos de la maqueta de fondo" if nm else "")
+          + f" ({total / 1048576:.1f} MB), mas scene.json y manifest.json")
 
     import boto3
     s3 = boto3.client("s3", region_name="auto",
@@ -442,7 +505,9 @@ def main():
 
 def publish(s3, bucket, build, base, blobs, mine, mf_bytes, scene, dry, do_prune, force):
     def missing():  # en c/ el nombre es el contenido: si la clave esta y mide lo mismo, es la misma imagen
-        have_c = listing(s3, bucket, "c/")
+        have_c = listing(s3, bucket, "c/")  # y m/<build>/ (la maqueta de fondo) es de un solo build: igual
+        if mine.get("maqueta"):
+            have_c.update(listing(s3, bucket, mine["maqueta"]["root"]))
         return sorted(k for k, p in blobs.items() if have_c.get(k, (None,))[0] != p.stat().st_size)
 
     todo = missing()

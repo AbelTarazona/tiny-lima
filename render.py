@@ -85,6 +85,12 @@ if ARGS.all:
         with open(main, "w") as f:
             json.dump(mm, f, indent=1)
         print(f"manifiesto principal: {len(mm['zones'])} zona(s) mas: {[z['slug'] for z in mm['zones']]}")
+        # la maqueta de fondo: el puntero a maqueta.py y los contornos de cada zona (contornos.py), que no salen
+        # de este manifiesto y se perderian al rehacerlo. Una zona nueva necesita ademas rehacer la maqueta
+        import contornos
+        import maqueta
+        maqueta.colgar(zonas.ZONAS["miraflores"]["out"])
+        contornos.main(zonas.ZONAS["miraflores"]["out"])
     sys.exit(0)
 
 import motor  # noqa: E402,F401  una sola vista: todo el dibujo esta en motor.py

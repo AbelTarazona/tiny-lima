@@ -491,6 +491,7 @@ import { conectarMinimapa, iniciarMinimapa, pintarMinimapa } from "./visor/minim
 import { conectarFicha, drawSelection, pickAt, hover, setHoverOn, select } from "./visor/ficha.js";
 import { lugares, sinLugares, setSinLugares, deItem, indexar, lugarDe, buscar } from "./visor/lugares.js";
 import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./visor/buscador.js";
+import { conectarFondo, iniciarFondo, fondoListo, drawFondo, recorte, ordenarFondo, fondoEstado, fondoCompleto } from "./visor/fondo.js";
 (async () => {
   // ---- idioma: el HTML va en castellano (es lo que escribe marca.py y lo que leen los buscadores) y en
   // ingles se reemplaza al abrir, antes del primer cuadro. Se elige con ?lang=es|en (se guarda y se quita de
@@ -1008,12 +1009,16 @@ import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./
     const z = view.z * dpr, k = v.scale || 1, [px, py] = fwd(v, view.wx, view.wy);
     const ox = cv.width / 2 - px * z, oy = cv.height / 2 - py * z;
     if (g === ctx) setShown({ v, T: [z, 0, 0, z, ox, oy] });
+    // con la maqueta de fondo, solo dentro de su contorno: las esquinas negras del cuadro la taparian
+    const rec = recorte(g, v, [z, 0, 0, z, ox, oy]);
+    if (rec) g.setTransform(1, 0, 0, 1, 0, 0);
     for (const t of v.imgs) {
       if (!(t.img.complete && t.img.naturalWidth)) continue;
       const x0 = Math.round(ox + t.col * v.tile_w * z), x1 = Math.round(ox + (t.col * v.tile_w + t.img.naturalWidth * k) * z);
       const y0 = Math.round(oy + t.row * v.tile_h * z), y1 = Math.round(oy + (t.row * v.tile_h + t.img.naturalHeight * k) * z);
       g.drawImage(t.img, x0, y0, x1 - x0, y1 - y0);
     }
+    if (rec) g.restore();
   }
 
   // cuadro deformado al rumbo h: el suelo queda donde estaria si el mapa girara de verdad
@@ -1028,11 +1033,13 @@ import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./
     g.setTransform(M[0], M[1], M[2], M[3], cv.width / 2 - qx, cv.height / 2 - qy);
     if (g === ctx) setShown({ v, T: [M[0], M[1], M[2], M[3], cv.width / 2 - qx, cv.height / 2 - qy] });
     g.imageSmoothingEnabled = true;
+    const rec = v.imgs && v.imgs.length && recorte(g, v, [M[0], M[1], M[2], M[3], cv.width / 2 - qx, cv.height / 2 - qy]);
     const k = v.scale || 1;  // las vistas fijas traen el dibujo base: se amplian x scale
     for (const t of v.imgs || []) {
       if (t.ready !== false && t.img.complete && t.img.naturalWidth)
         g.drawImage(t.img, t.col * v.tile_w, t.row * v.tile_h, t.img.naturalWidth * k, t.img.naturalHeight * k);
     }
+    if (rec) g.restore();
   }
 
   // un cuadro de giro: con zoom alto solo sus zonas nitidas en pantalla (la chica no se pide);
@@ -1140,6 +1147,10 @@ import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./
     if (anim && progress(now) >= 1 && base === cur) setAnimGiro(null);  // llego: termina en la vista quieta
     drawnOff = base ? angDist(base.heading, h) : 0;
     good = !base ? cur : drawnOff <= MAXW ? base : good;
+    // la maqueta de fondo (visor/fondo.js), si ya esta: debajo de todo (la malla queda solo fuera de Lima) y las zonas
+    // recortadas por sus contornos. Mientras no, como siempre: la malla despues, sobre el negro
+    const conFondo = fondoListo();
+    if (conFondo) { malla(ctx, h); drawFondo(ctx, h); }
     if (!anim) drawSteady(ctx, cur);
     else {
       drawFrame(ctx, base, h);
@@ -1159,12 +1170,13 @@ import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./
       if (anim) redraw();
       else drawSteady(ctx, cur);
     }
-    malla(ctx, h);
+    if (!conFondo) malla(ctx, h);
     setNeedle(h);
     pintarMinimapa(h);
     if (!anim) idleSoon();
     if (arranqueOn) avance();
     if (arranqueOn && !anim && viewReady(cur)) quitarArranque();  // ya hay mapa que mostrar
+    if (!arranqueOn) iniciarFondo();  // recien con el mapa a la vista (y una sola vez)
   }
 
   // ======== capa viva: seleccion, autos, buses, gente y gatos encima del mapa ========
@@ -1197,6 +1209,8 @@ import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./
 
   // la seleccion y la ficha viven en visor/ficha.js; de aca usan la proyeccion del cuadro, la direccion y el bucle
   conectarFicha({ projector, anotar, schedule });
+  conectarFondo({ m, BASE, BUCKET, getJSON, newImg, lin, view, redraw, views, motion, zonas });
+  window.fondoEstado = fondoEstado;
 
   // ---- lugares: la direccion propia de cada uno (tinylima.com/#huaca-pucllana); el indice vive en visor/lugares.js ----
   // La direccion va en el fragmento (#...): el sitio es estatico y no hay rutas.
@@ -1469,6 +1483,7 @@ import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./
         else trim(v, v.heading);
       }
     }
+    ordenarFondo(hAim, KEEP_PAD, pre);  // la maqueta de fondo: igual, la vista de este rumbo y sus dos vecinas
   }
 
   // pasa un desplazamiento de pantalla (px css) a metros del suelo con el rumbo actual
@@ -1714,7 +1729,7 @@ import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./
     // para las pruebas (pruebas/): lo que fallo desde que abrio la pagina; si la vista esta quieta y completa;
     // cuantos parapentes estan en el aire; si un movil esta en una zona que se simula (las que no se ven, no)
     get errores() { return window.__errores || []; },
-    listo: () => !!scene && !anim && !vuelo && !!cur.readyAt && viewShown(cur) && shown?.v === cur,
+    listo: () => !!scene && !anim && !vuelo && !!cur.readyAt && viewShown(cur) && shown?.v === cur && fondoCompleto(hAim),
     get volando() { return parapentes.filter(enElAire).length; },
     viva: o => { refrescarVivas(); return !!viva(o); },
     // el transito (visor/transito.js): las cuentas (trabados, salidas, enRojo), los semaforos, sus postes y la luz de cada grupo,
