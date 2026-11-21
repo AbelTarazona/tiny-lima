@@ -4,20 +4,27 @@
     {
       "name": "tiny-lima",
       "runtimeExecutable": "python",
-      "runtimeArgs": ["-m", "http.server", "8642", "--bind", "127.0.0.1"],
+      "runtimeArgs": ["servidor.py", "8642"],
       "port": 8642
     },
     {
       "name": "tiny-lima-alt",
       "runtimeExecutable": "python",
-      "runtimeArgs": ["-m", "http.server", "8643", "--bind", "127.0.0.1"],
+      "runtimeArgs": ["servidor.py", "8643"],
       "port": 8643
     },
     {
       "name": "tiny-lima-wt",
       "runtimeExecutable": "python",
-      "runtimeArgs": ["-m", "http.server", "8671", "--bind", "127.0.0.1"],
+      "runtimeArgs": ["servidor.py", "8671"],
       "port": 8671,
+      "autoPort": false
+    },
+    {
+      "name": "tiny-lima-aviones",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["servidor.py", "8672", "--muestra", "pruebas/aviones_muestra.json"],
+      "port": 8672,
       "autoPort": false
     }
   ]

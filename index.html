@@ -421,7 +421,7 @@ addEventListener("unhandledrejection", e => __errores.push("promesa: " + (e.reas
 </div>
 <div class="ui panel aviso" id="aviso" role="alert" hidden></div>
 <div class="ui joy" id="joy" aria-hidden="true"><i></i></div>
-<div class="ui credit">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · <a href="about/#creditos" title="OpenStreetMap, GEM-15 (Google), Overture Maps Foundation y Open-Meteo">Créditos</a> · <a id="idioma" href="?lang=en" hreflang="en" lang="en">English</a></div>
+<div class="ui credit">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · <a href="about/#creditos" title="OpenStreetMap, GEM-15 (Google), Overture Maps Foundation, Open-Meteo, OpenSky y adsb.lol">Créditos</a> · <a id="idioma" href="?lang=en" hreflang="en" lang="en">English</a></div>
 <dialog class="ayuda" id="ayuda" aria-labelledby="ayudat">
   <button class="btn ico" id="ayudax" aria-label="Cerrar" title="Cerrar (Esc)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   <h2 id="ayudat">Cómo moverse</h2>
@@ -445,7 +445,7 @@ addEventListener("unhandledrejection", e => __errores.push("promesa: " + (e.reas
     <tr><td>Ver los cuadros del mapa</td><td>—</td><td><kbd>C</kbd></td></tr>
     <tr><td>Esta ayuda</td><td>Botón ?</td><td><kbd>?</kbd></td></tr>
   </table>
-  <p>Mapa dibujado desde datos de <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> (ODbL). Alturas estimadas con <a href="https://developers.google.com/earth-engine/datasets/catalog/projects_climate-and-sustainability_assets_gem-15_v1" target="_blank" rel="noopener">GEM-15</a> (CC-BY 4.0): «This dataset is produced by Google». Las plantas de edificios que OSM no tiene salen de Google Open Buildings vía <a href="https://overturemaps.org" target="_blank" rel="noopener">Overture Maps Foundation</a> (CC BY 4.0). El clima y el oleaje, de <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0).</p>
+  <p>Mapa dibujado desde datos de <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> (ODbL). Alturas estimadas con <a href="https://developers.google.com/earth-engine/datasets/catalog/projects_climate-and-sustainability_assets_gem-15_v1" target="_blank" rel="noopener">GEM-15</a> (CC-BY 4.0): «This dataset is produced by Google». Las plantas de edificios que OSM no tiene salen de Google Open Buildings vía <a href="https://overturemaps.org" target="_blank" rel="noopener">Overture Maps Foundation</a> (CC BY 4.0). El clima y el oleaje, de <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0). Los aviones, de <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a> (ODbL) y <a href="https://opensky-network.org" target="_blank" rel="noopener">The OpenSky Network</a>.</p>
   <p><a href="about/">Acerca del proyecto: qué es y cómo se hace</a></p>
 </dialog>
 <dialog class="ayuda busca" id="busca" aria-label="Buscar un lugar">
@@ -476,6 +476,7 @@ import { fountains } from "./visor/piletas.js";
 import { jugadores, partido, publico } from "./visor/partido.js";
 import { seaT, seaData, surfers, drawSea } from "./visor/mar.js";
 import { parapentes, enElAire } from "./visor/parapentes.js";
+import { aviones, cargarAviones, drawAviones, iniciarAviones } from "./visor/aviones.js";
 import { conectarCaminar, yo, teclas, sueltaTeclas, andando, setCaminar, pasear, caminar, guia, setCorre, setPalanca, setMandoFijo } from "./visor/caminar.js";
 import { conectarNoche, iniciarNoche, NIGHT_FIX, nightMode, hour, fijarHora, setNightMode,
   setHour, lightAt, fmtHour, drawNight, nightOver, lamps, gk } from "./visor/noche.js";
@@ -548,7 +549,7 @@ import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./
       ["#cardx", "aria-label", "Close"], ["#cardx", "title", "Close (Esc)"],
       ["#cardw", "text", "Website"], ["#cardl", "text", "View on OpenStreetMap"], ["#cardc", "text", "Copy link"],
       ['.credit a[href^="about"]', "text", "Credits"],
-      ['.credit a[href^="about"]', "title", "OpenStreetMap, GEM-15 (Google), Overture Maps Foundation and Open-Meteo"],
+      ['.credit a[href^="about"]', "title", "OpenStreetMap, GEM-15 (Google), Overture Maps Foundation, Open-Meteo, OpenSky and adsb.lol"],
       ["#ayudax", "aria-label", "Close"], ["#ayudax", "title", "Close (Esc)"],
       ["#ayudat", "text", "Getting around"],
       ["#ayudat + p", "text", "Whole cities, sample size."],
@@ -570,7 +571,7 @@ import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./
     <tr><td>Take a snapshot (an image to save or share; pick the format from its button)</td><td>Snapshot button</td><td><kbd>S</kbd></td></tr>
     <tr><td>Show the map tiles</td><td>—</td><td><kbd>C</kbd></td></tr>
     <tr><td>This help</td><td>? button</td><td><kbd>?</kbd></td></tr>`],
-      ["#ayuda table + p", "html", 'Map drawn from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> data (ODbL). Heights estimated with <a href="https://developers.google.com/earth-engine/datasets/catalog/projects_climate-and-sustainability_assets_gem-15_v1" target="_blank" rel="noopener">GEM-15</a> (CC-BY 4.0): “This dataset is produced by Google”. Building footprints missing from OSM come from Google Open Buildings via <a href="https://overturemaps.org" target="_blank" rel="noopener">Overture Maps Foundation</a> (CC BY 4.0). Weather and swell from <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0).'],
+      ["#ayuda table + p", "html", 'Map drawn from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> data (ODbL). Heights estimated with <a href="https://developers.google.com/earth-engine/datasets/catalog/projects_climate-and-sustainability_assets_gem-15_v1" target="_blank" rel="noopener">GEM-15</a> (CC-BY 4.0): “This dataset is produced by Google”. Building footprints missing from OSM come from Google Open Buildings via <a href="https://overturemaps.org" target="_blank" rel="noopener">Overture Maps Foundation</a> (CC BY 4.0). Weather and swell from <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0). Planes from <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a> (ODbL) and <a href="https://opensky-network.org" target="_blank" rel="noopener">The OpenSky Network</a>.'],
       ['#ayuda a[href="about/"]', "text", "About the project: what it is and how it's made"],
       ["#busca", "aria-label", "Search for a place"],
       ["#bq", "aria-label", "Search for a place"], ["#bq", "placeholder", "Huaca Pucllana, hotels, Larco"],
@@ -1360,6 +1361,7 @@ import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./
     drawSea(P);
     if (sel) drawSelection(P, now);
     drawMovers(P);
+    drawAviones(fctx, P, now);  // los aviones de verdad, encima de todo (visor/aviones.js)
     drawNight(P, now, advance);  // tinte y luces segun la hora (dia y noche, mas abajo)
     drawGarua(P, now, advance);  // la neblina, la garua y el velo gris segun el clima (visor/garua.js)
     guia(P, now);  // la flecha de la persona que se maneja, encima de todo
@@ -1708,6 +1710,8 @@ import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./
     // el transito (visor/transito.js): las cuentas (trabados, salidas, enRojo), los semaforos, sus postes y la luz de cada grupo,
     // y las rutas simuladas de combis y micros
     trafico, semaforos, postes, luz, rutas,
+    // los aviones (visor/aviones.js) y cargar una respuesta de /api/aviones a mano (para probar sin la funcion)
+    aviones, cargarAviones(r) { const n = cargarAviones(r); paint(); return n; },
   };
   function paint() { const now = performance.now(); frame(now); live(now, false); }
 
@@ -1717,6 +1721,8 @@ import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./
   // el clima (Open-Meteo o el simulado) vive en visor/clima.js; la garua que dibuja, en visor/garua.js
   conectarClima({ schedule, anotar });
   iniciarClima();
+  // los aviones de verdad (OpenSky o adsb.lol por api/aviones.py) viven en visor/aviones.js
+  iniciarAviones();
   Object.defineProperties(window.tinyLima, {
     hour: { get: () => hour, set: setHour, enumerable: true },
     // pintan ya, salvo en medio de un giro (ahi el cuadro puede no estar todavia): entonces en el proximo cuadro

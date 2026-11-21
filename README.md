@@ -13,10 +13,10 @@ Está inspirado en [tinylasvegas.com](https://tinylasvegas.com), pero se hace co
 Hace falta Python 3.11 o más reciente. Desde la carpeta del proyecto:
 
 ```bash
-python -m http.server 8642 --bind 127.0.0.1
+python servidor.py 8642
 ```
 
-Luego abre http://127.0.0.1:8642. La carpeta `tiles/` no viene en el repositorio: en un clon nuevo, genera el mapa primero (ver abajo) o abre http://127.0.0.1:8642/?publicado para leer las imágenes publicadas. El visor necesita un servidor, porque abriendo `index.html` directamente el navegador bloquea la carga de las imágenes y los JSON.
+Luego abre http://127.0.0.1:8642. `servidor.py` es `python -m http.server` más la ruta `/api/aviones` de los aviones en vivo; con `python -m http.server 8642 --bind 127.0.0.1` el mapa se ve igual, sin aviones. La carpeta `tiles/` no viene en el repositorio: en un clon nuevo, genera el mapa primero (ver abajo) o abre http://127.0.0.1:8642/?publicado para leer las imágenes publicadas. El visor necesita un servidor, porque abriendo `index.html` directamente el navegador bloquea la carga de las imágenes y los JSON.
 
 ### Controles
 

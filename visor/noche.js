@@ -10,6 +10,7 @@ import { ART, bbIn, cars, viva } from "./transito.js";
 import { drawOccluded, gridQuery, platRings } from "./siluetas.js";
 import { drawSelection } from "./ficha.js";
 import { hiddenTiny, isLow } from "./moviles.js";
+import { lucesAviones } from "./aviones.js";
 
 // lo que viene de index.html (el bucle y la direccion de la pagina): se conecta una vez, al cargar
 let schedule, anotar, cieloOver = () => {};
@@ -427,6 +428,8 @@ function drawBeams(P, now, level) {
   };
   dots(fronts, "#fff4d8");
   dots(tails, "#ff3a30");
+  lucesAviones(g, P, now, level);  // las luces de navegacion de los aviones (visor/aviones.js)
+  g.globalAlpha = level;
   if (sel) drawSelection(P, now, g);  // la seleccion, tambien encima del tinte
   yoDeNoche(P, now, g);  // y la persona que se maneja
   g.globalAlpha = 1;
