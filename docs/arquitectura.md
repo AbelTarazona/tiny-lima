@@ -29,6 +29,8 @@ index.html + visor/*.js  (visor: HTML + CSS + JS vanilla, Canvas 2D, sin depende
 
 El mapa puede tener más de un recuadro. `zonas.py` los define: Miraflores (`data/`, `tiles/`) y Breña y Cercado de Lima (`data/cercado/`, `tiles/z/cercado/`), del Parque de la Reserva y el Campo de Marte, con el Estadio Nacional, a la Plaza Ramón Castilla y la Plaza de Armas. Esta zona junta, desde el 20 de noviembre de 2026, las antiguas `estadio` y `brena` con el pedazo de Cercado que había entre las dos. `render.py`, `overture.py` y `gem15.py` eligen la zona por el archivo de datos que reciben (`python render.py data/cercado/osm.json --all`).
 
+La zona `aeropuerto` (`data/aeropuerto/`, `tiles/z/aeropuerto/`, desde el 20 de noviembre de 2026) es el Aeropuerto Jorge Chávez, en el Callao: las dos pistas, las calles de rodaje, las plataformas y las terminales vieja y nueva. El Callao no es un distrito de Lima Metropolitana, así que es la única zona que no es un distrito; está para que los aviones de verdad (ver [visor.md](visor.md#aviones)) se vean aterrizar y despegar. Es también la única con `aeroway` en OSM: el motor pinta las pistas, el rodaje y las plataformas con sus marcas (ver [datos-osm.md](datos-osm.md#el-aeropuerto)), y su entrada en `ZONAS` trae `alturas`, la altura a mano de dos edificios en los que GEM-15 falla.
+
 Todas usan el mismo origen de metros, el centro del recuadro de Miraflores (`ORIGEN_BBOX`). Así un punto cae en los mismos metros en todas y el visor las pone en su lugar real, sin costuras. Lo que hay entre una zona y otra no se dibuja y queda negro. Una zona sin costa (`"costa": False`) no tiene acantilado ni mar.
 
 Al dibujar una zona, `render.py` agrega su entrada al `manifest.json` principal, en `"zones"`:

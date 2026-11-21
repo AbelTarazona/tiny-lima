@@ -37,7 +37,6 @@ Todo esto cambia el mapa, así que hay que seguir los pasos de GEM-15 del [CLAUD
 - **Centro Histórico** con la Plaza de Armas, la Catedral, el Palacio de Gobierno y los balcones, dibujados a mano en `lugares/` como el Estadio Nacional. Es probablemente lo que más se compartiría. La Plaza de Armas ya cae en la zona de Breña y Cercado de Lima (`cercado`), pero con los edificios de OSM, no a mano.
 - **Más íconos a mano.** Ya están la iglesia, el JW Marriott, la Rosa Náutica, la Huaca Pucllana y el Estadio Nacional (ver [datos-osm.md](datos-osm.md#casos-especiales)). Siguen el AC Hotel Lima, el Hilton, las torres altas del malecón (algunas sin nombre en OSM), el Faro de la Marina y el Larcomar si se amplía la zona.
 - **Viajar entre zonas en el Metropolitano o la Línea 1.** El minimapa ya salta de una zona a otra. Un «viaje» por la línea las uniría como una sola ciudad en vez de recuadros sueltos.
-- **El aeropuerto Jorge Chávez.** Queda a ~14 km de Miraflores, así que muchas veces no hay ningún avión a la vista (ver [visor.md](visor.md#aviones)). Una zona con la pista y los terminales haría que siempre haya alguno aterrizando o despegando. Está en el Callao, que no es un distrito de Lima, así que sería una excepción a «distrito por distrito».
 
 ## Para explorar y compartir
 
@@ -51,6 +50,7 @@ Todo esto cambia el mapa, así que hay que seguir los pasos de GEM-15 del [CLAUD
 
 ## Hechas
 
+- **El aeropuerto Jorge Chávez** (2026-11-20). Una zona más, en el Callao: las dos pistas con sus números y marcas, las calles de rodaje, las plataformas con los puestos de los aviones, y las terminales vieja y nueva. Es la única zona que no es un distrito de Lima. Ver [arquitectura.md](arquitectura.md#zonas) y [datos-osm.md](datos-osm.md#el-aeropuerto).
 - **Fechas del calendario: Navidad y Año Nuevo** (noviembre de 2026). En diciembre hay un árbol de Navidad en el Parque Kennedy, luces de colores en los árboles de los parques y Papá Noel cruzando el mapa. La noche del 31, de las 22:00 a las 2:00, hay fuegos artificiales sobre la Costa Verde. Se prenden solos según la fecha del dispositivo, o con `&fecha=`. Ver [visor.md](visor.md#fechas-del-calendario).
 - **Aviones de verdad** (noviembre de 2026). Los aviones que llegan o salen del Jorge Chávez pasan sobre el mapa con su posición real, a una altura achicada, con las luces de noche. OpenSky no responde a otro dominio (CORS) y sobre Lima casi siempre devuelve la lista vacía, así que una función de Vercel (`api/aviones.py`) le pregunta a OpenSky y, si no hay nada, a adsb.lol. Ver [visor.md](visor.md#aviones).
 - **Ampliar Miraflores al sur** (noviembre de 2026). El mapa llega hasta el borde de Barranco: se suman el malecón y la playa al sur de Larcomar y la Quebrada de Armendáriz con el Puente de la Paz: 2.2 × 3.6 km, +24 % de área. Ver [datos-osm.md](datos-osm.md#zona) y [proyeccion.md](proyeccion.md#la-quebrada-de-armendáriz).

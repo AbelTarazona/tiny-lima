@@ -152,6 +152,14 @@ WALL = (170, 166, 160)
 ZANJA_FLOOR = (142, 141, 140)  # concreto gris del fondo de la Via Expresa
 ZANJA_WALL = (128, 126, 122)   # sus muros, mas oscuros que la meseta para que se lea el hundimiento
 RAIL = (238, 234, 224)
+RUNWAY = (62, 62, 70)          # pista de aterrizaje: asfalto mas oscuro que el de las calles
+TAXIWAY = (82, 82, 92)         # calle de rodaje
+APRON = (156, 154, 150)        # plataforma: losa de concreto
+APRON_DARK = (146, 144, 140)
+APRON_LIGHT = (166, 164, 160)
+RWY_MARK = (238, 238, 232)     # las marcas blancas de la pista
+TAXI_LINE = (222, 184, 64)     # las lineas amarillas de rodaje y de guia a los puestos
+JET_BRIDGE = (184, 180, 172)   # mangas
 SHADOW_K = 0.72
 
 FACADES = [
@@ -217,6 +225,7 @@ if os.path.exists(GEM15_SRC):
     with open(GEM15_SRC, encoding="utf-8") as f:
         GEM15 = json.load(f)["heights"]
 GEM15_USED = set()  # ids cuya altura salio de GEM-15
+ALTURAS = Z.get("alturas", {})  # alturas a mano por zona, con la misma clave que GEM-15: ganan a GEM-15, no a OSM
 # edificios que OSM guarda como relacion multipoligono (contorno + patios): vienen en un archivo aparte y
 # solo entran al bucle de edificios, no a los de areas (varios llevan amenity o shop y se pintarian de suelo)
 RELS, _notes = osm_rel.load(os.path.join(os.path.dirname(SRC), "osm_relations.json"))
@@ -334,6 +343,7 @@ def building_height(e):
         GEM15_USED.add(e["id"])
         return est.ESTADIO_TOP
     t = e["tags"]
+    kind_h = t.get("building")
     try:
         if "height" in t:
             return max(3.0, float(t["height"].split()[0].replace(",", ".")))
@@ -341,9 +351,14 @@ def building_height(e):
             return float(t["building:levels"]) * 3.0 + 1.0
     except ValueError:
         pass
-    g = GEM15.get(GEM15_PREFIX.get(e["type"], "") + str(e["id"]))  # relaciones y Overture, con prefijo
+    key = GEM15_PREFIX.get(e["type"], "") + str(e["id"])  # relaciones y Overture, con prefijo
+    if key in ALTURAS:  # la zona corrige a GEM-15 donde se sabe que falla (ver "alturas" en zonas.py)
+        return ALTURAS[key]
+    g = GEM15.get(key)
     if g is not None:
         GEM15_USED.add(e["id"])
+        if t.get("aeroway") == "hangar" or kind_h == "hangar":
+            return max(8.0, g)  # un hangar chico, de avionetas: GEM-15 lo mezcla con la plataforma de al lado
         return max(4.0, g)  # bajo 4 m suele ser una casa de 1-2 pisos que el pixel de 15 m mezclo con la calle
     kind = t.get("building")
     r = rnd(e["id"], "h")
@@ -1347,17 +1362,114 @@ for e in ELEMENTS:
         prio, color = 5, PIER
     elif t.get("historic") == "archaeological_site":
         prio, color = 0, HUACA_GROUND
+    elif t.get("aeroway", "").split(";")[0] == "apron":
+        prio, color = 0, APRON  # bajo el pasto: las islas de pasto entre plataformas quedan
     else:
         continue
     areas.append((prio, pts, color, e, level_of(*centroid(pts))))
 pier_lines = [geom(e) for e in ELEMENTS if e["type"] == "way" and e.get("tags", {}).get("man_made") == "pier"
               and not closed(geom(e))]
 
+# ---- aeropuerto -------------------------------------------------------------------------------
+# Pistas (aeroway=runway), calles de rodaje (taxiway), zonas de parada al final de la pista (stopway),
+# plataformas (apron, en las areas de arriba), lineas de guia a los puestos (parking_position) y mangas
+# (jet_bridge). Solo la zona del Jorge Chavez las trae (ver docs/datos-osm.md). Se pintan aparte de las calles:
+# no van a scene.json (no hay autos en la pista) y tienen sus propias marcas
+AERO_W = {"runway": 45.0, "taxiway": 23.0, "stopway": 45.0}
+
+
+def _aero_w(t):
+    try:
+        return float(t.get("width", "").split()[0].replace(",", "."))
+    except (ValueError, IndexError):
+        return AERO_W[t["aeroway"]]
+
+
+def _chain(lines):
+    """Une en polilineas los tramos que comparten un extremo (OSM parte las pistas en varios ways)."""
+    rest, out = [list(q) for q in lines], []
+    while rest:
+        cur = rest.pop(0)
+        grew = True
+        while grew:
+            grew = False
+            for i, q in enumerate(rest):
+                if q[0] == cur[-1]:
+                    cur = cur + q[1:]
+                elif q[-1] == cur[-1]:
+                    cur = cur + q[::-1][1:]
+                elif q[-1] == cur[0]:
+                    cur = q + cur[1:]
+                elif q[0] == cur[0]:
+                    cur = q[::-1] + cur[1:]
+                else:
+                    continue
+                rest.pop(i)
+                grew = True
+                break
+        out.append(cur)
+    return out
+
+
+_rw = {}
+aero_lines = []     # (tipo, ancho, puntos girados): rodaje y zonas de parada
+apron_polys = []    # plantas giradas de las plataformas
+aero_guides = []    # lineas de guia a los puestos de estacionamiento
+jet_bridges = []
+for e in ELEMENTS:
+    t = e.get("tags", {})
+    a = t.get("aeroway", "").split(";")[0]
+    if e["type"] != "way" or not a or len(e.get("geometry", [])) < 2:
+        continue
+    pts = geom(e)
+    if a == "runway" and not closed(pts):
+        _rw.setdefault((t.get("ref", ""), _aero_w(t)), []).append([(q["lat"], q["lon"]) for q in e["geometry"]])
+    elif a in ("taxiway", "stopway") and not closed(pts):
+        aero_lines.append((a, _aero_w(t), pts))
+    elif a == "apron" and closed(pts):
+        apron_polys.append(pts)
+    elif a == "parking_position" and not closed(pts):
+        aero_guides.append(pts)
+    elif a == "jet_bridge" and not closed(pts):
+        jet_bridges.append(pts)
+# las pistas, unidas: (ref, ancho, puntos girados, puntos del mundo sin girar)
+runways = [(ref, w, [to_m(*q) for q in ll], [to_w(*q) for q in ll]) for (ref, w), ls in _rw.items() for ll in _chain(ls)]
+
+
+def _near_line(x, y, pts, hw):
+    for (x1, y1), (x2, y2) in zip(pts, pts[1:]):
+        dx, dy = x2 - x1, y2 - y1
+        L2 = dx * dx + dy * dy
+        k = 0.0 if L2 == 0 else max(0.0, min(1.0, ((x - x1) * dx + (y - y1) * dy) / L2))
+        if math.hypot(x - x1 - k * dx, y - y1 - k * dy) <= hw:
+            return True
+    return False
+
+
+def on_aero(x, y):
+    """El punto (girado) cae sobre una pista, una calle de rodaje o una plataforma."""
+    return (any(_near_line(x, y, p, w / 2) for _, w, p, _ in runways)
+            or any(_near_line(x, y, p, w / 2) for _, w, p in aero_lines) or any(pip(x, y, p) for p in apron_polys))
+
+
+# calles en tunel bajo la pista (la Av. Gambetta pasa bajo la pista nueva): no se pintan ni van a la escena,
+# o los autos cruzarian la pista. Fuera del aeropuerto los tuneles se siguen pintando como antes
+AERO_HIDE = set()
+if runways or aero_lines or apron_polys:
+    for e in ELEMENTS:
+        t = e.get("tags", {})
+        if e["type"] != "way" or not t.get("highway") or t.get("tunnel", "no") == "no":
+            continue
+        pts = geom(e)
+        probe = pts + [((x1 + x2) / 2, (y1 + y2) / 2) for (x1, y1), (x2, y2) in zip(pts, pts[1:])]
+        if any(on_aero(x, y) for x, y in probe):
+            AERO_HIDE.add(e["id"])
+
 roads = []  # (ancho, puntos girados, tipo, nivel, id)
 for e in ELEMENTS:
     t = e.get("tags", {})
     hw = t.get("highway")
-    if e["type"] != "way" or not hw or (t.get("area") == "yes"):
+    if e["type"] != "way" or not hw or (t.get("area") == "yes") or e["id"] in AERO_HIDE:
         continue
     pts = geom(e)
     if len(pts) < 2:
@@ -1479,7 +1591,7 @@ for e in ELEMENTS + RELS + OV:
         continue
     pseudo = "building" not in t and t.get("amenity") in ("restaurant", "cafe")
     sitio = FICHAS.get(e["id"], {}).get("sitio", False)  # un lugar a mano sin building en OSM
-    if "building" not in t and not pseudo and not sitio:
+    if ("building" not in t or t["building"] == "no") and not pseudo and not sitio:  # building=no: el terreno, no la casa
         continue
     pts = geom(e)
     if not closed(pts):
@@ -1847,7 +1959,8 @@ def texture(gimg, base, dark):
     g = np.array(gimg)
     pal = ((GRASS, GRASS_DARK, GRASS_LIGHT, True), (base, dark, base, True),
            (BEACH, BEACH_DARK, BEACH_LIGHT, False), (SCREE, shade(SCREE, 0.88), shade(SCREE, 1.1), False),
-           (HUACA_GROUND, shade(HUACA_GROUND, 0.9), shade(HUACA_GROUND, 1.07), False))
+           (HUACA_GROUND, shade(HUACA_GROUND, 0.9), shade(HUACA_GROUND, 1.07), False),
+           (APRON, APRON_DARK, APRON_LIGHT, False))
     # los colores se buscan una vez por franja y no despues de cada pintada: vale si ningun color
     # pintado es uno de los que se buscan despues (asi era el orden de antes)
     for i, (_, dk, lt, _) in enumerate(pal):
@@ -1905,6 +2018,151 @@ def paint_sea(gimg):
     return Image.fromarray(g)
 
 
+# numeros y letras de las cabeceras: 3 columnas x 5 filas, la fila 0 es la de arriba (la mas lejos del umbral)
+RWY_GLYPHS = {
+    "0": ("###", "#.#", "#.#", "#.#", "###"), "1": (".#.", "##.", ".#.", ".#.", "###"),
+    "2": ("###", "..#", "###", "#..", "###"), "3": ("###", "..#", ".##", "..#", "###"),
+    "4": ("#.#", "#.#", "###", "..#", "..#"), "5": ("###", "#..", "###", "..#", "###"),
+    "6": ("###", "#..", "###", "#.#", "###"), "7": ("###", "..#", "..#", "..#", "..#"),
+    "8": ("###", "#.#", "###", "#.#", "###"), "9": ("###", "#.#", "###", "..#", "###"),
+    "L": ("#..", "#..", "#..", "#..", "###"), "R": ("##.", "#.#", "##.", "#.#", "#.#"),
+    "C": ("###", "#..", "#..", "#..", "###"),
+}
+
+
+class _Along:
+    """Una polilinea medida: el punto y la direccion a s metros del comienzo."""
+
+    def __init__(self, pts):
+        self.p = pts
+        self.c = [0.0]
+        for (x1, y1), (x2, y2) in zip(pts, pts[1:]):
+            self.c.append(self.c[-1] + math.hypot(x2 - x1, y2 - y1))
+        self.L = self.c[-1]
+
+    def at(self, s):
+        s = max(0.0, min(self.L, s))
+        i = max(0, min(len(self.p) - 2, int(np.searchsorted(self.c, s, side="right")) - 1))
+        (x1, y1), (x2, y2) = self.p[i], self.p[i + 1]
+        n = (self.c[i + 1] - self.c[i]) or 1.0
+        k = (s - self.c[i]) / n
+        return x1 + (x2 - x1) * k, y1 + (y2 - y1) * k, (x2 - x1) / n, (y2 - y1) / n
+
+
+def _rwy_rect(al, s0, s1, v0, v1, color):
+    """Rectangulo sobre la pista: de s0 a s1 metros a lo largo, de v0 a v1 a lo ancho (+ a la izquierda)."""
+    q = []
+    for s, v in ((s0, v0), (s1, v0), (s1, v1), (s0, v1)):
+        x, y, ux, uy = al.at(s)
+        q.append((x - uy * v, y + ux * v))
+    poly_ground(q, color)
+
+
+def _rwy_marks(ref, w, pts, wpts_):
+    """Marcas de una pista (OACI, simplificadas): umbrales, designadores, zona de toma de contacto,
+    punto de visada, eje discontinuo y bordes. Todo en metros sobre la pista: no cambia con el rumbo."""
+    al = _Along(pts)
+    L, hw = al.L, w / 2
+    # que cabecera es cual: el rumbo magnetico ~ el geografico en Lima (declinacion ~ -1 grado)
+    (ax, ay), (bx, by) = wpts_[0], wpts_[-1]
+    brg = math.degrees(math.atan2(bx - ax, by - ay)) % 360  # rumbo de quien aterriza por el comienzo
+    names = ref.split("/") if "/" in ref else [ref, ""]
+    num0 = round(brg / 10) % 36 or 36
+    first = next((n for n in names if n[:2].isdigit() and int(n[:2]) == num0), names[0])
+    second = next((n for n in names if n != first), "")
+    for name, end in ((first, 0), (second, 1)):
+        # sl(t): t metros desde ese umbral hacia el centro; la izquierda de quien aterriza ahi
+        sgn = 1 if end == 0 else -1
+        base = 0.0 if end == 0 else L
+
+        def rect(t0, t1, v0, v1, color=RWY_MARK):
+            a, b = base + sgn * t0, base + sgn * t1
+            _rwy_rect(al, min(a, b), max(a, b), sgn * v0, sgn * v1, color)
+
+        for k in range(6):  # umbral: 12 franjas de 1.8 m, 6 a cada lado del eje
+            v = 2.7 + 3.6 * k
+            if v + 0.9 < hw:
+                rect(6, 36, v - 0.9, v + 0.9)
+                rect(6, 36, -v - 0.9, -v + 0.9)
+        if name:  # designador: la letra mas cerca del umbral y el numero despues, leidos desde el avion
+            cw, ch, t = 2.0, 3.0, 48.0
+            for row_txt in ([name[2:]] if len(name) > 2 else []) + [name[:2]]:
+                n = len(row_txt)
+                left = (n * 3 * cw + (n - 1) * 2.0) / 2
+                for j, chr_ in enumerate(row_txt):
+                    g = RWY_GLYPHS.get(chr_)
+                    if not g:
+                        continue
+                    for r, line in enumerate(g):
+                        for c, on in enumerate(line):
+                            if on == "#":
+                                v = left - j * (3 * cw + 2.0) - c * cw  # columna 0 a la izquierda
+                                rect(t + (4 - r) * ch, t + (5 - r) * ch, v - cw, v)
+                t += 5 * ch + 6.0
+        for d in (150, 450, 600):  # zona de toma de contacto
+            for v in (4.5, 8.0, 11.5):
+                if v + 1.8 < hw:
+                    rect(d, d + 22.5, v, v + 1.8)
+                    rect(d, d + 22.5, -v - 1.8, -v)
+        rect(300, 360, 6.0, 16.0)  # punto de visada
+        rect(300, 360, -16.0, -6.0)
+    t = 110.0  # eje: trazos de 30 m cada 50 m entre los designadores
+    while t + 30 < L - 110:
+        _rwy_rect(al, t, t + 30, -0.6, 0.6, RWY_MARK)
+        t += 50
+    for v in (hw - 1.4, -hw + 0.5):  # bordes, franja continua
+        _rwy_rect(al, 0, L, v, v + 0.9, RWY_MARK)
+
+
+def paint_aero(gimg):
+    """Pistas, rodaje, zonas de parada y sus marcas sobre el suelo ya pintado (despues de las calles: la pista
+    tapa al tunel de abajo). El rodaje es asfalto solo fuera de las plataformas; sobre la losa es una linea amarilla."""
+    global gd
+    if not (runways or aero_lines or apron_polys):
+        return gimg
+    tw = Image.new("L", (W, H), 0)
+    td = ImageDraw.Draw(tw)
+    for a, w, pts in aero_lines:
+        if a == "taxiway":
+            thick_line(pts, w, 255, d=td)
+    ap = Image.new("L", (W, H), 0)
+    apd = ImageDraw.Draw(ap)
+    for pts in apron_polys:
+        poly_ground(pts, 255, d=apd)
+    ga = np.array(gimg)
+    ga[(np.array(tw) > 0) & (np.array(ap) == 0)] = TAXIWAY
+    del tw, ap
+    gimg = Image.fromarray(ga)
+    del ga
+    gd = ImageDraw.Draw(gimg)
+    for pts in jet_bridges:
+        thick_line(pts, 3.5, JET_BRIDGE)
+    for a, w, pts in aero_lines:
+        if a == "stopway":  # zona de parada: asfalto de pista con flechas amarillas hacia el umbral
+            thick_line(pts, w, RUNWAY, caps=False)
+    for ref, w, pts, wp in runways:
+        thick_line(pts, w, RUNWAY, caps=False)
+    for a, w, pts in aero_lines:
+        if a == "stopway":
+            al = _Along(pts)
+            t = 4.0
+            while t + 12 < al.L:
+                x, y, ux, uy = al.at(t)
+                for side in (1, -1):
+                    tip = (x, y)
+                    wing = (x + ux * 12 - uy * side * (w / 2 - 3), y + uy * 12 + ux * side * (w / 2 - 3))
+                    thick_line([tip, wing], 1.2, TAXI_LINE, caps=False)
+                t += 20
+    for ref, w, pts, wp in runways:
+        _rwy_marks(ref, w, pts, wp)
+    for a, w, pts in aero_lines:  # eje amarillo del rodaje, tambien sobre la losa
+        if a == "taxiway":
+            gd.line([P(*q) for q in pts], fill=TAXI_LINE, width=1)
+    for pts in aero_guides:
+        gd.line([P(*q) for q in pts], fill=TAXI_LINE, width=1)
+    return gimg
+
+
 def paint_ground(lvl):
     """Pinta el suelo de un nivel ('U' meseta, 'L' Costa Verde) con sus calles, texturas y sombras."""
     global gd, sd, sd_img, ZOFF
@@ -1952,6 +2210,9 @@ def paint_ground(lvl):
                 dashed(shift_line(pts, -BUS_LANE_W / 2), MARK)
         elif hw in ROAD_W and w >= 9:
             dashed(pts, MARK)
+    if lvl == "U":
+        gimg = paint_aero(gimg)
+        gd = ImageDraw.Draw(gimg)
     # cruces peatonales en cebra: rayas cada 1.6 m, pintadas solo donde hay pista
     zebra = Image.new("L", (W, H), 0)
     zd = ImageDraw.Draw(zebra)
@@ -2943,7 +3204,7 @@ if HEADING == 0:
         if e["type"] != "way" or not hw or t.get("area") == "yes":
             continue
         pts = geom(e)
-        if len(pts) < 2 or e["id"] not in WAY_Z:
+        if len(pts) < 2 or e["id"] not in WAY_Z or e["id"] in AERO_HIDE:
             continue
         # solo lo que cae dentro del mapa, con la altura de cada punto (las bajadas van en pendiente)
         for run in clip_line([(x, y, z) for (x, y), z in zip(pts, WAY_Z[e["id"]])]):

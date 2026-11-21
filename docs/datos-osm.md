@@ -46,6 +46,31 @@ Además, las etiquetas `cutting=yes` y `bridge=*` de las calles definen la quebr
 
 Si OSM cambia esos ways (se parten o se renumeran), `render.py` falla con un `assert`. Los puntos a mano no cambian con OSM, pero si se mueve el borde vecino conviene revisarlos con `render.py --preview 1379339435` (el Puente de la Paz). En ese caso hay que buscar los nuevos ids en el JSON y actualizar la `costa` de la zona en `zonas.py`. Los muelles, rompeolas y espigones (`man_made=pier|breakwater|groyne`) se marcan como tierra dentro del mar. En los datos actuales solo hay dos muelles y ninguno tiene nombre, así que `render.py` les pone uno al exportar la escena: si comparten un vértice con un local con nombre se llaman «Muelle de…» (el de la Rosa Náutica) y si no, por su material («Muelle de madera»). El muelle de madera es una línea en OSM; en `scene.json` va como la franja de 3 m que se dibuja.
 
+## El aeropuerto
+
+La zona `aeropuerto` (ver [arquitectura.md](arquitectura.md#zonas)) es el Aeropuerto Jorge Chávez, en el Callao, con el recuadro `(-12.0380, -77.1355, -12.0050, -77.1040)`: 3.4 × 3.7 km con las dos pistas enteras (16L/34R y la nueva 16R/34L), las plataformas, la terminal vieja y la nueva y los hangares. El borde norte queda al sur del paralelo −12, así que GEM-15 sale de una sola celda. Se bajó el 20 de noviembre de 2026 con la consulta de las demás zonas (sin margen, porque no tiene costa) más `way["aeroway"]($B);`: `data/aeropuerto/osm.json` pesa 2.4 MB (4034 elementos), con 232 partes de edificio, 9 relaciones y 1414 huellas de Overture.
+
+Lo propio de un aeropuerto sale de las etiquetas `aeroway` y se pinta en el suelo (`paint_aero` en `motor.py`), encima de las calles:
+
+| `aeroway=` | Cómo se dibuja |
+|---|---|
+| `runway` | asfalto oscuro con el ancho de `width` (45 m si no lo trae), bordes blancos, eje de trazos de 30 m, y en cada cabecera las 12 franjas del umbral, el número de la pista (con L o R, según el rumbo de esa cabecera), las marcas de la zona de toma de contacto y el punto de visada |
+| `taxiway` | asfalto algo más claro (23 m si no trae `width`) con el eje amarillo; donde entra a una plataforma, solo el eje |
+| `stopway` | como la pista, con chevrones amarillos cada 20 m |
+| `apron` | concreto gris claro, con la misma textura de manchas que el resto del suelo |
+| `parking_position` | la línea amarilla de guía de cada puesto |
+| `jet_bridge` | una franja clara de 3.5 m |
+| `hangar` (o `building=hangar`) | un edificio, de al menos 8 m |
+
+Las calles que pasan por debajo de una pista o de una plataforma (`tunnel=*`: los dos ways de la Av. Néstor Gambetta, que cruza bajo la pista nueva) no se dibujan donde tocan esas superficies (`AERO_HIDE`), para que no corten el asfalto. `overture.py` cuenta las pistas y el rodaje como calzada y las plataformas como área sin edificios, así que no quedan huellas de Overture sobre ellas.
+
+**Alturas.** GEM-15 falla en las dos terminales, así que la zona trae sus alturas a mano en `"alturas"` de `zonas.py`, que gana sobre GEM-15:
+
+- la **terminal nueva** (relación `19356139`, 13 m) se inauguró en junio de 2025 y no estaba cuando se hizo el modelo: la mediana de GEM-15 en su planta es 0.5 m, suelo pelado. Se usa el techo de sus partes en OSM (12–13 m);
+- la **terminal vieja** (relación `5887509`, 11.5 m): el máximo de GEM-15 en la planta, 35.5 m, es un solo píxel, el de la torre de control antigua, que OSM ya trae como parte. Se usa el percentil 90 de la planta.
+
+Esas dos no cuentan como `"src": "gem15"` en `scene.json`.
+
 ## Licencia
 
 OSM está bajo **ODbL**. Si publicas el mapa, tienes que mostrar «© colaboradores de OpenStreetMap» con un enlace a https://www.openstreetmap.org/copyright. El visor ya muestra «Datos © OpenStreetMap».
@@ -56,8 +81,9 @@ OSM está bajo **ODbL**. Si publicas el mapa, tienes que mostrar «© colaborado
 
 1. Si existe `height`, se usa el número (mínimo 3 m).
 2. Si existe `building:levels`, la altura es `pisos × 3 + 1`.
-3. Si el edificio está en `data/gem15_heights.json`, se usa esa altura (mínimo 4 m, lo de una casa de un piso). Sale de [GEM-15](https://developers.google.com/earth-engine/datasets/catalog/projects_climate-and-sustainability_assets_gem-15_v1), un modelo de elevación de Google con píxeles de 15 m. Ver [GEM-15](#gem-15) más abajo.
-4. Si no, se **estima** de forma determinista a partir del id. El mismo edificio siempre da la misma altura:
+3. Si la zona trae una altura a mano para ese edificio (`"alturas"` en `zonas.py`, por la misma clave que GEM-15), se usa esa. Hoy solo la zona del aeropuerto, para sus dos terminales (ver [El aeropuerto](#el-aeropuerto)).
+4. Si el edificio está en `data/gem15_heights.json`, se usa esa altura (mínimo 4 m, lo de una casa de un piso). Los hangares (`aeroway=hangar` o `building=hangar`), mínimo 8 m. Sale de [GEM-15](https://developers.google.com/earth-engine/datasets/catalog/projects_climate-and-sustainability_assets_gem-15_v1), un modelo de elevación de Google con píxeles de 15 m. Ver [GEM-15](#gem-15) más abajo.
+5. Si no, se **estima** de forma determinista a partir del id. El mismo edificio siempre da la misma altura:
 
 | `building=` | Altura estimada |
 |---|---|
@@ -74,6 +100,8 @@ Alrededor del **90 %** de los edificios de la zona no tiene altura en OSM. Casi 
 Se usó **GEM-15 v1** (celda `m20_m80/wm78sm13`; la última vez, el 20 de noviembre de 2026, al ampliar el mapa al sur) para 5584 de los 5598 edificios del recorte, contando los 23 que son relaciones. Las relaciones van con la clave `"r<id>"`, porque en OSM los ids de way y de relación se numeran aparte. Además se calculó para las 917 huellas de [Overture](#huellas-de-overture), todas con altura, con la clave `"o<id>"`: en total 6501 de 6515 (2819 por el centroide). `data/gem15_heights.json` guarda la fuente, el método y la fecha. En `tiles/scene.json` hay 6485 edificios dibujados: 5883 llevan `"src": "gem15"`, 586 tienen altura en OSM y 16 quedan con la tabla. Esos 16 son los mismos que antes de ampliar, todos al norte del borde viejo: la iglesia, la Rosa Náutica y la Huaca (que se dibujan a mano), 9 techos `building=roof` junto a la Rosa Náutica y otros 4 (435823774, 460122676 y 460122682 en la Av. Ricardo Palma, 443113150 en la playa). Ningún edificio de la parte nueva quedó sin GEM-15.
 
 **Zona de Breña y Cercado de Lima** (`data/cercado/`, ver [arquitectura.md](arquitectura.md#zonas)): la misma celda de GEM-15, el 20 de noviembre de 2026, al juntar las antiguas zonas del Estadio Nacional y de Breña. `gem15.py` dio altura a 14 923 de los 14 924 edificios del recuadro (130 relaciones y 4132 huellas de Overture incluidas; 5989 por el centroide). Contando solo los que se dibujan en `tiles/z/cercado/scene.json`, son 14 784: 12 007 llevan `"src": "gem15"` (81 %; el estadio entre ellos: su `height` 50 de OSM se ignora, ver [Casos especiales](#casos-especiales)), 2766 tienen altura en OSM y 10 la sacan de sus partes de OSM (entre ellos la Catedral, el Palacio de Gobierno, el Ministerio de Economía y la "Antorcha"). Solo una casa (`1066694660`) queda con la tabla. Antes de juntarlas, la zona del estadio tenía 3306 de 3523 con GEM-15 y la de Breña, 4067 de 4571.
+
+**Zona del aeropuerto** (`data/aeropuerto/`, ver [El aeropuerto](#el-aeropuerto)): la misma celda de GEM-15, el 20 de noviembre de 2026. `gem15.py` guardó 2518 alturas (edificios de OSM, 9 relaciones y 1414 huellas de Overture). En `tiles/z/aeropuerto/scene.json` hay 2500 edificios dibujados: 2442 llevan `"src": "gem15"` (98 %), 56 tienen altura o pisos en OSM y 2, las terminales, van con la altura a mano de `"alturas"` en `zonas.py` (ver [El aeropuerto](#el-aeropuerto)). Ninguno queda con la tabla.
 
 `gem15.py` se corre una sola vez, y de nuevo cuando cambian los edificios de OSM o el recuadro `BBOX` (si el mapa se amplía, los edificios nuevos quedan fuera del archivo y vuelven a la tabla). Escribe `data/gem15_heights.json` con una altura por id de edificio:
 
