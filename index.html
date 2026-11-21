@@ -8,7 +8,7 @@ addEventListener("unhandledrejection", e => __errores.push("promesa: " + (e.reas
 { const ce = console.error; console.error = (...a) => { __errores.push(a.map(x => x && x.message || String(x)).join(" ")); ce.apply(console, a); }; }</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- marca:head -->
-<title>Tiny Lima · Miraflores en pixel art isométrico</title>
+<title>Tiny Lima · Lima en pixel art isométrico</title>
 <meta name="description" content="Miraflores entero en un mapa isométrico de pixel art, dibujado por código desde OpenStreetMap. Ciudades enteras, tamaño muestra.">
 <link rel="canonical" href="https://www.tinylima.com/">
 <meta name="theme-color" content="#0e0d13">
@@ -21,7 +21,7 @@ addEventListener("unhandledrejection", e => __errores.push("promesa: " + (e.reas
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Tiny Lima">
 <meta property="og:locale" content="es_PE">
-<meta property="og:title" content="Tiny Lima · Miraflores en pixel art isométrico">
+<meta property="og:title" content="Tiny Lima · Lima en pixel art isométrico">
 <meta property="og:description" content="Miraflores entero en un mapa isométrico de pixel art, dibujado por código desde OpenStreetMap. Ciudades enteras, tamaño muestra.">
 <meta property="og:url" content="https://www.tinylima.com/">
 <meta property="og:image" content="https://www.tinylima.com/marca/lima/portada.png">
@@ -30,7 +30,7 @@ addEventListener("unhandledrejection", e => __errores.push("promesa: " + (e.reas
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Tiny Lima: Miraflores en pixel art isométrico. Ciudades enteras, tamaño muestra.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Tiny Lima · Miraflores en pixel art isométrico">
+<meta name="twitter:title" content="Tiny Lima · Lima en pixel art isométrico">
 <meta name="twitter:description" content="Miraflores entero en un mapa isométrico de pixel art, dibujado por código desde OpenStreetMap. Ciudades enteras, tamaño muestra.">
 <meta name="twitter:image" content="https://www.tinylima.com/marca/lima/portada.png">
 <meta name="twitter:image:alt" content="Tiny Lima: Miraflores en pixel art isométrico. Ciudades enteras, tamaño muestra.">
@@ -506,7 +506,7 @@ import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./
   }
   if (EN) {
     document.documentElement.lang = "en";
-    document.title = "Tiny Lima · Miraflores in isometric pixel art";
+    document.title = "Tiny Lima · Lima in isometric pixel art";
     const $$ = s => document.querySelector(s);
     // [selector, que se cambia, texto]: "text" el texto entero, "html" el contenido, "lbl" solo el texto suelto
     // de un boton con icono, o un atributo

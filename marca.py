@@ -425,7 +425,7 @@ def bloques(c, m, img):
     base = f"marca/{m['slug']}/"
     url = sitio_de(c)
     # el título largo es el de la pestaña y el de la vista previa; el corto queda para el nombre del sitio
-    titulo_largo = f"{titulo} · {c['lugar']} en pixel art isométrico"
+    titulo_largo = f"{titulo} · {c['nombre']} en pixel art isométrico"
     head = [
         f"<title>{titulo_largo}</title>",
         f'<meta name="description" content="{c["descripcion"]}">',
