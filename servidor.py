@@ -5,8 +5,8 @@
                                             /api/aviones devuelve esa muestra con la hora de
                                             ahora, sin gastar créditos de OpenSky
 
-`/api/aviones` usa el código de la función de Vercel (`api/aviones.py`) y guarda la
-respuesta CACHE s, como la CDN, para no gastar más créditos que el sitio publicado.
+`/api/aviones` usa el código de la función de Vercel (`api/aviones.py`), que ya guarda la
+respuesta lo mismo que la CDN, así que no gasta más créditos que el sitio publicado.
 """
 import argparse
 import functools
@@ -22,7 +22,6 @@ _spec = importlib.util.spec_from_file_location("api_aviones", RAIZ / "api" / "av
 aviones = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(aviones)
 
-_guardado = {"hasta": 0.0, "resp": None}
 _cerrojo = threading.Lock()
 
 
@@ -45,12 +44,8 @@ class Visor(http.server.SimpleHTTPRequestHandler):
         with _cerrojo:
             if self.muestra:
                 estado, cuerpo, cache = de_muestra(self.muestra)
-            elif time.time() < _guardado["hasta"]:
-                estado, cuerpo, cache = _guardado["resp"]
             else:
                 estado, cuerpo, cache = aviones.consultar()
-                _guardado["resp"] = (estado, cuerpo, cache)
-                _guardado["hasta"] = time.time() + cache
         datos = json.dumps(cuerpo, ensure_ascii=False).encode()
         self.send_response(estado)
         for k, v in aviones.cabeceras(cache).items():

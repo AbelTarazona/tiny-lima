@@ -9,9 +9,13 @@ directo. Esta función lo hace por él, en `/api/aviones`, y devuelve una forma 
   pide un token y tiene 4 000 créditos al día. El token dura 30 min y se guarda mientras la
   función siga caliente.
 - La respuesta se guarda en la CDN de Vercel CACHE s: todos los visitantes de una región
-  comparten un pedido a OpenSky cada CACHE s como mucho.
-- Si OpenSky se queda sin créditos (429) se pasa el aviso y se guarda en la CDN el tiempo que
-  pide, para no insistir. El visor sigue sin aviones, sin avisos.
+  comparten un pedido a OpenSky cada CACHE s como mucho. La CDN solo guarda respuestas 200
+  (no 429 ni 502), así que un fallo vuelve como 200 con la lista vacía y `error`, guardado
+  en la CDN FALLO s, para que los visitantes no lo repitan.
+- Si OpenSky se queda sin créditos (429), la función no le vuelve a preguntar hasta que pase
+  el tiempo que pide (mientras siga caliente) y mientras tanto usa adsb.lol.
+- Mientras la función siga caliente, guarda la última respuesta buena el mismo tiempo que la
+  CDN: varias regiones de la CDN que piden a la vez gastan un solo pedido.
 - OpenSky ve pocos aviones sobre Lima (tiene pocos receptores aquí; en noviembre de 2026 solía
   devolver la lista vacía mientras adsb.lol veía 5). Si viene vacía o falla, se pregunta a
   adsb.lol (sin clave, 500 pedidos al día por IP), con CACHE_ADSB s de CDN para no pasarse.
@@ -35,10 +39,14 @@ TOKEN_URL = "https://auth.opensky-network.org/auth/realms/opensky-network/protoc
 CACHE = 30        # s en la CDN
 ADSB = "https://api.adsb.lol/v2/point/-12.02/-77.11/60"   # 60 millas náuticas alrededor del aeropuerto
 CACHE_ADSB = 180  # s en la CDN con adsb.lol: 480 pedidos al día por región, bajo su tope de 500
-ESPERA = 8        # s de espera a OpenSky
+ESPERA = 5        # s de espera a OpenSky (desde IPs de nube puede no contestar)
+ESPERA_ADSB = 8   # s de espera a adsb.lol
+FALLO = 60        # s en la CDN de una respuesta sin datos por fallo
 AGENTE = "tiny-lima/1 (+https://tinylima.com)"
 
 _token = {"valor": None, "vence": 0.0}
+_pausa = {"opensky": 0.0}            # hora hasta la que no se pregunta a OpenSky (tras un 429)
+_ultimo = {"hasta": 0.0, "resp": None}  # última respuesta buena, mientras la función siga caliente
 
 
 def _pedir_token():
@@ -110,6 +118,9 @@ def normalizar_adsblol(d):
 
 
 def _opensky():
+    if time.time() < _pausa["opensky"]:
+        espera = int(_pausa["opensky"] - time.time()) + 1
+        return 429, {"error": "sin créditos", "reintentar": espera}, espera
     url = API + "?" + urllib.parse.urlencode(BOX)
     cab = {"User-Agent": AGENTE}
     try:
@@ -126,6 +137,7 @@ def _opensky():
             _token["valor"] = None  # token vencido: el próximo pedido pide otro
         if e.code == 429:
             espera = int(e.headers.get("X-Rate-Limit-Retry-After-Seconds") or 600)
+            _pausa["opensky"] = time.time() + espera
             return 429, {"error": "sin créditos", "reintentar": espera}, min(max(espera, CACHE), 3600)
         return 502, {"error": f"opensky {e.code}"}, 15
     except Exception as e:
@@ -135,7 +147,7 @@ def _opensky():
 def _adsblol():
     try:
         req = urllib.request.Request(ADSB, headers={"User-Agent": AGENTE})
-        with urllib.request.urlopen(req, timeout=ESPERA) as r:
+        with urllib.request.urlopen(req, timeout=ESPERA_ADSB) as r:
             return 200, normalizar_adsblol(json.load(r)), CACHE_ADSB
     except urllib.error.HTTPError as e:
         return 502, {"error": f"adsb.lol {e.code}"}, 15
@@ -143,14 +155,28 @@ def _adsblol():
         return 502, {"error": type(e).__name__}, 15
 
 
-def consultar():
-    """(estado HTTP, dict, segundos de CDN). Nunca lanza: los fallos vuelven como 502/429."""
+def _consultar():
     r = _opensky()
     if (r[0] != 200 or not r[1]["aviones"]) and os.environ.get("AVIONES_RESPALDO") != "no":
         r2 = _adsblol()
         if r2[0] == 200:
             return r2
     return r
+
+
+def consultar():
+    """(estado HTTP, dict, segundos de CDN). Nunca lanza y siempre da 200: un fallo vuelve con
+    la lista vacía y `error`, porque la CDN de Vercel no guarda 429 ni 502."""
+    if time.time() < _ultimo["hasta"]:
+        estado, cuerpo, cache = _ultimo["resp"]
+        return estado, cuerpo, max(1, int(_ultimo["hasta"] - time.time()))
+    estado, cuerpo, cache = _consultar()
+    if estado != 200:
+        cuerpo = {"t": int(time.time()), "fuente": None, "aviones": [], "error": cuerpo.get("error")}
+        cache = FALLO  # la pausa a OpenSky ya la lleva _pausa
+    _ultimo["resp"] = (200, cuerpo, cache)
+    _ultimo["hasta"] = time.time() + cache
+    return 200, cuerpo, cache
 
 
 def cabeceras(cache):
@@ -167,7 +193,5 @@ class handler(BaseHTTPRequestHandler):
         self.send_response(estado)
         for k, v in cabeceras(cache).items():
             self.send_header(k, v)
-        if estado == 429:
-            self.send_header("Retry-After", str(cuerpo["reintentar"]))
         self.end_headers()
         self.wfile.write(datos)
