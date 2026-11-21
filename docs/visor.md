@@ -375,7 +375,7 @@ Como los de verdad casi nunca pasan por la pantalla, el aeropuerto tiene además
 |---|---|---|
 | `puerta` | estacionado en su puesto, con la nariz hacia la terminal, 60 a 200 s | En puerta |
 | `remolque`, `giro` | lo empujan para atrás por la línea de su puesto (1.6 m/s) y gira parado hacia la calle de rodaje | Rodando |
-| `rodaje` | rueda a 12 m/s (5 en las curvas cerradas) hasta el punto de espera, el último del camino a 80 m o más del eje de la pista | Rodando |
+| `rodaje` | va a la pista que le queda más cerca por las calles de rodaje (la de camino de menor costo hasta su cabecera; de los puestos de la terminal suele ser la 16L) y rueda a 12 m/s (5 en las curvas cerradas) hasta el punto de espera, el último del camino a 80 m o más del eje de la pista | Rodando |
 | `espera` | espera 8 a 20 s y entra cuando la pista está libre: nadie entrando, despegando o frenando, ni nadie en la final a menos de 12 km (a los 140 s entra igual) | Esperando |
 | `entra`, `alinea`, `carrera`, `ascenso` | entra a la cabecera, gira al rumbo de la pista, acelera a 2.2 m/s², a 74 m/s levanta la nariz y sube | Despegando |
 | `ruta` | sube a 900 m 7 km adelante, cruza dos puntos del mapa a 2 000 y 2 800 m y se va hacia su ciudad a 4 200 m; a 48 km se desvanece | En vuelo |

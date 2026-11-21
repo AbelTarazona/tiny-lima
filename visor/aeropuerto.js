@@ -91,7 +91,8 @@ function camino(a, b) {
   if (dist[b] === Infinity) return null;
   const r = [];
   for (let u = b; u !== -1; u = prev[u]) r.push(u);
-  return r.reverse();
+  r.reverse().costo = dist[b];
+  return r;
 }
 
 // ======== una línea en el suelo: puntos [x, y] y el largo hasta cada uno ========
@@ -160,10 +161,15 @@ function llegada(enFinal) {
   o.fase = "llega";
   return o;
 }
-// un avión que sale de su puerta: el camino hasta la pista y dónde espera antes de entrar
+// un avión que sale de su puerta: va a la pista que le queda más cerca por las calles de rodaje (el camino de menor
+// costo hasta su cabecera), y espera antes de entrar
 function salida(o) {
-  const p = azar(G.pistas), e = p.salidas[0], q = o.puesto;
-  const nodos = camino(q.n, e.i);
+  const q = o.puesto;
+  let p = null, nodos = null;
+  for (const pi of G.pistas) {
+    const c = camino(q.n, pi.salidas[0].i);
+    if (c && (!nodos || c.costo < nodos.costo)) { p = pi; nodos = c; }
+  }
   if (!nodos) return false;
   const l = linea(nodos.map(xyDe));
   // el punto de espera: el último del camino a 80 m o más del eje de la pista

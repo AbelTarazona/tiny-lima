@@ -381,7 +381,7 @@ prueba("aeropuerto", "Los aviones simulados del aeropuerto salen, aterrizan y ti
   const vivos = TL.aviones.splice(0);  // que no se elija uno de verdad que pase por ahí
   const estado = o => { TL.select({ kind: "a", item: o }, true); return card.hidden ? "" : card.textContent; };
   // avanzar solo el aeropuerto hasta que el avión llegue a una fase, anotando los estados de su ficha en el camino
-  // Rodar a la pista 16R son hasta 5 km y puede haber fila en la espera (cada uno hasta 140 s): el tope es holgado, y lo
+  // Rodar a la pista más cercana son hasta 3.4 km y puede haber fila en la espera (cada uno hasta 140 s): el tope es holgado, y lo
   // que de verdad falla es que se quede quieto en el suelo 400 s (trabado detrás de otro)
   async function hastaFase(o, fases, max, vistos) {
     let quieto = 0, px = o.x, py = o.y;
