@@ -290,16 +290,29 @@ prueba("fechas", "Navidad y Año Nuevo aparecen solo en sus fechas", async () =>
     const v = TL.view, antes = [v.wx, v.wy, v.z];
     TL.setNight("ahora");
     TL.setFecha("2027-01-01T00:05");
-    [v.wx, v.wy, v.z] = [-230, -820, 1.4];
+    // con zoom 0.7 salen ~0.7 cohetes por segundo en pantalla; cada uno tarda ~3-4 s en reventar y sus
+    // chispas duran ~2 s. Por eso no basta mirar una vez a los 6 s (con zoom 1.4 fallaba la mitad de las
+    // veces): se avanza de a medio segundo y se guarda lo mas que se vio. En 15 s, que no reviente ninguno
+    // tiene una probabilidad de ~1 en 2000
+    [v.wx, v.wy, v.z] = [-230, -820, 0.7];
     await pintar();
-    if (!F().fuegos.costa) noCorre("la escena no trae la orilla del mar (scene.terrain.sea.tracks)");
-    TL.step(6);
+    f = F();
+    if (!f.fuegos.costa) noCorre("la escena no trae la orilla del mar (scene.terrain.sea.tracks)");
+    if (!f.activas.includes("anoNuevo")) falla("el 1 de enero a las 0:05 no es Año Nuevo: " + f.activas);
+    const lanz0 = f.fuegos.lanzados || 0;
+    let maxChispas = 0, maxVistas = 0;
+    for (let i = 0; i < 30; i++) {
+      TL.step(0.5);
+      const g = F().fuegos;
+      maxChispas = Math.max(maxChispas, g.chispas || 0);
+      maxVistas = Math.max(maxVistas, (g.chispas || 0) - (g.tapadas || 0));
+    }
     f = F();
     [v.wx, v.wy, v.z] = antes;
-    if (!f.activas.includes("anoNuevo")) falla("el 1 de enero a las 0:05 no es Año Nuevo: " + f.activas);
-    if (!f.fuegos.lanzados || !f.fuegos.chispas) falla("6 s de Año Nuevo sin fuegos: " + JSON.stringify(f.fuegos));
-    if (f.fuegos.tapadas >= f.fuegos.chispas) falla("todas las chispas quedan tapadas: " + JSON.stringify(f.fuegos));
-    det.push(`1 de enero 0:05: ${f.fuegos.lanzados} cohetes en 6 s, ${f.fuegos.chispas} chispas`);
+    const lanz = (f.fuegos.lanzados || 0) - lanz0;
+    if (!lanz || !maxChispas) falla(`15 s de Año Nuevo sin fuegos: ${lanz} cohetes, ${maxChispas} chispas como mucho`);
+    if (!maxVistas) falla("todas las chispas quedan tapadas: " + JSON.stringify(f.fuegos));
+    det.push(`1 de enero 0:05: ${lanz} cohetes en 15 s, hasta ${maxChispas} chispas a la vez`);
   } finally { await fijar(); }
   f = F();
   if (f.activas.length || f.fuegos.cohetes || f.navidad.santa) falla("al volver al 15 de marzo quedan restos: " + JSON.stringify(f));
