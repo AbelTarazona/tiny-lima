@@ -179,7 +179,9 @@ export function showCard(s) {
   web.hidden = !/^https?:\/\//i.test(t.website || "");
   if (!web.hidden) web.href = t.website;
   $("cardl").href = `https://www.openstreetmap.org/${s.item.rel ? "relation" : "way"}/${s.item.id}`;  // rel: edificio guardado como relacion
-  $("cardl").hidden = !!s.item.ov || s.kind === "a";  // huella de Overture: no hay nada que abrir en OSM
+  // solo los edificios y los parques salen de OSM (un surfista o un avión no tienen id ahí), y una huella de
+  // Overture tampoco: no hay nada que abrir
+  $("cardl").hidden = !(s.kind === "b" || s.kind === "p") || !!s.item.ov || s.item.id == null;
   const vuelo = $("carda");  // un avión: su vuelo en el mapa de adsb.lol
   vuelo.hidden = !avion?.enlace;
   if (avion?.enlace) vuelo.href = avion.enlace;
