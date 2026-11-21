@@ -360,7 +360,7 @@ addEventListener("unhandledrejection", e => __errores.push("promesa: " + (e.reas
 <!-- marca:letrero -->
 <div class="ui panel sign">
   <h1 class="wm" aria-label="Tiny Lima"><i>tiny</i><b>Lima</b></h1>
-  <span class="tag" data-zonas='{"cercado": "Muestra 02 / 43 · Breña y Cercado de Lima · 132 m"}'>Muestra 01 / 43 · Miraflores · 83 m</span>
+  <span class="tag" data-zonas='{"cercado": "Muestra 02 / 43 · Breña y Cercado de Lima · 132 m", "ancon": "Muestra 03 / 43 · Ancón · 4 m", "ate": "Muestra 04 / 43 · Ate · 334 m", "aeropuerto": "Muestra fuera de serie · Aeropuerto Jorge Chávez, Callao · 19 m"}'>Muestra 01 / 43 · Miraflores · 83 m</span>
 </div>
 <!-- /marca:letrero -->
 <div class="ui toggles">
@@ -1286,9 +1286,11 @@ import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./
   function ponerFecha(val) {  // lo que no se entiende queda en la fecha de verdad
     if (val !== fechaForzada()) forzarFecha(val);
   }
+  // un #v= fuera de esto se corta: 60 km desde el origen alcanzan los 43 distritos de zonas.py
+  // (la esquina mas lejana es la de Pucusana, a unos 41 km; Ancon empieza a 38 km al norte)
+  const VLIM = 60000, limV = n => Math.min(VLIM, Math.max(-VLIM, n));
   function ponerVista(v) {
-    const lim = n => Math.min(20000, Math.max(-20000, n));
-    view.wx = lim(v[0]); view.wy = lim(v[1]); view.z = Math.min(ZMAX, Math.max(ZMIN, v[2]));
+    view.wx = limV(v[0]); view.wy = limV(v[1]); view.z = Math.min(ZMAX, Math.max(ZMIN, v[2]));
     zoomEnds(); redraw();
   }
   // con la escena ya cargada: el lugar que pedia la direccion
@@ -1790,7 +1792,7 @@ import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./
   } else {
     try {
       ponerGiro(dir0.giro, false); ponerHora(dir0.hora); ponerClima(dir0.clima); ponerFecha(dir0.fecha);
-      if (dir0.v) { view.wx = Math.min(20000, Math.max(-20000, dir0.v[0])); view.wy = Math.min(20000, Math.max(-20000, dir0.v[1])); view.z = Math.min(ZMAX, Math.max(ZMIN, dir0.v[2])); zoomEnds(); }
+      if (dir0.v) { view.wx = limV(dir0.v[0]); view.wy = limV(dir0.v[1]); view.z = Math.min(ZMAX, Math.max(ZMIN, dir0.v[2])); zoomEnds(); }
     } catch (e) { console.error("direccion", e); }
   }
   resize();  // primero el tamano: load(cur) pide solo los cuadros que caen en pantalla

@@ -88,6 +88,27 @@ ZONAS = {
         "costa": False,
         "inicio": (-12.04737, -76.93332),
     },
+    # El Callao no es un distrito de Lima Metropolitana: esta zona es una excepcion a "distrito por distrito",
+    # para que los aviones de verdad (visor/aviones.js) se vean aterrizar y despegar (ver docs/ideas.md)
+    "aeropuerto": {
+        "nombre": "Aeropuerto Jorge Chávez (Callao)",
+        "lugar": "Las dos pistas y la terminal nueva",
+        # sur, oeste, norte, este (2026-11-20): las dos pistas enteras (16L/34R, way 396777647 y 1013929868, y la
+        # nueva 16R/34L, 1356275836 y 1049985591), las plataformas, la terminal vieja (relacion 5887509, cerrada a
+        # los pasajeros desde junio de 2025) y la nueva (19356139), y los hangares de la Base Naval al sureste.
+        # El borde norte queda al sur del paralelo -12: GEM-15 sale de una sola celda. Al este quedan ~600 m
+        # hasta el recuadro de San Martin de Porres
+        "bbox": (-12.0380, -77.1355, -12.0050, -77.1040),
+        "src": "data/aeropuerto/osm.json",
+        "out": "tiles/z/aeropuerto",
+        "costa": False,  # el mar queda ~1 km al oeste, fuera del recuadro
+        "inicio": (-12.0280, -77.1163),  # la terminal nueva
+        # GEM-15 falla en las dos terminales: la nueva (inaugurada en junio de 2025) no estaba cuando se hizo el modelo
+        # (mediana 0.5 m en su planta: suelo pelado) y en la vieja el maximo de la planta, 35.5 m, es un solo pixel
+        # (la torre de control antigua, que OSM ya trae como parte). Se usa el techo de sus partes en OSM (12-13 m)
+        # para la nueva y el percentil 90 de GEM-15 en la planta para la vieja
+        "alturas": {"r19356139": 13.0, "r5887509": 11.5},
+    },
     "barranco": {
         "nombre": "Barranco",
         "lugar": "Puente de los Suspiros",

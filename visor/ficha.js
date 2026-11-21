@@ -237,7 +237,7 @@ export function pasoCamara(dt) {
   if (cam.tx !== undefined) { view.wx += tx - cam.tx; view.wy += ty - cam.ty; }
   const f = matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : 1 - Math.exp(-dt * 3);
   view.wx += (tx - view.wx) * f; view.wy += (ty - view.wy) * f;
-  const lim = v => Math.min(20000, Math.max(-20000, v));  // el mismo tope que la dirección de la página
+  const lim = v => Math.min(60000, Math.max(-60000, v));  // el mismo tope que la dirección de la página (VLIM en index.html)
   view.wx = lim(view.wx); view.wy = lim(view.wy);
   cam.tx = tx; cam.ty = ty;
   guarda();

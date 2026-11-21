@@ -8,8 +8,9 @@ que no vienen de OSM y pasan estos filtros:
 - de Google Open Buildings con confianza >= MIN_CONF (las de Microsoft no traen confianza);
 - de MIN_AREA m2 o mas;
 - que no se pisen con un edificio de OSM (menos de MAX_OSM de su area);
-- que no caigan sobre la calzada (MAX_ROAD) ni dentro de parques, playas, canchas,
-  estacionamientos, obras o el sitio de la Huaca Pucllana (MAX_LAND, sumados);
+- que no caigan sobre la calzada (MAX_ROAD; en el aeropuerto, tambien las pistas y el rodaje)
+  ni dentro de parques, playas, canchas, estacionamientos, obras, el sitio de la Huaca Pucllana
+  o las plataformas del aeropuerto (MAX_LAND, sumados);
 - con el centroide dentro del recuadro.
 Si dos huellas de Overture se pisan mas de MAX_SELF, queda la mas grande.
 
@@ -101,6 +102,14 @@ def main():
             hw = t["highway"]
             half = ROAD_HALF.get(hw, 1.5 if hw in ("footway", "path", "steps", "cycleway", "pedestrian") else 3.5)
             road.append(LineString(xy(g)).buffer(half))
+        elif t.get("aeroway") in ("runway", "taxiway", "stopway") and e["type"] == "way":  # el aeropuerto: pistas y rodaje
+            try:
+                half = float(t.get("width", "")) / 2
+            except ValueError:
+                half = 22.5 if t["aeroway"] == "runway" else 11.5
+            road.append(LineString(xy(g)).buffer(half))
+        elif len(g) >= 4 and t.get("aeroway") == "apron":  # las plataformas, donde se estacionan los aviones
+            land.append(Polygon(xy(g)).buffer(0))
         elif len(g) >= 4 and (t.get("leisure") in ("park", "garden", "pitch", "playground") or t.get("natural") == "beach"
                               or t.get("amenity") == "parking" or t.get("landuse") in ("construction", "grass")
                               or t.get("historic") == "archaeological_site"):  # la Huaca: OSM ya mapea lo que hay
