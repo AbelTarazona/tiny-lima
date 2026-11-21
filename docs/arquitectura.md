@@ -31,7 +31,7 @@ El mapa puede tener más de un recuadro. `zonas.py` los define: Miraflores (`dat
 
 La zona `aeropuerto` (`data/aeropuerto/`, `tiles/z/aeropuerto/`, desde el 20 de noviembre de 2026) es el Aeropuerto Jorge Chávez, en el Callao: las dos pistas, las calles de rodaje, las plataformas y las terminales vieja y nueva. El Callao no es un distrito de Lima Metropolitana, así que es la única zona que no es un distrito; está para que los aviones de verdad (ver [visor.md](visor.md#aviones)) se vean aterrizar y despegar. Es también la única con `aeroway` en OSM: el motor pinta las pistas, el rodaje y las plataformas con sus marcas (ver [datos-osm.md](datos-osm.md#el-aeropuerto)), y su entrada en `ZONAS` trae `alturas`, la altura a mano de dos edificios en los que GEM-15 falla.
 
-Todas usan el mismo origen de metros, el centro del recuadro de Miraflores (`ORIGEN_BBOX`). Así un punto cae en los mismos metros en todas y el visor las pone en su lugar real, sin costuras. Lo que hay entre una zona y otra no se dibuja y queda negro. Una zona sin costa (`"costa": False`) no tiene acantilado ni mar.
+Todas usan el mismo origen de metros, el centro del recuadro de Miraflores (`ORIGEN_BBOX`). Así un punto cae en los mismos metros en todas y el visor las pone en su lugar real, sin costuras. Lo que hay entre una zona y otra no se dibuja en detalle: lo cubre la [maqueta de fondo](visor.md#maqueta-de-fondo), toda Lima en grueso (`maqueta.py`). Una zona sin costa (`"costa": False`) no tiene acantilado ni mar.
 
 Al dibujar una zona, `render.py` agrega su entrada al `manifest.json` principal, en `"zones"`:
 
@@ -93,6 +93,8 @@ Ejemplo:
 {"build": 1763..., "views": [ /* el view.json completo de cada vista */ ],
  "motion": [ /* el m{h}.json de cada cuadro de giro */ ], "start": /* start_world de la vista 0 */}
 ```
+
+Si está dibujada la [maqueta de fondo](visor.md#maqueta-de-fondo), lleva además `"maqueta": {"file": "maqueta/maqueta.json", "build": …}` (lo pone `maqueta.colgar()`) y `"contornos": {"file": "contornos.json", "build": …}` (lo pone `contornos.py`). Los dos los vuelve a poner `render.py --all` al rehacer el manifiesto. Al publicar, `maqueta` pasa a `"root": "m/<build>/"` y `contornos` a `"blob": "c/<sha256>.json"`.
 
 `build` es un timestamp. En `tiles/` el visor lo agrega a las URL como `?b=<build>`: al regenerar, el navegador baja todo de nuevo en vez de usar lo que tiene en caché.
 
