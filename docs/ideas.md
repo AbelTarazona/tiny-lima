@@ -7,7 +7,13 @@ Estas son novedades posibles para Tiny Lima, sin orden de compromiso. Lo que est
 Estas ideas van en el visor (`visor/`) y no tocan `tiles/`, así que no hay que volver a correr `render.py` ni `gem15.py`.
 
 - **Ambulantes y el carrito del heladero** en el Parque Kennedy. Se moverían como los gatos que ya existen.
+- **Ciclistas en las ciclovías.** OSM ya marca las ciclovías (`highway=cycleway`), como la que va junto al Puente de la Paz, pero el visor no las usa. Bicicletas que vayan solo por ellas, y los domingos en la mañana muchas más en la ciclovía recreativa de la Av. Arequipa, si cae en una zona.
+- **Perros y paseadores** en los parques y el malecón, con alguno que lleve seis perros de la correa. Se moverían por los senderos como los peatones que ya van por los parques.
+- **Mototaxis en las zonas de las afueras** (Ate, Ancón y las que se sumen, como Carabayllo o Comas), solo por las calles chicas y nunca en Miraflores. Serían un tipo más de móvil en `visor/transito.js`, al revés de los buses: sin entrar a las avenidas grandes.
+- **La playa según la estación.** En verano (enero a marzo), sombrillas y bañistas en las playas de la Costa Verde y de Ancón; en invierno, casi vacías y con más surfistas. La fecha ya la sabe `visor/fechas.js` y el clima ya distingue el verano del invierno.
+- **Botes frente a Ancón:** botes de pesca y veleros que se mecen en la bahía y salen al amanecer. Irían en el mar que ya dibuja `visor/mar.js`.
 - **Más fechas del calendario.** Banderas y escarapelas en Fiestas Patrias y la procesión morada del Señor de los Milagros en octubre. La pieza de fechas ya existe (`visor/fechas.js`, ver [cómo sumar una fiesta](visor.md#fechas-del-calendario)).
+- **Cuando juega Perú.** El día de un partido de la selección, camisetas blanquirrojas en los peatones y más gente en los parques a la hora del partido. Sin datos en vivo bastaría una lista de fechas a mano en `visor/fechas.js`, como una fiesta más.
 - **Sonido ambiente opcional:** el mar cerca de la costa, el tráfico y el público del estadio cuando hay partido. Debe estar apagado por omisión.
 
 ## Datos reales y en tiempo real
@@ -21,6 +27,7 @@ Lo que se encontró en noviembre de 2026 (falta probar cada fuente desde el nave
 - **Tráfico:** [TomTom Traffic Flow](https://developer.tomtom.com/pricing) da la velocidad real por tramo de calle, con una cuota gratis (las cifras de su página no son claras: unos 2 500 pedidos al día o un tope mensual). Pide clave, así que iría por una función de Vercel como la de los aviones. Con la velocidad de cada tramo, los autos irían más lentos o más densos donde de verdad hay atasco.
 - **Metropolitano y metro:** no se encontró un feed público en tiempo real. Los operadores mandan su GPS a la ATU, pero la ATU no lo publica. Lo que sí se puede hacer es usar las frecuencias y los horarios publicados: buses que salen cada tantos minutos según la hora, servicios expresos solo en hora punta y nada de noche. Hay que vigilar si la ATU publica un GTFS Realtime.
 - **Tráfico típico por hora:** sin tiempo real, la cantidad de autos y buses puede seguir la curva de un día normal de Lima: hora punta en la mañana y en la tarde, calles vacías de madrugada. Es más barato y no falla nunca.
+- **Ficha de los aviones.** Hoy no se pueden tocar. Al elegir uno, la ficha mostraría el vuelo, la aerolínea, la altura y la velocidad reales, que ya llegan en `/api/aviones`. Habría que ver si adsb.lol u otra fuente sin clave dice de dónde viene y a dónde va.
 
 ## Más mapa
 
@@ -30,6 +37,7 @@ Todo esto cambia el mapa, así que hay que seguir los pasos de GEM-15 del [CLAUD
 - **Centro Histórico** con la Plaza de Armas, la Catedral, el Palacio de Gobierno y los balcones, dibujados a mano en `lugares/` como el Estadio Nacional. Es probablemente lo que más se compartiría. La Plaza de Armas ya cae en la zona de Breña y Cercado de Lima (`cercado`), pero con los edificios de OSM, no a mano.
 - **Más íconos a mano.** Ya están la iglesia, el JW Marriott, la Rosa Náutica, la Huaca Pucllana y el Estadio Nacional (ver [datos-osm.md](datos-osm.md#casos-especiales)). Siguen el AC Hotel Lima, el Hilton, las torres altas del malecón (algunas sin nombre en OSM), el Faro de la Marina y el Larcomar si se amplía la zona.
 - **Viajar entre zonas en el Metropolitano o la Línea 1.** El minimapa ya salta de una zona a otra. Un «viaje» por la línea las uniría como una sola ciudad en vez de recuadros sueltos.
+- **El aeropuerto Jorge Chávez.** Queda a ~14 km de Miraflores, así que muchas veces no hay ningún avión a la vista (ver [visor.md](visor.md#aviones)). Una zona con la pista y los terminales haría que siempre haya alguno aterrizando o despegando. Está en el Callao, que no es un distrito de Lima, así que sería una excepción a «distrito por distrito».
 
 ## Para explorar y compartir
 
@@ -37,6 +45,9 @@ Todo esto cambia el mapa, así que hay que seguir los pasos de GEM-15 del [CLAUD
 - **Vista previa propia para el enlace de cada lugar.** Hoy `…/#huaca-pucllana` se comparte con la portada general: el fragmento no llega al servidor, así que haría falta una página (y una imagen) por lugar.
 - **Coleccionables al caminar:** encontrar los gatos del Kennedy y sellar un «pasaporte» en cada lugar icónico de cada zona.
 - **Capas de datos:** una capa que pinte cada edificio según su altura o su uso (vivienda, oficinas, comercio). Los datos ya están: la altura de GEM-15 y las etiquetas de OSM de cada edificio en `tiles/scene.json`.
+- **Un día en 10 segundos.** Un video corto que corra la hora del amanecer a la noche, con las luces que se prenden, el tráfico y la garúa, para redes. Partiría de [Sacar una muestra](visor.md#sacar-una-muestra), que hoy saca una sola imagen.
+- **«Estoy aquí».** Con permiso de ubicación, el mapa vuela a donde está el visitante si cae dentro de una zona, y si no, a la zona más cercana. La ubicación se usaría solo en el navegador, sin mandarla a ningún lado.
+- **Insertar el mapa en otra web:** un `iframe` con una zona, un giro y una hora fijos, sin la interfaz. Serviría para blogs y notas de prensa sobre un distrito.
 
 ## Hechas
 
