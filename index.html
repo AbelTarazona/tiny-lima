@@ -482,6 +482,8 @@ import { conectarNoche, iniciarNoche, NIGHT_FIX, nightMode, hour, fijarHora, set
   setHour, lightAt, fmtHour, drawNight, nightOver, lamps, gk } from "./visor/noche.js";
 import { conectarClima, iniciarClima, CLIMA_MODOS, climaModo, setClimaModo, clima, cielo, cieloVisto, simular, actualizarClima } from "./visor/clima.js";
 import { drawGarua, cieloOver } from "./visor/garua.js";
+import { forzarFecha, fechaForzada, ahora } from "./visor/fechas.js";
+import { setupFiestas, drawFiestas, fiestas, pasoFiestas } from "./visor/fiestas.js";
 import { conectarMuestra, iniciarMuestras, muestra, muestras, muestrab, abrirMuestras, sacarMuestra } from "./visor/muestra.js";
 import { conectarTransito, cars, walkers, cats, bbIn, BBS, viva, refrescarVivas, setupScene, simulate, trafico, semaforos, postes, luz, rutas } from "./visor/transito.js";
 import { drawMovers } from "./visor/moviles.js";
@@ -1203,6 +1205,8 @@ import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./
   //   &hora=ciclo|dia|noche|HH:MM  la hora; con la del dispositivo (lo normal) no se escribe. «lima» y
   //                                «ahora» de direcciones viejas abren con la del dispositivo
   //   &clima=soleado|garua  el cielo forzado; con el clima de verdad (lo normal) no se escribe
+  //   &fecha=[AAAA-]MM-DD[THH:MM]  la fecha forzada, para ver Navidad o Ano Nuevo otro dia (visor/fechas.js);
+  //                                con la del dispositivo (lo normal) no se escribe
   //   v=<x>,<y>,<zoom>    sin lugar elegido, el punto del suelo al centro (metros) y la escala
   // a donde hay que poner la vista para que el lugar quede al centro, y con que escala entra completo
   function encuadre(l) {
@@ -1224,7 +1228,7 @@ import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./
   }
 
   function leerDir() {
-    const d = { lugar: "", giro: 0, hora: "", clima: "", v: null };
+    const d = { lugar: "", giro: 0, hora: "", clima: "", fecha: "", v: null };
     try {
       for (const parte of decodeURIComponent(location.hash.slice(1)).split("&")) {
         const i = parte.indexOf("=");
@@ -1233,9 +1237,10 @@ import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./
         if (k === "giro") d.giro = +val || 0;
         else if (k === "hora") d.hora = val;
         else if (k === "clima") d.clima = val;
+        else if (k === "fecha") d.fecha = val;
         else if (k === "v") { const n = val.split(",").map(Number); if (n.length === 3 && n.every(Number.isFinite)) d.v = n; }
       }
-    } catch (e) { return { lugar: "", giro: 0, hora: "", clima: "", v: null }; }  // un % suelto en la direccion: se abre el mapa sin mas
+    } catch (e) { return { lugar: "", giro: 0, hora: "", clima: "", fecha: "", v: null }; }  // un % suelto en la direccion: se abre el mapa sin mas
     return d;
   }
   function dirAhora(conLugar = true) {  // conLugar false: la vista aunque haya algo elegido (la muestra, si no se ve)
@@ -1246,6 +1251,7 @@ import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./
     if (cur.heading) out.push("giro=" + cur.heading);
     if (nightMode !== "ahora") out.push("hora=" + (nightMode === "fija" ? fmtHour(hour) : nightMode === "auto" ? "ciclo" : nightMode));
     if (climaModo !== "real") out.push("clima=" + climaModo);
+    if (fechaForzada()) out.push("fecha=" + fechaForzada());
     return out.join("&");
   }
   // la direccion sigue a lo que se ve, sin sumar pasos al historial; se escribe cuando el mapa se queda quieto
@@ -1276,6 +1282,9 @@ import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./
     const m = CLIMA_MODOS.includes(val) ? val : "real";
     if (m !== climaModo) setClimaModo(m);
   }
+  function ponerFecha(val) {  // lo que no se entiende queda en la fecha de verdad
+    if (val !== fechaForzada()) forzarFecha(val);
+  }
   function ponerVista(v) {
     const lim = n => Math.min(20000, Math.max(-20000, n));
     view.wx = lim(v[0]); view.wy = lim(v[1]); view.z = Math.min(ZMAX, Math.max(ZMIN, v[2]));
@@ -1293,7 +1302,7 @@ import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./
   addEventListener("hashchange", () => {  // alguien edito la direccion a mano o siguio un enlace a otro lugar
     const d = leerDir();
     corta();
-    ponerGiro(d.giro, true); ponerHora(d.hora); ponerClima(d.clima);
+    ponerGiro(d.giro, true); ponerHora(d.hora); ponerClima(d.clima); ponerFecha(d.fecha);
     if (d.lugar) { pendiente = sinLugares ? "" : d.lugar; if (scene) irPendiente(true); }
     else { if (sel) select(null); if (d.v) ponerVista(d.v); anotar(); }  // anotar: lo que no se entendio se va de la direccion
   });
@@ -1364,6 +1373,7 @@ import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./
     drawAviones(fctx, P, now);  // los aviones de verdad, encima de todo (visor/aviones.js)
     drawNight(P, now, advance);  // tinte y luces segun la hora (dia y noche, mas abajo)
     drawGarua(P, now, advance);  // la neblina, la garua y el velo gris segun el clima (visor/garua.js)
+    drawFiestas(P, now, advance);  // Navidad y Ano Nuevo segun la fecha (visor/fiestas.js)
     guia(P, now);  // la flecha de la persona que se maneja, encima de todo
     if (debugOutlines) drawOutlines(P);
     if (gridOn) { fctx.setTransform(1, 0, 0, 1, 0, 0); drawGrid(); }
@@ -1684,7 +1694,7 @@ import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./
     // capa viva
     get scene() { return scene; }, get sel() { return sel; }, cars, walkers, cats, surfers, parapentes, fountains, jugadores, get partido() { return partido; }, get publico() { return publico; },
     get seaT() { return seaT; }, sea: () => seaData,
-    step(sec, dt = 1 / 30) { for (let t = 0; t < sec; t += dt) { simulate(dt); pasear(dt); } paint(); },
+    step(sec, dt = 1 / 30) { const P = projector(); for (let t = 0; t < sec; t += dt) { simulate(dt); pasear(dt); pasoFiestas(P, dt); } paint(); },
     // caminar: la persona que se maneja, entrar y salir del modo, y un mando fijo (en pantalla) para las pruebas
     get persona() { return yo.on ? yo : null; }, caminar: setCaminar,
     mando(dx = 0, dy = 0, run = false) { setMandoFijo(dx || dy ? [dx, dy, !!run] : null); schedule(); },
@@ -1737,6 +1747,10 @@ import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./
     simularClima: { value: (d = new Date()) => { simular(d); setClimaModo(climaModo); anim ? schedule() : paint(); return clima; }, enumerable: true },
     pedirClima: { value: () => actualizarClima().then(() => { anim ? schedule() : paint(); return clima; }), enumerable: true },
     night: { get: () => ({ lamps: lamps ? lamps.length : 0, glowMs: gk ? +gk.cost.toFixed(2) : 0, glowScale: gk?.cur?.[0] ?? 0 }), enumerable: true },
+    // las fechas del calendario (visor/fechas.js y fiestas.js): forzar una ("12-24", "2026-12-31T23:59"; vacio,
+    // la de verdad) y lo que se ve: { fecha, ahora, activas: [claves], navidad: {...}, fuegos: {...} }
+    setFecha: { value: f => { forzarFecha(f); anotar(); anim ? schedule() : paint(); return fechaForzada(); }, enumerable: true },
+    fiestas: { get: () => ({ fecha: fechaForzada(), ahora: ahora().toString(), ...fiestas() }), enumerable: true },
   });
 
   // la escena (edificios, calles, senderos) llega despues del primer cuadro: no retrasa el mapa
@@ -1764,7 +1778,7 @@ import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./
   if (dir0.lugar) {
     // se espera la escena (poco: 3 s) antes del primer cuadro, para no pedir los del Parque Kennedy y despues los del lugar
     pendiente = dir0.lugar; quieto = true;
-    try { ponerGiro(dir0.giro, false); ponerHora(dir0.hora); ponerClima(dir0.clima); } catch (e) { console.error("direccion", e); }
+    try { ponerGiro(dir0.giro, false); ponerHora(dir0.hora); ponerClima(dir0.clima); ponerFecha(dir0.fecha); } catch (e) { console.error("direccion", e); }
     const sc = await Promise.race([escena.catch(() => null), new Promise(r => setTimeout(r, 3000, null))]);
     quieto = false;
     try {
@@ -1772,7 +1786,7 @@ import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./
     } catch (e) { console.error("lugares", e); }
   } else {
     try {
-      ponerGiro(dir0.giro, false); ponerHora(dir0.hora); ponerClima(dir0.clima);
+      ponerGiro(dir0.giro, false); ponerHora(dir0.hora); ponerClima(dir0.clima); ponerFecha(dir0.fecha);
       if (dir0.v) { view.wx = Math.min(20000, Math.max(-20000, dir0.v[0])); view.wy = Math.min(20000, Math.max(-20000, dir0.v[1])); view.z = Math.min(ZMAX, Math.max(ZMIN, dir0.v[2])); zoomEnds(); }
     } catch (e) { console.error("direccion", e); }
   }
@@ -1781,7 +1795,7 @@ import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./
   anotar();  // la direccion queda como el visor la entendio (sin lo que sobraba)
   escena.then(sc => {
     try { indexar(sc, zonas); } catch (e) { setSinLugares(true); console.error("lugares", e); }  // sin indice no hay buscador, pero si autos y fichas
-    setupScene(sc); lastNow = performance.now(); schedule();
+    setupScene(sc); setupFiestas(sc); lastNow = performance.now(); schedule();
     try { iniciarMinimapa(sc, [{ nombre: "Miraflores", start: m.start }, ...zonas.map(z => ({ nombre: z.nombre, start: z.start }))]); }
     catch (e) { console.error("minimapa", e); }
     irPendiente(false);

@@ -7,7 +7,7 @@ Estas son novedades posibles para Tiny Lima, sin orden de compromiso. Lo que est
 Estas ideas van en el visor (`visor/`) y no tocan `tiles/`, así que no hay que volver a correr `render.py` ni `gem15.py`.
 
 - **Ambulantes y el carrito del heladero** en el Parque Kennedy. Se moverían como los gatos que ya existen.
-- **Fechas del calendario.** Banderas y escarapelas en Fiestas Patrias, la procesión morada del Señor de los Milagros en octubre y fuegos artificiales en la Costa Verde en Año Nuevo. Se activarían solas según la fecha del dispositivo, como ya pasa con la hora.
+- **Más fechas del calendario.** Banderas y escarapelas en Fiestas Patrias y la procesión morada del Señor de los Milagros en octubre. La pieza de fechas ya existe (`visor/fechas.js`, ver [cómo sumar una fiesta](visor.md#fechas-del-calendario)).
 - **Sonido ambiente opcional:** el mar cerca de la costa, el tráfico y el público del estadio cuando hay partido. Debe estar apagado por omisión.
 
 ## Datos reales y en tiempo real
@@ -40,11 +40,12 @@ Todo esto cambia el mapa, así que hay que seguir los pasos de GEM-15 del [CLAUD
 
 ## Hechas
 
+- **Fechas del calendario: Navidad y Año Nuevo** (noviembre de 2026). En diciembre hay un árbol de Navidad en el Parque Kennedy, luces de colores en los árboles de los parques y Papá Noel cruzando el mapa. La noche del 31, de las 22:00 a las 2:00, hay fuegos artificiales sobre la Costa Verde. Se prenden solos según la fecha del dispositivo, o con `&fecha=`. Ver [visor.md](visor.md#fechas-del-calendario).
 - **Aviones de verdad** (noviembre de 2026). Los aviones que llegan o salen del Jorge Chávez pasan sobre el mapa con su posición real, a una altura achicada, con las luces de noche. OpenSky no responde a otro dominio (CORS) y sobre Lima casi siempre devuelve la lista vacía, así que una función de Vercel (`api/aviones.py`) le pregunta a OpenSky y, si no hay nada, a adsb.lol. Ver [visor.md](visor.md#aviones).
 - **Ampliar Miraflores al sur** (noviembre de 2026). El mapa llega hasta el borde de Barranco: se suman el malecón y la playa al sur de Larcomar y la Quebrada de Armendáriz con el Puente de la Paz: 2.2 × 3.6 km, +24 % de área. Ver [datos-osm.md](datos-osm.md#zona) y [proyeccion.md](proyeccion.md#la-quebrada-de-armendáriz).
 - **Parapentes sobre el malecón** (noviembre de 2026). Seis parapentes planean de día sobre el acantilado de Miraflores. Ver [visor.md](visor.md#capa-viva-animación).
 - **Garúa y cielo «panza de burro»** (noviembre de 2026). Hay velo gris, neblina en el acantilado y llovizna que se inclina con el viento. Se elige con los botones Real, Sol y Garúa o con la tecla `G`. Ver [visor.md](visor.md#garúa-y-clima).
 - **Mar y clima con Open-Meteo** (noviembre de 2026). La garúa y el mar siguen el clima real, sin clave. Si Open-Meteo no responde, se simulan según la fecha. Ver [visor.md](visor.md#garúa-y-clima).
-- **Pruebas automáticas** (noviembre de 2026). `python pruebas/correr.py` abre el visor en Chrome sin ventana y corre 8 pruebas (hoy son 9) con `window.tinyLima`. Una de ellas comprueba que 8 giros de ida y 8 de vuelta dejan la imagen idéntica píxel a píxel. Ver [visor.md](visor.md#pruebas-automáticas).
+- **Pruebas automáticas** (noviembre de 2026). `python pruebas/correr.py` abre el visor en Chrome sin ventana y corre 8 pruebas (hoy son 10) con `window.tinyLima`. Una de ellas comprueba que 8 giros de ida y 8 de vuelta dejan la imagen idéntica píxel a píxel. Ver [visor.md](visor.md#pruebas-automáticas).
 - **Semáforos y tráfico más realista** (noviembre de 2026). Hay 154 semáforos con sus postes en los cruces de avenidas y pares donde una calle chica llega a una avenida. Los buses ya no doblan hacia calles residenciales. Ver [visor.md](visor.md#semáforos-y-pares).
 - **Combis y micros** (noviembre de 2026). 40 combis, coasters y micros recorren 26 rutas fijas (11 vehículos y 7 rutas en Miraflores) con los colores de su ruta y paran un rato en las esquinas. Las rutas son simuladas, porque OSM no trae las de verdad. Ver [visor.md](visor.md#capa-viva-animación).

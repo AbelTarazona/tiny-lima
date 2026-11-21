@@ -50,9 +50,11 @@ const hastaPintando = (cond, ms) => hasta(() => cond() || (W.tinyLima?.paint(), 
 async function quieta(ms = 25000) {
   if (!await hastaPintando(() => TL.listo(), ms)) noCorre("la vista no quedó completa en " + ms / 1000 + " s");
 }
-// dejar fijo todo lo que cambia solo: sin animacion, de dia a las 12, con sol y sin nada elegido
+// dejar fijo todo lo que cambia solo: sin animacion, de dia a las 12, con sol, sin nada elegido y en un
+// dia sin fiestas (en diciembre el arbol y Papa Noel cambiarian la imagen del giro)
 async function fijar() {
   TL.setAnim(false);
+  TL.setFecha("03-15");
   TL.setNight("dia");
   TL.setClima("soleado");
   TL.select(null);
@@ -262,6 +264,46 @@ prueba("clima", "setClima('soleado' | 'garua') cambia el cielo", async () => {
   if (!(gar.gris > 0.8 && gar.velo)) falla("con garúa no se cierra el cielo: " + txt);
   if (TL.clima.visto.gris > 0.05) falla("al volver al sol queda gris " + TL.clima.visto.gris.toFixed(2));
   return txt + "; el velo #cielo se prende y se apaga";
+});
+
+// las fechas del calendario (visor/fechas.js): un dia normal no trae nada; diciembre, el arbol del Kennedy,
+// las luces y Papa Noel; el 31 a medianoche, fuegos sobre la Costa Verde
+prueba("fechas", "Navidad y Año Nuevo aparecen solo en sus fechas", async () => {
+  await fijar();
+  const F = () => TL.fiestas, det = [];
+  let f = F();
+  if (f.activas.length || f.navidad.luces || f.navidad.santa || f.fuegos.cohetes) falla("el 15 de marzo hay fiestas: " + JSON.stringify(f));
+  if (!f.navidad.arbolEn) noCorre("la escena no trae el Parque Kennedy");
+  det.push("15 de marzo: nada");
+  try {
+    TL.setFecha("12-20");
+    await pintar();
+    f = F();
+    if (!f.activas.includes("navidad")) falla("el 20 de diciembre no es Navidad: " + f.activas);
+    if (!f.navidad.santa) falla("el 20 de diciembre a las 12 Papá Noel no está en pantalla: " + JSON.stringify(f.navidad.papaNoel));
+    TL.setNight("noche");
+    await pintar();
+    f = F();
+    if (!f.navidad.luces) falla("el 20 de diciembre a las 22 no hay luces en la vista del Kennedy");
+    det.push(`20 de diciembre: árbol en ${f.navidad.arbolEn}, Papá Noel en pantalla, ${f.navidad.luces} luces de noche`);
+    // Ano Nuevo: la hora sale de la fecha forzada (setNight("ahora")) y la vista va a la Costa Verde
+    const v = TL.view, antes = [v.wx, v.wy, v.z];
+    TL.setNight("ahora");
+    TL.setFecha("2027-01-01T00:05");
+    [v.wx, v.wy, v.z] = [-230, -820, 1.4];
+    await pintar();
+    if (!F().fuegos.costa) noCorre("la escena no trae la orilla del mar (scene.terrain.sea.tracks)");
+    TL.step(6);
+    f = F();
+    [v.wx, v.wy, v.z] = antes;
+    if (!f.activas.includes("anoNuevo")) falla("el 1 de enero a las 0:05 no es Año Nuevo: " + f.activas);
+    if (!f.fuegos.lanzados || !f.fuegos.chispas) falla("6 s de Año Nuevo sin fuegos: " + JSON.stringify(f.fuegos));
+    if (f.fuegos.tapadas >= f.fuegos.chispas) falla("todas las chispas quedan tapadas: " + JSON.stringify(f.fuegos));
+    det.push(`1 de enero 0:05: ${f.fuegos.lanzados} cohetes en 6 s, ${f.fuegos.chispas} chispas`);
+  } finally { await fijar(); }
+  f = F();
+  if (f.activas.length || f.fuegos.cohetes || f.navidad.santa) falla("al volver al 15 de marzo quedan restos: " + JSON.stringify(f));
+  return det.join("; ");
 });
 
 prueba("sinerrores", "Sin errores en la consola durante las pruebas", async () => {
