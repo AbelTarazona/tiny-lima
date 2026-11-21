@@ -1,7 +1,7 @@
 {
   "name": "Tiny Lima",
   "short_name": "Tiny Lima",
-  "description": "Miraflores entero en un mapa isométrico de pixel art, dibujado por código desde OpenStreetMap. Ciudades enteras, tamaño muestra.",
+  "description": "Lima, distrito por distrito, en un mapa isométrico de pixel art dibujado por código desde OpenStreetMap. Ciudades enteras, tamaño muestra.",
   "lang": "es",
   "start_url": "../../",
   "scope": "../../",

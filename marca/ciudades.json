@@ -19,7 +19,7 @@
         }
       },
       "posicion": "12°07′ S · 77°02′ O",
-      "descripcion": "Miraflores entero en un mapa isométrico de pixel art, dibujado por código desde OpenStreetMap. Ciudades enteras, tamaño muestra.",
+      "descripcion": "Lima, distrito por distrito, en un mapa isométrico de pixel art dibujado por código desde OpenStreetMap. Ciudades enteras, tamaño muestra.",
       "render": "out/full.png"
     }
   }
