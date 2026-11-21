@@ -13,8 +13,9 @@ import { cieloVisto } from "./clima.js";
 // pruebas, un http.server) o falla, no hay aviones: sin avisos, y se vuelve a probar mucho después.
 const URL_API = "/api/aviones";
 const CADA = 15e3, ESPERA = 8e3, SIN_API = 10 * 60e3, FALLA = 2 * 60e3;
-// el origen del mundo: el centro de zonas.ORIGEN_BBOX (no cambia; si cambiara, cambiar también aquí)
-const LAT0 = -12.12125, LON0 = -77.03475, MX = 111320 * Math.cos(LAT0 * Math.PI / 180), MY = 110574;
+// el origen del mundo: el centro de zonas.ORIGEN_BBOX (no cambia; si cambiara, cambiar también aquí). Lo usa también
+// visor/muestra.js para las coordenadas de la tarjeta
+export const LAT0 = -12.12125, LON0 = -77.03475, MX = 111320 * Math.cos(LAT0 * Math.PI / 180), MY = 110574;
 const VIEJO = 240;   // s: un dato más viejo ya no se adivina; el avión se va
 const FUNDE = 2.5;   // s en que aparece o se va (y en que se corrige cuando llega un dato nuevo)
 

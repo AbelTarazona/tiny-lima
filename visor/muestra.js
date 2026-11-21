@@ -4,11 +4,12 @@ import { $, cv, fx } from "./lienzos.js";
 import { LOW_Z, sel, anim, vuelo, shown } from "./estado.js";
 import { hour, phaseName, fmtHour, nightOver } from "./noche.js";
 import { deItem } from "./lugares.js";
+import { LAT0, LON0 } from "./aviones.js";
 
 // lo que viene de index.html (la camara, el pintado y la direccion): se conecta una vez, al cargar
-let view, views, projector, paint, aviso, dirAhora;
+let view, projector, paint, aviso, dirAhora;
 export function conectarMuestra(d) {
-  ({ view, views, projector, paint, aviso, dirAhora } = d);
+  ({ view, projector, paint, aviso, dirAhora } = d);
 }
 
 // ======== sacar una muestra ========
@@ -20,9 +21,10 @@ const ANCHOS = [[50, "ultra-condensed"], [62.5, "extra-condensed"], [75, "conden
   [100, "normal"], [112.5, "semi-expanded"], [125, "expanded"], [150, "extra-expanded"], [200, "ultra-expanded"]];
 // el lienzo no acepta un ancho variable cualquiera (wdth 147.9): va la palabra clave mas cercana
 const anchoDe = w => ANCHOS.reduce((a, b) => Math.abs(b[0] - w) < Math.abs(a[0] - w) ? b : a)[1];
-function aLatLon(x, y) {  // metros del mundo -> grados, con la proyeccion de render.py (to_w, al reves)
-  const [S, W, N, E] = views[0].bbox, lat0 = (S + N) / 2, lon0 = (W + E) / 2;
-  return [lat0 + y / 110574, lon0 + x / (111320 * Math.cos(lat0 * Math.PI / 180))];
+// metros del mundo -> grados, con la proyeccion de motor.py (to_w, al reves). El origen es el centro de
+// zonas.ORIGEN_BBOX, no el del recuadro de Miraflores (views[0].bbox), que ya es otro: con ese caia ~354 m al sur
+function aLatLon(x, y) {
+  return [LAT0 + y / 110574, LON0 + x / (111320 * Math.cos(LAT0 * Math.PI / 180))];
 }
 function gms(g, pos, neg) {  // 12°07'21" S: con apostrofos, que las fuentes de la marca no traen ′ ni ″
   const s = Math.round(Math.abs(g) * 3600), dd = n => String(n).padStart(2, "0");

@@ -368,6 +368,27 @@ prueba("avion", "Un avión se toca en las 8 vistas y su ficha se cierra cuando s
   return det.join("; ");
 });
 
+prueba("muestra", "La tarjeta de «Sacar una muestra» pone las coordenadas de lo que se ve", async () => {
+  // los metros del mundo salen de motor.py: (lon - LON0) * MX, (lat - LAT0) * MY, con el origen en el centro de
+  // zonas.ORIGEN_BBOX. La tarjeta los pasa a grados y los escribe con fillText; se leen de ahí
+  const LAT0 = -12.12125, LON0 = -77.03475, MX = 111320 * Math.cos(LAT0 * Math.PI / 180), MY = 110574;
+  const C = W.CanvasRenderingContext2D.prototype, fill = C.fillText, txt = [], det = [];
+  C.fillText = function (t, ...r) { if (/°/.test(t)) txt.push(String(t)); return fill.call(this, t, ...r); };
+  const v0 = [TL.view.wx, TL.view.wy];
+  try {
+    TL.select(null);
+    for (const [lat, lon, dice] of [[LAT0, LON0, `12°07'17" S · 77°02'05"`], [-12.1107, -77.0336, `12°06'39" S · 77°02'01"`]]) {
+      TL.view.wx = (lon - LON0) * MX; TL.view.wy = (lat - LAT0) * MY;
+      txt.length = 0;
+      await TL.muestra("auto");
+      const t = txt.find(s => s.startsWith("12°")) || "";
+      if (!t.startsWith(dice)) falla(`con la vista en ${lat}, ${lon} la tarjeta dice «${t || "nada"}» (debía empezar con ${dice})`);
+      det.push(t.split(" · ").slice(0, 2).join(" "));
+    }
+  } finally { C.fillText = fill; TL.view.wx = v0[0]; TL.view.wy = v0[1]; await fijar(); }
+  return det.join("; ");
+});
+
 prueba("sinerrores", "Sin errores en la consola durante las pruebas", async () => {
   if (TL.errores.length) falla(TL.errores.slice(0, 5).join("\n"));
   return "ninguno";

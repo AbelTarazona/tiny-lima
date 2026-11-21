@@ -1583,7 +1583,7 @@ import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./
     setTimeout(() => { b.textContent = T("Copiar enlace", "Copy link"); }, 1800);
   };
   // sacar una muestra vive en visor/muestra.js; lo que usa de aca (la camara, el pintado, la direccion) se le pasa una vez
-  conectarMuestra({ view, views, projector, paint, aviso, dirAhora });
+  conectarMuestra({ view, projector, paint, aviso, dirAhora });
   // el minimapa (visor/minimapa.js) mueve la misma camara: se le pasa como y se lo arranca cuando llega la escena
   conectarMinimapa({ view, lin, heading, corta, redraw, idleSoon, anotar, zoomAt, despegar, zoomEnds });
   iniciarMuestras();
