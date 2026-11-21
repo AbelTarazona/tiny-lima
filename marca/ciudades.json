@@ -17,6 +17,13 @@
           "lugar": "Breña y Cercado de Lima",
           "cota": 132,
           "cota_fuente": "Terreno (DTM de GEM-15) en el punto de inicio de la zona en zonas.py, el centro de la cancha del Estadio Nacional: 131.8 m"
+        },
+        "aeropuerto": {
+          "muestra": "fuera de serie",
+          "muestra_fuente": "El Callao no es uno de los 43 distritos de Lima Metropolitana, así que la zona no lleva número",
+          "lugar": "Aeropuerto Jorge Chávez, Callao",
+          "cota": 19,
+          "cota_fuente": "Terreno (DTM de GEM-15) en el punto de inicio de la zona en zonas.py, la terminal nueva: 19.4 m"
         }
       },
       "posicion": "12°07′ S · 77°02′ O",
