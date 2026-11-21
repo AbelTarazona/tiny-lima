@@ -319,6 +319,76 @@ prueba("fechas", "Navidad y Año Nuevo aparecen solo en sus fechas", async () =>
   return det.join("; ");
 });
 
+// un avión inventado, puesto a mano sobre el centro de la vista (sin animación nadie lo mueve): se toca en las 8 vistas,
+// a unos px de su centro como un dedo; después se va de los datos y su ficha se tiene que cerrar sola
+prueba("avion", "Un avión se toca en las 8 vistas y su ficha se cierra cuando se va", async () => {
+  await fijar();
+  await quieta();
+  const dpr = W.devicePixelRatio || 1, zd = a => 40 + 260 * (1 - Math.exp(-Math.max(0, a) / 3000));  // zDibujo
+  const t = Date.now() / 1000, det = [];
+  TL.aviones.length = 0;
+  TL.cargarAviones({ t, fuente: "muestra", aviones: [{ id: "e8f00d", vuelo: "LPE2199", lat: -12.12, lon: -77.03, alt: 900, vel: 70, rumbo: 60, vs: -5, suelo: false, tp: t }] });
+  const o = TL.aviones.find(a => a.id === "e8f00d");
+  if (!o) falla("cargarAviones no armó el avión");
+  try {
+    o.a = 1;
+    const tit = () => W.document.getElementById("cardt").textContent, card = W.document.getElementById("card");
+    for (let i = 0; i < 8; i++) {
+      if (i) { TL.rotate(1); TL.finish(); await quieta(); }
+      [o.x, o.y] = [TL.view.wx, TL.view.wy];
+      await pintar(1);
+      const [x, y] = TL.proj().p(o.x, o.y, zd(o.z));
+      const r = TL.pick(x / dpr + 4, y / dpr + 3);
+      if (TL.sel?.kind !== "a" || TL.sel.item !== o) falla(`rumbo ${TL.heading}°: tocar el avión en (${Math.round(x / dpr)}, ${Math.round(y / dpr)}) eligió ${TL.sel ? `${TL.sel.kind} ${r}` : "nada"}`);
+      if (card.hidden || tit() !== "LPE2199") falla(`rumbo ${TL.heading}°: la ficha dice «${tit()}»${card.hidden ? " y está oculta" : ""}`);
+      if (!W.document.getElementById("cardl").hidden) falla("la ficha de un avión muestra «Ver en OpenStreetMap»");
+      if (i < 7) TL.select(null);
+    }
+    det.push("elegido y con ficha en las 8 vistas");
+    // la cámara lo sigue: se elige con la vista corrida 180 m y, al simular, la vista va detrás hasta tenerlo al
+    // centro (en pantalla angosta un 10 % más arriba, por la ficha); mover el mapa a mano la suelta
+    TL.select(null); TL.view.wx -= 150; TL.view.wy += 100; TL.select({ kind: "a", item: o }, true);
+    const lejos = Math.round(Math.hypot(o.x - TL.view.wx, o.y - TL.view.wy));
+    TL.step(3);
+    const [ax, ay] = TL.proj().p(o.x, o.y, zd(o.z)), cx = W.innerWidth / 2, cy = W.innerHeight / 2 - (W.innerWidth <= 600 ? 0.1 * W.innerHeight : 0);
+    const off = Math.round(Math.hypot(ax / dpr - cx, ay / dpr - cy));
+    if (off > 20) falla(`la cámara no siguió al avión: quedó a ${off} px del centro (estaba a ${lejos} m)`);
+    TL.view.wx += 300;
+    const v0 = [TL.view.wx, TL.view.wy];
+    TL.step(1);
+    if (TL.view.wx !== v0[0] || TL.view.wy !== v0[1]) falla("después de mover el mapa a mano la cámara sigue yendo detrás del avión");
+    det.push(`la cámara lo siguió ${lejos} m hasta ${off} px del centro y se soltó al mover el mapa`);
+    // se va: una respuesta sin él, y el reloj de verdad (step llama a simAviones) hasta que se desvanece
+    TL.cargarAviones({ t: t + 1, fuente: "muestra", aviones: [] });
+    const t0 = performance.now();
+    if (!await hasta(() => { TL.step(0.05); return !TL.sel; }, 15000, 200)) falla(`el avión se fue de los datos y su ficha sigue abierta (quedan ${TL.aviones.length} aviones)`);
+    if (!card.hidden) falla("sin nada elegido, la ficha sigue a la vista");
+    det.push(`la ficha se cerró ${((performance.now() - t0) / 1000).toFixed(1)} s después de que se fue`);
+  } finally { TL.aviones.length = 0; await fijar(); }
+  return det.join("; ");
+});
+
+prueba("muestra", "La tarjeta de «Sacar una muestra» pone las coordenadas de lo que se ve", async () => {
+  // los metros del mundo salen de motor.py: (lon - LON0) * MX, (lat - LAT0) * MY, con el origen en el centro de
+  // zonas.ORIGEN_BBOX. La tarjeta los pasa a grados y los escribe con fillText; se leen de ahí
+  const LAT0 = -12.12125, LON0 = -77.03475, MX = 111320 * Math.cos(LAT0 * Math.PI / 180), MY = 110574;
+  const C = W.CanvasRenderingContext2D.prototype, fill = C.fillText, txt = [], det = [];
+  C.fillText = function (t, ...r) { if (/°/.test(t)) txt.push(String(t)); return fill.call(this, t, ...r); };
+  const v0 = [TL.view.wx, TL.view.wy];
+  try {
+    TL.select(null);
+    for (const [lat, lon, dice] of [[LAT0, LON0, `12°07'17" S · 77°02'05"`], [-12.1107, -77.0336, `12°06'39" S · 77°02'01"`]]) {
+      TL.view.wx = (lon - LON0) * MX; TL.view.wy = (lat - LAT0) * MY;
+      txt.length = 0;
+      await TL.muestra("auto");
+      const t = txt.find(s => s.startsWith("12°")) || "";
+      if (!t.startsWith(dice)) falla(`con la vista en ${lat}, ${lon} la tarjeta dice «${t || "nada"}» (debía empezar con ${dice})`);
+      det.push(t.split(" · ").slice(0, 2).join(" "));
+    }
+  } finally { C.fillText = fill; TL.view.wx = v0[0]; TL.view.wy = v0[1]; await fijar(); }
+  return det.join("; ");
+});
+
 prueba("sinerrores", "Sin errores en la consola durante las pruebas", async () => {
   if (TL.errores.length) falla(TL.errores.slice(0, 5).join("\n"));
   return "ninguno";

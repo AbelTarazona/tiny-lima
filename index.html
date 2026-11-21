@@ -417,7 +417,7 @@ addEventListener("unhandledrejection", e => __errores.push("promesa: " + (e.reas
   <div class="tag" id="cardk"></div>
   <h2 id="cardt"></h2>
   <dl id="cardd"></dl>
-  <a id="cardw" target="_blank" rel="noopener" hidden>Sitio web</a><a id="cardl" target="_blank" rel="noopener">Ver en OpenStreetMap</a><button type="button" class="enl" id="cardc" hidden>Copiar enlace</button>
+  <a id="cardw" target="_blank" rel="noopener" hidden>Sitio web</a><a id="cardl" target="_blank" rel="noopener">Ver en OpenStreetMap</a><a id="carda" target="_blank" rel="noopener" hidden>Ver el vuelo en adsb.lol</a><button type="button" class="enl" id="cardc" hidden>Copiar enlace</button>
 </div>
 <div class="ui panel aviso" id="aviso" role="alert" hidden></div>
 <div class="ui joy" id="joy" aria-hidden="true"><i></i></div>
@@ -488,7 +488,7 @@ import { conectarMuestra, iniciarMuestras, muestra, muestras, muestrab, abrirMue
 import { conectarTransito, cars, walkers, cats, bbIn, BBS, viva, refrescarVivas, setupScene, simulate, trafico, semaforos, postes, luz, rutas } from "./visor/transito.js";
 import { drawMovers } from "./visor/moviles.js";
 import { conectarMinimapa, iniciarMinimapa, pintarMinimapa } from "./visor/minimapa.js";
-import { conectarFicha, drawSelection, pickAt, hover, setHoverOn, select } from "./visor/ficha.js";
+import { conectarFicha, conectarCamara, drawSelection, pickAt, hover, seguirFicha, seguirCamara, pasoCamara, setHoverOn, select } from "./visor/ficha.js";
 import { lugares, sinLugares, setSinLugares, deItem, indexar, lugarDe, buscar } from "./visor/lugares.js";
 import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./visor/buscador.js";
 (async () => {
@@ -549,7 +549,7 @@ import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./
       ["#home", "aria-label", "Back to Parque Kennedy"], ["#home", "title", "Back to Parque Kennedy (H)"],
       ["#ayudab", "aria-label", "Help and shortcuts"], ["#ayudab", "title", "Help and shortcuts (?)"],
       ["#cardx", "aria-label", "Close"], ["#cardx", "title", "Close (Esc)"],
-      ["#cardw", "text", "Website"], ["#cardl", "text", "View on OpenStreetMap"], ["#cardc", "text", "Copy link"],
+      ["#cardw", "text", "Website"], ["#cardl", "text", "View on OpenStreetMap"], ["#carda", "text", "View the flight on adsb.lol"], ["#cardc", "text", "Copy link"],
       ['.credit a[href^="about"]', "text", "Credits"],
       ['.credit a[href^="about"]', "title", "OpenStreetMap, GEM-15 (Google), Overture Maps Foundation, Open-Meteo, OpenSky and adsb.lol"],
       ["#ayudax", "aria-label", "Close"], ["#ayudax", "title", "Close (Esc)"],
@@ -972,6 +972,7 @@ import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./
     pending = 0;
     if (quieto) return;
     caminar(now);  // antes del cuadro: si la persona camina, la camara que la sigue ensucia el fondo
+    seguirCamara(now);  // lo mismo con un avion elegido (visor/ficha.js)
     const base = baseDirty;
     if (baseDirty) { baseDirty = false; frame(now); }
     // En celular la capa viva va a 30 por segundo cuando es lo unico que se mueve (autos, mar, luces): repintarla
@@ -1371,6 +1372,7 @@ import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./
     if (sel) drawSelection(P, now);
     drawMovers(P);
     drawAviones(fctx, P, now);  // los aviones de verdad, encima de todo (visor/aviones.js)
+    seguirFicha(now);  // la ficha de un avión elegido sigue sus datos
     drawNight(P, now, advance);  // tinte y luces segun la hora (dia y noche, mas abajo)
     drawGarua(P, now, advance);  // la neblina, la garua y el velo gris segun el clima (visor/garua.js)
     drawFiestas(P, now, advance);  // Navidad y Ano Nuevo segun la fecha (visor/fiestas.js)
@@ -1571,6 +1573,7 @@ import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./
   iniciarBuscador();
   // caminar vive en visor/caminar.js: lo que usa de aca (la camara, los avisos, el dialogo de ayuda) se le pasa una vez
   conectarCaminar({ view, projector, screenToWorld, pointers, despegar, zoomEnds, idleSoon, tidy, redraw, anotar, aviso, avisoEl, ayuda });
+  conectarCamara({ view, pointers, screenToWorld, redraw, tidy });
   // la direccion de lo elegido, para quien no tiene la barra a la vista (telefono, app instalada)
   $("cardc").onclick = async () => {
     const b = $("cardc");
@@ -1580,7 +1583,7 @@ import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./
     setTimeout(() => { b.textContent = T("Copiar enlace", "Copy link"); }, 1800);
   };
   // sacar una muestra vive en visor/muestra.js; lo que usa de aca (la camara, el pintado, la direccion) se le pasa una vez
-  conectarMuestra({ view, views, projector, paint, aviso, dirAhora });
+  conectarMuestra({ view, projector, paint, aviso, dirAhora });
   // el minimapa (visor/minimapa.js) mueve la misma camara: se le pasa como y se lo arranca cuando llega la escena
   conectarMinimapa({ view, lin, heading, corta, redraw, idleSoon, anotar, zoomAt, despegar, zoomEnds });
   iniciarMuestras();
@@ -1694,7 +1697,7 @@ import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./
     // capa viva
     get scene() { return scene; }, get sel() { return sel; }, cars, walkers, cats, surfers, parapentes, fountains, jugadores, get partido() { return partido; }, get publico() { return publico; },
     get seaT() { return seaT; }, sea: () => seaData,
-    step(sec, dt = 1 / 30) { const P = projector(); for (let t = 0; t < sec; t += dt) { simulate(dt); pasear(dt); pasoFiestas(P, dt); } paint(); },
+    step(sec, dt = 1 / 30) { const P = projector(); for (let t = 0; t < sec; t += dt) { simulate(dt); pasear(dt); pasoCamara(dt); pasoFiestas(P, dt); } paint(); },
     // caminar: la persona que se maneja, entrar y salir del modo, y un mando fijo (en pantalla) para las pruebas
     get persona() { return yo.on ? yo : null; }, caminar: setCaminar,
     mando(dx = 0, dy = 0, run = false) { setMandoFijo(dx || dy ? [dx, dy, !!run] : null); schedule(); },

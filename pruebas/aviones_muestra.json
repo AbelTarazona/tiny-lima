@@ -98,5 +98,87 @@
    "suelo": false,
    "tp": 1795229449
   }
- ]
+ ],
+ "rutas": {
+  "LPE2101": {
+   "origen": {
+    "iata": "LIM",
+    "icao": "SPJC",
+    "ciudad": "Lima",
+    "nombre": "Jorge Chávez International Airport",
+    "pais": "Peru"
+   },
+   "destino": {
+    "iata": "CUZ",
+    "icao": "SPZO",
+    "ciudad": "Cusco",
+    "nombre": "Alejandro Velasco Astete International Airport",
+    "pais": "Peru"
+   }
+  },
+  "JAT6600": {
+   "origen": {
+    "iata": "AQP",
+    "icao": "SPQU",
+    "ciudad": "Arequipa",
+    "nombre": "Rodríguez Ballón International Airport",
+    "pais": "Peru"
+   },
+   "destino": {
+    "iata": "LIM",
+    "icao": "SPJC",
+    "ciudad": "Lima",
+    "nombre": "Jorge Chávez International Airport",
+    "pais": "Peru"
+   }
+  },
+  "CMP254": {
+   "origen": {
+    "iata": "PTY",
+    "icao": "MPTO",
+    "ciudad": "Panama City",
+    "nombre": "Tocumen International Airport",
+    "pais": "Panama"
+   },
+   "destino": {
+    "iata": "LIM",
+    "icao": "SPJC",
+    "ciudad": "Lima",
+    "nombre": "Jorge Chávez International Airport",
+    "pais": "Peru"
+   }
+  },
+  "LAN2370": {
+   "origen": {
+    "iata": "SCL",
+    "icao": "SCEL",
+    "ciudad": "Santiago",
+    "nombre": "Arturo Merino Benítez International Airport",
+    "pais": "Chile"
+   },
+   "destino": {
+    "iata": "MIA",
+    "icao": "KMIA",
+    "ciudad": "Miami",
+    "nombre": "Miami International Airport",
+    "pais": "United States"
+   }
+  },
+  "SKU5110": {
+   "origen": {
+    "iata": "SCL",
+    "icao": "SCEL",
+    "ciudad": "Santiago",
+    "nombre": "Arturo Merino Benítez International Airport",
+    "pais": "Chile"
+   },
+   "destino": {
+    "iata": "LIM",
+    "icao": "SPJC",
+    "ciudad": "Lima",
+    "nombre": "Jorge Chávez International Airport",
+    "pais": "Peru"
+   }
+  }
+ }
 }
