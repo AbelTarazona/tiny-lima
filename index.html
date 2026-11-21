@@ -488,7 +488,7 @@ import { conectarMuestra, iniciarMuestras, muestra, muestras, muestrab, abrirMue
 import { conectarTransito, cars, walkers, cats, bbIn, BBS, viva, refrescarVivas, setupScene, simulate, trafico, semaforos, postes, luz, rutas } from "./visor/transito.js";
 import { drawMovers } from "./visor/moviles.js";
 import { conectarMinimapa, iniciarMinimapa, pintarMinimapa } from "./visor/minimapa.js";
-import { conectarFicha, drawSelection, pickAt, hover, seguirFicha, setHoverOn, select } from "./visor/ficha.js";
+import { conectarFicha, conectarCamara, drawSelection, pickAt, hover, seguirFicha, seguirCamara, pasoCamara, setHoverOn, select } from "./visor/ficha.js";
 import { lugares, sinLugares, setSinLugares, deItem, indexar, lugarDe, buscar } from "./visor/lugares.js";
 import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./visor/buscador.js";
 (async () => {
@@ -972,6 +972,7 @@ import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./
     pending = 0;
     if (quieto) return;
     caminar(now);  // antes del cuadro: si la persona camina, la camara que la sigue ensucia el fondo
+    seguirCamara(now);  // lo mismo con un avion elegido (visor/ficha.js)
     const base = baseDirty;
     if (baseDirty) { baseDirty = false; frame(now); }
     // En celular la capa viva va a 30 por segundo cuando es lo unico que se mueve (autos, mar, luces): repintarla
@@ -1572,6 +1573,7 @@ import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./
   iniciarBuscador();
   // caminar vive en visor/caminar.js: lo que usa de aca (la camara, los avisos, el dialogo de ayuda) se le pasa una vez
   conectarCaminar({ view, projector, screenToWorld, pointers, despegar, zoomEnds, idleSoon, tidy, redraw, anotar, aviso, avisoEl, ayuda });
+  conectarCamara({ view, pointers, screenToWorld, redraw, tidy });
   // la direccion de lo elegido, para quien no tiene la barra a la vista (telefono, app instalada)
   $("cardc").onclick = async () => {
     const b = $("cardc");
@@ -1695,7 +1697,7 @@ import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./
     // capa viva
     get scene() { return scene; }, get sel() { return sel; }, cars, walkers, cats, surfers, parapentes, fountains, jugadores, get partido() { return partido; }, get publico() { return publico; },
     get seaT() { return seaT; }, sea: () => seaData,
-    step(sec, dt = 1 / 30) { const P = projector(); for (let t = 0; t < sec; t += dt) { simulate(dt); pasear(dt); pasoFiestas(P, dt); } paint(); },
+    step(sec, dt = 1 / 30) { const P = projector(); for (let t = 0; t < sec; t += dt) { simulate(dt); pasear(dt); pasoCamara(dt); pasoFiestas(P, dt); } paint(); },
     // caminar: la persona que se maneja, entrar y salir del modo, y un mando fijo (en pantalla) para las pruebas
     get persona() { return yo.on ? yo : null; }, caminar: setCaminar,
     mando(dx = 0, dy = 0, run = false) { setMandoFijo(dx || dy ? [dx, dy, !!run] : null); schedule(); },

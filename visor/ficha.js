@@ -1,7 +1,7 @@
 // La seleccion y la ficha: que hay bajo el cursor, su contorno encendido y la tarjeta con sus datos. Ver docs/visor.md.
 import { T } from "./idioma.js";
 import { $, NEON, cv, fctx, filo, fx } from "./lienzos.js";
-import { LOW_Z, PLAT, animOn, dpr, metroSt, scene, sel, setSel } from "./estado.js";
+import { LIVE_MS, LOW_Z, PLAT, TACTIL, animOn, dpr, metroSt, scene, sel, setSel, vuelo } from "./estado.js";
 import { PLATO, maxTop, onPlat } from "./terreno.js";
 import { SURF_STATE, drawSurferSel, pickSurfer } from "./mar.js";
 import { TYPE, tipoParque, useOf } from "./etiquetas.js";
@@ -10,7 +10,7 @@ import { area2, drawOccluded, gridQuery, overlap, prismPts, rayPrism, sbox, tree
 import { deItem } from "./lugares.js";
 import { inPoly } from "./util.js";
 import { ubicarMuestras } from "./muestra.js";
-import { aviones, drawAvionSel, fichaAvion, pickAvion } from "./aviones.js";
+import { aviones, drawAvionSel, fichaAvion, pickAvion, zDibujo } from "./aviones.js";
 
 // lo que viene de index.html (la proyeccion del cuadro, la direccion de la pagina y el bucle): se conecta una vez, al cargar
 let projector, anotar, schedule;
@@ -200,9 +200,56 @@ export function seguirFicha(now) {
   const txt = JSON.stringify(fichaAvion(sel.item));
   if (txt !== fichaTxt) { fichaTxt = txt; showCard(sel); }
 }
+// ---- la cámara sigue al avión elegido ----
+// Va con él (lo que se movió desde el paso anterior) y además, de a poco, lo trae al centro de la pantalla a la altura
+// a la que se dibuja; en una pantalla angosta un poco más arriba, que abajo está la ficha. Lo que mueva la cámara sin
+// cambiar el zoom (arrastrar, las flechas, el minimapa, el botón de inicio, caminar) la suelta hasta que se elija otro
+// avión; acercar o alejar no. Con dedos en la pantalla o durante un vuelo de la cámara, espera.
+let view, pointers, screenToWorld, redraw, tidy;
+export function conectarCamara(d) {
+  ({ view, pointers, screenToWorld, redraw, tidy } = d);
+}
+let cam = null, camT = 0, camLimpia = 0;
+// desde el bucle, con su propio reloj (en celular a 30 por segundo, como caminar: seguirlo repinta el fondo)
+export function seguirCamara(now) {
+  if (sel?.kind !== "a") { cam = null; camT = 0; return; }
+  if (TACTIL && camT && now - camT < LIVE_MS - 4) return;
+  const dt = camT ? Math.min(0.1, Math.max(0, (now - camT) / 1000)) : 0;
+  camT = now;
+  pasoCamara(dt);
+}
+export function pasoCamara(dt) {
+  const o = sel?.kind === "a" ? sel.item : null;
+  if (!o || !view) { cam = null; return; }
+  if (cam?.o !== o) cam = { o };
+  if (cam.suelta) return;
+  const guarda = () => { cam.wx = view.wx; cam.wy = view.wy; cam.z = view.z; };
+  // movida a mano más de 8 px desde el último paso (o desde antes de poner los dedos) sin cambiar el zoom: se suelta.
+  // Lo poco que corre un dedo al tocar o antes de que llegue el segundo de un pellizco no cuenta
+  const mpp = Math.hypot(...screenToWorld(1, 0));  // metros por px
+  if (cam.z === view.z && Math.hypot(view.wx - cam.wx, view.wy - cam.wy) > 8 * mpp) { cam.suelta = true; return; }
+  if (pointers.size) { cam.tx = undefined; return; }  // con dedos en la pantalla no se guarda: se compara con lo de antes
+  const P = projector();
+  if (!P || vuelo) { cam.tx = undefined; return guarda(); }
+  const [dx, dy] = P.dir, h = zDibujo(o.z) / 1.2;  // dir: hacia la cámara por cada 1.2 m de altura
+  const [ox, oy] = screenToWorld(0, innerWidth <= 600 ? -0.1 * innerHeight : 0);  // como encuadre()
+  const tx = o.x - dx * h - ox, ty = o.y - dy * h - oy, x0 = view.wx, y0 = view.wy;
+  if (cam.tx !== undefined) { view.wx += tx - cam.tx; view.wy += ty - cam.ty; }
+  const f = matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : 1 - Math.exp(-dt * 3);
+  view.wx += (tx - view.wx) * f; view.wy += (ty - view.wy) * f;
+  const lim = v => Math.min(20000, Math.max(-20000, v));  // el mismo tope que la dirección de la página
+  view.wx = lim(view.wx); view.wy = lim(view.wy);
+  cam.tx = tx; cam.ty = ty;
+  guarda();
+  if (Math.hypot(view.wx - x0, view.wy - y0) < 0.005) return;
+  redraw();
+  // frame() posterga tidy en cada cuadro: siguiendo un avión largo rato se llama cada tanto, como al caminar
+  if ((camLimpia += dt) > 2.5) { camLimpia = 0; tidy(false); }
+}
 export function select(s, fijo) {
   if (!fijo && s && sel && s.item === sel.item) s = null;  // otro clic en lo mismo lo suelta (fijo: llegar por el buscador o por un enlace no)
   setSel(s);
+  cam = null;  // elegir (aunque sea el mismo avión otra vez) vuelve a seguir con la cámara
   showCard(s);
   if (!$("muestras").hidden) ubicarMuestras();  // en un telefono la ficha sube las herramientas
   anotar();

@@ -345,6 +345,19 @@ prueba("avion", "Un avión se toca en las 8 vistas y su ficha se cierra cuando s
       if (i < 7) TL.select(null);
     }
     det.push("elegido y con ficha en las 8 vistas");
+    // la cámara lo sigue: se elige con la vista corrida 180 m y, al simular, la vista va detrás hasta tenerlo al
+    // centro (en pantalla angosta un 10 % más arriba, por la ficha); mover el mapa a mano la suelta
+    TL.select(null); TL.view.wx -= 150; TL.view.wy += 100; TL.select({ kind: "a", item: o }, true);
+    const lejos = Math.round(Math.hypot(o.x - TL.view.wx, o.y - TL.view.wy));
+    TL.step(3);
+    const [ax, ay] = TL.proj().p(o.x, o.y, zd(o.z)), cx = W.innerWidth / 2, cy = W.innerHeight / 2 - (W.innerWidth <= 600 ? 0.1 * W.innerHeight : 0);
+    const off = Math.round(Math.hypot(ax / dpr - cx, ay / dpr - cy));
+    if (off > 20) falla(`la cámara no siguió al avión: quedó a ${off} px del centro (estaba a ${lejos} m)`);
+    TL.view.wx += 300;
+    const v0 = [TL.view.wx, TL.view.wy];
+    TL.step(1);
+    if (TL.view.wx !== v0[0] || TL.view.wy !== v0[1]) falla("después de mover el mapa a mano la cámara sigue yendo detrás del avión");
+    det.push(`la cámara lo siguió ${lejos} m hasta ${off} px del centro y se soltó al mover el mapa`);
     // se va: una respuesta sin él, y el reloj de verdad (step llama a simAviones) hasta que se desvanece
     TL.cargarAviones({ t: t + 1, fuente: "muestra", aviones: [] });
     const t0 = performance.now();
