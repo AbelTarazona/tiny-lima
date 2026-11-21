@@ -1,6 +1,8 @@
 // Aviones de verdad sobre Lima: los que llegan o salen del Jorge Chávez, con su posición real. Ver docs/visor.md.
 import { rgb, hash01, clamp01 } from "./util.js";
-import { ISO_S, TINY_PPM, animOn } from "./estado.js";
+import { ISO_S, TINY_PPM, TACTIL, animOn, dpr, sel } from "./estado.js";
+import { NEON, filo, fx } from "./lienzos.js";
+import { T } from "./idioma.js";
 import { boxPts, drawBox } from "./moviles.js";
 import { turnTo } from "./transito.js";
 import { cieloVisto } from "./clima.js";
@@ -73,7 +75,7 @@ export function cargarAviones(r) {
       if (Math.hypot(ex, ey) < 3000) { o.ex = ex; o.ey = ey; o.ez = o.z - z; } else { o.ex = o.ey = o.ez = 0; }
       o.sale = false;
     }
-    o.d = d; o.vuelo = d.vuelo; o.name = d.vuelo || d.id;
+    o.d = d; o.vuelo = d.vuelo; o.name = d.vuelo || d.id; o.fuente = r.fuente;
   }
   if (nuevo) for (const o of aviones) if (!vistos.has(o.id)) o.sale = true;  // ya no está en la lista: se va
   return vistos.size;
@@ -218,4 +220,73 @@ export function lucesAviones(g, P, now, level) {
     g.globalAlpha = level * alfa(o);
     luces(g, P, o, now, marco(P, o).W, true);
   }
+}
+
+// ======== elegirlo y su ficha (visor/ficha.js) ========
+// el que hay bajo un punto del lienzo (px del lienzo, no CSS): el más cercano a la raya de la nariz a la cola,
+// con un radio de dedo como mínimo. Se prueba antes que todo lo demás: va encima de todo
+export function pickAvion(P, sx, sy) {
+  let best = null, bd = Infinity;
+  for (const o of aLaVista(P, fx.width, fx.height)) {
+    if (alfa(o) < 0.15) continue;
+    const { W, s } = marco(P, o), [ax, ay] = W(0, 19, 0), [bx, by] = W(0, -19, 0);
+    const dx = bx - ax, dy = by - ay, k = clamp01(((sx - ax) * dx + (sy - ay) * dy) / (dx * dx + dy * dy || 1));
+    const d = Math.hypot(sx - ax - dx * k, sy - ay - dy * k), r = Math.max((TACTIL ? 22 : 12) * dpr, 17 * s * ISO_S * P.unit);
+    if (d < r && d / r < bd) { bd = d / r; best = o; }
+  }
+  return best && { kind: "a", item: best };
+}
+// lo elegido: un anillo alrededor del avión y una raya punteada hasta su punto del suelo (sin oclusión, como él)
+export function drawAvionSel(P, now, g) {
+  const o = sel.item;
+  if (!o.d || o.a <= 0) return;
+  const { W, s } = marco(P, o), [cx, cy] = W(0, -2, 1), [px, py] = P.p(o.x, o.y, 0);
+  const r = Math.max(13 * dpr, 24 * s * ISO_S * P.unit), pulse = animOn ? 0.82 + 0.18 * Math.sin(now / 280) : 1;
+  g.save();
+  g.globalAlpha = o.a;
+  g.beginPath(); g.moveTo(cx, cy + r * 0.62); g.lineTo(px, py);
+  g.setLineDash([3 * dpr, 4 * dpr]); g.lineWidth = 1.2 * dpr; g.strokeStyle = `rgba(${NEON},${0.55 * pulse})`; g.stroke();
+  g.setLineDash([]);
+  g.beginPath(); g.ellipse(cx, cy, r, r * 0.62, 0, 0, Math.PI * 2);
+  filo(g, 2 * dpr);
+  g.lineWidth = 2 * dpr; g.strokeStyle = `rgba(${NEON},${0.95 * pulse})`; g.shadowColor = `rgba(${NEON},.9)`; g.shadowBlur = 10 * dpr; g.stroke();
+  g.restore();
+}
+
+// la aerolínea, por las 3 letras OACI del vuelo (COLAS junta varias en un color; aquí van por nombre)
+const AEROLINEAS = [
+  [/^(LAN|LPE|LXP|TAM|LNE|LCO|DSM)/, "LATAM"], [/^(SKU|SKX)/, "Sky Airline"], [/^(JAT|JAP|JES|JSM)/, "JetSMART"],
+  [/^(AVA|TAI|LRC|AVU)/, "Avianca"], [/^CMP/, "Copa Airlines"], [/^UAL/, "United Airlines"], [/^DAL/, "Delta"],
+  [/^AFR/, "Air France"], [/^KLM/, "KLM"], [/^IBE/, "Iberia"], [/^AAL/, "American Airlines"],
+  [/^ARG/, "Aerolíneas Argentinas"], [/^AMX/, "Aeroméxico"], [/^AEA/, "Air Europa"], [/^ACA/, "Air Canada"],
+  [/^BOV/, "Boliviana de Aviación"], [/^GLO/, "GOL"], [/^JBU/, "JetBlue"], [/^FDX/, "FedEx"], [/^UPS/, "UPS"],
+  [/^GTI/, "Atlas Air"], [/^CLX/, "Cargolux"],
+];
+export const aerolinea = vuelo => (AEROLINEAS.find(([re]) => re.test(vuelo || "")) || [])[1] || null;
+const FUENTES = { opensky: "OpenSky Network", "adsb.lol": "adsb.lol" };
+const RUMBOS = () => T(["el norte", "el noreste", "el este", "el sureste", "el sur", "el suroeste", "el oeste", "el noroeste"],
+  ["North", "Northeast", "East", "Southeast", "South", "Southwest", "West", "Northwest"]);
+
+// lo que dice la ficha de un avión: { titulo, tipo, filas: [[nombre, valor]], enlace }. Los números salen del
+// último dato corrido a la hora de ahora (lo mismo que se dibuja), no de la altura achicada del dibujo
+export function fichaAvion(o) {
+  const d = o.d || {}, fmt = n => n.toLocaleString(T("es-PE", "en-US")), filas = [];
+  const [, , alt, edad] = adivina(d, ahora());
+  filas.push([T("Altura", "Altitude"), d.alt == null ? T("Sin dato", "Unknown")
+    : `${fmt(Math.round(alt / 10) * 10)} m (${fmt(Math.round(alt * 3.28084 / 100) * 100)} ${T("pies", "ft")})`]);
+  if (d.vel != null) filas.push([T("Velocidad", "Speed"), `${fmt(Math.round(d.vel * 3.6))} km/h`]);
+  if (d.vs != null) {
+    const m = fmt(Math.round(Math.abs(d.vs) * 6) * 10);
+    filas.push([T("Ahora", "Now"), d.vs > 1 ? T(`Sube ${m} m por minuto`, `Climbing ${m} m per minute`)
+      : d.vs < -1 ? T(`Baja ${m} m por minuto`, `Descending ${m} m per minute`) : T("Vuela nivelado", "Flying level")]);
+  }
+  if (d.rumbo != null) filas.push([T("Rumbo", "Heading"), `${T("Hacia ", "")}${RUMBOS()[Math.round(d.rumbo / 45) % 8]} (${Math.round(d.rumbo)}°)`]);
+  const s = Math.round(edad), hace = s < 60 ? `${s} s` : `${Math.round(s / 60)} min`;
+  filas.push([T("Datos", "Data"), `${o.fuente === "muestra" ? T("Muestra de prueba", "Test sample") : FUENTES[o.fuente] || o.fuente || "?"}, ${T(`posición de hace ${hace}`, `position from ${hace} ago`)}`]);
+  return {
+    titulo: d.vuelo || T("Vuelo sin indicativo", "Flight without a callsign"),
+    tipo: aerolinea(d.vuelo) || T("Avión", "Airplane"),
+    filas,
+    enlace: /^[0-9a-f]{6}$/i.test(o.id || "") ? `https://adsb.lol/?icao=${o.id.toLowerCase()}` : null,
+  };
 }

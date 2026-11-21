@@ -27,7 +27,6 @@ Lo que se encontró en noviembre de 2026 (falta probar cada fuente desde el nave
 - **Tráfico:** [TomTom Traffic Flow](https://developer.tomtom.com/pricing) da la velocidad real por tramo de calle, con una cuota gratis (las cifras de su página no son claras: unos 2 500 pedidos al día o un tope mensual). Pide clave, así que iría por una función de Vercel como la de los aviones. Con la velocidad de cada tramo, los autos irían más lentos o más densos donde de verdad hay atasco.
 - **Metropolitano y metro:** no se encontró un feed público en tiempo real. Los operadores mandan su GPS a la ATU, pero la ATU no lo publica. Lo que sí se puede hacer es usar las frecuencias y los horarios publicados: buses que salen cada tantos minutos según la hora, servicios expresos solo en hora punta y nada de noche. Hay que vigilar si la ATU publica un GTFS Realtime.
 - **Tráfico típico por hora:** sin tiempo real, la cantidad de autos y buses puede seguir la curva de un día normal de Lima: hora punta en la mañana y en la tarde, calles vacías de madrugada. Es más barato y no falla nunca.
-- **Ficha de los aviones.** Hoy no se pueden tocar. Al elegir uno, la ficha mostraría el vuelo, la aerolínea, la altura y la velocidad reales, que ya llegan en `/api/aviones`. Habría que ver si adsb.lol u otra fuente sin clave dice de dónde viene y a dónde va.
 
 ## Más mapa
 
@@ -51,6 +50,7 @@ Todo esto cambia el mapa, así que hay que seguir los pasos de GEM-15 del [CLAUD
 
 ## Hechas
 
+- **Ficha de los aviones** (20 de noviembre de 2026). Un clic o un toque en un avión abre su ficha: el vuelo, la aerolínea, la altura real en metros, la velocidad en km/h, si sube o baja, el rumbo y de dónde salen los datos, con un enlace al vuelo en adsb.lol. Se rehace cada segundo y se cierra sola cuando el avión se va. Ver [visor.md](visor.md#aviones).
 - **Fechas del calendario: Navidad y Año Nuevo** (noviembre de 2026). En diciembre hay un árbol de Navidad en el Parque Kennedy, luces de colores en los árboles de los parques y Papá Noel cruzando el mapa. La noche del 31, de las 22:00 a las 2:00, hay fuegos artificiales sobre la Costa Verde. Se prenden solos según la fecha del dispositivo, o con `&fecha=`. Ver [visor.md](visor.md#fechas-del-calendario).
 - **Aviones de verdad** (noviembre de 2026). Los aviones que llegan o salen del Jorge Chávez pasan sobre el mapa con su posición real, a una altura achicada, con las luces de noche. OpenSky no responde a otro dominio (CORS) y sobre Lima casi siempre devuelve la lista vacía, así que una función de Vercel (`api/aviones.py`) le pregunta a OpenSky y, si no hay nada, a adsb.lol. Ver [visor.md](visor.md#aviones).
 - **Ampliar Miraflores al sur** (noviembre de 2026). El mapa llega hasta el borde de Barranco: se suman el malecón y la playa al sur de Larcomar y la Quebrada de Armendáriz con el Puente de la Paz: 2.2 × 3.6 km, +24 % de área. Ver [datos-osm.md](datos-osm.md#zona) y [proyeccion.md](proyeccion.md#la-quebrada-de-armendáriz).

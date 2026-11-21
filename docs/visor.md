@@ -197,6 +197,7 @@ Si se gira justo después de arrastrar y todavía no hay ningún cuadro completo
 - El rayo parte del suelo de abajo (`LOW_Z`), así que también se puede hacer clic en lo que está en la Costa Verde: las playas, los edificios de abajo, la Rosa Náutica y los dos muelles. Si en ese punto se ve la meseta, lo de abajo se ignora.
 - Si el punto cae en varios polígonos a la vez (el muelle sobre la playa, una pileta dentro de un parque), gana el de menor área.
 - Al pasar el mouse sobre algo clickeable el cursor cambia a `pointer`.
+- Los [aviones](#aviones) se prueban antes que todo lo demás, porque se dibujan encima: `pickAvion` busca el más cercano a la raya de la nariz a la cola, con un radio de 12 px (22 px en pantallas táctiles) o el largo del avión si es mayor. La selección es `{kind: "a", item}`, con el avión vivo como `item`.
 - Lo seleccionado se rellena con el color de acento y lleva un contorno del mismo color que respeta la oclusión, con un filo oscuro por debajo (`filo()`) para que se lea sobre techos claros. El color es el del piso de la ciudad: `NEON` lo lee al arrancar de la variable CSS `--accent-rgb`.
 - La tarjeta muestra el nombre, la dirección, el tipo, la altura (si no viene de OSM, con su margen y una fila **Fuente**: «≈ 24 m, más o menos 8» · «GEM-15, no una cinta métrica»), los pisos y las etiquetas útiles (horario, web, cocina…). En las [huellas de Overture](datos-osm.md#huellas-de-overture) dice de dónde sale la planta y no lleva el enlace a OpenStreetMap.
 - Para cerrar: `Esc`, la × o un clic en lo mismo. Con la ficha abierta `<body>` lleva la clase `ficha` y la variable `--cardh` con su alto: en pantallas de hasta 600 px la ficha va a lo ancho y la columna de herramientas sube encima de ella.
@@ -300,7 +301,17 @@ Los aviones que llegan o salen del aeropuerto Jorge Chávez (o pasan por Lima), 
 
 **La altura** se achica para que el avión quede sobre su punto del suelo y nunca debajo de las torres: `zDibujo(alt) = 40 + 260 · (1 − e^(−alt/3000))` m, o sea 1 000 m se ven a ~115 m, 3 000 a ~200 y la de crucero cerca de 300. Los de arriba se dibujan hasta 35 % más chicos. Como todo, se proyecta con `P` (`P.p(x, y, z)`), así que va bien en las 8 vistas y en los cuadros del giro.
 
-**El dibujo** (`drawAviones`, en `#fx` después de los móviles): un avión de línea de 36 m con el fuselaje blanco, la panza en sombra y una franja del color de la aerolínea, nariz, alas en diedro y motores, el estabilizador y la deriva pintada con la cola de su aerolínea (por las tres letras OACI del vuelo: LATAM, Sky, JetSMART, Avianca, Copa y otras; las demás, un color fijo por `id`). Se dibujan en orden de profundidad, encima de todo y sin oclusión: van mucho más alto que cualquier edificio. De día llevan el faro rojo que destella y los estrobos blancos de las puntas de las alas. De noche, en `#beam` encima del tinte (`lucesAviones`, desde `noche.js`), también las de navegación (roja a la izquierda, verde a la derecha y blanca en la cola) y, si bajan bajo 1 500 m, el faro de aterrizaje. Con panza de burro, los que van sobre la nube (más de ~500 m) se ven hasta 55 % más transparentes. No se pueden seleccionar (todavía).
+**El dibujo** (`drawAviones`, en `#fx` después de los móviles): un avión de línea de 36 m con el fuselaje blanco, la panza en sombra y una franja del color de la aerolínea, nariz, alas en diedro y motores, el estabilizador y la deriva pintada con la cola de su aerolínea (por las tres letras OACI del vuelo: LATAM, Sky, JetSMART, Avianca, Copa y otras; las demás, un color fijo por `id`). Se dibujan en orden de profundidad, encima de todo y sin oclusión: van mucho más alto que cualquier edificio. De día llevan el faro rojo que destella y los estrobos blancos de las puntas de las alas. De noche, en `#beam` encima del tinte (`lucesAviones`, desde `noche.js`), también las de navegación (roja a la izquierda, verde a la derecha y blanca en la cola) y, si bajan bajo 1 500 m, el faro de aterrizaje. Con panza de burro, los que van sobre la nube (más de ~500 m) se ven hasta 55 % más transparentes.
+
+**La ficha.** Un clic o un toque en un avión lo elige (ver [Selección](#selección)): lleva un anillo del color de acento con su filo oscuro y una raya punteada hasta su punto del suelo, sin oclusión como el avión (`drawAvionSel`; de noche se copia sobre el tinte como el resto de la selección). La ficha (`fichaAvion`) dice:
+
+- el vuelo (o «Vuelo sin indicativo») y la aerolínea por las tres letras OACI (`AEROLINEAS`: las de `COLAS` más Boliviana de Aviación, GOL, JetBlue y unas de carga; si no está, «Avión»);
+- la **altura de verdad**, no la achicada del dibujo, en metros redondeados a 10 y en pies. Es la del último dato corrida con su subida hasta ahora, como se dibuja. Es barométrica y sin corregir (la que da el transpondedor), así que puede diferir en decenas de metros de la del mapa;
+- la velocidad en km/h, si sube o baja (m por minuto, desde `vs`) o va nivelado, y el rumbo en palabras y grados;
+- de dónde salen los datos (OpenSky Network, adsb.lol o la muestra) y de hace cuánto es la posición;
+- un enlace a ese avión en el mapa de adsb.lol (`#carda`, si el `id` es una dirección ICAO de 6 cifras hexadecimales). No lleva «Ver en OpenStreetMap» ni «Copiar enlace».
+
+Los datos que faltan (`alt`, `vel`, `vs`, `rumbo` en `null`) se dicen «Sin dato» o no salen. La ficha se rehace cada segundo si cambió lo que dice (`seguirFicha`, desde `live()`), y se cierra sola cuando el avión se va de la lista (tras desvanecerse). La cámara no lo sigue: si sale de la pantalla, la ficha sigue abierta con sus datos hasta que se cierre o el avión se vaya.
 
 **En local**, `python servidor.py 8642` sirve la carpeta como `http.server` y además `/api/aviones` con el mismo código de la función (y su memoria de la última respuesta). `python servidor.py 8642 --muestra pruebas/aviones_muestra.json` devuelve esa muestra corrida a la hora de ahora, sin gastar créditos: 6 aviones inventados sobre Miraflores y 2 de verdad. Desde la consola, `tinyLima.cargarAviones(r)` carga una respuesta a mano.
 
@@ -594,7 +605,7 @@ Sirven para probar desde la consola o con automatización:
 | `errores` | lo que falló desde que abrió la página: errores, promesas rechazadas, `console.error` y recursos que no cargaron (lo junta un `<script>` al principio de `index.html`, antes que los módulos) |
 | `listo()` | si la vista está quieta y completa: hay escena, no hay giro, vuelo ni giro libre, y todos los cuadros de la vista llegaron y se ven |
 | `volando` | cuántos parapentes están en el aire ahora |
-| `aviones`, `cargarAviones(r)` | los [aviones](#aviones) a la vista (`id`, `vuelo`, `x`, `y`, `z` en metros reales, `a` su opacidad, `d` el último dato); cargar a mano una respuesta con la forma de `/api/aviones` y pintar (devuelve cuántos quedaron) |
+| `aviones`, `cargarAviones(r)` | los [aviones](#aviones) a la vista (`id`, `vuelo`, `x`, `y`, `z` en metros reales, `a` su opacidad, `d` el último dato, `fuente` la de la respuesta); uno elegido queda en `sel` como `{kind: "a", item}`; cargar a mano una respuesta con la forma de `/api/aviones` y pintar (devuelve cuántos quedaron) |
 | `viva(o)` | si el móvil `o` está en una zona que se simula (las zonas que no se ven no avanzan) |
 | `trafico` | cuentas desde que abrió la página: `trabados` (reaparecieron por quedarse quietos más del tope), `salidas` (salieron por una calle sin salida o del mapa) y `enRojo` (cruzaron la línea con la luz ya en rojo porque no alcanzaban a frenar) |
 | `semaforos`, `postes`, `luz(sm, g)` | los [semáforos](#semáforos-y-pares) (`x`, `y`, `nodos`, `entradas`, `vA`, `vB`, `ciclo`, `off`); sus postes (`sm`, `g`, `tramo`, `x`, `y`, `z`); la luz que ve ahora el grupo `g` del semáforo `sm`: `"v"`, `"a"` o `"r"` |
@@ -613,7 +624,7 @@ python pruebas/correr.py
 - `--solo giro,clima` corre solo esas pruebas.
 - `--chrome RUTA` usa otro navegador.
 
-También se puede abrir `http://localhost:8642/pruebas/` con el servidor de siempre (`?solo=giro` funciona igual). El resultado queda en la lista, en el título de la pestaña (`✓ 9/9`) y en `window.resultado`. La pestaña tiene que verse: con el panel o la pestaña oculta, `img.decode()` no termina y la vista nunca queda completa, así que las pruebas salen como «no se pudo correr». Antes de cambiar algo de la capa viva o del giro, conviene correrlas.
+También se puede abrir `http://localhost:8642/pruebas/` con el servidor de siempre (`?solo=giro` funciona igual). El resultado queda en la lista, en el título de la pestaña (`✓ 11/11`) y en `window.resultado`. La pestaña tiene que verse: con el panel o la pestaña oculta, `img.decode()` no termina y la vista nunca queda completa, así que las pruebas salen como «no se pudo correr». Antes de cambiar algo de la capa viva o del giro, conviene correrlas.
 
 Cada prueba pasa, falla o no se pudo correr (por ejemplo, si la vista no quedó completa en 25 s):
 
@@ -628,6 +639,7 @@ Cada prueba pasa, falla o no se pudo correr (por ejemplo, si la vista no quedó 
 | `parapentes` | a las 12 vuela alguno; a las 22, ninguno |
 | `clima` | con `setClima('soleado')` el cielo queda despejado (`visto.gris` < 0.05, sin velo `#cielo`); con `'garua'` se cierra (> 0.8, con velo); y vuelve |
 | `fechas` | el 15 de marzo no hay fiestas ni nada dibujado; el 20 de diciembre es Navidad, Papá Noel está en pantalla a las 12 y de noche hay luces en los parques; el 1 de enero a las 0:05, en la Costa Verde, `step(6)` lanza cohetes que revientan en chispas que no están todas tapadas; al volver al 15 de marzo no queda nada |
+| `avion` | un avión inventado, puesto a mano sobre el centro de la vista, se elige con `pick()` a unos px de su centro en las 8 vistas y su ficha dice su vuelo sin «Ver en OpenStreetMap»; después se va de los datos y, con `step()` (que corre `simAviones` con el reloj de verdad), la ficha se cierra sola en menos de 15 s |
 | `sinerrores` | nada nuevo en `errores` durante las pruebas |
 
 Para agregar una prueba, se escribe `prueba(clave, nombre, async () => …)` en `pruebas/pruebas.js`. La función devuelve el detalle, y llama `falla(msg)` o `noCorre(msg)`. `fijar()` deja todo quieto (sin animación, a las 12, con sol y el 15 de marzo, un día sin fiestas) y `quieta()` espera la vista completa. Mientras espera, pinta (como el bucle), así que no depende de `requestAnimationFrame`.

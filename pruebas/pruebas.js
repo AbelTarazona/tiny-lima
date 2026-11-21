@@ -319,6 +319,42 @@ prueba("fechas", "Navidad y Año Nuevo aparecen solo en sus fechas", async () =>
   return det.join("; ");
 });
 
+// un avión inventado, puesto a mano sobre el centro de la vista (sin animación nadie lo mueve): se toca en las 8 vistas,
+// a unos px de su centro como un dedo; después se va de los datos y su ficha se tiene que cerrar sola
+prueba("avion", "Un avión se toca en las 8 vistas y su ficha se cierra cuando se va", async () => {
+  await fijar();
+  await quieta();
+  const dpr = W.devicePixelRatio || 1, zd = a => 40 + 260 * (1 - Math.exp(-Math.max(0, a) / 3000));  // zDibujo
+  const t = Date.now() / 1000, det = [];
+  TL.aviones.length = 0;
+  TL.cargarAviones({ t, fuente: "muestra", aviones: [{ id: "e8f00d", vuelo: "LPE2199", lat: -12.12, lon: -77.03, alt: 900, vel: 70, rumbo: 60, vs: -5, suelo: false, tp: t }] });
+  const o = TL.aviones.find(a => a.id === "e8f00d");
+  if (!o) falla("cargarAviones no armó el avión");
+  try {
+    o.a = 1;
+    const tit = () => W.document.getElementById("cardt").textContent, card = W.document.getElementById("card");
+    for (let i = 0; i < 8; i++) {
+      if (i) { TL.rotate(1); TL.finish(); await quieta(); }
+      [o.x, o.y] = [TL.view.wx, TL.view.wy];
+      await pintar(1);
+      const [x, y] = TL.proj().p(o.x, o.y, zd(o.z));
+      const r = TL.pick(x / dpr + 4, y / dpr + 3);
+      if (TL.sel?.kind !== "a" || TL.sel.item !== o) falla(`rumbo ${TL.heading}°: tocar el avión en (${Math.round(x / dpr)}, ${Math.round(y / dpr)}) eligió ${TL.sel ? `${TL.sel.kind} ${r}` : "nada"}`);
+      if (card.hidden || tit() !== "LPE2199") falla(`rumbo ${TL.heading}°: la ficha dice «${tit()}»${card.hidden ? " y está oculta" : ""}`);
+      if (!W.document.getElementById("cardl").hidden) falla("la ficha de un avión muestra «Ver en OpenStreetMap»");
+      if (i < 7) TL.select(null);
+    }
+    det.push("elegido y con ficha en las 8 vistas");
+    // se va: una respuesta sin él, y el reloj de verdad (step llama a simAviones) hasta que se desvanece
+    TL.cargarAviones({ t: t + 1, fuente: "muestra", aviones: [] });
+    const t0 = performance.now();
+    if (!await hasta(() => { TL.step(0.05); return !TL.sel; }, 15000, 200)) falla(`el avión se fue de los datos y su ficha sigue abierta (quedan ${TL.aviones.length} aviones)`);
+    if (!card.hidden) falla("sin nada elegido, la ficha sigue a la vista");
+    det.push(`la ficha se cerró ${((performance.now() - t0) / 1000).toFixed(1)} s después de que se fue`);
+  } finally { TL.aviones.length = 0; await fijar(); }
+  return det.join("; ");
+});
+
 prueba("sinerrores", "Sin errores en la consola durante las pruebas", async () => {
   if (TL.errores.length) falla(TL.errores.slice(0, 5).join("\n"));
   return "ninguno";

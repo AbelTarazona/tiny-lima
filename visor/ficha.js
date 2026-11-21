@@ -10,6 +10,7 @@ import { area2, drawOccluded, gridQuery, overlap, prismPts, rayPrism, sbox, tree
 import { deItem } from "./lugares.js";
 import { inPoly } from "./util.js";
 import { ubicarMuestras } from "./muestra.js";
+import { aviones, drawAvionSel, fichaAvion, pickAvion } from "./aviones.js";
 
 // lo que viene de index.html (la proyeccion del cuadro, la direccion de la pagina y el bucle): se conecta una vez, al cargar
 let projector, anotar, schedule;
@@ -20,6 +21,7 @@ export function conectarFicha(d) {
 // seleccion
 export function drawSelection(P, now, out = fctx) {  // out: de noche tambien se copia encima del tinte
   if (sel.kind === "s") return drawSurferSel(P, now, out);
+  if (sel.kind === "a") return drawAvionSel(P, now, out);
   const pulse = animOn ? 0.82 + 0.18 * Math.sin(now / 280) : 1;
   const W = fx.width, H = fx.height, glow = 10 * dpr;
   if (sel.kind === "p") {
@@ -77,7 +79,10 @@ export function drawSelection(P, now, out = fctx) {  // out: de noche tambien se
 // que hay bajo un punto de la pantalla: el edificio que el rayo de vista toca primero, si no, el parque
 export function pickAt(sx, sy) {
   const P = projector();
-  if (!P || !scene) return null;
+  if (!P) return null;
+  const av = pickAvion(P, sx, sy);  // vuelan por encima de todo
+  if (av) return av;
+  if (!scene) return null;
   const sf = pickSurfer(P, sx, sy);
   if (sf) return sf;
   const [gx, gy] = app(invL(P.G), sx - P.ex, sy - P.ey), [dx, dy] = P.dir;
@@ -113,8 +118,12 @@ export function showCard(s) {
   document.body.classList.toggle("ficha", !!s);
   if (!s) { card.hidden = true; return; }
   const t = s.item.t || {}, rows = [];
-  let title, kind;
-  if (s.kind === "s") {
+  let title, kind, avion = null;
+  if (s.kind === "a") {
+    avion = fichaAvion(s.item);
+    title = avion.titulo; kind = avion.tipo;
+    rows.push(...avion.filas);
+  } else if (s.kind === "s") {
     title = T("Surfista", "Surfer"); kind = "Costa Verde";
     rows.push([T("Ahora", "Now"), SURF_STATE[s.item.state]], [T("Playa", "Beach"), s.item.spot],
       [T("Tabla", "Board"), `${(2.1 * 3.28).toFixed(0)} ${T("pies", "ft")}`]);
@@ -170,11 +179,24 @@ export function showCard(s) {
   web.hidden = !/^https?:\/\//i.test(t.website || "");
   if (!web.hidden) web.href = t.website;
   $("cardl").href = `https://www.openstreetmap.org/${s.item.rel ? "relation" : "way"}/${s.item.id}`;  // rel: edificio guardado como relacion
-  $("cardl").hidden = !!s.item.ov;  // huella de Overture: no hay nada que abrir en OSM
+  $("cardl").hidden = !!s.item.ov || s.kind === "a";  // huella de Overture: no hay nada que abrir en OSM
+  const vuelo = $("carda");  // un avión: su vuelo en el mapa de adsb.lol
+  vuelo.hidden = !avion?.enlace;
+  if (avion?.enlace) vuelo.href = avion.enlace;
   $("cardc").hidden = !navigator.clipboard || !deItem.has(s.item);  // un surfista no tiene dirección propia
   card.hidden = false;
   document.body.style.setProperty("--credh", document.querySelector(".credit").offsetHeight + "px");  // la etiqueta va encima del crédito, que en pantallas angostas ocupa dos o tres líneas
   document.body.style.setProperty("--cardh", card.offsetHeight + "px");  // en pantallas angostas las herramientas suben
+}
+// un avión elegido se mueve: su ficha se rehace cada segundo si cambió lo que dice, y se cierra cuando ya no está
+let fichaT = 0, fichaTxt = "";
+export function seguirFicha(now) {
+  if (sel?.kind !== "a") return;
+  if (!aviones.includes(sel.item)) return select(null);
+  if (now - fichaT < 1000) return;
+  fichaT = now;
+  const txt = JSON.stringify(fichaAvion(sel.item));
+  if (txt !== fichaTxt) { fichaTxt = txt; showCard(sel); }
 }
 export function select(s, fijo) {
   if (!fijo && s && sel && s.item === sel.item) s = null;  // otro clic en lo mismo lo suelta (fijo: llegar por el buscador o por un enlace no)
