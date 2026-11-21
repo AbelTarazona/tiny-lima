@@ -1,0 +1,6505 @@
+{
+  "version": 0.6,
+  "generator": "Overpass API 0.7.62.11 87bfad18",
+  "osm3s": {
+    "timestamp_osm_base": "2026-11-21T04:08:51Z",
+    "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL."
+  },
+  "elements": [
+
+{
+  "type": "way",
+  "id": 298453211,
+  "bounds": {
+    "minlat": -12.0235143,
+    "minlon": -77.1080339,
+    "maxlat": -12.0231835,
+    "maxlon": -77.1076115
+  },
+  "geometry": [
+    { "lat": -12.0231835, "lon": -77.1076921 },
+    { "lat": -12.0233515, "lon": -77.1076115 },
+    { "lat": -12.0235143, "lon": -77.1079674 },
+    { "lat": -12.0233919, "lon": -77.1080270 },
+    { "lat": -12.0233860, "lon": -77.1080135 },
+    { "lat": -12.0233405, "lon": -77.1080339 },
+    { "lat": -12.0231835, "lon": -77.1076921 }
+  ],
+  "tags": {
+    "area": "yes",
+    "building:facade:material": "glass",
+    "building:levels": "8",
+    "building:min_level": "2",
+    "building:part": "yes",
+    "height": "40",
+    "min_height": "16",
+    "source": "https://cammp.ulima.edu.pe/edificios/aeropuerto-internacional-jorge-chavez-2/"
+  }
+},
+{
+  "type": "way",
+  "id": 444978166,
+  "bounds": {
+    "minlat": -12.0233212,
+    "minlon": -77.1072933,
+    "maxlat": -12.0226843,
+    "maxlon": -77.1069112
+  },
+  "geometry": [
+    { "lat": -12.0227256, "lon": -77.1072933 },
+    { "lat": -12.0226843, "lon": -77.1072056 },
+    { "lat": -12.0227131, "lon": -77.1071914 },
+    { "lat": -12.0231485, "lon": -77.1069774 },
+    { "lat": -12.0232832, "lon": -77.1069112 },
+    { "lat": -12.0233212, "lon": -77.1069919 },
+    { "lat": -12.0230255, "lon": -77.1071373 },
+    { "lat": -12.0230069, "lon": -77.1070977 },
+    { "lat": -12.0229531, "lon": -77.1071242 },
+    { "lat": -12.0229750, "lon": -77.1071707 },
+    { "lat": -12.0227256, "lon": -77.1072933 }
+  ],
+  "tags": {
+    "building:levels": "5",
+    "building:part": "yes",
+    "height": "24"
+  }
+},
+{
+  "type": "way",
+  "id": 613439107,
+  "bounds": {
+    "minlat": -12.0233152,
+    "minlon": -77.1082307,
+    "maxlat": -12.0231576,
+    "maxlon": -77.1080906
+  },
+  "geometry": [
+    { "lat": -12.0231963, "lon": -77.1082307 },
+    { "lat": -12.0233152, "lon": -77.1081686 },
+    { "lat": -12.0232814, "lon": -77.1080906 },
+    { "lat": -12.0231576, "lon": -77.1081515 },
+    { "lat": -12.0231963, "lon": -77.1082307 }
+  ],
+  "tags": {
+    "building:part": "yes"
+  }
+},
+{
+  "type": "way",
+  "id": 617651282,
+  "bounds": {
+    "minlat": -12.0233721,
+    "minlon": -77.1072455,
+    "maxlat": -12.0230255,
+    "maxlon": -77.1069919
+  },
+  "geometry": [
+    { "lat": -12.0230764, "lon": -77.1072455 },
+    { "lat": -12.0230255, "lon": -77.1071373 },
+    { "lat": -12.0233212, "lon": -77.1069919 },
+    { "lat": -12.0233721, "lon": -77.1071002 },
+    { "lat": -12.0230764, "lon": -77.1072455 }
+  ],
+  "tags": {
+    "building:part": "yes",
+    "height": "13"
+  }
+},
+{
+  "type": "way",
+  "id": 617651283,
+  "bounds": {
+    "minlat": -12.0230764,
+    "minlon": -77.1072720,
+    "maxlat": -12.0229531,
+    "maxlon": -77.1070977
+  },
+  "geometry": [
+    { "lat": -12.0230764, "lon": -77.1072455 },
+    { "lat": -12.0230511, "lon": -77.1072580 },
+    { "lat": -12.0230226, "lon": -77.1072720 },
+    { "lat": -12.0229750, "lon": -77.1071707 },
+    { "lat": -12.0229531, "lon": -77.1071242 },
+    { "lat": -12.0230069, "lon": -77.1070977 },
+    { "lat": -12.0230255, "lon": -77.1071373 },
+    { "lat": -12.0230764, "lon": -77.1072455 }
+  ],
+  "tags": {
+    "building:part": "yes",
+    "height": "23"
+  }
+},
+{
+  "type": "way",
+  "id": 617651284,
+  "bounds": {
+    "minlat": -12.0230226,
+    "minlon": -77.1073946,
+    "maxlat": -12.0227256,
+    "maxlon": -77.1071707
+  },
+  "geometry": [
+    { "lat": -12.0230226, "lon": -77.1072720 },
+    { "lat": -12.0227732, "lon": -77.1073946 },
+    { "lat": -12.0227256, "lon": -77.1072933 },
+    { "lat": -12.0229750, "lon": -77.1071707 },
+    { "lat": -12.0230226, "lon": -77.1072720 }
+  ],
+  "tags": {
+    "building:part": "yes",
+    "height": "13"
+  }
+},
+{
+  "type": "way",
+  "id": 1412350516,
+  "bounds": {
+    "minlat": -12.0234213,
+    "minlon": -77.1079857,
+    "maxlat": -12.0233119,
+    "maxlon": -77.1078941
+  },
+  "geometry": [
+    { "lat": -12.0233119, "lon": -77.1079335 },
+    { "lat": -12.0233356, "lon": -77.1079857 },
+    { "lat": -12.0234213, "lon": -77.1079457 },
+    { "lat": -12.0234175, "lon": -77.1079369 },
+    { "lat": -12.0234028, "lon": -77.1079036 },
+    { "lat": -12.0233986, "lon": -77.1078941 },
+    { "lat": -12.0233119, "lon": -77.1079335 }
+  ],
+  "tags": {
+    "area": "yes",
+    "building:levels": "8",
+    "building:min_level": "2",
+    "building:part": "yes",
+    "height": "45",
+    "min_height": "40",
+    "source": "https://cammp.ulima.edu.pe/edificios/aeropuerto-internacional-jorge-chavez-2/"
+  }
+},
+{
+  "type": "way",
+  "id": 1412350517,
+  "bounds": {
+    "minlat": -12.0234861,
+    "minlon": -77.1080168,
+    "maxlat": -12.0232095,
+    "maxlon": -77.1076434
+  },
+  "geometry": [
+    { "lat": -12.0232095, "lon": -77.1077082 },
+    { "lat": -12.0233459, "lon": -77.1076434 },
+    { "lat": -12.0234861, "lon": -77.1079520 },
+    { "lat": -12.0233497, "lon": -77.1080168 },
+    { "lat": -12.0233356, "lon": -77.1079857 },
+    { "lat": -12.0233119, "lon": -77.1079335 },
+    { "lat": -12.0232095, "lon": -77.1077082 }
+  ],
+  "tags": {
+    "building:colour": "#ffffff",
+    "building:facade:material": "plaster",
+    "building:levels": "5",
+    "building:min_level": "2",
+    "building:part": "yes",
+    "height": "16",
+    "min_height": "12",
+    "source": "https://cammp.ulima.edu.pe/edificios/aeropuerto-internacional-jorge-chavez-2/"
+  }
+},
+{
+  "type": "way",
+  "id": 1413363784,
+  "bounds": {
+    "minlat": -12.0298794,
+    "minlon": -77.1189399,
+    "maxlat": -12.0297357,
+    "maxlon": -77.1187038
+  },
+  "geometry": [
+    { "lat": -12.0297357, "lon": -77.1187245 },
+    { "lat": -12.0298003, "lon": -77.1188611 },
+    { "lat": -12.0298175, "lon": -77.1188974 },
+    { "lat": -12.0298376, "lon": -77.1189399 },
+    { "lat": -12.0298637, "lon": -77.1189270 },
+    { "lat": -12.0298794, "lon": -77.1189192 },
+    { "lat": -12.0298591, "lon": -77.1188762 },
+    { "lat": -12.0298420, "lon": -77.1188401 },
+    { "lat": -12.0297775, "lon": -77.1187038 },
+    { "lat": -12.0297357, "lon": -77.1187245 }
+  ],
+  "tags": {
+    "air_conditioning": "yes",
+    "building:colour": "#b3b3b3",
+    "building:levels": "2",
+    "building:material": "metal",
+    "building:min_level": "1",
+    "building:part": "yes",
+    "height": "8",
+    "layer": "1",
+    "min_height": "3.5",
+    "operator": "LIMA AIRPORT PARTNERS",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal",
+    "website": "https://www.lima-airport.com/en",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "way",
+  "id": 1413363785,
+  "bounds": {
+    "minlat": -12.0302386,
+    "minlon": -77.1187727,
+    "maxlat": -12.0300910,
+    "maxlon": -77.1185281
+  },
+  "geometry": [
+    { "lat": -12.0300910, "lon": -77.1185487 },
+    { "lat": -12.0301586, "lon": -77.1186918 },
+    { "lat": -12.0301765, "lon": -77.1187294 },
+    { "lat": -12.0301969, "lon": -77.1187727 },
+    { "lat": -12.0302240, "lon": -77.1187593 },
+    { "lat": -12.0302386, "lon": -77.1187521 },
+    { "lat": -12.0302182, "lon": -77.1187090 },
+    { "lat": -12.0302000, "lon": -77.1186706 },
+    { "lat": -12.0301326, "lon": -77.1185281 },
+    { "lat": -12.0300910, "lon": -77.1185487 }
+  ],
+  "tags": {
+    "air_conditioning": "yes",
+    "building:colour": "#b3b3b3",
+    "building:levels": "2",
+    "building:material": "metal",
+    "building:min_level": "1",
+    "building:part": "yes",
+    "height": "8",
+    "layer": "1",
+    "min_height": "3.5",
+    "operator": "LIMA AIRPORT PARTNERS",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal",
+    "website": "https://www.lima-airport.com/en",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "way",
+  "id": 1413363786,
+  "bounds": {
+    "minlat": -12.0305650,
+    "minlon": -77.1186131,
+    "maxlat": -12.0304164,
+    "maxlon": -77.1183670
+  },
+  "geometry": [
+    { "lat": -12.0304164, "lon": -77.1183877 },
+    { "lat": -12.0304835, "lon": -77.1185296 },
+    { "lat": -12.0305026, "lon": -77.1185699 },
+    { "lat": -12.0305230, "lon": -77.1186131 },
+    { "lat": -12.0305482, "lon": -77.1186007 },
+    { "lat": -12.0305650, "lon": -77.1185924 },
+    { "lat": -12.0305447, "lon": -77.1185496 },
+    { "lat": -12.0305253, "lon": -77.1185085 },
+    { "lat": -12.0304584, "lon": -77.1183670 },
+    { "lat": -12.0304164, "lon": -77.1183877 }
+  ],
+  "tags": {
+    "air_conditioning": "yes",
+    "building:colour": "#b3b3b3",
+    "building:levels": "2",
+    "building:material": "metal",
+    "building:min_level": "1",
+    "building:part": "yes",
+    "height": "8",
+    "layer": "1",
+    "min_height": "3.5",
+    "operator": "LIMA AIRPORT PARTNERS",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal",
+    "website": "https://www.lima-airport.com/en",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "way",
+  "id": 1413363787,
+  "bounds": {
+    "minlat": -12.0308995,
+    "minlon": -77.1184495,
+    "maxlat": -12.0307500,
+    "maxlon": -77.1182019
+  },
+  "geometry": [
+    { "lat": -12.0307500, "lon": -77.1182228 },
+    { "lat": -12.0308166, "lon": -77.1183636 },
+    { "lat": -12.0308370, "lon": -77.1184067 },
+    { "lat": -12.0308573, "lon": -77.1184495 },
+    { "lat": -12.0308784, "lon": -77.1184390 },
+    { "lat": -12.0308995, "lon": -77.1184286 },
+    { "lat": -12.0308793, "lon": -77.1183858 },
+    { "lat": -12.0308588, "lon": -77.1183426 },
+    { "lat": -12.0307922, "lon": -77.1182019 },
+    { "lat": -12.0307500, "lon": -77.1182228 }
+  ],
+  "tags": {
+    "air_conditioning": "yes",
+    "building:colour": "#b3b3b3",
+    "building:levels": "2",
+    "building:material": "metal",
+    "building:min_level": "1",
+    "building:part": "yes",
+    "height": "8",
+    "layer": "1",
+    "min_height": "3.5",
+    "operator": "LIMA AIRPORT PARTNERS",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal",
+    "website": "https://www.lima-airport.com/en",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "way",
+  "id": 1413363788,
+  "bounds": {
+    "minlat": -12.0312254,
+    "minlon": -77.1182899,
+    "maxlat": -12.0310752,
+    "maxlon": -77.1180410
+  },
+  "geometry": [
+    { "lat": -12.0310752, "lon": -77.1180619 },
+    { "lat": -12.0311411, "lon": -77.1182010 },
+    { "lat": -12.0311630, "lon": -77.1182474 },
+    { "lat": -12.0311831, "lon": -77.1182899 },
+    { "lat": -12.0312032, "lon": -77.1182800 },
+    { "lat": -12.0312254, "lon": -77.1182690 },
+    { "lat": -12.0312053, "lon": -77.1182266 },
+    { "lat": -12.0311834, "lon": -77.1181802 },
+    { "lat": -12.0311175, "lon": -77.1180410 },
+    { "lat": -12.0310752, "lon": -77.1180619 }
+  ],
+  "tags": {
+    "air_conditioning": "yes",
+    "building:colour": "#b3b3b3",
+    "building:levels": "2",
+    "building:material": "metal",
+    "building:min_level": "1",
+    "building:part": "yes",
+    "height": "8",
+    "layer": "1",
+    "min_height": "3.5",
+    "operator": "LIMA AIRPORT PARTNERS",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal",
+    "website": "https://www.lima-airport.com/en",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "way",
+  "id": 1413363789,
+  "bounds": {
+    "minlat": -12.0315520,
+    "minlon": -77.1181303,
+    "maxlat": -12.0314009,
+    "maxlon": -77.1178797
+  },
+  "geometry": [
+    { "lat": -12.0314009, "lon": -77.1179008 },
+    { "lat": -12.0314663, "lon": -77.1180390 },
+    { "lat": -12.0314889, "lon": -77.1180868 },
+    { "lat": -12.0315095, "lon": -77.1181303 },
+    { "lat": -12.0315250, "lon": -77.1181226 },
+    { "lat": -12.0315520, "lon": -77.1181093 },
+    { "lat": -12.0315314, "lon": -77.1180658 },
+    { "lat": -12.0315089, "lon": -77.1180182 },
+    { "lat": -12.0314434, "lon": -77.1178797 },
+    { "lat": -12.0314009, "lon": -77.1179008 }
+  ],
+  "tags": {
+    "air_conditioning": "yes",
+    "building:colour": "#b3b3b3",
+    "building:levels": "2",
+    "building:material": "metal",
+    "building:min_level": "1",
+    "building:part": "yes",
+    "height": "8",
+    "layer": "1",
+    "min_height": "3.5",
+    "operator": "LIMA AIRPORT PARTNERS",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal",
+    "website": "https://www.lima-airport.com/en",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "way",
+  "id": 1413363790,
+  "bounds": {
+    "minlat": -12.0318703,
+    "minlon": -77.1179710,
+    "maxlat": -12.0314608,
+    "maxlon": -77.1176931
+  },
+  "geometry": [
+    { "lat": -12.0317229, "lon": -77.1177496 },
+    { "lat": -12.0318084, "lon": -77.1179304 },
+    { "lat": -12.0318276, "lon": -77.1179710 },
+    { "lat": -12.0318496, "lon": -77.1179602 },
+    { "lat": -12.0318703, "lon": -77.1179499 },
+    { "lat": -12.0318513, "lon": -77.1179097 },
+    { "lat": -12.0318277, "lon": -77.1178599 },
+    { "lat": -12.0317656, "lon": -77.1177285 },
+    { "lat": -12.0317488, "lon": -77.1176931 },
+    { "lat": -12.0317061, "lon": -77.1177142 },
+    { "lat": -12.0315450, "lon": -77.1177939 },
+    { "lat": -12.0314608, "lon": -77.1178356 },
+    { "lat": -12.0314744, "lon": -77.1178644 },
+    { "lat": -12.0314776, "lon": -77.1178710 },
+    { "lat": -12.0317229, "lon": -77.1177496 }
+  ],
+  "tags": {
+    "air_conditioning": "yes",
+    "building:colour": "#b3b3b3",
+    "building:levels": "2",
+    "building:material": "metal",
+    "building:min_level": "1",
+    "building:part": "yes",
+    "height": "8",
+    "layer": "1",
+    "min_height": "3.5",
+    "operator": "LIMA AIRPORT PARTNERS",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal",
+    "website": "https://www.lima-airport.com/en",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "way",
+  "id": 1413363791,
+  "bounds": {
+    "minlat": -12.0296893,
+    "minlon": -77.1187947,
+    "maxlat": -12.0294297,
+    "maxlon": -77.1186157
+  },
+  "geometry": [
+    { "lat": -12.0296580, "lon": -77.1186157 },
+    { "lat": -12.0296284, "lon": -77.1186304 },
+    { "lat": -12.0295306, "lon": -77.1186788 },
+    { "lat": -12.0294868, "lon": -77.1187004 },
+    { "lat": -12.0294297, "lon": -77.1187287 },
+    { "lat": -12.0294335, "lon": -77.1187366 },
+    { "lat": -12.0294610, "lon": -77.1187947 },
+    { "lat": -12.0294792, "lon": -77.1187856 },
+    { "lat": -12.0295171, "lon": -77.1187669 },
+    { "lat": -12.0295606, "lon": -77.1187454 },
+    { "lat": -12.0296893, "lon": -77.1186818 },
+    { "lat": -12.0296580, "lon": -77.1186157 }
+  ],
+  "tags": {
+    "air_conditioning": "yes",
+    "building:levels": "2",
+    "building:min_level": "1",
+    "building:part": "yes",
+    "height": "8",
+    "layer": "1",
+    "min_height": "3.5",
+    "operator": "LIMA AIRPORT PARTNERS",
+    "website": "https://www.lima-airport.com/en",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "way",
+  "id": 1413363792,
+  "bounds": {
+    "minlat": -12.0294155,
+    "minlon": -77.1182150,
+    "maxlat": -12.0291563,
+    "maxlon": -77.1180333
+  },
+  "geometry": [
+    { "lat": -12.0293824, "lon": -77.1180333 },
+    { "lat": -12.0293528, "lon": -77.1180480 },
+    { "lat": -12.0292542, "lon": -77.1180967 },
+    { "lat": -12.0292109, "lon": -77.1181182 },
+    { "lat": -12.0291563, "lon": -77.1181452 },
+    { "lat": -12.0291648, "lon": -77.1181632 },
+    { "lat": -12.0291893, "lon": -77.1182150 },
+    { "lat": -12.0292056, "lon": -77.1182069 },
+    { "lat": -12.0292439, "lon": -77.1181879 },
+    { "lat": -12.0292913, "lon": -77.1181645 },
+    { "lat": -12.0294155, "lon": -77.1181031 },
+    { "lat": -12.0293824, "lon": -77.1180333 }
+  ],
+  "tags": {
+    "air_conditioning": "yes",
+    "building:levels": "2",
+    "building:min_level": "1",
+    "building:part": "yes",
+    "height": "8",
+    "layer": "1",
+    "min_height": "3.5",
+    "operator": "LIMA AIRPORT PARTNERS",
+    "website": "https://www.lima-airport.com/en",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "way",
+  "id": 1413363793,
+  "bounds": {
+    "minlat": -12.0308689,
+    "minlon": -77.1137987,
+    "maxlat": -12.0305231,
+    "maxlon": -77.1133492
+  },
+  "geometry": [
+    { "lat": -12.0307328, "lon": -77.1133492 },
+    { "lat": -12.0307179, "lon": -77.1133566 },
+    { "lat": -12.0306974, "lon": -77.1133667 },
+    { "lat": -12.0307129, "lon": -77.1133996 },
+    { "lat": -12.0307433, "lon": -77.1134639 },
+    { "lat": -12.0308151, "lon": -77.1136155 },
+    { "lat": -12.0305231, "lon": -77.1137600 },
+    { "lat": -12.0305414, "lon": -77.1137987 },
+    { "lat": -12.0308334, "lon": -77.1136543 },
+    { "lat": -12.0308689, "lon": -77.1136367 },
+    { "lat": -12.0308505, "lon": -77.1135980 },
+    { "lat": -12.0307789, "lon": -77.1134466 },
+    { "lat": -12.0307484, "lon": -77.1133821 },
+    { "lat": -12.0307328, "lon": -77.1133492 }
+  ],
+  "tags": {
+    "air_conditioning": "yes",
+    "building:colour": "#b3b3b3",
+    "building:levels": "2",
+    "building:material": "metal",
+    "building:min_level": "1",
+    "building:part": "yes",
+    "height": "8",
+    "layer": "1",
+    "min_height": "3.5",
+    "operator": "LIMA AIRPORT PARTNERS",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal",
+    "website": "https://www.lima-airport.com/en",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "way",
+  "id": 1413363794,
+  "bounds": {
+    "minlat": -12.0303721,
+    "minlon": -77.1138086,
+    "maxlat": -12.0302507,
+    "maxlon": -77.1135874
+  },
+  "geometry": [
+    { "lat": -12.0302507, "lon": -77.1135982 },
+    { "lat": -12.0302659, "lon": -77.1136302 },
+    { "lat": -12.0302924, "lon": -77.1136863 },
+    { "lat": -12.0303502, "lon": -77.1138086 },
+    { "lat": -12.0303721, "lon": -77.1137978 },
+    { "lat": -12.0303143, "lon": -77.1136756 },
+    { "lat": -12.0302877, "lon": -77.1136194 },
+    { "lat": -12.0302725, "lon": -77.1135874 },
+    { "lat": -12.0302610, "lon": -77.1135931 },
+    { "lat": -12.0302507, "lon": -77.1135982 }
+  ],
+  "tags": {
+    "air_conditioning": "yes",
+    "building:colour": "#b3b3b3",
+    "building:levels": "2",
+    "building:material": "metal",
+    "building:min_level": "1",
+    "building:part": "yes",
+    "height": "8",
+    "layer": "1",
+    "min_height": "3.5",
+    "operator": "LIMA AIRPORT PARTNERS",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal",
+    "website": "https://www.lima-airport.com/en",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "way",
+  "id": 1413363795,
+  "bounds": {
+    "minlat": -12.0300478,
+    "minlon": -77.1139705,
+    "maxlat": -12.0299226,
+    "maxlon": -77.1137464
+  },
+  "geometry": [
+    { "lat": -12.0299226, "lon": -77.1137588 },
+    { "lat": -12.0299377, "lon": -77.1137907 },
+    { "lat": -12.0299646, "lon": -77.1138476 },
+    { "lat": -12.0300228, "lon": -77.1139705 },
+    { "lat": -12.0300478, "lon": -77.1139582 },
+    { "lat": -12.0299897, "lon": -77.1138354 },
+    { "lat": -12.0299627, "lon": -77.1137783 },
+    { "lat": -12.0299476, "lon": -77.1137464 },
+    { "lat": -12.0299365, "lon": -77.1137519 },
+    { "lat": -12.0299226, "lon": -77.1137588 }
+  ],
+  "tags": {
+    "air_conditioning": "yes",
+    "building:colour": "#b3b3b3",
+    "building:levels": "2",
+    "building:material": "metal",
+    "building:min_level": "1",
+    "building:part": "yes",
+    "height": "8",
+    "layer": "1",
+    "min_height": "3.5",
+    "operator": "LIMA AIRPORT PARTNERS",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal",
+    "website": "https://www.lima-airport.com/en",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "way",
+  "id": 1413363796,
+  "bounds": {
+    "minlat": -12.0297138,
+    "minlon": -77.1141344,
+    "maxlat": -12.0295905,
+    "maxlon": -77.1139102
+  },
+  "geometry": [
+    { "lat": -12.0295905, "lon": -77.1139213 },
+    { "lat": -12.0296056, "lon": -77.1139532 },
+    { "lat": -12.0296329, "lon": -77.1140108 },
+    { "lat": -12.0296914, "lon": -77.1141344 },
+    { "lat": -12.0297138, "lon": -77.1141234 },
+    { "lat": -12.0296554, "lon": -77.1139999 },
+    { "lat": -12.0296280, "lon": -77.1139421 },
+    { "lat": -12.0296129, "lon": -77.1139102 },
+    { "lat": -12.0296008, "lon": -77.1139162 },
+    { "lat": -12.0295905, "lon": -77.1139213 }
+  ],
+  "tags": {
+    "air_conditioning": "yes",
+    "building:colour": "#b3b3b3",
+    "building:levels": "2",
+    "building:material": "metal",
+    "building:min_level": "1",
+    "building:part": "yes",
+    "height": "8",
+    "layer": "1",
+    "min_height": "3.5",
+    "operator": "LIMA AIRPORT PARTNERS",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal",
+    "website": "https://www.lima-airport.com/en",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "way",
+  "id": 1413363797,
+  "bounds": {
+    "minlat": -12.0293822,
+    "minlon": -77.1142982,
+    "maxlat": -12.0292588,
+    "maxlon": -77.1140729
+  },
+  "geometry": [
+    { "lat": -12.0292588, "lon": -77.1140837 },
+    { "lat": -12.0292740, "lon": -77.1141156 },
+    { "lat": -12.0293015, "lon": -77.1141738 },
+    { "lat": -12.0293604, "lon": -77.1142982 },
+    { "lat": -12.0293822, "lon": -77.1142874 },
+    { "lat": -12.0293234, "lon": -77.1141631 },
+    { "lat": -12.0292958, "lon": -77.1141048 },
+    { "lat": -12.0292807, "lon": -77.1140729 },
+    { "lat": -12.0292684, "lon": -77.1140789 },
+    { "lat": -12.0292588, "lon": -77.1140837 }
+  ],
+  "tags": {
+    "air_conditioning": "yes",
+    "building:colour": "#b3b3b3",
+    "building:levels": "2",
+    "building:material": "metal",
+    "building:min_level": "1",
+    "building:part": "yes",
+    "height": "8",
+    "layer": "1",
+    "min_height": "3.5",
+    "operator": "LIMA AIRPORT PARTNERS",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal",
+    "website": "https://www.lima-airport.com/en",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "way",
+  "id": 1413363798,
+  "bounds": {
+    "minlat": -12.0290551,
+    "minlon": -77.1144602,
+    "maxlat": -12.0289307,
+    "maxlon": -77.1142332
+  },
+  "geometry": [
+    { "lat": -12.0289307, "lon": -77.1142442 },
+    { "lat": -12.0289457, "lon": -77.1142760 },
+    { "lat": -12.0289738, "lon": -77.1143354 },
+    { "lat": -12.0290329, "lon": -77.1144602 },
+    { "lat": -12.0290551, "lon": -77.1144492 },
+    { "lat": -12.0289961, "lon": -77.1143245 },
+    { "lat": -12.0289680, "lon": -77.1142650 },
+    { "lat": -12.0289529, "lon": -77.1142332 },
+    { "lat": -12.0289408, "lon": -77.1142392 },
+    { "lat": -12.0289307, "lon": -77.1142442 }
+  ],
+  "tags": {
+    "air_conditioning": "yes",
+    "building:colour": "#b3b3b3",
+    "building:levels": "2",
+    "building:material": "metal",
+    "building:min_level": "1",
+    "building:part": "yes",
+    "height": "8",
+    "layer": "1",
+    "min_height": "3.5",
+    "operator": "LIMA AIRPORT PARTNERS",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal",
+    "website": "https://www.lima-airport.com/en",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "way",
+  "id": 1413363799,
+  "bounds": {
+    "minlat": -12.0287257,
+    "minlon": -77.1146231,
+    "maxlat": -12.0286007,
+    "maxlon": -77.1143948
+  },
+  "geometry": [
+    { "lat": -12.0286007, "lon": -77.1144057 },
+    { "lat": -12.0286160, "lon": -77.1144380 },
+    { "lat": -12.0286442, "lon": -77.1144976 },
+    { "lat": -12.0287035, "lon": -77.1146231 },
+    { "lat": -12.0287257, "lon": -77.1146121 },
+    { "lat": -12.0286663, "lon": -77.1144866 },
+    { "lat": -12.0286381, "lon": -77.1144271 },
+    { "lat": -12.0286228, "lon": -77.1143948 },
+    { "lat": -12.0286108, "lon": -77.1144007 },
+    { "lat": -12.0286007, "lon": -77.1144057 }
+  ],
+  "tags": {
+    "air_conditioning": "yes",
+    "building:colour": "#b3b3b3",
+    "building:levels": "2",
+    "building:material": "metal",
+    "building:min_level": "1",
+    "building:part": "yes",
+    "height": "8",
+    "layer": "1",
+    "min_height": "3.5",
+    "operator": "LIMA AIRPORT PARTNERS",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal",
+    "website": "https://www.lima-airport.com/en",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "way",
+  "id": 1413363800,
+  "bounds": {
+    "minlat": -12.0283896,
+    "minlon": -77.1147566,
+    "maxlat": -12.0282803,
+    "maxlon": -77.1145609
+  },
+  "geometry": [
+    { "lat": -12.0282803, "lon": -77.1145716 },
+    { "lat": -12.0282954, "lon": -77.1146035 },
+    { "lat": -12.0283206, "lon": -77.1146568 },
+    { "lat": -12.0283678, "lon": -77.1147566 },
+    { "lat": -12.0283896, "lon": -77.1147458 },
+    { "lat": -12.0283425, "lon": -77.1146463 },
+    { "lat": -12.0283173, "lon": -77.1145931 },
+    { "lat": -12.0283021, "lon": -77.1145609 },
+    { "lat": -12.0282935, "lon": -77.1145651 },
+    { "lat": -12.0282803, "lon": -77.1145716 }
+  ],
+  "tags": {
+    "air_conditioning": "yes",
+    "building:colour": "#b3b3b3",
+    "building:levels": "2",
+    "building:material": "metal",
+    "building:min_level": "1",
+    "building:part": "yes",
+    "height": "8",
+    "layer": "1",
+    "min_height": "3.5",
+    "operator": "LIMA AIRPORT PARTNERS",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal",
+    "website": "https://www.lima-airport.com/en",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "way",
+  "id": 1413363801,
+  "bounds": {
+    "minlat": -12.0280075,
+    "minlon": -77.1150542,
+    "maxlat": -12.0276268,
+    "maxlon": -77.1148703
+  },
+  "geometry": [
+    { "lat": -12.0277199, "lon": -77.1150204 },
+    { "lat": -12.0276938, "lon": -77.1149651 },
+    { "lat": -12.0276655, "lon": -77.1149054 },
+    { "lat": -12.0276489, "lon": -77.1148703 },
+    { "lat": -12.0276353, "lon": -77.1148771 },
+    { "lat": -12.0276268, "lon": -77.1148813 },
+    { "lat": -12.0276435, "lon": -77.1149167 },
+    { "lat": -12.0276718, "lon": -77.1149765 },
+    { "lat": -12.0276968, "lon": -77.1150292 },
+    { "lat": -12.0277086, "lon": -77.1150542 },
+    { "lat": -12.0279384, "lon": -77.1149405 },
+    { "lat": -12.0279618, "lon": -77.1149900 },
+    { "lat": -12.0280075, "lon": -77.1149674 },
+    { "lat": -12.0279950, "lon": -77.1149410 },
+    { "lat": -12.0279733, "lon": -77.1148951 },
+    { "lat": -12.0277811, "lon": -77.1149901 },
+    { "lat": -12.0277199, "lon": -77.1150204 }
+  ],
+  "tags": {
+    "air_conditioning": "yes",
+    "building:levels": "2",
+    "building:min_level": "1",
+    "building:part": "yes",
+    "height": "8",
+    "layer": "1",
+    "min_height": "3.5",
+    "operator": "LIMA AIRPORT PARTNERS",
+    "website": "https://www.lima-airport.com/en",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "way",
+  "id": 1413363802,
+  "bounds": {
+    "minlat": -12.0279330,
+    "minlon": -77.1151540,
+    "maxlat": -12.0276617,
+    "maxlon": -77.1150208
+  },
+  "geometry": [
+    { "lat": -12.0277175, "lon": -77.1151540 },
+    { "lat": -12.0277401, "lon": -77.1151428 },
+    { "lat": -12.0278318, "lon": -77.1150975 },
+    { "lat": -12.0279330, "lon": -77.1150474 },
+    { "lat": -12.0279205, "lon": -77.1150208 },
+    { "lat": -12.0278191, "lon": -77.1150709 },
+    { "lat": -12.0277264, "lon": -77.1151167 },
+    { "lat": -12.0276911, "lon": -77.1150420 },
+    { "lat": -12.0276832, "lon": -77.1150254 },
+    { "lat": -12.0276734, "lon": -77.1150302 },
+    { "lat": -12.0276617, "lon": -77.1150360 },
+    { "lat": -12.0276700, "lon": -77.1150536 },
+    { "lat": -12.0277049, "lon": -77.1151274 },
+    { "lat": -12.0277175, "lon": -77.1151540 }
+  ],
+  "tags": {
+    "air_conditioning": "yes",
+    "building:levels": "2",
+    "building:min_level": "1",
+    "building:part": "yes",
+    "height": "8",
+    "layer": "1",
+    "min_height": "3.5",
+    "operator": "LIMA AIRPORT PARTNERS",
+    "website": "https://www.lima-airport.com/en",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "way",
+  "id": 1413363803,
+  "bounds": {
+    "minlat": -12.0280399,
+    "minlon": -77.1153772,
+    "maxlat": -12.0278188,
+    "maxlon": -77.1152506
+  },
+  "geometry": [
+    { "lat": -12.0278294, "lon": -77.1153772 },
+    { "lat": -12.0278676, "lon": -77.1153583 },
+    { "lat": -12.0279387, "lon": -77.1153231 },
+    { "lat": -12.0280399, "lon": -77.1152731 },
+    { "lat": -12.0280292, "lon": -77.1152506 },
+    { "lat": -12.0279280, "lon": -77.1153007 },
+    { "lat": -12.0278570, "lon": -77.1153358 },
+    { "lat": -12.0278188, "lon": -77.1153547 },
+    { "lat": -12.0278246, "lon": -77.1153670 },
+    { "lat": -12.0278294, "lon": -77.1153772 }
+  ],
+  "tags": {
+    "air_conditioning": "yes",
+    "building:levels": "2",
+    "building:min_level": "1",
+    "building:part": "yes",
+    "height": "8",
+    "layer": "1",
+    "min_height": "3.5",
+    "operator": "LIMA AIRPORT PARTNERS",
+    "website": "https://www.lima-airport.com/en",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "way",
+  "id": 1413363804,
+  "bounds": {
+    "minlat": -12.0282497,
+    "minlon": -77.1158274,
+    "maxlat": -12.0280149,
+    "maxlon": -77.1156941
+  },
+  "geometry": [
+    { "lat": -12.0280255, "lon": -77.1158274 },
+    { "lat": -12.0280645, "lon": -77.1158081 },
+    { "lat": -12.0281488, "lon": -77.1157664 },
+    { "lat": -12.0282497, "lon": -77.1157165 },
+    { "lat": -12.0282391, "lon": -77.1156941 },
+    { "lat": -12.0281383, "lon": -77.1157440 },
+    { "lat": -12.0280539, "lon": -77.1157857 },
+    { "lat": -12.0280149, "lon": -77.1158050 },
+    { "lat": -12.0280199, "lon": -77.1158156 },
+    { "lat": -12.0280255, "lon": -77.1158274 }
+  ],
+  "tags": {
+    "air_conditioning": "yes",
+    "building:levels": "2",
+    "building:min_level": "1",
+    "building:part": "yes",
+    "height": "8",
+    "layer": "1",
+    "min_height": "3.5",
+    "operator": "LIMA AIRPORT PARTNERS",
+    "website": "https://www.lima-airport.com/en",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "way",
+  "id": 1413363805,
+  "bounds": {
+    "minlat": -12.0274363,
+    "minlon": -77.1180393,
+    "maxlat": -12.0272652,
+    "maxlon": -77.1177902
+  },
+  "geometry": [
+    { "lat": -12.0272652, "lon": -77.1178248 },
+    { "lat": -12.0273350, "lon": -77.1179730 },
+    { "lat": -12.0273459, "lon": -77.1179961 },
+    { "lat": -12.0273663, "lon": -77.1180393 },
+    { "lat": -12.0273868, "lon": -77.1180291 },
+    { "lat": -12.0274363, "lon": -77.1180047 },
+    { "lat": -12.0274266, "lon": -77.1179840 },
+    { "lat": -12.0273352, "lon": -77.1177902 },
+    { "lat": -12.0272652, "lon": -77.1178248 }
+  ],
+  "tags": {
+    "air_conditioning": "yes",
+    "building:colour": "#b3b3b3",
+    "building:levels": "2",
+    "building:material": "metal",
+    "building:min_level": "1",
+    "building:part": "yes",
+    "height": "8",
+    "layer": "1",
+    "min_height": "3.5",
+    "operator": "LIMA AIRPORT PARTNERS",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal",
+    "website": "https://www.lima-airport.com/en",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "way",
+  "id": 1413363806,
+  "bounds": {
+    "minlat": -12.0267773,
+    "minlon": -77.1183618,
+    "maxlat": -12.0266070,
+    "maxlon": -77.1181145
+  },
+  "geometry": [
+    { "lat": -12.0266070, "lon": -77.1181491 },
+    { "lat": -12.0266765, "lon": -77.1182966 },
+    { "lat": -12.0266866, "lon": -77.1183180 },
+    { "lat": -12.0267072, "lon": -77.1183618 },
+    { "lat": -12.0267286, "lon": -77.1183512 },
+    { "lat": -12.0267773, "lon": -77.1183272 },
+    { "lat": -12.0267667, "lon": -77.1183047 },
+    { "lat": -12.0266771, "lon": -77.1181145 },
+    { "lat": -12.0266070, "lon": -77.1181491 }
+  ],
+  "tags": {
+    "air_conditioning": "yes",
+    "building:colour": "#b3b3b3",
+    "building:levels": "2",
+    "building:material": "metal",
+    "building:min_level": "1",
+    "building:part": "yes",
+    "height": "8",
+    "layer": "1",
+    "min_height": "3.5",
+    "operator": "LIMA AIRPORT PARTNERS",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal",
+    "website": "https://www.lima-airport.com/en",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "way",
+  "id": 1413363807,
+  "bounds": {
+    "minlat": -12.0261176,
+    "minlon": -77.1186846,
+    "maxlat": -12.0259483,
+    "maxlon": -77.1184392
+  },
+  "geometry": [
+    { "lat": -12.0259483, "lon": -77.1184737 },
+    { "lat": -12.0260176, "lon": -77.1186207 },
+    { "lat": -12.0260275, "lon": -77.1186418 },
+    { "lat": -12.0260477, "lon": -77.1186846 },
+    { "lat": -12.0260660, "lon": -77.1186755 },
+    { "lat": -12.0261176, "lon": -77.1186501 },
+    { "lat": -12.0261080, "lon": -77.1186298 },
+    { "lat": -12.0260182, "lon": -77.1184392 },
+    { "lat": -12.0259483, "lon": -77.1184737 }
+  ],
+  "tags": {
+    "air_conditioning": "yes",
+    "building:colour": "#b3b3b3",
+    "building:levels": "2",
+    "building:material": "metal",
+    "building:min_level": "1",
+    "building:part": "yes",
+    "height": "8",
+    "layer": "1",
+    "min_height": "3.5",
+    "operator": "LIMA AIRPORT PARTNERS",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal",
+    "website": "https://www.lima-airport.com/en",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "way",
+  "id": 1413363808,
+  "bounds": {
+    "minlat": -12.0254570,
+    "minlon": -77.1190077,
+    "maxlat": -12.0252886,
+    "maxlon": -77.1187642
+  },
+  "geometry": [
+    { "lat": -12.0252886, "lon": -77.1187987 },
+    { "lat": -12.0253571, "lon": -77.1189442 },
+    { "lat": -12.0253667, "lon": -77.1189644 },
+    { "lat": -12.0253871, "lon": -77.1190077 },
+    { "lat": -12.0254042, "lon": -77.1189993 },
+    { "lat": -12.0254570, "lon": -77.1189733 },
+    { "lat": -12.0254490, "lon": -77.1189562 },
+    { "lat": -12.0253585, "lon": -77.1187642 },
+    { "lat": -12.0252886, "lon": -77.1187987 }
+  ],
+  "tags": {
+    "air_conditioning": "yes",
+    "building:colour": "#b3b3b3",
+    "building:levels": "2",
+    "building:material": "metal",
+    "building:min_level": "1",
+    "building:part": "yes",
+    "height": "8",
+    "layer": "1",
+    "min_height": "3.5",
+    "operator": "LIMA AIRPORT PARTNERS",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal",
+    "website": "https://www.lima-airport.com/en",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "way",
+  "id": 1413363809,
+  "bounds": {
+    "minlat": -12.0247987,
+    "minlon": -77.1193301,
+    "maxlat": -12.0246309,
+    "maxlon": -77.1190882
+  },
+  "geometry": [
+    { "lat": -12.0246309, "lon": -77.1191228 },
+    { "lat": -12.0246992, "lon": -77.1192677 },
+    { "lat": -12.0247079, "lon": -77.1192861 },
+    { "lat": -12.0247286, "lon": -77.1193301 },
+    { "lat": -12.0247987, "lon": -77.1192955 },
+    { "lat": -12.0247914, "lon": -77.1192800 },
+    { "lat": -12.0247010, "lon": -77.1190882 },
+    { "lat": -12.0246309, "lon": -77.1191228 }
+  ],
+  "tags": {
+    "air_conditioning": "yes",
+    "building:colour": "#b3b3b3",
+    "building:levels": "2",
+    "building:material": "metal",
+    "building:min_level": "1",
+    "building:part": "yes",
+    "height": "8",
+    "layer": "1",
+    "min_height": "3.5",
+    "operator": "LIMA AIRPORT PARTNERS",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal",
+    "website": "https://www.lima-airport.com/en",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "way",
+  "id": 1413363810,
+  "bounds": {
+    "minlat": -12.0245352,
+    "minlon": -77.1187709,
+    "maxlat": -12.0243634,
+    "maxlon": -77.1185208
+  },
+  "geometry": [
+    { "lat": -12.0245352, "lon": -77.1187364 },
+    { "lat": -12.0244907, "lon": -77.1186420 },
+    { "lat": -12.0244540, "lon": -77.1185642 },
+    { "lat": -12.0244336, "lon": -77.1185208 },
+    { "lat": -12.0243634, "lon": -77.1185554 },
+    { "lat": -12.0243744, "lon": -77.1185787 },
+    { "lat": -12.0244650, "lon": -77.1187709 },
+    { "lat": -12.0245352, "lon": -77.1187364 }
+  ],
+  "tags": {
+    "air_conditioning": "yes",
+    "building:colour": "#b3b3b3",
+    "building:levels": "2",
+    "building:material": "metal",
+    "building:min_level": "1",
+    "building:part": "yes",
+    "height": "8",
+    "layer": "1",
+    "min_height": "3.5",
+    "operator": "LIMA AIRPORT PARTNERS",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal",
+    "website": "https://www.lima-airport.com/en",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "way",
+  "id": 1413363811,
+  "bounds": {
+    "minlat": -12.0251927,
+    "minlon": -77.1184469,
+    "maxlat": -12.0250220,
+    "maxlon": -77.1181986
+  },
+  "geometry": [
+    { "lat": -12.0251927, "lon": -77.1184124 },
+    { "lat": -12.0251486, "lon": -77.1183188 },
+    { "lat": -12.0251121, "lon": -77.1182415 },
+    { "lat": -12.0250919, "lon": -77.1181986 },
+    { "lat": -12.0250722, "lon": -77.1182083 },
+    { "lat": -12.0250220, "lon": -77.1182331 },
+    { "lat": -12.0250300, "lon": -77.1182502 },
+    { "lat": -12.0251227, "lon": -77.1184469 },
+    { "lat": -12.0251927, "lon": -77.1184124 }
+  ],
+  "tags": {
+    "air_conditioning": "yes",
+    "building:levels": "2",
+    "building:min_level": "1",
+    "building:part": "yes",
+    "height": "8",
+    "layer": "1",
+    "min_height": "3.5",
+    "operator": "LIMA AIRPORT PARTNERS",
+    "website": "https://www.lima-airport.com/en",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "way",
+  "id": 1413363812,
+  "bounds": {
+    "minlat": -12.0258523,
+    "minlon": -77.1181218,
+    "maxlat": -12.0256825,
+    "maxlon": -77.1178753
+  },
+  "geometry": [
+    { "lat": -12.0258523, "lon": -77.1180873 },
+    { "lat": -12.0258083, "lon": -77.1179938 },
+    { "lat": -12.0257524, "lon": -77.1178753 },
+    { "lat": -12.0257316, "lon": -77.1178856 },
+    { "lat": -12.0256825, "lon": -77.1179098 },
+    { "lat": -12.0256935, "lon": -77.1179332 },
+    { "lat": -12.0257824, "lon": -77.1181218 },
+    { "lat": -12.0258523, "lon": -77.1180873 }
+  ],
+  "tags": {
+    "air_conditioning": "yes",
+    "building:colour": "#b3b3b3",
+    "building:levels": "2",
+    "building:material": "metal",
+    "building:min_level": "1",
+    "building:part": "yes",
+    "height": "8",
+    "layer": "1",
+    "min_height": "3.5",
+    "operator": "LIMA AIRPORT PARTNERS",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal",
+    "website": "https://www.lima-airport.com/en",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "way",
+  "id": 1413363813,
+  "bounds": {
+    "minlat": -12.0265112,
+    "minlon": -77.1177972,
+    "maxlat": -12.0263420,
+    "maxlon": -77.1175525
+  },
+  "geometry": [
+    { "lat": -12.0265112, "lon": -77.1177627 },
+    { "lat": -12.0264679, "lon": -77.1176708 },
+    { "lat": -12.0264325, "lon": -77.1175957 },
+    { "lat": -12.0264122, "lon": -77.1175525 },
+    { "lat": -12.0263953, "lon": -77.1175608 },
+    { "lat": -12.0263420, "lon": -77.1175870 },
+    { "lat": -12.0263514, "lon": -77.1176069 },
+    { "lat": -12.0264411, "lon": -77.1177972 },
+    { "lat": -12.0265112, "lon": -77.1177627 }
+  ],
+  "tags": {
+    "air_conditioning": "yes",
+    "building:colour": "#b3b3b3",
+    "building:levels": "2",
+    "building:material": "metal",
+    "building:min_level": "1",
+    "building:part": "yes",
+    "height": "8",
+    "layer": "1",
+    "min_height": "3.5",
+    "operator": "LIMA AIRPORT PARTNERS",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal",
+    "website": "https://www.lima-airport.com/en",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "way",
+  "id": 1413363814,
+  "bounds": {
+    "minlat": -12.0271694,
+    "minlon": -77.1174729,
+    "maxlat": -12.0270011,
+    "maxlon": -77.1172299
+  },
+  "geometry": [
+    { "lat": -12.0271694, "lon": -77.1174384 },
+    { "lat": -12.0271270, "lon": -77.1173485 },
+    { "lat": -12.0270919, "lon": -77.1172740 },
+    { "lat": -12.0270711, "lon": -77.1172299 },
+    { "lat": -12.0270477, "lon": -77.1172415 },
+    { "lat": -12.0270011, "lon": -77.1172645 },
+    { "lat": -12.0270112, "lon": -77.1172859 },
+    { "lat": -12.0270993, "lon": -77.1174729 },
+    { "lat": -12.0271694, "lon": -77.1174384 }
+  ],
+  "tags": {
+    "air_conditioning": "yes",
+    "building:colour": "#b3b3b3",
+    "building:levels": "2",
+    "building:material": "metal",
+    "building:min_level": "1",
+    "building:part": "yes",
+    "height": "8",
+    "layer": "1",
+    "min_height": "3.5",
+    "operator": "LIMA AIRPORT PARTNERS",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal",
+    "website": "https://www.lima-airport.com/en",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "way",
+  "id": 1413363815,
+  "bounds": {
+    "minlat": -12.0278273,
+    "minlon": -77.1171485,
+    "maxlat": -12.0276602,
+    "maxlon": -77.1169075
+  },
+  "geometry": [
+    { "lat": -12.0278273, "lon": -77.1171142 },
+    { "lat": -12.0277856, "lon": -77.1170256 },
+    { "lat": -12.0277506, "lon": -77.1169515 },
+    { "lat": -12.0277299, "lon": -77.1169075 },
+    { "lat": -12.0277110, "lon": -77.1169168 },
+    { "lat": -12.0276602, "lon": -77.1169418 },
+    { "lat": -12.0276707, "lon": -77.1169641 },
+    { "lat": -12.0277576, "lon": -77.1171485 },
+    { "lat": -12.0278273, "lon": -77.1171142 }
+  ],
+  "tags": {
+    "air_conditioning": "yes",
+    "building:colour": "#b3b3b3",
+    "building:levels": "2",
+    "building:material": "metal",
+    "building:min_level": "1",
+    "building:part": "yes",
+    "height": "8",
+    "layer": "1",
+    "min_height": "3.5",
+    "operator": "LIMA AIRPORT PARTNERS",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal",
+    "website": "https://www.lima-airport.com/en",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "way",
+  "id": 1413363816,
+  "bounds": {
+    "minlat": -12.0280572,
+    "minlon": -77.1149212,
+    "maxlat": -12.0279455,
+    "maxlon": -77.1147212
+  },
+  "geometry": [
+    { "lat": -12.0279455, "lon": -77.1147322 },
+    { "lat": -12.0279605, "lon": -77.1147640 },
+    { "lat": -12.0279873, "lon": -77.1148204 },
+    { "lat": -12.0280349, "lon": -77.1149212 },
+    { "lat": -12.0280572, "lon": -77.1149102 },
+    { "lat": -12.0280095, "lon": -77.1148096 },
+    { "lat": -12.0279828, "lon": -77.1147531 },
+    { "lat": -12.0279677, "lon": -77.1147212 },
+    { "lat": -12.0279601, "lon": -77.1147250 },
+    { "lat": -12.0279455, "lon": -77.1147322 }
+  ],
+  "tags": {
+    "air_conditioning": "yes",
+    "building:colour": "#b3b3b3",
+    "building:levels": "2",
+    "building:material": "metal",
+    "building:min_level": "1",
+    "building:part": "yes",
+    "height": "8",
+    "layer": "1",
+    "min_height": "3.5",
+    "operator": "LIMA AIRPORT PARTNERS",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal",
+    "website": "https://www.lima-airport.com/en",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "way",
+  "id": 1413364390,
+  "bounds": {
+    "minlat": -12.0183143,
+    "minlon": -77.1222444,
+    "maxlat": -12.0180870,
+    "maxlon": -77.1220122
+  },
+  "geometry": [
+    { "lat": -12.0180974, "lon": -77.1220775 },
+    { "lat": -12.0180870, "lon": -77.1221144 },
+    { "lat": -12.0180889, "lon": -77.1221528 },
+    { "lat": -12.0181028, "lon": -77.1221884 },
+    { "lat": -12.0181274, "lon": -77.1222175 },
+    { "lat": -12.0181598, "lon": -77.1222369 },
+    { "lat": -12.0181966, "lon": -77.1222444 },
+    { "lat": -12.0182339, "lon": -77.1222393 },
+    { "lat": -12.0182675, "lon": -77.1222221 },
+    { "lat": -12.0182938, "lon": -77.1221948 },
+    { "lat": -12.0183100, "lon": -77.1221601 },
+    { "lat": -12.0183143, "lon": -77.1221219 },
+    { "lat": -12.0183063, "lon": -77.1220844 },
+    { "lat": -12.0182867, "lon": -77.1220516 },
+    { "lat": -12.0182579, "lon": -77.1220271 },
+    { "lat": -12.0182228, "lon": -77.1220134 },
+    { "lat": -12.0181852, "lon": -77.1220122 },
+    { "lat": -12.0181493, "lon": -77.1220234 },
+    { "lat": -12.0181189, "lon": -77.1220460 },
+    { "lat": -12.0180974, "lon": -77.1220775 }
+  ],
+  "tags": {
+    "building:colour": "#D5CFCF",
+    "building:material": "concrete",
+    "building:part": "yes",
+    "height": "30",
+    "layer": "1",
+    "min_height": "25",
+    "roof:colour": "#D5CFCF",
+    "roof:material": "concrete"
+  }
+},
+{
+  "type": "way",
+  "id": 1413364392,
+  "bounds": {
+    "minlat": -12.0182880,
+    "minlon": -77.1222178,
+    "maxlat": -12.0181126,
+    "maxlon": -77.1220391
+  },
+  "geometry": [
+    { "lat": -12.0182651, "lon": -77.1220669 },
+    { "lat": -12.0182422, "lon": -77.1220487 },
+    { "lat": -12.0182148, "lon": -77.1220391 },
+    { "lat": -12.0181859, "lon": -77.1220391 },
+    { "lat": -12.0181585, "lon": -77.1220487 },
+    { "lat": -12.0181356, "lon": -77.1220668 },
+    { "lat": -12.0181198, "lon": -77.1220916 },
+    { "lat": -12.0181126, "lon": -77.1221203 },
+    { "lat": -12.0181150, "lon": -77.1221498 },
+    { "lat": -12.0181266, "lon": -77.1221770 },
+    { "lat": -12.0181463, "lon": -77.1221988 },
+    { "lat": -12.0181717, "lon": -77.1222129 },
+    { "lat": -12.0182003, "lon": -77.1222178 },
+    { "lat": -12.0182289, "lon": -77.1222129 },
+    { "lat": -12.0182543, "lon": -77.1221988 },
+    { "lat": -12.0182740, "lon": -77.1221770 },
+    { "lat": -12.0182856, "lon": -77.1221499 },
+    { "lat": -12.0182880, "lon": -77.1221204 },
+    { "lat": -12.0182809, "lon": -77.1220917 },
+    { "lat": -12.0182651, "lon": -77.1220669 }
+  ],
+  "tags": {
+    "building:colour": "glass",
+    "building:material": "glass",
+    "building:part": "yes",
+    "height": "35",
+    "layer": "2",
+    "min_height": "30",
+    "roof:colour": "#f6feff",
+    "roof:material": "concrete"
+  }
+},
+{
+  "type": "way",
+  "id": 1416645820,
+  "bounds": {
+    "minlat": -12.0318703,
+    "minlon": -77.1179710,
+    "maxlat": -12.0318084,
+    "maxlon": -77.1179097
+  },
+  "geometry": [
+    { "lat": -12.0318276, "lon": -77.1179710 },
+    { "lat": -12.0318496, "lon": -77.1179602 },
+    { "lat": -12.0318703, "lon": -77.1179499 },
+    { "lat": -12.0318513, "lon": -77.1179097 },
+    { "lat": -12.0318084, "lon": -77.1179304 },
+    { "lat": -12.0318276, "lon": -77.1179710 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "1",
+    "building:material": "metal",
+    "building:part": "column",
+    "height": "3.5",
+    "layer": "0",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1417421324,
+  "bounds": {
+    "minlat": -12.0315520,
+    "minlon": -77.1181303,
+    "maxlat": -12.0314889,
+    "maxlon": -77.1180658
+  },
+  "geometry": [
+    { "lat": -12.0315095, "lon": -77.1181303 },
+    { "lat": -12.0315250, "lon": -77.1181226 },
+    { "lat": -12.0315520, "lon": -77.1181093 },
+    { "lat": -12.0315314, "lon": -77.1180658 },
+    { "lat": -12.0314889, "lon": -77.1180868 },
+    { "lat": -12.0315095, "lon": -77.1181303 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "1",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "3.5",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1417421325,
+  "bounds": {
+    "minlat": -12.0312254,
+    "minlon": -77.1182899,
+    "maxlat": -12.0311630,
+    "maxlon": -77.1182266
+  },
+  "geometry": [
+    { "lat": -12.0311831, "lon": -77.1182899 },
+    { "lat": -12.0312032, "lon": -77.1182800 },
+    { "lat": -12.0312254, "lon": -77.1182690 },
+    { "lat": -12.0312053, "lon": -77.1182266 },
+    { "lat": -12.0311630, "lon": -77.1182474 },
+    { "lat": -12.0311831, "lon": -77.1182899 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "1",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "3.5",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1417421326,
+  "bounds": {
+    "minlat": -12.0308995,
+    "minlon": -77.1184495,
+    "maxlat": -12.0308370,
+    "maxlon": -77.1183858
+  },
+  "geometry": [
+    { "lat": -12.0308573, "lon": -77.1184495 },
+    { "lat": -12.0308784, "lon": -77.1184390 },
+    { "lat": -12.0308995, "lon": -77.1184286 },
+    { "lat": -12.0308793, "lon": -77.1183858 },
+    { "lat": -12.0308370, "lon": -77.1184067 },
+    { "lat": -12.0308573, "lon": -77.1184495 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "1",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "3.5",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1417421327,
+  "bounds": {
+    "minlat": -12.0305650,
+    "minlon": -77.1186131,
+    "maxlat": -12.0305026,
+    "maxlon": -77.1185496
+  },
+  "geometry": [
+    { "lat": -12.0305230, "lon": -77.1186131 },
+    { "lat": -12.0305650, "lon": -77.1185924 },
+    { "lat": -12.0305447, "lon": -77.1185496 },
+    { "lat": -12.0305026, "lon": -77.1185699 },
+    { "lat": -12.0305230, "lon": -77.1186131 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "1",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "3.5",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1417421328,
+  "bounds": {
+    "minlat": -12.0302386,
+    "minlon": -77.1187727,
+    "maxlat": -12.0301765,
+    "maxlon": -77.1187090
+  },
+  "geometry": [
+    { "lat": -12.0301969, "lon": -77.1187727 },
+    { "lat": -12.0302240, "lon": -77.1187593 },
+    { "lat": -12.0302386, "lon": -77.1187521 },
+    { "lat": -12.0302182, "lon": -77.1187090 },
+    { "lat": -12.0301765, "lon": -77.1187294 },
+    { "lat": -12.0301969, "lon": -77.1187727 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "1",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "3.5",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1417421329,
+  "bounds": {
+    "minlat": -12.0298794,
+    "minlon": -77.1189399,
+    "maxlat": -12.0298175,
+    "maxlon": -77.1188762
+  },
+  "geometry": [
+    { "lat": -12.0298376, "lon": -77.1189399 },
+    { "lat": -12.0298794, "lon": -77.1189192 },
+    { "lat": -12.0298591, "lon": -77.1188762 },
+    { "lat": -12.0298175, "lon": -77.1188974 },
+    { "lat": -12.0298376, "lon": -77.1189399 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "1",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "3.5",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1417421330,
+  "bounds": {
+    "minlat": -12.0295171,
+    "minlon": -77.1187947,
+    "maxlat": -12.0294297,
+    "maxlon": -77.1187004
+  },
+  "geometry": [
+    { "lat": -12.0294610, "lon": -77.1187947 },
+    { "lat": -12.0294792, "lon": -77.1187856 },
+    { "lat": -12.0295171, "lon": -77.1187669 },
+    { "lat": -12.0294868, "lon": -77.1187004 },
+    { "lat": -12.0294297, "lon": -77.1187287 },
+    { "lat": -12.0294335, "lon": -77.1187366 },
+    { "lat": -12.0294610, "lon": -77.1187947 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "1",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "3.5",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1417421331,
+  "bounds": {
+    "minlat": -12.0292439,
+    "minlon": -77.1182150,
+    "maxlat": -12.0291563,
+    "maxlon": -77.1181182
+  },
+  "geometry": [
+    { "lat": -12.0291893, "lon": -77.1182150 },
+    { "lat": -12.0292056, "lon": -77.1182069 },
+    { "lat": -12.0292439, "lon": -77.1181879 },
+    { "lat": -12.0292109, "lon": -77.1181182 },
+    { "lat": -12.0291563, "lon": -77.1181452 },
+    { "lat": -12.0291648, "lon": -77.1181632 },
+    { "lat": -12.0291893, "lon": -77.1182150 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "1",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "3.5",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1417421332,
+  "bounds": {
+    "minlat": -12.0274363,
+    "minlon": -77.1180393,
+    "maxlat": -12.0273459,
+    "maxlon": -77.1179615
+  },
+  "geometry": [
+    { "lat": -12.0273663, "lon": -77.1180393 },
+    { "lat": -12.0274363, "lon": -77.1180047 },
+    { "lat": -12.0274266, "lon": -77.1179840 },
+    { "lat": -12.0274160, "lon": -77.1179615 },
+    { "lat": -12.0273459, "lon": -77.1179961 },
+    { "lat": -12.0273663, "lon": -77.1180393 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "1",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "3.5",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1417421333,
+  "bounds": {
+    "minlat": -12.0267773,
+    "minlon": -77.1183618,
+    "maxlat": -12.0266866,
+    "maxlon": -77.1182835
+  },
+  "geometry": [
+    { "lat": -12.0267072, "lon": -77.1183618 },
+    { "lat": -12.0267286, "lon": -77.1183512 },
+    { "lat": -12.0267773, "lon": -77.1183272 },
+    { "lat": -12.0267667, "lon": -77.1183047 },
+    { "lat": -12.0267567, "lon": -77.1182835 },
+    { "lat": -12.0266866, "lon": -77.1183180 },
+    { "lat": -12.0267072, "lon": -77.1183618 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "1",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "3.5",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1417421334,
+  "bounds": {
+    "minlat": -12.0261176,
+    "minlon": -77.1186846,
+    "maxlat": -12.0260275,
+    "maxlon": -77.1186073
+  },
+  "geometry": [
+    { "lat": -12.0260477, "lon": -77.1186846 },
+    { "lat": -12.0261176, "lon": -77.1186501 },
+    { "lat": -12.0260974, "lon": -77.1186073 },
+    { "lat": -12.0260275, "lon": -77.1186418 },
+    { "lat": -12.0260477, "lon": -77.1186846 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "1",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "3.5",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1417421335,
+  "bounds": {
+    "minlat": -12.0254570,
+    "minlon": -77.1190077,
+    "maxlat": -12.0253667,
+    "maxlon": -77.1189300
+  },
+  "geometry": [
+    { "lat": -12.0253871, "lon": -77.1190077 },
+    { "lat": -12.0254042, "lon": -77.1189993 },
+    { "lat": -12.0254570, "lon": -77.1189733 },
+    { "lat": -12.0254366, "lon": -77.1189300 },
+    { "lat": -12.0253667, "lon": -77.1189644 },
+    { "lat": -12.0253871, "lon": -77.1190077 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "1",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "3.5",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1417421336,
+  "bounds": {
+    "minlat": -12.0247987,
+    "minlon": -77.1193301,
+    "maxlat": -12.0247079,
+    "maxlon": -77.1192515
+  },
+  "geometry": [
+    { "lat": -12.0247286, "lon": -77.1193301 },
+    { "lat": -12.0247987, "lon": -77.1192955 },
+    { "lat": -12.0247780, "lon": -77.1192515 },
+    { "lat": -12.0247079, "lon": -77.1192861 },
+    { "lat": -12.0247286, "lon": -77.1193301 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "1",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "3.5",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1417421337,
+  "bounds": {
+    "minlat": -12.0244540,
+    "minlon": -77.1185988,
+    "maxlat": -12.0243634,
+    "maxlon": -77.1185208
+  },
+  "geometry": [
+    { "lat": -12.0243839, "lon": -77.1185988 },
+    { "lat": -12.0244540, "lon": -77.1185642 },
+    { "lat": -12.0244336, "lon": -77.1185208 },
+    { "lat": -12.0243634, "lon": -77.1185554 },
+    { "lat": -12.0243744, "lon": -77.1185787 },
+    { "lat": -12.0243839, "lon": -77.1185988 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "1",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "3.5",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1417421338,
+  "bounds": {
+    "minlat": -12.0251121,
+    "minlon": -77.1182760,
+    "maxlat": -12.0250220,
+    "maxlon": -77.1181986
+  },
+  "geometry": [
+    { "lat": -12.0250422, "lon": -77.1182760 },
+    { "lat": -12.0251121, "lon": -77.1182415 },
+    { "lat": -12.0250919, "lon": -77.1181986 },
+    { "lat": -12.0250722, "lon": -77.1182083 },
+    { "lat": -12.0250220, "lon": -77.1182331 },
+    { "lat": -12.0250300, "lon": -77.1182502 },
+    { "lat": -12.0250422, "lon": -77.1182760 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "1",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "3.5",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1417421339,
+  "bounds": {
+    "minlat": -12.0257733,
+    "minlon": -77.1179542,
+    "maxlat": -12.0256825,
+    "maxlon": -77.1178753
+  },
+  "geometry": [
+    { "lat": -12.0257034, "lon": -77.1179542 },
+    { "lat": -12.0257733, "lon": -77.1179197 },
+    { "lat": -12.0257524, "lon": -77.1178753 },
+    { "lat": -12.0257316, "lon": -77.1178856 },
+    { "lat": -12.0256825, "lon": -77.1179098 },
+    { "lat": -12.0256935, "lon": -77.1179332 },
+    { "lat": -12.0257034, "lon": -77.1179542 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "1",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "3.5",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1417421340,
+  "bounds": {
+    "minlat": -12.0264325,
+    "minlon": -77.1176302,
+    "maxlat": -12.0263420,
+    "maxlon": -77.1175525
+  },
+  "geometry": [
+    { "lat": -12.0263624, "lon": -77.1176302 },
+    { "lat": -12.0264325, "lon": -77.1175957 },
+    { "lat": -12.0264122, "lon": -77.1175525 },
+    { "lat": -12.0263953, "lon": -77.1175608 },
+    { "lat": -12.0263420, "lon": -77.1175870 },
+    { "lat": -12.0263514, "lon": -77.1176069 },
+    { "lat": -12.0263624, "lon": -77.1176302 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "1",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "3.5",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1417421341,
+  "bounds": {
+    "minlat": -12.0270919,
+    "minlon": -77.1173085,
+    "maxlat": -12.0270011,
+    "maxlon": -77.1172299
+  },
+  "geometry": [
+    { "lat": -12.0270218, "lon": -77.1173085 },
+    { "lat": -12.0270919, "lon": -77.1172740 },
+    { "lat": -12.0270711, "lon": -77.1172299 },
+    { "lat": -12.0270011, "lon": -77.1172645 },
+    { "lat": -12.0270218, "lon": -77.1173085 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "1",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "3.5",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1417421342,
+  "bounds": {
+    "minlat": -12.0277506,
+    "minlon": -77.1169858,
+    "maxlat": -12.0276602,
+    "maxlon": -77.1169075
+  },
+  "geometry": [
+    { "lat": -12.0276809, "lon": -77.1169858 },
+    { "lat": -12.0277506, "lon": -77.1169515 },
+    { "lat": -12.0277299, "lon": -77.1169075 },
+    { "lat": -12.0276602, "lon": -77.1169418 },
+    { "lat": -12.0276707, "lon": -77.1169641 },
+    { "lat": -12.0276809, "lon": -77.1169858 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "1",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "3.5",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1417421343,
+  "bounds": {
+    "minlat": -12.0280645,
+    "minlon": -77.1158274,
+    "maxlat": -12.0280149,
+    "maxlon": -77.1157857
+  },
+  "geometry": [
+    { "lat": -12.0280255, "lon": -77.1158274 },
+    { "lat": -12.0280645, "lon": -77.1158081 },
+    { "lat": -12.0280539, "lon": -77.1157857 },
+    { "lat": -12.0280149, "lon": -77.1158050 },
+    { "lat": -12.0280255, "lon": -77.1158274 }
+  ],
+  "tags": {
+    "building:levels": "1",
+    "building:part": "yes",
+    "height": "3.5"
+  }
+},
+{
+  "type": "way",
+  "id": 1417421344,
+  "bounds": {
+    "minlat": -12.0278676,
+    "minlon": -77.1153772,
+    "maxlat": -12.0278188,
+    "maxlon": -77.1153358
+  },
+  "geometry": [
+    { "lat": -12.0278294, "lon": -77.1153772 },
+    { "lat": -12.0278676, "lon": -77.1153583 },
+    { "lat": -12.0278570, "lon": -77.1153358 },
+    { "lat": -12.0278188, "lon": -77.1153547 },
+    { "lat": -12.0278294, "lon": -77.1153772 }
+  ],
+  "tags": {
+    "building:levels": "1",
+    "building:part": "yes",
+    "height": "3.5"
+  }
+},
+{
+  "type": "way",
+  "id": 1417421346,
+  "bounds": {
+    "minlat": -12.0277338,
+    "minlon": -77.1150542,
+    "maxlat": -12.0276968,
+    "maxlon": -77.1150204
+  },
+  "geometry": [
+    { "lat": -12.0277086, "lon": -77.1150542 },
+    { "lat": -12.0277338, "lon": -77.1150417 },
+    { "lat": -12.0277199, "lon": -77.1150204 },
+    { "lat": -12.0276968, "lon": -77.1150292 },
+    { "lat": -12.0277086, "lon": -77.1150542 }
+  ],
+  "tags": {
+    "building:levels": "1",
+    "building:part": "column",
+    "height": "3.5"
+  }
+},
+{
+  "type": "way",
+  "id": 1417421347,
+  "bounds": {
+    "minlat": -12.0276655,
+    "minlon": -77.1149167,
+    "maxlat": -12.0276268,
+    "maxlon": -77.1148703
+  },
+  "geometry": [
+    { "lat": -12.0276435, "lon": -77.1149167 },
+    { "lat": -12.0276655, "lon": -77.1149054 },
+    { "lat": -12.0276489, "lon": -77.1148703 },
+    { "lat": -12.0276268, "lon": -77.1148813 },
+    { "lat": -12.0276435, "lon": -77.1149167 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "1",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "3.5",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1417421348,
+  "bounds": {
+    "minlat": -12.0279828,
+    "minlon": -77.1147640,
+    "maxlat": -12.0279455,
+    "maxlon": -77.1147212
+  },
+  "geometry": [
+    { "lat": -12.0279605, "lon": -77.1147640 },
+    { "lat": -12.0279828, "lon": -77.1147531 },
+    { "lat": -12.0279677, "lon": -77.1147212 },
+    { "lat": -12.0279455, "lon": -77.1147322 },
+    { "lat": -12.0279605, "lon": -77.1147640 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "1",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "3.5",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1417421349,
+  "bounds": {
+    "minlat": -12.0283173,
+    "minlon": -77.1146035,
+    "maxlat": -12.0282803,
+    "maxlon": -77.1145609
+  },
+  "geometry": [
+    { "lat": -12.0282954, "lon": -77.1146035 },
+    { "lat": -12.0283173, "lon": -77.1145931 },
+    { "lat": -12.0283021, "lon": -77.1145609 },
+    { "lat": -12.0282803, "lon": -77.1145716 },
+    { "lat": -12.0282954, "lon": -77.1146035 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "1",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "3.5",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1417421350,
+  "bounds": {
+    "minlat": -12.0286381,
+    "minlon": -77.1144380,
+    "maxlat": -12.0286007,
+    "maxlon": -77.1143948
+  },
+  "geometry": [
+    { "lat": -12.0286160, "lon": -77.1144380 },
+    { "lat": -12.0286381, "lon": -77.1144271 },
+    { "lat": -12.0286228, "lon": -77.1143948 },
+    { "lat": -12.0286007, "lon": -77.1144057 },
+    { "lat": -12.0286160, "lon": -77.1144380 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "1",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "3.5",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1417421351,
+  "bounds": {
+    "minlat": -12.0289680,
+    "minlon": -77.1142760,
+    "maxlat": -12.0289307,
+    "maxlon": -77.1142332
+  },
+  "geometry": [
+    { "lat": -12.0289457, "lon": -77.1142760 },
+    { "lat": -12.0289680, "lon": -77.1142650 },
+    { "lat": -12.0289529, "lon": -77.1142332 },
+    { "lat": -12.0289307, "lon": -77.1142442 },
+    { "lat": -12.0289457, "lon": -77.1142760 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "1",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "3.5",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1417421352,
+  "bounds": {
+    "minlat": -12.0292958,
+    "minlon": -77.1141156,
+    "maxlat": -12.0292588,
+    "maxlon": -77.1140729
+  },
+  "geometry": [
+    { "lat": -12.0292740, "lon": -77.1141156 },
+    { "lat": -12.0292958, "lon": -77.1141048 },
+    { "lat": -12.0292807, "lon": -77.1140729 },
+    { "lat": -12.0292588, "lon": -77.1140837 },
+    { "lat": -12.0292740, "lon": -77.1141156 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "1",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "3.5",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1417421353,
+  "bounds": {
+    "minlat": -12.0296280,
+    "minlon": -77.1139532,
+    "maxlat": -12.0295905,
+    "maxlon": -77.1139102
+  },
+  "geometry": [
+    { "lat": -12.0296056, "lon": -77.1139532 },
+    { "lat": -12.0296280, "lon": -77.1139421 },
+    { "lat": -12.0296129, "lon": -77.1139102 },
+    { "lat": -12.0295905, "lon": -77.1139213 },
+    { "lat": -12.0296056, "lon": -77.1139532 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "1",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "3.5",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1417421354,
+  "bounds": {
+    "minlat": -12.0299627,
+    "minlon": -77.1137907,
+    "maxlat": -12.0299226,
+    "maxlon": -77.1137464
+  },
+  "geometry": [
+    { "lat": -12.0299377, "lon": -77.1137907 },
+    { "lat": -12.0299627, "lon": -77.1137783 },
+    { "lat": -12.0299476, "lon": -77.1137464 },
+    { "lat": -12.0299226, "lon": -77.1137588 },
+    { "lat": -12.0299377, "lon": -77.1137907 }
+  ],
+  "tags": {
+    "building:levels": "1",
+    "building:part": "yes",
+    "height": "3.5"
+  }
+},
+{
+  "type": "way",
+  "id": 1417421355,
+  "bounds": {
+    "minlat": -12.0302877,
+    "minlon": -77.1136302,
+    "maxlat": -12.0302507,
+    "maxlon": -77.1135874
+  },
+  "geometry": [
+    { "lat": -12.0302659, "lon": -77.1136302 },
+    { "lat": -12.0302877, "lon": -77.1136194 },
+    { "lat": -12.0302725, "lon": -77.1135874 },
+    { "lat": -12.0302507, "lon": -77.1135982 },
+    { "lat": -12.0302659, "lon": -77.1136302 }
+  ],
+  "tags": {
+    "building:levels": "1",
+    "building:part": "yes",
+    "height": "3.5"
+  }
+},
+{
+  "type": "way",
+  "id": 1417421356,
+  "bounds": {
+    "minlat": -12.0307484,
+    "minlon": -77.1133996,
+    "maxlat": -12.0306974,
+    "maxlon": -77.1133492
+  },
+  "geometry": [
+    { "lat": -12.0307129, "lon": -77.1133996 },
+    { "lat": -12.0307484, "lon": -77.1133821 },
+    { "lat": -12.0307328, "lon": -77.1133492 },
+    { "lat": -12.0306974, "lon": -77.1133667 },
+    { "lat": -12.0307129, "lon": -77.1133996 }
+  ],
+  "tags": {
+    "building:levels": "1",
+    "building:part": "yes",
+    "height": "3.5"
+  }
+},
+{
+  "type": "way",
+  "id": 1417421378,
+  "bounds": {
+    "minlat": -12.0314371,
+    "minlon": -77.1153321,
+    "maxlat": -12.0312726,
+    "maxlon": -77.1151837
+  },
+  "geometry": [
+    { "lat": -12.0313557, "lon": -77.1153321 },
+    { "lat": -12.0314371, "lon": -77.1152713 },
+    { "lat": -12.0313930, "lon": -77.1151837 },
+    { "lat": -12.0312939, "lon": -77.1152268 },
+    { "lat": -12.0312726, "lon": -77.1153102 },
+    { "lat": -12.0313557, "lon": -77.1153321 }
+  ],
+  "tags": {
+    "building:levels": "9",
+    "building:part": "roof",
+    "height": "30",
+    "min_height": "27.5"
+  }
+},
+{
+  "type": "way",
+  "id": 1417455214,
+  "bounds": {
+    "minlat": -12.0308689,
+    "minlon": -77.1136543,
+    "maxlat": -12.0308151,
+    "maxlon": -77.1135980
+  },
+  "geometry": [
+    { "lat": -12.0308689, "lon": -77.1136367 },
+    { "lat": -12.0308505, "lon": -77.1135980 },
+    { "lat": -12.0308151, "lon": -77.1136155 },
+    { "lat": -12.0308334, "lon": -77.1136543 },
+    { "lat": -12.0308689, "lon": -77.1136367 }
+  ],
+  "tags": {
+    "area": "yes",
+    "building:colour": "#b3b3b3",
+    "building:levels": "1",
+    "building:material": "metal",
+    "building:part": "column",
+    "height": "3.5",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1417455215,
+  "bounds": {
+    "minlat": -12.0317656,
+    "minlon": -77.1177496,
+    "maxlat": -12.0317061,
+    "maxlon": -77.1176931
+  },
+  "geometry": [
+    { "lat": -12.0317229, "lon": -77.1177496 },
+    { "lat": -12.0317061, "lon": -77.1177142 },
+    { "lat": -12.0317488, "lon": -77.1176931 },
+    { "lat": -12.0317656, "lon": -77.1177285 },
+    { "lat": -12.0317229, "lon": -77.1177496 }
+  ],
+  "tags": {
+    "area": "yes",
+    "building:colour": "#b3b3b3",
+    "building:levels": "1",
+    "building:material": "metal",
+    "building:part": "column",
+    "height": "3.5",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418116730,
+  "bounds": {
+    "minlat": -12.0277401,
+    "minlon": -77.1151540,
+    "maxlat": -12.0277049,
+    "maxlon": -77.1151167
+  },
+  "geometry": [
+    { "lat": -12.0277401, "lon": -77.1151428 },
+    { "lat": -12.0277264, "lon": -77.1151167 },
+    { "lat": -12.0277049, "lon": -77.1151274 },
+    { "lat": -12.0277175, "lon": -77.1151540 },
+    { "lat": -12.0277401, "lon": -77.1151428 }
+  ],
+  "tags": {
+    "building:levels": "1",
+    "building:part": "column",
+    "height": "3.5"
+  }
+},
+{
+  "type": "way",
+  "id": 1418116731,
+  "bounds": {
+    "minlat": -12.0276911,
+    "minlon": -77.1150536,
+    "maxlat": -12.0276617,
+    "maxlon": -77.1150254
+  },
+  "geometry": [
+    { "lat": -12.0276700, "lon": -77.1150536 },
+    { "lat": -12.0276911, "lon": -77.1150420 },
+    { "lat": -12.0276832, "lon": -77.1150254 },
+    { "lat": -12.0276734, "lon": -77.1150302 },
+    { "lat": -12.0276617, "lon": -77.1150360 },
+    { "lat": -12.0276700, "lon": -77.1150536 }
+  ],
+  "tags": {
+    "building:levels": "1",
+    "building:part": "column",
+    "height": "3.5"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570014,
+  "bounds": {
+    "minlat": -12.0302991,
+    "minlon": -77.1139548,
+    "maxlat": -12.0302252,
+    "maxlon": -77.1138665
+  },
+  "geometry": [
+    { "lat": -12.0302563, "lon": -77.1139548 },
+    { "lat": -12.0302991, "lon": -77.1139343 },
+    { "lat": -12.0302680, "lon": -77.1138665 },
+    { "lat": -12.0302252, "lon": -77.1138870 },
+    { "lat": -12.0302563, "lon": -77.1139548 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "5",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "15",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570017,
+  "bounds": {
+    "minlat": -12.0289643,
+    "minlon": -77.1151845,
+    "maxlat": -12.0288779,
+    "maxlon": -77.1151090
+  },
+  "geometry": [
+    { "lat": -12.0289643, "lon": -77.1151528 },
+    { "lat": -12.0289443, "lon": -77.1151090 },
+    { "lat": -12.0288779, "lon": -77.1151408 },
+    { "lat": -12.0288979, "lon": -77.1151845 },
+    { "lat": -12.0289643, "lon": -77.1151528 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "5",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "15",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570018,
+  "bounds": {
+    "minlat": -12.0311570,
+    "minlon": -77.1179300,
+    "maxlat": -12.0310811,
+    "maxlon": -77.1178413
+  },
+  "geometry": [
+    { "lat": -12.0311152, "lon": -77.1179300 },
+    { "lat": -12.0311570, "lon": -77.1179076 },
+    { "lat": -12.0311229, "lon": -77.1178413 },
+    { "lat": -12.0310811, "lon": -77.1178637 },
+    { "lat": -12.0311152, "lon": -77.1179300 }
+  ],
+  "tags": {
+    "building:levels": "5",
+    "building:part": "yes",
+    "height": "15"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570019,
+  "bounds": {
+    "minlat": -12.0295049,
+    "minlon": -77.1160447,
+    "maxlat": -12.0293903,
+    "maxlon": -77.1159531
+  },
+  "geometry": [
+    { "lat": -12.0293903, "lon": -77.1160009 },
+    { "lat": -12.0294118, "lon": -77.1160447 },
+    { "lat": -12.0295049, "lon": -77.1159968 },
+    { "lat": -12.0294834, "lon": -77.1159531 },
+    { "lat": -12.0293903, "lon": -77.1160009 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "5",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "15",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570021,
+  "bounds": {
+    "minlat": -12.0297693,
+    "minlon": -77.1172349,
+    "maxlat": -12.0296961,
+    "maxlon": -77.1171441
+  },
+  "geometry": [
+    { "lat": -12.0296961, "lon": -77.1171632 },
+    { "lat": -12.0297276, "lon": -77.1172349 },
+    { "lat": -12.0297693, "lon": -77.1172158 },
+    { "lat": -12.0297378, "lon": -77.1171441 },
+    { "lat": -12.0296961, "lon": -77.1171632 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "5",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "15",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570022,
+  "bounds": {
+    "minlat": -12.0247728,
+    "minlon": -77.1187505,
+    "maxlat": -12.0246999,
+    "maxlon": -77.1186727
+  },
+  "geometry": [
+    { "lat": -12.0246999, "lon": -77.1186959 },
+    { "lat": -12.0247256, "lon": -77.1187505 },
+    { "lat": -12.0247728, "lon": -77.1187275 },
+    { "lat": -12.0247470, "lon": -77.1186727 },
+    { "lat": -12.0246999, "lon": -77.1186959 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "5",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "15",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570023,
+  "bounds": {
+    "minlat": -12.0295166,
+    "minlon": -77.1158662,
+    "maxlat": -12.0294787,
+    "maxlon": -77.1158281
+  },
+  "geometry": [
+    { "lat": -12.0294787, "lon": -77.1158419 },
+    { "lat": -12.0294914, "lon": -77.1158662 },
+    { "lat": -12.0295166, "lon": -77.1158523 },
+    { "lat": -12.0295038, "lon": -77.1158281 },
+    { "lat": -12.0294787, "lon": -77.1158419 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570024,
+  "bounds": {
+    "minlat": -12.0294334,
+    "minlon": -77.1156901,
+    "maxlat": -12.0293955,
+    "maxlon": -77.1156520
+  },
+  "geometry": [
+    { "lat": -12.0293955, "lon": -77.1156658 },
+    { "lat": -12.0294083, "lon": -77.1156901 },
+    { "lat": -12.0294334, "lon": -77.1156763 },
+    { "lat": -12.0294206, "lon": -77.1156520 },
+    { "lat": -12.0293955, "lon": -77.1156658 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570025,
+  "bounds": {
+    "minlat": -12.0296372,
+    "minlon": -77.1158069,
+    "maxlat": -12.0295993,
+    "maxlon": -77.1157688
+  },
+  "geometry": [
+    { "lat": -12.0295993, "lon": -77.1157826 },
+    { "lat": -12.0296120, "lon": -77.1158069 },
+    { "lat": -12.0296372, "lon": -77.1157931 },
+    { "lat": -12.0296244, "lon": -77.1157688 },
+    { "lat": -12.0295993, "lon": -77.1157826 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570026,
+  "bounds": {
+    "minlat": -12.0295558,
+    "minlon": -77.1156315,
+    "maxlat": -12.0295179,
+    "maxlon": -77.1155934
+  },
+  "geometry": [
+    { "lat": -12.0295179, "lon": -77.1156073 },
+    { "lat": -12.0295306, "lon": -77.1156315 },
+    { "lat": -12.0295558, "lon": -77.1156177 },
+    { "lat": -12.0295430, "lon": -77.1155934 },
+    { "lat": -12.0295179, "lon": -77.1156073 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570027,
+  "bounds": {
+    "minlat": -12.0297265,
+    "minlon": -77.1155494,
+    "maxlat": -12.0296886,
+    "maxlon": -77.1155113
+  },
+  "geometry": [
+    { "lat": -12.0296886, "lon": -77.1155251 },
+    { "lat": -12.0297014, "lon": -77.1155494 },
+    { "lat": -12.0297265, "lon": -77.1155356 },
+    { "lat": -12.0297138, "lon": -77.1155113 },
+    { "lat": -12.0296886, "lon": -77.1155251 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570028,
+  "bounds": {
+    "minlat": -12.0298087,
+    "minlon": -77.1157221,
+    "maxlat": -12.0297708,
+    "maxlon": -77.1156840
+  },
+  "geometry": [
+    { "lat": -12.0297708, "lon": -77.1156978 },
+    { "lat": -12.0297835, "lon": -77.1157221 },
+    { "lat": -12.0298087, "lon": -77.1157083 },
+    { "lat": -12.0297959, "lon": -77.1156840 },
+    { "lat": -12.0297708, "lon": -77.1156978 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570029,
+  "bounds": {
+    "minlat": -12.0298473,
+    "minlon": -77.1154884,
+    "maxlat": -12.0298094,
+    "maxlon": -77.1154503
+  },
+  "geometry": [
+    { "lat": -12.0298094, "lon": -77.1154641 },
+    { "lat": -12.0298222, "lon": -77.1154884 },
+    { "lat": -12.0298473, "lon": -77.1154746 },
+    { "lat": -12.0298346, "lon": -77.1154503 },
+    { "lat": -12.0298094, "lon": -77.1154641 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570030,
+  "bounds": {
+    "minlat": -12.0299292,
+    "minlon": -77.1156606,
+    "maxlat": -12.0298913,
+    "maxlon": -77.1156226
+  },
+  "geometry": [
+    { "lat": -12.0298913, "lon": -77.1156364 },
+    { "lat": -12.0299041, "lon": -77.1156606 },
+    { "lat": -12.0299292, "lon": -77.1156468 },
+    { "lat": -12.0299165, "lon": -77.1156226 },
+    { "lat": -12.0298913, "lon": -77.1156364 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570031,
+  "bounds": {
+    "minlat": -12.0300199,
+    "minlon": -77.1154048,
+    "maxlat": -12.0299820,
+    "maxlon": -77.1153667
+  },
+  "geometry": [
+    { "lat": -12.0299820, "lon": -77.1153805 },
+    { "lat": -12.0299947, "lon": -77.1154048 },
+    { "lat": -12.0300199, "lon": -77.1153910 },
+    { "lat": -12.0300071, "lon": -77.1153667 },
+    { "lat": -12.0299820, "lon": -77.1153805 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570032,
+  "bounds": {
+    "minlat": -12.0301012,
+    "minlon": -77.1155757,
+    "maxlat": -12.0300633,
+    "maxlon": -77.1155376
+  },
+  "geometry": [
+    { "lat": -12.0300633, "lon": -77.1155514 },
+    { "lat": -12.0300760, "lon": -77.1155757 },
+    { "lat": -12.0301012, "lon": -77.1155618 },
+    { "lat": -12.0300884, "lon": -77.1155376 },
+    { "lat": -12.0300633, "lon": -77.1155514 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570033,
+  "bounds": {
+    "minlat": -12.0301411,
+    "minlon": -77.1153445,
+    "maxlat": -12.0301032,
+    "maxlon": -77.1153064
+  },
+  "geometry": [
+    { "lat": -12.0301032, "lon": -77.1153203 },
+    { "lat": -12.0301160, "lon": -77.1153445 },
+    { "lat": -12.0301411, "lon": -77.1153307 },
+    { "lat": -12.0301284, "lon": -77.1153064 },
+    { "lat": -12.0301032, "lon": -77.1153203 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570034,
+  "bounds": {
+    "minlat": -12.0302228,
+    "minlon": -77.1155163,
+    "maxlat": -12.0301849,
+    "maxlon": -77.1154782
+  },
+  "geometry": [
+    { "lat": -12.0301849, "lon": -77.1154920 },
+    { "lat": -12.0301977, "lon": -77.1155163 },
+    { "lat": -12.0302228, "lon": -77.1155024 },
+    { "lat": -12.0302101, "lon": -77.1154782 },
+    { "lat": -12.0301849, "lon": -77.1154920 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570035,
+  "bounds": {
+    "minlat": -12.0303060,
+    "minlon": -77.1156909,
+    "maxlat": -12.0302682,
+    "maxlon": -77.1156528
+  },
+  "geometry": [
+    { "lat": -12.0302682, "lon": -77.1156666 },
+    { "lat": -12.0302809, "lon": -77.1156909 },
+    { "lat": -12.0303060, "lon": -77.1156770 },
+    { "lat": -12.0302933, "lon": -77.1156528 },
+    { "lat": -12.0302791, "lon": -77.1156606 },
+    { "lat": -12.0302682, "lon": -77.1156666 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570036,
+  "bounds": {
+    "minlat": -12.0301846,
+    "minlon": -77.1157499,
+    "maxlat": -12.0301468,
+    "maxlon": -77.1157118
+  },
+  "geometry": [
+    { "lat": -12.0301468, "lon": -77.1157256 },
+    { "lat": -12.0301595, "lon": -77.1157499 },
+    { "lat": -12.0301846, "lon": -77.1157361 },
+    { "lat": -12.0301719, "lon": -77.1157118 },
+    { "lat": -12.0301468, "lon": -77.1157256 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570037,
+  "bounds": {
+    "minlat": -12.0300138,
+    "minlon": -77.1158351,
+    "maxlat": -12.0299759,
+    "maxlon": -77.1157970
+  },
+  "geometry": [
+    { "lat": -12.0299759, "lon": -77.1158108 },
+    { "lat": -12.0299887, "lon": -77.1158351 },
+    { "lat": -12.0300138, "lon": -77.1158213 },
+    { "lat": -12.0300011, "lon": -77.1157970 },
+    { "lat": -12.0299759, "lon": -77.1158108 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570038,
+  "bounds": {
+    "minlat": -12.0300959,
+    "minlon": -77.1160076,
+    "maxlat": -12.0300580,
+    "maxlon": -77.1159695
+  },
+  "geometry": [
+    { "lat": -12.0300580, "lon": -77.1159834 },
+    { "lat": -12.0300707, "lon": -77.1160076 },
+    { "lat": -12.0300959, "lon": -77.1159938 },
+    { "lat": -12.0300831, "lon": -77.1159695 },
+    { "lat": -12.0300580, "lon": -77.1159834 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570039,
+  "bounds": {
+    "minlat": -12.0299750,
+    "minlon": -77.1160691,
+    "maxlat": -12.0299371,
+    "maxlon": -77.1160310
+  },
+  "geometry": [
+    { "lat": -12.0299371, "lon": -77.1160448 },
+    { "lat": -12.0299499, "lon": -77.1160691 },
+    { "lat": -12.0299750, "lon": -77.1160553 },
+    { "lat": -12.0299622, "lon": -77.1160310 },
+    { "lat": -12.0299371, "lon": -77.1160448 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570040,
+  "bounds": {
+    "minlat": -12.0302676,
+    "minlon": -77.1159245,
+    "maxlat": -12.0302297,
+    "maxlon": -77.1158864
+  },
+  "geometry": [
+    { "lat": -12.0302297, "lon": -77.1159002 },
+    { "lat": -12.0302425, "lon": -77.1159245 },
+    { "lat": -12.0302676, "lon": -77.1159107 },
+    { "lat": -12.0302548, "lon": -77.1158864 },
+    { "lat": -12.0302297, "lon": -77.1159002 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570041,
+  "bounds": {
+    "minlat": -12.0303893,
+    "minlon": -77.1158651,
+    "maxlat": -12.0303514,
+    "maxlon": -77.1158271
+  },
+  "geometry": [
+    { "lat": -12.0303514, "lon": -77.1158409 },
+    { "lat": -12.0303641, "lon": -77.1158651 },
+    { "lat": -12.0303893, "lon": -77.1158513 },
+    { "lat": -12.0303765, "lon": -77.1158271 },
+    { "lat": -12.0303514, "lon": -77.1158409 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570042,
+  "bounds": {
+    "minlat": -12.0298918,
+    "minlon": -77.1158969,
+    "maxlat": -12.0298539,
+    "maxlon": -77.1158589
+  },
+  "geometry": [
+    { "lat": -12.0298539, "lon": -77.1158727 },
+    { "lat": -12.0298667, "lon": -77.1158969 },
+    { "lat": -12.0298918, "lon": -77.1158831 },
+    { "lat": -12.0298791, "lon": -77.1158589 },
+    { "lat": -12.0298539, "lon": -77.1158727 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570043,
+  "bounds": {
+    "minlat": -12.0297206,
+    "minlon": -77.1159807,
+    "maxlat": -12.0296827,
+    "maxlon": -77.1159427
+  },
+  "geometry": [
+    { "lat": -12.0296827, "lon": -77.1159565 },
+    { "lat": -12.0296955, "lon": -77.1159807 },
+    { "lat": -12.0297206, "lon": -77.1159669 },
+    { "lat": -12.0297078, "lon": -77.1159427 },
+    { "lat": -12.0296827, "lon": -77.1159565 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570044,
+  "bounds": {
+    "minlat": -12.0296798,
+    "minlon": -77.1162112,
+    "maxlat": -12.0296419,
+    "maxlon": -77.1161732
+  },
+  "geometry": [
+    { "lat": -12.0296419, "lon": -77.1161870 },
+    { "lat": -12.0296547, "lon": -77.1162112 },
+    { "lat": -12.0296798, "lon": -77.1161974 },
+    { "lat": -12.0296671, "lon": -77.1161732 },
+    { "lat": -12.0296419, "lon": -77.1161870 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570045,
+  "bounds": {
+    "minlat": -12.0298035,
+    "minlon": -77.1161518,
+    "maxlat": -12.0297656,
+    "maxlon": -77.1161137
+  },
+  "geometry": [
+    { "lat": -12.0297656, "lon": -77.1161275 },
+    { "lat": -12.0297784, "lon": -77.1161518 },
+    { "lat": -12.0298035, "lon": -77.1161380 },
+    { "lat": -12.0297907, "lon": -77.1161137 },
+    { "lat": -12.0297656, "lon": -77.1161275 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570046,
+  "bounds": {
+    "minlat": -12.0299323,
+    "minlon": -77.1164268,
+    "maxlat": -12.0298944,
+    "maxlon": -77.1163887
+  },
+  "geometry": [
+    { "lat": -12.0298944, "lon": -77.1164025 },
+    { "lat": -12.0299072, "lon": -77.1164268 },
+    { "lat": -12.0299323, "lon": -77.1164129 },
+    { "lat": -12.0299196, "lon": -77.1163887 },
+    { "lat": -12.0298944, "lon": -77.1164025 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570047,
+  "bounds": {
+    "minlat": -12.0298120,
+    "minlon": -77.1164878,
+    "maxlat": -12.0297741,
+    "maxlon": -77.1164497
+  },
+  "geometry": [
+    { "lat": -12.0297741, "lon": -77.1164636 },
+    { "lat": -12.0297869, "lon": -77.1164878 },
+    { "lat": -12.0298120, "lon": -77.1164740 },
+    { "lat": -12.0297993, "lon": -77.1164497 },
+    { "lat": -12.0297741, "lon": -77.1164636 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570048,
+  "bounds": {
+    "minlat": -12.0298925,
+    "minlon": -77.1166597,
+    "maxlat": -12.0298546,
+    "maxlon": -77.1166216
+  },
+  "geometry": [
+    { "lat": -12.0298546, "lon": -77.1166354 },
+    { "lat": -12.0298673, "lon": -77.1166597 },
+    { "lat": -12.0298925, "lon": -77.1166458 },
+    { "lat": -12.0298797, "lon": -77.1166216 },
+    { "lat": -12.0298546, "lon": -77.1166354 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570049,
+  "bounds": {
+    "minlat": -12.0300173,
+    "minlon": -77.1165987,
+    "maxlat": -12.0299794,
+    "maxlon": -77.1165607
+  },
+  "geometry": [
+    { "lat": -12.0299794, "lon": -77.1165745 },
+    { "lat": -12.0299922, "lon": -77.1165987 },
+    { "lat": -12.0300173, "lon": -77.1165849 },
+    { "lat": -12.0300045, "lon": -77.1165607 },
+    { "lat": -12.0299794, "lon": -77.1165745 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570050,
+  "bounds": {
+    "minlat": -12.0301859,
+    "minlon": -77.1165135,
+    "maxlat": -12.0301480,
+    "maxlon": -77.1164754
+  },
+  "geometry": [
+    { "lat": -12.0301480, "lon": -77.1164892 },
+    { "lat": -12.0301607, "lon": -77.1165135 },
+    { "lat": -12.0301859, "lon": -77.1164996 },
+    { "lat": -12.0301731, "lon": -77.1164754 },
+    { "lat": -12.0301480, "lon": -77.1164892 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570051,
+  "bounds": {
+    "minlat": -12.0301034,
+    "minlon": -77.1163410,
+    "maxlat": -12.0300655,
+    "maxlon": -77.1163029
+  },
+  "geometry": [
+    { "lat": -12.0300655, "lon": -77.1163168 },
+    { "lat": -12.0300782, "lon": -77.1163410 },
+    { "lat": -12.0301034, "lon": -77.1163272 },
+    { "lat": -12.0300906, "lon": -77.1163029 },
+    { "lat": -12.0300655, "lon": -77.1163168 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570052,
+  "bounds": {
+    "minlat": -12.0302255,
+    "minlon": -77.1162794,
+    "maxlat": -12.0301876,
+    "maxlon": -77.1162413
+  },
+  "geometry": [
+    { "lat": -12.0301876, "lon": -77.1162551 },
+    { "lat": -12.0302003, "lon": -77.1162794 },
+    { "lat": -12.0302255, "lon": -77.1162655 },
+    { "lat": -12.0302127, "lon": -77.1162413 },
+    { "lat": -12.0301876, "lon": -77.1162551 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570053,
+  "bounds": {
+    "minlat": -12.0303076,
+    "minlon": -77.1164518,
+    "maxlat": -12.0302697,
+    "maxlon": -77.1164137
+  },
+  "geometry": [
+    { "lat": -12.0302697, "lon": -77.1164275 },
+    { "lat": -12.0302825, "lon": -77.1164518 },
+    { "lat": -12.0303076, "lon": -77.1164380 },
+    { "lat": -12.0302948, "lon": -77.1164137 },
+    { "lat": -12.0302697, "lon": -77.1164275 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570054,
+  "bounds": {
+    "minlat": -12.0304782,
+    "minlon": -77.1163665,
+    "maxlat": -12.0304403,
+    "maxlon": -77.1163285
+  },
+  "geometry": [
+    { "lat": -12.0304403, "lon": -77.1163423 },
+    { "lat": -12.0304531, "lon": -77.1163665 },
+    { "lat": -12.0304782, "lon": -77.1163527 },
+    { "lat": -12.0304655, "lon": -77.1163285 },
+    { "lat": -12.0304403, "lon": -77.1163423 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570055,
+  "bounds": {
+    "minlat": -12.0303954,
+    "minlon": -77.1161954,
+    "maxlat": -12.0303576,
+    "maxlon": -77.1161574
+  },
+  "geometry": [
+    { "lat": -12.0303576, "lon": -77.1161712 },
+    { "lat": -12.0303703, "lon": -77.1161954 },
+    { "lat": -12.0303954, "lon": -77.1161816 },
+    { "lat": -12.0303827, "lon": -77.1161574 },
+    { "lat": -12.0303576, "lon": -77.1161712 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570056,
+  "bounds": {
+    "minlat": -12.0305173,
+    "minlon": -77.1161343,
+    "maxlat": -12.0304794,
+    "maxlon": -77.1160962
+  },
+  "geometry": [
+    { "lat": -12.0304794, "lon": -77.1161100 },
+    { "lat": -12.0304922, "lon": -77.1161343 },
+    { "lat": -12.0305173, "lon": -77.1161204 },
+    { "lat": -12.0305046, "lon": -77.1160962 },
+    { "lat": -12.0304794, "lon": -77.1161100 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570057,
+  "bounds": {
+    "minlat": -12.0305986,
+    "minlon": -77.1163061,
+    "maxlat": -12.0305607,
+    "maxlon": -77.1162681
+  },
+  "geometry": [
+    { "lat": -12.0305607, "lon": -77.1162819 },
+    { "lat": -12.0305735, "lon": -77.1163061 },
+    { "lat": -12.0305986, "lon": -77.1162923 },
+    { "lat": -12.0305858, "lon": -77.1162681 },
+    { "lat": -12.0305607, "lon": -77.1162819 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570058,
+  "bounds": {
+    "minlat": -12.0306832,
+    "minlon": -77.1164802,
+    "maxlat": -12.0306453,
+    "maxlon": -77.1164421
+  },
+  "geometry": [
+    { "lat": -12.0306453, "lon": -77.1164559 },
+    { "lat": -12.0306581, "lon": -77.1164802 },
+    { "lat": -12.0306832, "lon": -77.1164664 },
+    { "lat": -12.0306705, "lon": -77.1164421 },
+    { "lat": -12.0306453, "lon": -77.1164559 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570059,
+  "bounds": {
+    "minlat": -12.0305597,
+    "minlon": -77.1165422,
+    "maxlat": -12.0305218,
+    "maxlon": -77.1165041
+  },
+  "geometry": [
+    { "lat": -12.0305218, "lon": -77.1165179 },
+    { "lat": -12.0305346, "lon": -77.1165422 },
+    { "lat": -12.0305597, "lon": -77.1165284 },
+    { "lat": -12.0305470, "lon": -77.1165041 },
+    { "lat": -12.0305218, "lon": -77.1165179 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570060,
+  "bounds": {
+    "minlat": -12.0303878,
+    "minlon": -77.1166249,
+    "maxlat": -12.0303499,
+    "maxlon": -77.1165868
+  },
+  "geometry": [
+    { "lat": -12.0303499, "lon": -77.1166007 },
+    { "lat": -12.0303626, "lon": -77.1166249 },
+    { "lat": -12.0303878, "lon": -77.1166111 },
+    { "lat": -12.0303750, "lon": -77.1165868 },
+    { "lat": -12.0303499, "lon": -77.1166007 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570061,
+  "bounds": {
+    "minlat": -12.0302685,
+    "minlon": -77.1166844,
+    "maxlat": -12.0302306,
+    "maxlon": -77.1166463
+  },
+  "geometry": [
+    { "lat": -12.0302306, "lon": -77.1166601 },
+    { "lat": -12.0302434, "lon": -77.1166844 },
+    { "lat": -12.0302685, "lon": -77.1166705 },
+    { "lat": -12.0302558, "lon": -77.1166463 },
+    { "lat": -12.0302306, "lon": -77.1166601 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570062,
+  "bounds": {
+    "minlat": -12.0301013,
+    "minlon": -77.1167717,
+    "maxlat": -12.0300634,
+    "maxlon": -77.1167336
+  },
+  "geometry": [
+    { "lat": -12.0300634, "lon": -77.1167474 },
+    { "lat": -12.0300762, "lon": -77.1167717 },
+    { "lat": -12.0301013, "lon": -77.1167579 },
+    { "lat": -12.0300885, "lon": -77.1167336 },
+    { "lat": -12.0300634, "lon": -77.1167474 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570063,
+  "bounds": {
+    "minlat": -12.0299782,
+    "minlon": -77.1168314,
+    "maxlat": -12.0299403,
+    "maxlon": -77.1167933
+  },
+  "geometry": [
+    { "lat": -12.0299403, "lon": -77.1168071 },
+    { "lat": -12.0299530, "lon": -77.1168314 },
+    { "lat": -12.0299782, "lon": -77.1168176 },
+    { "lat": -12.0299654, "lon": -77.1167933 },
+    { "lat": -12.0299403, "lon": -77.1168071 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570064,
+  "bounds": {
+    "minlat": -12.0300574,
+    "minlon": -77.1170028,
+    "maxlat": -12.0300195,
+    "maxlon": -77.1169647
+  },
+  "geometry": [
+    { "lat": -12.0300195, "lon": -77.1169785 },
+    { "lat": -12.0300322, "lon": -77.1170028 },
+    { "lat": -12.0300574, "lon": -77.1169889 },
+    { "lat": -12.0300446, "lon": -77.1169647 },
+    { "lat": -12.0300195, "lon": -77.1169785 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570065,
+  "bounds": {
+    "minlat": -12.0301799,
+    "minlon": -77.1169441,
+    "maxlat": -12.0301420,
+    "maxlon": -77.1169061
+  },
+  "geometry": [
+    { "lat": -12.0301420, "lon": -77.1169199 },
+    { "lat": -12.0301547, "lon": -77.1169441 },
+    { "lat": -12.0301799, "lon": -77.1169303 },
+    { "lat": -12.0301671, "lon": -77.1169061 },
+    { "lat": -12.0301420, "lon": -77.1169199 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570066,
+  "bounds": {
+    "minlat": -12.0303500,
+    "minlon": -77.1168601,
+    "maxlat": -12.0303121,
+    "maxlon": -77.1168220
+  },
+  "geometry": [
+    { "lat": -12.0303121, "lon": -77.1168358 },
+    { "lat": -12.0303248, "lon": -77.1168601 },
+    { "lat": -12.0303500, "lon": -77.1168463 },
+    { "lat": -12.0303372, "lon": -77.1168220 },
+    { "lat": -12.0303121, "lon": -77.1168358 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570067,
+  "bounds": {
+    "minlat": -12.0304730,
+    "minlon": -77.1167984,
+    "maxlat": -12.0304351,
+    "maxlon": -77.1167603
+  },
+  "geometry": [
+    { "lat": -12.0304351, "lon": -77.1167741 },
+    { "lat": -12.0304479, "lon": -77.1167984 },
+    { "lat": -12.0304730, "lon": -77.1167846 },
+    { "lat": -12.0304603, "lon": -77.1167603 },
+    { "lat": -12.0304351, "lon": -77.1167741 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570068,
+  "bounds": {
+    "minlat": -12.0306426,
+    "minlon": -77.1167160,
+    "maxlat": -12.0306047,
+    "maxlon": -77.1166779
+  },
+  "geometry": [
+    { "lat": -12.0306047, "lon": -77.1166917 },
+    { "lat": -12.0306175, "lon": -77.1167160 },
+    { "lat": -12.0306426, "lon": -77.1167022 },
+    { "lat": -12.0306299, "lon": -77.1166779 },
+    { "lat": -12.0306047, "lon": -77.1166917 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570069,
+  "bounds": {
+    "minlat": -12.0307653,
+    "minlon": -77.1166545,
+    "maxlat": -12.0307274,
+    "maxlon": -77.1166164
+  },
+  "geometry": [
+    { "lat": -12.0307274, "lon": -77.1166302 },
+    { "lat": -12.0307402, "lon": -77.1166545 },
+    { "lat": -12.0307653, "lon": -77.1166407 },
+    { "lat": -12.0307526, "lon": -77.1166164 },
+    { "lat": -12.0307274, "lon": -77.1166302 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570070,
+  "bounds": {
+    "minlat": -12.0298840,
+    "minlon": -77.1170853,
+    "maxlat": -12.0298461,
+    "maxlon": -77.1170472
+  },
+  "geometry": [
+    { "lat": -12.0298461, "lon": -77.1170610 },
+    { "lat": -12.0298588, "lon": -77.1170853 },
+    { "lat": -12.0298840, "lon": -77.1170714 },
+    { "lat": -12.0298712, "lon": -77.1170472 },
+    { "lat": -12.0298461, "lon": -77.1170610 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570071,
+  "bounds": {
+    "minlat": -12.0298033,
+    "minlon": -77.1169116,
+    "maxlat": -12.0297654,
+    "maxlon": -77.1168735
+  },
+  "geometry": [
+    { "lat": -12.0297654, "lon": -77.1168873 },
+    { "lat": -12.0297781, "lon": -77.1169116 },
+    { "lat": -12.0298033, "lon": -77.1168978 },
+    { "lat": -12.0297905, "lon": -77.1168735 },
+    { "lat": -12.0297654, "lon": -77.1168873 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570072,
+  "bounds": {
+    "minlat": -12.0297226,
+    "minlon": -77.1167432,
+    "maxlat": -12.0296847,
+    "maxlon": -77.1167051
+  },
+  "geometry": [
+    { "lat": -12.0296847, "lon": -77.1167189 },
+    { "lat": -12.0296975, "lon": -77.1167432 },
+    { "lat": -12.0297226, "lon": -77.1167294 },
+    { "lat": -12.0297099, "lon": -77.1167051 },
+    { "lat": -12.0296847, "lon": -77.1167189 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570073,
+  "bounds": {
+    "minlat": -12.0296426,
+    "minlon": -77.1165733,
+    "maxlat": -12.0296047,
+    "maxlon": -77.1165352
+  },
+  "geometry": [
+    { "lat": -12.0296047, "lon": -77.1165490 },
+    { "lat": -12.0296175, "lon": -77.1165733 },
+    { "lat": -12.0296426, "lon": -77.1165594 },
+    { "lat": -12.0296299, "lon": -77.1165352 },
+    { "lat": -12.0296047, "lon": -77.1165490 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570074,
+  "bounds": {
+    "minlat": -12.0295214,
+    "minlon": -77.1166303,
+    "maxlat": -12.0294835,
+    "maxlon": -77.1165923
+  },
+  "geometry": [
+    { "lat": -12.0294835, "lon": -77.1166061 },
+    { "lat": -12.0294963, "lon": -77.1166303 },
+    { "lat": -12.0295214, "lon": -77.1166165 },
+    { "lat": -12.0295087, "lon": -77.1165923 },
+    { "lat": -12.0294835, "lon": -77.1166061 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570075,
+  "bounds": {
+    "minlat": -12.0296025,
+    "minlon": -77.1168003,
+    "maxlat": -12.0295646,
+    "maxlon": -77.1167622
+  },
+  "geometry": [
+    { "lat": -12.0295646, "lon": -77.1167760 },
+    { "lat": -12.0295773, "lon": -77.1168003 },
+    { "lat": -12.0296025, "lon": -77.1167865 },
+    { "lat": -12.0295897, "lon": -77.1167622 },
+    { "lat": -12.0295646, "lon": -77.1167760 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570076,
+  "bounds": {
+    "minlat": -12.0296832,
+    "minlon": -77.1169711,
+    "maxlat": -12.0296453,
+    "maxlon": -77.1169330
+  },
+  "geometry": [
+    { "lat": -12.0296453, "lon": -77.1169469 },
+    { "lat": -12.0296580, "lon": -77.1169711 },
+    { "lat": -12.0296832, "lon": -77.1169573 },
+    { "lat": -12.0296704, "lon": -77.1169330 },
+    { "lat": -12.0296453, "lon": -77.1169469 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570077,
+  "bounds": {
+    "minlat": -12.0293931,
+    "minlon": -77.1163567,
+    "maxlat": -12.0293552,
+    "maxlon": -77.1163186
+  },
+  "geometry": [
+    { "lat": -12.0293552, "lon": -77.1163325 },
+    { "lat": -12.0293680, "lon": -77.1163567 },
+    { "lat": -12.0293931, "lon": -77.1163429 },
+    { "lat": -12.0293804, "lon": -77.1163186 },
+    { "lat": -12.0293552, "lon": -77.1163325 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570078,
+  "bounds": {
+    "minlat": -12.0295086,
+    "minlon": -77.1162981,
+    "maxlat": -12.0294708,
+    "maxlon": -77.1162600
+  },
+  "geometry": [
+    { "lat": -12.0294708, "lon": -77.1162739 },
+    { "lat": -12.0294835, "lon": -77.1162981 },
+    { "lat": -12.0295086, "lon": -77.1162843 },
+    { "lat": -12.0294959, "lon": -77.1162600 },
+    { "lat": -12.0294708, "lon": -77.1162739 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570079,
+  "bounds": {
+    "minlat": -12.0293078,
+    "minlon": -77.1161796,
+    "maxlat": -12.0292700,
+    "maxlon": -77.1161415
+  },
+  "geometry": [
+    { "lat": -12.0292700, "lon": -77.1161553 },
+    { "lat": -12.0292827, "lon": -77.1161796 },
+    { "lat": -12.0293078, "lon": -77.1161658 },
+    { "lat": -12.0292951, "lon": -77.1161415 },
+    { "lat": -12.0292700, "lon": -77.1161553 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570080,
+  "bounds": {
+    "minlat": -12.0292254,
+    "minlon": -77.1160088,
+    "maxlat": -12.0291876,
+    "maxlon": -77.1159708
+  },
+  "geometry": [
+    { "lat": -12.0291876, "lon": -77.1159846 },
+    { "lat": -12.0292003, "lon": -77.1160088 },
+    { "lat": -12.0292254, "lon": -77.1159950 },
+    { "lat": -12.0292127, "lon": -77.1159708 },
+    { "lat": -12.0291876, "lon": -77.1159846 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570081,
+  "bounds": {
+    "minlat": -12.0293426,
+    "minlon": -77.1159524,
+    "maxlat": -12.0293047,
+    "maxlon": -77.1159143
+  },
+  "geometry": [
+    { "lat": -12.0293047, "lon": -77.1159281 },
+    { "lat": -12.0293174, "lon": -77.1159524 },
+    { "lat": -12.0293426, "lon": -77.1159386 },
+    { "lat": -12.0293298, "lon": -77.1159143 },
+    { "lat": -12.0293047, "lon": -77.1159281 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570082,
+  "bounds": {
+    "minlat": -12.0291418,
+    "minlon": -77.1158338,
+    "maxlat": -12.0291039,
+    "maxlon": -77.1157957
+  },
+  "geometry": [
+    { "lat": -12.0291039, "lon": -77.1158095 },
+    { "lat": -12.0291166, "lon": -77.1158338 },
+    { "lat": -12.0291418, "lon": -77.1158199 },
+    { "lat": -12.0291290, "lon": -77.1157957 },
+    { "lat": -12.0291039, "lon": -77.1158095 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570083,
+  "bounds": {
+    "minlat": -12.0294635,
+    "minlon": -77.1165035,
+    "maxlat": -12.0294140,
+    "maxlon": -77.1164430
+  },
+  "geometry": [
+    { "lat": -12.0294140, "lon": -77.1164566 },
+    { "lat": -12.0294367, "lon": -77.1165035 },
+    { "lat": -12.0294635, "lon": -77.1164899 },
+    { "lat": -12.0294408, "lon": -77.1164430 },
+    { "lat": -12.0294140, "lon": -77.1164566 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570084,
+  "bounds": {
+    "minlat": -12.0295830,
+    "minlon": -77.1164447,
+    "maxlat": -12.0295334,
+    "maxlon": -77.1163842
+  },
+  "geometry": [
+    { "lat": -12.0295334, "lon": -77.1163978 },
+    { "lat": -12.0295561, "lon": -77.1164447 },
+    { "lat": -12.0295830, "lon": -77.1164311 },
+    { "lat": -12.0295602, "lon": -77.1163842 },
+    { "lat": -12.0295334, "lon": -77.1163978 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570085,
+  "bounds": {
+    "minlat": -12.0297532,
+    "minlon": -77.1163630,
+    "maxlat": -12.0297037,
+    "maxlon": -77.1163026
+  },
+  "geometry": [
+    { "lat": -12.0297037, "lon": -77.1163162 },
+    { "lat": -12.0297264, "lon": -77.1163630 },
+    { "lat": -12.0297532, "lon": -77.1163494 },
+    { "lat": -12.0297305, "lon": -77.1163026 },
+    { "lat": -12.0297037, "lon": -77.1163162 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570086,
+  "bounds": {
+    "minlat": -12.0298761,
+    "minlon": -77.1163004,
+    "maxlat": -12.0298266,
+    "maxlon": -77.1162399
+  },
+  "geometry": [
+    { "lat": -12.0298266, "lon": -77.1162535 },
+    { "lat": -12.0298493, "lon": -77.1163004 },
+    { "lat": -12.0298761, "lon": -77.1162868 },
+    { "lat": -12.0298534, "lon": -77.1162399 },
+    { "lat": -12.0298266, "lon": -77.1162535 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570087,
+  "bounds": {
+    "minlat": -12.0300477,
+    "minlon": -77.1162174,
+    "maxlat": -12.0299982,
+    "maxlon": -77.1161570
+  },
+  "geometry": [
+    { "lat": -12.0299982, "lon": -77.1161706 },
+    { "lat": -12.0300209, "lon": -77.1162174 },
+    { "lat": -12.0300477, "lon": -77.1162038 },
+    { "lat": -12.0300250, "lon": -77.1161570 },
+    { "lat": -12.0299982, "lon": -77.1161706 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570088,
+  "bounds": {
+    "minlat": -12.0301688,
+    "minlon": -77.1161577,
+    "maxlat": -12.0301193,
+    "maxlon": -77.1160973
+  },
+  "geometry": [
+    { "lat": -12.0301193, "lon": -77.1161109 },
+    { "lat": -12.0301420, "lon": -77.1161577 },
+    { "lat": -12.0301688, "lon": -77.1161441 },
+    { "lat": -12.0301461, "lon": -77.1160973 },
+    { "lat": -12.0301193, "lon": -77.1161109 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570089,
+  "bounds": {
+    "minlat": -12.0303389,
+    "minlon": -77.1160743,
+    "maxlat": -12.0302894,
+    "maxlon": -77.1160138
+  },
+  "geometry": [
+    { "lat": -12.0302894, "lon": -77.1160274 },
+    { "lat": -12.0303121, "lon": -77.1160743 },
+    { "lat": -12.0303389, "lon": -77.1160606 },
+    { "lat": -12.0303162, "lon": -77.1160138 },
+    { "lat": -12.0302894, "lon": -77.1160274 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570090,
+  "bounds": {
+    "minlat": -12.0304609,
+    "minlon": -77.1160125,
+    "maxlat": -12.0304113,
+    "maxlon": -77.1159520
+  },
+  "geometry": [
+    { "lat": -12.0304113, "lon": -77.1159656 },
+    { "lat": -12.0304341, "lon": -77.1160125 },
+    { "lat": -12.0304609, "lon": -77.1159989 },
+    { "lat": -12.0304382, "lon": -77.1159520 },
+    { "lat": -12.0304113, "lon": -77.1159656 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570091,
+  "bounds": {
+    "minlat": -12.0292716,
+    "minlon": -77.1161079,
+    "maxlat": -12.0292220,
+    "maxlon": -77.1160474
+  },
+  "geometry": [
+    { "lat": -12.0292220, "lon": -77.1160610 },
+    { "lat": -12.0292448, "lon": -77.1161079 },
+    { "lat": -12.0292716, "lon": -77.1160943 },
+    { "lat": -12.0292489, "lon": -77.1160474 },
+    { "lat": -12.0292220, "lon": -77.1160610 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570092,
+  "bounds": {
+    "minlat": -12.0293543,
+    "minlon": -77.1162801,
+    "maxlat": -12.0293047,
+    "maxlon": -77.1162196
+  },
+  "geometry": [
+    { "lat": -12.0293047, "lon": -77.1162332 },
+    { "lat": -12.0293274, "lon": -77.1162801 },
+    { "lat": -12.0293543, "lon": -77.1162665 },
+    { "lat": -12.0293315, "lon": -77.1162196 },
+    { "lat": -12.0293047, "lon": -77.1162332 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570093,
+  "bounds": {
+    "minlat": -12.0292875,
+    "minlon": -77.1157746,
+    "maxlat": -12.0292247,
+    "maxlon": -77.1157266
+  },
+  "geometry": [
+    { "lat": -12.0292247, "lon": -77.1157542 },
+    { "lat": -12.0292350, "lon": -77.1157746 },
+    { "lat": -12.0292875, "lon": -77.1157471 },
+    { "lat": -12.0292772, "lon": -77.1157266 },
+    { "lat": -12.0292247, "lon": -77.1157542 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570094,
+  "bounds": {
+    "minlat": -12.0292881,
+    "minlon": -77.1165895,
+    "maxlat": -12.0292385,
+    "maxlon": -77.1165290
+  },
+  "geometry": [
+    { "lat": -12.0292385, "lon": -77.1165426 },
+    { "lat": -12.0292613, "lon": -77.1165895 },
+    { "lat": -12.0292881, "lon": -77.1165759 },
+    { "lat": -12.0292654, "lon": -77.1165290 },
+    { "lat": -12.0292385, "lon": -77.1165426 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570095,
+  "bounds": {
+    "minlat": -12.0291676,
+    "minlon": -77.1166479,
+    "maxlat": -12.0291180,
+    "maxlon": -77.1165874
+  },
+  "geometry": [
+    { "lat": -12.0291180, "lon": -77.1166010 },
+    { "lat": -12.0291408, "lon": -77.1166479 },
+    { "lat": -12.0291676, "lon": -77.1166343 },
+    { "lat": -12.0291449, "lon": -77.1165874 },
+    { "lat": -12.0291180, "lon": -77.1166010 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570096,
+  "bounds": {
+    "minlat": -12.0289927,
+    "minlon": -77.1167308,
+    "maxlat": -12.0289432,
+    "maxlon": -77.1166703
+  },
+  "geometry": [
+    { "lat": -12.0289432, "lon": -77.1166839 },
+    { "lat": -12.0289659, "lon": -77.1167308 },
+    { "lat": -12.0289927, "lon": -77.1167172 },
+    { "lat": -12.0289700, "lon": -77.1166703 },
+    { "lat": -12.0289432, "lon": -77.1166839 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570097,
+  "bounds": {
+    "minlat": -12.0293469,
+    "minlon": -77.1167147,
+    "maxlat": -12.0293090,
+    "maxlon": -77.1166766
+  },
+  "geometry": [
+    { "lat": -12.0293090, "lon": -77.1166905 },
+    { "lat": -12.0293218, "lon": -77.1167147 },
+    { "lat": -12.0293469, "lon": -77.1167009 },
+    { "lat": -12.0293341, "lon": -77.1166766 },
+    { "lat": -12.0293090, "lon": -77.1166905 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570098,
+  "bounds": {
+    "minlat": -12.0292229,
+    "minlon": -77.1167736,
+    "maxlat": -12.0291850,
+    "maxlon": -77.1167355
+  },
+  "geometry": [
+    { "lat": -12.0291850, "lon": -77.1167493 },
+    { "lat": -12.0291978, "lon": -77.1167736 },
+    { "lat": -12.0292229, "lon": -77.1167597 },
+    { "lat": -12.0292101, "lon": -77.1167355 },
+    { "lat": -12.0291850, "lon": -77.1167493 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570099,
+  "bounds": {
+    "minlat": -12.0290531,
+    "minlon": -77.1168557,
+    "maxlat": -12.0290152,
+    "maxlon": -77.1168176
+  },
+  "geometry": [
+    { "lat": -12.0290152, "lon": -77.1168314 },
+    { "lat": -12.0290279, "lon": -77.1168557 },
+    { "lat": -12.0290531, "lon": -77.1168418 },
+    { "lat": -12.0290403, "lon": -77.1168176 },
+    { "lat": -12.0290152, "lon": -77.1168314 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570100,
+  "bounds": {
+    "minlat": -12.0291344,
+    "minlon": -77.1170287,
+    "maxlat": -12.0290965,
+    "maxlon": -77.1169906
+  },
+  "geometry": [
+    { "lat": -12.0290965, "lon": -77.1170045 },
+    { "lat": -12.0291093, "lon": -77.1170287 },
+    { "lat": -12.0291344, "lon": -77.1170149 },
+    { "lat": -12.0291217, "lon": -77.1169906 },
+    { "lat": -12.0290965, "lon": -77.1170045 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570101,
+  "bounds": {
+    "minlat": -12.0293052,
+    "minlon": -77.1169450,
+    "maxlat": -12.0292673,
+    "maxlon": -77.1169069
+  },
+  "geometry": [
+    { "lat": -12.0292673, "lon": -77.1169207 },
+    { "lat": -12.0292800, "lon": -77.1169450 },
+    { "lat": -12.0293052, "lon": -77.1169312 },
+    { "lat": -12.0292924, "lon": -77.1169069 },
+    { "lat": -12.0292673, "lon": -77.1169207 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570102,
+  "bounds": {
+    "minlat": -12.0294278,
+    "minlon": -77.1168882,
+    "maxlat": -12.0293899,
+    "maxlon": -77.1168501
+  },
+  "geometry": [
+    { "lat": -12.0293899, "lon": -77.1168640 },
+    { "lat": -12.0294027, "lon": -77.1168882 },
+    { "lat": -12.0294278, "lon": -77.1168744 },
+    { "lat": -12.0294151, "lon": -77.1168501 },
+    { "lat": -12.0293899, "lon": -77.1168640 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570103,
+  "bounds": {
+    "minlat": -12.0295075,
+    "minlon": -77.1170604,
+    "maxlat": -12.0294696,
+    "maxlon": -77.1170223
+  },
+  "geometry": [
+    { "lat": -12.0294696, "lon": -77.1170362 },
+    { "lat": -12.0294824, "lon": -77.1170604 },
+    { "lat": -12.0295075, "lon": -77.1170466 },
+    { "lat": -12.0294947, "lon": -77.1170223 },
+    { "lat": -12.0294696, "lon": -77.1170362 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570104,
+  "bounds": {
+    "minlat": -12.0293880,
+    "minlon": -77.1171167,
+    "maxlat": -12.0293502,
+    "maxlon": -77.1170786
+  },
+  "geometry": [
+    { "lat": -12.0293502, "lon": -77.1170924 },
+    { "lat": -12.0293629, "lon": -77.1171167 },
+    { "lat": -12.0293880, "lon": -77.1171028 },
+    { "lat": -12.0293753, "lon": -77.1170786 },
+    { "lat": -12.0293502, "lon": -77.1170924 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570105,
+  "bounds": {
+    "minlat": -12.0292173,
+    "minlon": -77.1172041,
+    "maxlat": -12.0291794,
+    "maxlon": -77.1171660
+  },
+  "geometry": [
+    { "lat": -12.0291794, "lon": -77.1171799 },
+    { "lat": -12.0291922, "lon": -77.1172041 },
+    { "lat": -12.0292173, "lon": -77.1171903 },
+    { "lat": -12.0292046, "lon": -77.1171660 },
+    { "lat": -12.0291794, "lon": -77.1171799 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570106,
+  "bounds": {
+    "minlat": -12.0293045,
+    "minlon": -77.1173756,
+    "maxlat": -12.0292666,
+    "maxlon": -77.1173375
+  },
+  "geometry": [
+    { "lat": -12.0292666, "lon": -77.1173513 },
+    { "lat": -12.0292794, "lon": -77.1173756 },
+    { "lat": -12.0293045, "lon": -77.1173618 },
+    { "lat": -12.0292918, "lon": -77.1173375 },
+    { "lat": -12.0292666, "lon": -77.1173513 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570107,
+  "bounds": {
+    "minlat": -12.0294718,
+    "minlon": -77.1172938,
+    "maxlat": -12.0294339,
+    "maxlon": -77.1172558
+  },
+  "geometry": [
+    { "lat": -12.0294339, "lon": -77.1172696 },
+    { "lat": -12.0294466, "lon": -77.1172938 },
+    { "lat": -12.0294718, "lon": -77.1172800 },
+    { "lat": -12.0294590, "lon": -77.1172558 },
+    { "lat": -12.0294339, "lon": -77.1172696 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570108,
+  "bounds": {
+    "minlat": -12.0295921,
+    "minlon": -77.1172344,
+    "maxlat": -12.0295542,
+    "maxlon": -77.1171964
+  },
+  "geometry": [
+    { "lat": -12.0295542, "lon": -77.1172102 },
+    { "lat": -12.0295669, "lon": -77.1172344 },
+    { "lat": -12.0295921, "lon": -77.1172206 },
+    { "lat": -12.0295793, "lon": -77.1171964 },
+    { "lat": -12.0295542, "lon": -77.1172102 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570109,
+  "bounds": {
+    "minlat": -12.0289249,
+    "minlon": -77.1165851,
+    "maxlat": -12.0288870,
+    "maxlon": -77.1165470
+  },
+  "geometry": [
+    { "lat": -12.0288870, "lon": -77.1165609 },
+    { "lat": -12.0288997, "lon": -77.1165851 },
+    { "lat": -12.0289249, "lon": -77.1165713 },
+    { "lat": -12.0289121, "lon": -77.1165470 },
+    { "lat": -12.0288870, "lon": -77.1165609 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570110,
+  "bounds": {
+    "minlat": -12.0290975,
+    "minlon": -77.1165038,
+    "maxlat": -12.0290596,
+    "maxlon": -77.1164657
+  },
+  "geometry": [
+    { "lat": -12.0290596, "lon": -77.1164796 },
+    { "lat": -12.0290724, "lon": -77.1165038 },
+    { "lat": -12.0290975, "lon": -77.1164900 },
+    { "lat": -12.0290848, "lon": -77.1164657 },
+    { "lat": -12.0290596, "lon": -77.1164796 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570111,
+  "bounds": {
+    "minlat": -12.0292185,
+    "minlon": -77.1164441,
+    "maxlat": -12.0291806,
+    "maxlon": -77.1164060
+  },
+  "geometry": [
+    { "lat": -12.0291806, "lon": -77.1164198 },
+    { "lat": -12.0291934, "lon": -77.1164441 },
+    { "lat": -12.0292185, "lon": -77.1164303 },
+    { "lat": -12.0292058, "lon": -77.1164060 },
+    { "lat": -12.0291806, "lon": -77.1164198 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570112,
+  "bounds": {
+    "minlat": -12.0290155,
+    "minlon": -77.1163269,
+    "maxlat": -12.0289776,
+    "maxlon": -77.1162888
+  },
+  "geometry": [
+    { "lat": -12.0289776, "lon": -77.1163026 },
+    { "lat": -12.0289904, "lon": -77.1163269 },
+    { "lat": -12.0290155, "lon": -77.1163131 },
+    { "lat": -12.0290028, "lon": -77.1162888 },
+    { "lat": -12.0289776, "lon": -77.1163026 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570113,
+  "bounds": {
+    "minlat": -12.0288412,
+    "minlon": -77.1164080,
+    "maxlat": -12.0288033,
+    "maxlon": -77.1163699
+  },
+  "geometry": [
+    { "lat": -12.0288033, "lon": -77.1163838 },
+    { "lat": -12.0288160, "lon": -77.1164080 },
+    { "lat": -12.0288412, "lon": -77.1163942 },
+    { "lat": -12.0288284, "lon": -77.1163699 },
+    { "lat": -12.0288033, "lon": -77.1163838 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570114,
+  "bounds": {
+    "minlat": -12.0291339,
+    "minlon": -77.1162672,
+    "maxlat": -12.0290961,
+    "maxlon": -77.1162291
+  },
+  "geometry": [
+    { "lat": -12.0290961, "lon": -77.1162429 },
+    { "lat": -12.0291088, "lon": -77.1162672 },
+    { "lat": -12.0291339, "lon": -77.1162534 },
+    { "lat": -12.0291212, "lon": -77.1162291 },
+    { "lat": -12.0290961, "lon": -77.1162429 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570115,
+  "bounds": {
+    "minlat": -12.0290496,
+    "minlon": -77.1160972,
+    "maxlat": -12.0290117,
+    "maxlon": -77.1160591
+  },
+  "geometry": [
+    { "lat": -12.0290117, "lon": -77.1160729 },
+    { "lat": -12.0290244, "lon": -77.1160972 },
+    { "lat": -12.0290496, "lon": -77.1160833 },
+    { "lat": -12.0290368, "lon": -77.1160591 },
+    { "lat": -12.0290117, "lon": -77.1160729 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570116,
+  "bounds": {
+    "minlat": -12.0289313,
+    "minlon": -77.1161550,
+    "maxlat": -12.0288934,
+    "maxlon": -77.1161169
+  },
+  "geometry": [
+    { "lat": -12.0288934, "lon": -77.1161307 },
+    { "lat": -12.0289062, "lon": -77.1161550 },
+    { "lat": -12.0289313, "lon": -77.1161411 },
+    { "lat": -12.0289185, "lon": -77.1161169 },
+    { "lat": -12.0288934, "lon": -77.1161307 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570117,
+  "bounds": {
+    "minlat": -12.0287588,
+    "minlon": -77.1162366,
+    "maxlat": -12.0287209,
+    "maxlon": -77.1161985
+  },
+  "geometry": [
+    { "lat": -12.0287209, "lon": -77.1162123 },
+    { "lat": -12.0287337, "lon": -77.1162366 },
+    { "lat": -12.0287588, "lon": -77.1162228 },
+    { "lat": -12.0287461, "lon": -77.1161985 },
+    { "lat": -12.0287209, "lon": -77.1162123 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570118,
+  "bounds": {
+    "minlat": -12.0286786,
+    "minlon": -77.1160668,
+    "maxlat": -12.0286407,
+    "maxlon": -77.1160287
+  },
+  "geometry": [
+    { "lat": -12.0286407, "lon": -77.1160425 },
+    { "lat": -12.0286535, "lon": -77.1160668 },
+    { "lat": -12.0286786, "lon": -77.1160529 },
+    { "lat": -12.0286659, "lon": -77.1160287 },
+    { "lat": -12.0286407, "lon": -77.1160425 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570119,
+  "bounds": {
+    "minlat": -12.0288490,
+    "minlon": -77.1159805,
+    "maxlat": -12.0288111,
+    "maxlon": -77.1159424
+  },
+  "geometry": [
+    { "lat": -12.0288111, "lon": -77.1159562 },
+    { "lat": -12.0288239, "lon": -77.1159805 },
+    { "lat": -12.0288490, "lon": -77.1159666 },
+    { "lat": -12.0288363, "lon": -77.1159424 },
+    { "lat": -12.0288111, "lon": -77.1159562 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570120,
+  "bounds": {
+    "minlat": -12.0289672,
+    "minlon": -77.1159227,
+    "maxlat": -12.0289293,
+    "maxlon": -77.1158847
+  },
+  "geometry": [
+    { "lat": -12.0289293, "lon": -77.1158985 },
+    { "lat": -12.0289421, "lon": -77.1159227 },
+    { "lat": -12.0289672, "lon": -77.1159089 },
+    { "lat": -12.0289545, "lon": -77.1158847 },
+    { "lat": -12.0289293, "lon": -77.1158985 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570121,
+  "bounds": {
+    "minlat": -12.0285301,
+    "minlon": -77.1157160,
+    "maxlat": -12.0284922,
+    "maxlon": -77.1156780
+  },
+  "geometry": [
+    { "lat": -12.0284922, "lon": -77.1156918 },
+    { "lat": -12.0285050, "lon": -77.1157160 },
+    { "lat": -12.0285301, "lon": -77.1157022 },
+    { "lat": -12.0285174, "lon": -77.1156780 },
+    { "lat": -12.0284922, "lon": -77.1156918 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570122,
+  "bounds": {
+    "minlat": -12.0286766,
+    "minlon": -77.1156466,
+    "maxlat": -12.0286388,
+    "maxlon": -77.1156085
+  },
+  "geometry": [
+    { "lat": -12.0286388, "lon": -77.1156223 },
+    { "lat": -12.0286515, "lon": -77.1156466 },
+    { "lat": -12.0286766, "lon": -77.1156328 },
+    { "lat": -12.0286639, "lon": -77.1156085 },
+    { "lat": -12.0286388, "lon": -77.1156223 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570123,
+  "bounds": {
+    "minlat": -12.0288222,
+    "minlon": -77.1155751,
+    "maxlat": -12.0287843,
+    "maxlon": -77.1155371
+  },
+  "geometry": [
+    { "lat": -12.0287843, "lon": -77.1155509 },
+    { "lat": -12.0287971, "lon": -77.1155751 },
+    { "lat": -12.0288222, "lon": -77.1155613 },
+    { "lat": -12.0288095, "lon": -77.1155371 },
+    { "lat": -12.0287843, "lon": -77.1155509 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570124,
+  "bounds": {
+    "minlat": -12.0290449,
+    "minlon": -77.1154671,
+    "maxlat": -12.0290070,
+    "maxlon": -77.1154290
+  },
+  "geometry": [
+    { "lat": -12.0290070, "lon": -77.1154429 },
+    { "lat": -12.0290197, "lon": -77.1154671 },
+    { "lat": -12.0290449, "lon": -77.1154533 },
+    { "lat": -12.0290321, "lon": -77.1154290 },
+    { "lat": -12.0290070, "lon": -77.1154429 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570125,
+  "bounds": {
+    "minlat": -12.0289623,
+    "minlon": -77.1152957,
+    "maxlat": -12.0289244,
+    "maxlon": -77.1152577
+  },
+  "geometry": [
+    { "lat": -12.0289244, "lon": -77.1152715 },
+    { "lat": -12.0289371, "lon": -77.1152957 },
+    { "lat": -12.0289623, "lon": -77.1152819 },
+    { "lat": -12.0289495, "lon": -77.1152577 },
+    { "lat": -12.0289244, "lon": -77.1152715 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570126,
+  "bounds": {
+    "minlat": -12.0287396,
+    "minlon": -77.1154038,
+    "maxlat": -12.0287018,
+    "maxlon": -77.1153657
+  },
+  "geometry": [
+    { "lat": -12.0287018, "lon": -77.1153795 },
+    { "lat": -12.0287145, "lon": -77.1154038 },
+    { "lat": -12.0287396, "lon": -77.1153900 },
+    { "lat": -12.0287269, "lon": -77.1153657 },
+    { "lat": -12.0287018, "lon": -77.1153795 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570127,
+  "bounds": {
+    "minlat": -12.0285941,
+    "minlon": -77.1154752,
+    "maxlat": -12.0285562,
+    "maxlon": -77.1154372
+  },
+  "geometry": [
+    { "lat": -12.0285562, "lon": -77.1154510 },
+    { "lat": -12.0285689, "lon": -77.1154752 },
+    { "lat": -12.0285941, "lon": -77.1154614 },
+    { "lat": -12.0285813, "lon": -77.1154372 },
+    { "lat": -12.0285562, "lon": -77.1154510 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570128,
+  "bounds": {
+    "minlat": -12.0284475,
+    "minlon": -77.1155447,
+    "maxlat": -12.0284096,
+    "maxlon": -77.1155066
+  },
+  "geometry": [
+    { "lat": -12.0284096, "lon": -77.1155204 },
+    { "lat": -12.0284224, "lon": -77.1155447 },
+    { "lat": -12.0284475, "lon": -77.1155308 },
+    { "lat": -12.0284348, "lon": -77.1155066 },
+    { "lat": -12.0284096, "lon": -77.1155204 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570129,
+  "bounds": {
+    "minlat": -12.0288792,
+    "minlon": -77.1151220,
+    "maxlat": -12.0288413,
+    "maxlon": -77.1150839
+  },
+  "geometry": [
+    { "lat": -12.0288413, "lon": -77.1150977 },
+    { "lat": -12.0288541, "lon": -77.1151220 },
+    { "lat": -12.0288792, "lon": -77.1151082 },
+    { "lat": -12.0288665, "lon": -77.1150839 },
+    { "lat": -12.0288413, "lon": -77.1150977 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570130,
+  "bounds": {
+    "minlat": -12.0286566,
+    "minlon": -77.1152300,
+    "maxlat": -12.0286187,
+    "maxlon": -77.1151920
+  },
+  "geometry": [
+    { "lat": -12.0286187, "lon": -77.1152058 },
+    { "lat": -12.0286315, "lon": -77.1152300 },
+    { "lat": -12.0286566, "lon": -77.1152162 },
+    { "lat": -12.0286438, "lon": -77.1151920 },
+    { "lat": -12.0286187, "lon": -77.1152058 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570131,
+  "bounds": {
+    "minlat": -12.0285110,
+    "minlon": -77.1153015,
+    "maxlat": -12.0284731,
+    "maxlon": -77.1152634
+  },
+  "geometry": [
+    { "lat": -12.0284731, "lon": -77.1152772 },
+    { "lat": -12.0284859, "lon": -77.1153015 },
+    { "lat": -12.0285110, "lon": -77.1152877 },
+    { "lat": -12.0284982, "lon": -77.1152634 },
+    { "lat": -12.0284731, "lon": -77.1152772 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570132,
+  "bounds": {
+    "minlat": -12.0283645,
+    "minlon": -77.1153709,
+    "maxlat": -12.0283266,
+    "maxlon": -77.1153328
+  },
+  "geometry": [
+    { "lat": -12.0283266, "lon": -77.1153467 },
+    { "lat": -12.0283393, "lon": -77.1153709 },
+    { "lat": -12.0283645, "lon": -77.1153571 },
+    { "lat": -12.0283517, "lon": -77.1153328 },
+    { "lat": -12.0283266, "lon": -77.1153467 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570133,
+  "bounds": {
+    "minlat": -12.0287956,
+    "minlon": -77.1149504,
+    "maxlat": -12.0287577,
+    "maxlon": -77.1149123
+  },
+  "geometry": [
+    { "lat": -12.0287577, "lon": -77.1149261 },
+    { "lat": -12.0287704, "lon": -77.1149504 },
+    { "lat": -12.0287956, "lon": -77.1149366 },
+    { "lat": -12.0287828, "lon": -77.1149123 },
+    { "lat": -12.0287577, "lon": -77.1149261 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570134,
+  "bounds": {
+    "minlat": -12.0285730,
+    "minlon": -77.1150584,
+    "maxlat": -12.0285351,
+    "maxlon": -77.1150203
+  },
+  "geometry": [
+    { "lat": -12.0285351, "lon": -77.1150342 },
+    { "lat": -12.0285478, "lon": -77.1150584 },
+    { "lat": -12.0285730, "lon": -77.1150446 },
+    { "lat": -12.0285602, "lon": -77.1150203 },
+    { "lat": -12.0285351, "lon": -77.1150342 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570135,
+  "bounds": {
+    "minlat": -12.0284274,
+    "minlon": -77.1151299,
+    "maxlat": -12.0283895,
+    "maxlon": -77.1150918
+  },
+  "geometry": [
+    { "lat": -12.0283895, "lon": -77.1151056 },
+    { "lat": -12.0284022, "lon": -77.1151299 },
+    { "lat": -12.0284274, "lon": -77.1151161 },
+    { "lat": -12.0284146, "lon": -77.1150918 },
+    { "lat": -12.0283895, "lon": -77.1151056 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570136,
+  "bounds": {
+    "minlat": -12.0282808,
+    "minlon": -77.1151993,
+    "maxlat": -12.0282430,
+    "maxlon": -77.1151612
+  },
+  "geometry": [
+    { "lat": -12.0282430, "lon": -77.1151751 },
+    { "lat": -12.0282557, "lon": -77.1151993 },
+    { "lat": -12.0282808, "lon": -77.1151855 },
+    { "lat": -12.0282681, "lon": -77.1151612 },
+    { "lat": -12.0282430, "lon": -77.1151751 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570137,
+  "bounds": {
+    "minlat": -12.0287691,
+    "minlon": -77.1169186,
+    "maxlat": -12.0287196,
+    "maxlon": -77.1168581
+  },
+  "geometry": [
+    { "lat": -12.0287196, "lon": -77.1168717 },
+    { "lat": -12.0287423, "lon": -77.1169186 },
+    { "lat": -12.0287691, "lon": -77.1169050 },
+    { "lat": -12.0287464, "lon": -77.1168581 },
+    { "lat": -12.0287196, "lon": -77.1168717 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570138,
+  "bounds": {
+    "minlat": -12.0285528,
+    "minlon": -77.1170216,
+    "maxlat": -12.0285033,
+    "maxlon": -77.1169612
+  },
+  "geometry": [
+    { "lat": -12.0285033, "lon": -77.1169748 },
+    { "lat": -12.0285260, "lon": -77.1170216 },
+    { "lat": -12.0285528, "lon": -77.1170080 },
+    { "lat": -12.0285301, "lon": -77.1169612 },
+    { "lat": -12.0285033, "lon": -77.1169748 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570139,
+  "bounds": {
+    "minlat": -12.0283213,
+    "minlon": -77.1171367,
+    "maxlat": -12.0282718,
+    "maxlon": -77.1170762
+  },
+  "geometry": [
+    { "lat": -12.0282718, "lon": -77.1170898 },
+    { "lat": -12.0282945, "lon": -77.1171367 },
+    { "lat": -12.0283213, "lon": -77.1171231 },
+    { "lat": -12.0282986, "lon": -77.1170762 },
+    { "lat": -12.0282718, "lon": -77.1170898 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570140,
+  "bounds": {
+    "minlat": -12.0281014,
+    "minlon": -77.1172427,
+    "maxlat": -12.0280518,
+    "maxlon": -77.1171823
+  },
+  "geometry": [
+    { "lat": -12.0280518, "lon": -77.1171959 },
+    { "lat": -12.0280745, "lon": -77.1172427 },
+    { "lat": -12.0281014, "lon": -77.1172291 },
+    { "lat": -12.0280786, "lon": -77.1171823 },
+    { "lat": -12.0280518, "lon": -77.1171959 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570141,
+  "bounds": {
+    "minlat": -12.0278809,
+    "minlon": -77.1173507,
+    "maxlat": -12.0278314,
+    "maxlon": -77.1172903
+  },
+  "geometry": [
+    { "lat": -12.0278314, "lon": -77.1173039 },
+    { "lat": -12.0278541, "lon": -77.1173507 },
+    { "lat": -12.0278809, "lon": -77.1173371 },
+    { "lat": -12.0278582, "lon": -77.1172903 },
+    { "lat": -12.0278314, "lon": -77.1173039 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570142,
+  "bounds": {
+    "minlat": -12.0276646,
+    "minlon": -77.1174570,
+    "maxlat": -12.0276150,
+    "maxlon": -77.1173965
+  },
+  "geometry": [
+    { "lat": -12.0276150, "lon": -77.1174101 },
+    { "lat": -12.0276378, "lon": -77.1174570 },
+    { "lat": -12.0276646, "lon": -77.1174434 },
+    { "lat": -12.0276419, "lon": -77.1173965 },
+    { "lat": -12.0276150, "lon": -77.1174101 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570143,
+  "bounds": {
+    "minlat": -12.0274420,
+    "minlon": -77.1175660,
+    "maxlat": -12.0273925,
+    "maxlon": -77.1175055
+  },
+  "geometry": [
+    { "lat": -12.0273925, "lon": -77.1175191 },
+    { "lat": -12.0274152, "lon": -77.1175660 },
+    { "lat": -12.0274420, "lon": -77.1175524 },
+    { "lat": -12.0274193, "lon": -77.1175055 },
+    { "lat": -12.0273925, "lon": -77.1175191 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570144,
+  "bounds": {
+    "minlat": -12.0269986,
+    "minlon": -77.1177787,
+    "maxlat": -12.0269491,
+    "maxlon": -77.1177182
+  },
+  "geometry": [
+    { "lat": -12.0269491, "lon": -77.1177318 },
+    { "lat": -12.0269718, "lon": -77.1177787 },
+    { "lat": -12.0269986, "lon": -77.1177651 },
+    { "lat": -12.0269759, "lon": -77.1177182 },
+    { "lat": -12.0269491, "lon": -77.1177318 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570145,
+  "bounds": {
+    "minlat": -12.0267793,
+    "minlon": -77.1178876,
+    "maxlat": -12.0267298,
+    "maxlon": -77.1178271
+  },
+  "geometry": [
+    { "lat": -12.0267298, "lon": -77.1178407 },
+    { "lat": -12.0267525, "lon": -77.1178876 },
+    { "lat": -12.0267793, "lon": -77.1178740 },
+    { "lat": -12.0267566, "lon": -77.1178271 },
+    { "lat": -12.0267298, "lon": -77.1178407 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570146,
+  "bounds": {
+    "minlat": -12.0265601,
+    "minlon": -77.1179942,
+    "maxlat": -12.0265105,
+    "maxlon": -77.1179337
+  },
+  "geometry": [
+    { "lat": -12.0265105, "lon": -77.1179473 },
+    { "lat": -12.0265332, "lon": -77.1179942 },
+    { "lat": -12.0265601, "lon": -77.1179806 },
+    { "lat": -12.0265373, "lon": -77.1179337 },
+    { "lat": -12.0265105, "lon": -77.1179473 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570147,
+  "bounds": {
+    "minlat": -12.0263400,
+    "minlon": -77.1181042,
+    "maxlat": -12.0262905,
+    "maxlon": -77.1180438
+  },
+  "geometry": [
+    { "lat": -12.0262905, "lon": -77.1180574 },
+    { "lat": -12.0263132, "lon": -77.1181042 },
+    { "lat": -12.0263400, "lon": -77.1180906 },
+    { "lat": -12.0263173, "lon": -77.1180438 },
+    { "lat": -12.0262905, "lon": -77.1180574 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570148,
+  "bounds": {
+    "minlat": -12.0261170,
+    "minlon": -77.1182096,
+    "maxlat": -12.0260675,
+    "maxlon": -77.1181491
+  },
+  "geometry": [
+    { "lat": -12.0260675, "lon": -77.1181627 },
+    { "lat": -12.0260902, "lon": -77.1182096 },
+    { "lat": -12.0261170, "lon": -77.1181960 },
+    { "lat": -12.0260943, "lon": -77.1181491 },
+    { "lat": -12.0260675, "lon": -77.1181627 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570149,
+  "bounds": {
+    "minlat": -12.0259023,
+    "minlon": -77.1183238,
+    "maxlat": -12.0258527,
+    "maxlon": -77.1182633
+  },
+  "geometry": [
+    { "lat": -12.0258527, "lon": -77.1182769 },
+    { "lat": -12.0258754, "lon": -77.1183238 },
+    { "lat": -12.0259023, "lon": -77.1183102 },
+    { "lat": -12.0258795, "lon": -77.1182633 },
+    { "lat": -12.0258527, "lon": -77.1182769 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570150,
+  "bounds": {
+    "minlat": -12.0256846,
+    "minlon": -77.1184306,
+    "maxlat": -12.0256351,
+    "maxlon": -77.1183701
+  },
+  "geometry": [
+    { "lat": -12.0256351, "lon": -77.1183837 },
+    { "lat": -12.0256578, "lon": -77.1184306 },
+    { "lat": -12.0256846, "lon": -77.1184170 },
+    { "lat": -12.0256619, "lon": -77.1183701 },
+    { "lat": -12.0256351, "lon": -77.1183837 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570151,
+  "bounds": {
+    "minlat": -12.0254624,
+    "minlon": -77.1185362,
+    "maxlat": -12.0254129,
+    "maxlon": -77.1184758
+  },
+  "geometry": [
+    { "lat": -12.0254129, "lon": -77.1184894 },
+    { "lat": -12.0254356, "lon": -77.1185362 },
+    { "lat": -12.0254624, "lon": -77.1185226 },
+    { "lat": -12.0254397, "lon": -77.1184758 },
+    { "lat": -12.0254129, "lon": -77.1184894 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570152,
+  "bounds": {
+    "minlat": -12.0252409,
+    "minlon": -77.1186448,
+    "maxlat": -12.0251913,
+    "maxlon": -77.1185843
+  },
+  "geometry": [
+    { "lat": -12.0251913, "lon": -77.1185979 },
+    { "lat": -12.0252141, "lon": -77.1186448 },
+    { "lat": -12.0252409, "lon": -77.1186312 },
+    { "lat": -12.0252182, "lon": -77.1185843 },
+    { "lat": -12.0251913, "lon": -77.1185979 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570153,
+  "bounds": {
+    "minlat": -12.0250178,
+    "minlon": -77.1187549,
+    "maxlat": -12.0249682,
+    "maxlon": -77.1186944
+  },
+  "geometry": [
+    { "lat": -12.0249682, "lon": -77.1187080 },
+    { "lat": -12.0249910, "lon": -77.1187549 },
+    { "lat": -12.0250178, "lon": -77.1187413 },
+    { "lat": -12.0249951, "lon": -77.1186944 },
+    { "lat": -12.0249682, "lon": -77.1187080 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570154,
+  "bounds": {
+    "minlat": -12.0247999,
+    "minlon": -77.1188631,
+    "maxlat": -12.0247503,
+    "maxlon": -77.1188026
+  },
+  "geometry": [
+    { "lat": -12.0247503, "lon": -77.1188162 },
+    { "lat": -12.0247730, "lon": -77.1188631 },
+    { "lat": -12.0247999, "lon": -77.1188495 },
+    { "lat": -12.0247771, "lon": -77.1188026 },
+    { "lat": -12.0247503, "lon": -77.1188162 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570155,
+  "bounds": {
+    "minlat": -12.0245816,
+    "minlon": -77.1189717,
+    "maxlat": -12.0245321,
+    "maxlon": -77.1189113
+  },
+  "geometry": [
+    { "lat": -12.0245321, "lon": -77.1189249 },
+    { "lat": -12.0245548, "lon": -77.1189717 },
+    { "lat": -12.0245816, "lon": -77.1189581 },
+    { "lat": -12.0245589, "lon": -77.1189113 },
+    { "lat": -12.0245321, "lon": -77.1189249 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418570156,
+  "bounds": {
+    "minlat": -12.0243631,
+    "minlon": -77.1190790,
+    "maxlat": -12.0243135,
+    "maxlon": -77.1190185
+  },
+  "geometry": [
+    { "lat": -12.0243135, "lon": -77.1190321 },
+    { "lat": -12.0243362, "lon": -77.1190790 },
+    { "lat": -12.0243631, "lon": -77.1190654 },
+    { "lat": -12.0243403, "lon": -77.1190185 },
+    { "lat": -12.0243135, "lon": -77.1190321 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1418571738,
+  "bounds": {
+    "minlat": -12.0234175,
+    "minlon": -77.1079860,
+    "maxlat": -12.0233264,
+    "maxlon": -77.1078886
+  },
+  "geometry": [
+    { "lat": -12.0233264, "lon": -77.1079371 },
+    { "lat": -12.0233416, "lon": -77.1079726 },
+    { "lat": -12.0233729, "lon": -77.1079860 },
+    { "lat": -12.0234053, "lon": -77.1079711 },
+    { "lat": -12.0234175, "lon": -77.1079369 },
+    { "lat": -12.0234028, "lon": -77.1079036 },
+    { "lat": -12.0233712, "lon": -77.1078886 },
+    { "lat": -12.0233378, "lon": -77.1079023 },
+    { "lat": -12.0233264, "lon": -77.1079371 }
+  ],
+  "tags": {
+    "area": "yes",
+    "building:levels": "8",
+    "building:min_level": "2",
+    "building:part": "yes",
+    "height": "48",
+    "min_height": "45",
+    "source": "https://cammp.ulima.edu.pe/edificios/aeropuerto-internacional-jorge-chavez-2/"
+  }
+},
+{
+  "type": "way",
+  "id": 1462137373,
+  "bounds": {
+    "minlat": -12.0272190,
+    "minlon": -77.1176755,
+    "maxlat": -12.0271695,
+    "maxlon": -77.1176150
+  },
+  "geometry": [
+    { "lat": -12.0271695, "lon": -77.1176286 },
+    { "lat": -12.0271922, "lon": -77.1176755 },
+    { "lat": -12.0272190, "lon": -77.1176619 },
+    { "lat": -12.0271963, "lon": -77.1176150 },
+    { "lat": -12.0271695, "lon": -77.1176286 }
+  ],
+  "tags": {
+    "building:colour": "#b3b3b3",
+    "building:levels": "4",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "13",
+    "min_height": "12",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "relation",
+  "id": 5812625,
+  "bounds": {
+    "minlat": -12.0263912,
+    "minlon": -77.1100297,
+    "maxlat": -12.0211271,
+    "maxlon": -77.1071230
+  },
+  "tags": {
+    "building": "transportation",
+    "building:facade:material": "glass",
+    "closed": "yes",
+    "height": "7",
+    "layer": "1",
+    "note": "Hay una extensa información sobre la evolución del areopuerto http://vuelodealtura.blogspot.com/2011/04/la-transformacion-del-aeropuerto-jorge.html No considerar edificio",
+    "note:closed": "(Closed to passengers since June 2025)",
+    "type": "multipolygon",
+    "was:aeroway": "terminal",
+    "wheelchair": "yes",
+    "wheelchair:description": "Baño independiente. 2do piso."
+  }
+},
+{
+  "type": "relation",
+  "id": 5887509,
+  "bounds": {
+    "minlat": -12.0245071,
+    "minlon": -77.1092733,
+    "maxlat": -12.0213404,
+    "maxlon": -77.1071230
+  },
+  "tags": {
+    "aeroway": "terminal",
+    "building": "yes",
+    "building:facade:material": "glass",
+    "name": "(Closed to passengers since June 2025)",
+    "type": "multipolygon"
+  }
+},
+{
+  "type": "relation",
+  "id": 8877400,
+  "bounds": {
+    "minlat": -12.0101913,
+    "minlon": -77.1114929,
+    "maxlat": -12.0096154,
+    "maxlon": -77.1109069
+  },
+  "tags": {
+    "building": "civic",
+    "government": "administrative",
+    "height": "20",
+    "office": "government",
+    "type": "multipolygon"
+  }
+},
+{
+  "type": "relation",
+  "id": 9520647,
+  "bounds": {
+    "minlat": -12.0300835,
+    "minlon": -77.1298924,
+    "maxlat": -12.0298546,
+    "maxlon": -77.1296097
+  },
+  "tags": {
+    "building": "yes",
+    "type": "multipolygon"
+  }
+},
+{
+  "type": "relation",
+  "id": 15361452,
+  "bounds": {
+    "minlat": -12.0200886,
+    "minlon": -77.1241241,
+    "maxlat": -12.0198183,
+    "maxlon": -77.1238762
+  },
+  "tags": {
+    "building": "yes",
+    "type": "multipolygon"
+  }
+},
+{
+  "type": "relation",
+  "id": 19356139,
+  "bounds": {
+    "minlat": -12.0318703,
+    "minlon": -77.1193301,
+    "maxlat": -12.0240463,
+    "maxlon": -77.1133492
+  },
+  "tags": {
+    "aeroway": "terminal",
+    "air_conditioning": "yes",
+    "building": "yes",
+    "building:colour": "#b3b3b3",
+    "building:material": "metal",
+    "layer": "2",
+    "operator": "Lima Airport Partners",
+    "roof:colour": "#b3b3b3",
+    "roof:material": "metal",
+    "type": "multipolygon",
+    "website": "https://www.lima-airport.com/en",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "relation",
+  "id": 19390128,
+  "bounds": {
+    "minlat": -12.0315938,
+    "minlon": -77.1154875,
+    "maxlat": -12.0310153,
+    "maxlon": -77.1150480
+  },
+  "tags": {
+    "addr:city": "Callao",
+    "addr:postcode": "07031",
+    "addr:street": "Avenida Morales Duarez",
+    "brand": "Wyndham Grand",
+    "brand:wikidata": "Q112144849",
+    "building": "yes",
+    "building:colour": "#848381",
+    "building:material": "concrete",
+    "height": "27",
+    "internet_access": "wlan",
+    "name": "Wyndham Grand Costa Del Sol Lima Airport",
+    "phone": "+51 1 6806555",
+    "roof:colour": "grey",
+    "roof:material": "concrete",
+    "tourism": "hotel",
+    "type": "multipolygon",
+    "website": "https://www.wyndhamhotels.com/wyndham-grand/lima-peru/wyndham-grand-costa-del-sol-lima-airport/overview"
+  }
+},
+{
+  "type": "relation",
+  "id": 21213045,
+  "bounds": {
+    "minlat": -12.0139651,
+    "minlon": -77.1127804,
+    "maxlat": -12.0133520,
+    "maxlon": -77.1121828
+  },
+  "tags": {
+    "building": "yes",
+    "type": "multipolygon"
+  }
+},
+{
+  "type": "relation",
+  "id": 21217719,
+  "bounds": {
+    "minlat": -12.0180689,
+    "minlon": -77.1112534,
+    "maxlat": -12.0177605,
+    "maxlon": -77.1109580
+  },
+  "tags": {
+    "building": "yes",
+    "type": "multipolygon"
+  }
+}
+
+  ]
+}
