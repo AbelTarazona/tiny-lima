@@ -41,7 +41,8 @@ Lo que está roto o a medias. Las novedades que se podrían agregar están en [i
   - Es gruesa (7.5 m por píxel) y de cerca se ve en manchas. Las manzanas salen de la superficie menos el terreno de GEM-15 en celdas de 15 m, no de edificios, y los cerros van comprimidos.
   - En el borde de una zona, una avenida o la costa de la maqueta puede no calzar por unos metros con la de la zona.
   - La dirección (`#v=`) limita el centro a ±20 km del origen: Pucusana y Ancón se ven al alejar, pero no se puede centrar la vista en ellos.
-  - Pesa ~206 MB en el bucket (8243 cuadros, las 8 vistas). Se midió solo en local, sin la red de verdad del bucket, y no se probó en un teléfono.
+  - Pesa ~200 MB en el bucket (8243 cuadros, las 8 vistas). Se midió solo en local, sin la red de verdad del bucket, y no se probó en un teléfono.
+  - No se probó publicada. `publish.py --check` pasa y `by_content()` arma bien las claves (`m/<build>/` para la maqueta, `c/<sha256>.json` para los contornos), pero `--dry-run` necesita el `.env` y la red, y no se corrió: falta ver la subida, la poda de las `m/` viejas y que `fondo.js` cargue desde el bucket.
 - **Combis y micros** (ver [visor.md](visor.md#capa-viva-animación)):
   - Las rutas son simuladas: en los datos del mapa no hay relaciones `route=bus` de OSM. Son caminos creíbles por las avenidas, no las rutas reales, y ni el código ni el nombre son los de una empresa.
   - Cada ruta va en un solo sentido, de un borde del mapa a otro, y vuelve a entrar por el mismo comienzo: no hay viaje de vuelta. Cada zona del mapa tiene sus propias rutas, y sus vehículos se quedan quietos mientras esa zona no se ve, como los demás.

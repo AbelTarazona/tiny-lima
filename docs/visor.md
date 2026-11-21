@@ -208,12 +208,12 @@ Lo que pesa y cuánto tarda (medido en local, en Chrome sin ventana con un perfi
 
 | Qué | Sin maqueta (`?sinfondo`) | Con maqueta |
 |---|---|---|
-| Lo que se baja antes de quitar la pantalla de arranque | 43 pedidos, 8098 KB | lo mismo |
+| Lo que se baja de las zonas hasta que el visor está listo | 8098 KB | los mismos archivos, 8098 KB, más lo de la maqueta (las filas de abajo). Los 3 pedidos de más que se ven a veces son los de Open-Meteo y los aviones, que no dependen de la maqueta |
 | Después, al abrir con el zoom inicial | nada | índice y contornos (200 KB) y 1 cuadro (43 KB); en reposo adelanta 3 más: 4 cuadros, 147 KB |
 | Después, en un hueco entre zonas con el zoom más alejado (0.15) | nada | índice y contornos (200 KB) y 4 cuadros (240 KB); en reposo, 12 cuadros, 602 KB |
 | Vuelta entera (8 giros) en ese hueco | nada | 29 a 41 cuadros bajados (1.4 a 2.1 MB); hasta 47 en memoria a la vez (~47 MB) y 16 tras `tidy()` (~16 MB) |
 | Visor listo (`tinyLima.listo()`), desde que se abre la página | 3.4 a 3.8 s | 2.5 a 3.6 s: no se nota diferencia. Los cuadros en pantalla de la maqueta llegan antes de que termine el trabajo del visor |
-| En el bucket | — | 8243 cuadros (las 8 vistas), 206 MB |
+| En el bucket | — | 8243 cuadros (las 8 vistas) y el índice, ~200 MB |
 
 Límites:
 
