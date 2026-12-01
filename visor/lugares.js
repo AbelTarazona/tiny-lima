@@ -10,12 +10,12 @@ const SINON = { place_of_worship: "iglesia capilla", church: "templo", cathedral
   hostel: "hotel hospedaje", guest_house: "hotel hostal", fuel: "gasolinera estacion", pharmacy: "botica", chemist: "farmacia",
   fast_food: "restaurante", cafe: "cafeteria", atm: "banco", convenience: "tienda bodega", supermarket: "mercado",
   townhall: "municipio", police: "policia", kindergarten: "colegio inicial", doctors: "medico", clinic: "medico",
-  hospital: "clinica medico", nightclub: "bar", mall: "tiendas", huaca: "huaca ruinas", stadium: "estadio futbol" };
+  hospital: "clinica medico", nightclub: "bar", mall: "tiendas", huaca: "huaca ruinas", stadium: "estadio futbol", lighthouse: "faro malecon" };
 const SINON_EN = { place_of_worship: "church chapel temple", church: "temple", cathedral: "church", chapel: "church",
   hostel: "hotel lodging", guest_house: "hotel hostel", fuel: "petrol station", pharmacy: "drugstore chemist", chemist: "pharmacy",
   fast_food: "restaurant food", cafe: "coffee", atm: "bank cash", convenience: "store shop", supermarket: "market grocery",
   restaurant: "food", townhall: "city hall municipality", police: "station", doctors: "doctor medical", clinic: "doctor medical",
-  hospital: "clinic medical", nightclub: "bar club", mall: "shops shopping", huaca: "ruins pyramid", stadium: "soccer football",
+  hospital: "clinic medical", nightclub: "bar club", mall: "shops shopping", huaca: "ruins pyramid", stadium: "soccer football", lighthouse: "lighthouse beacon",
   apartments: "flats", house: "home", detached: "home" };
 export let lugares = null, sinLugares = false;  // lo que se puede buscar: edificios con nombre, parques, playas y calles
 export function setSinLugares(v) { sinLugares = v; }

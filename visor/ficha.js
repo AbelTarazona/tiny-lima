@@ -154,7 +154,8 @@ export function showCard(s) {
       // si la altura sale de una parte mas alta que el cuerpo, los pisos de OSM son los del cuerpo: se estiman;
       // con base elevada cuentan solo los metros construidos
       const own = lv > 0 && (st || !(b.x && b.h > (b.nave ?? b.h) + 0.5));  // la estacion: el techo no es otra parte
-      rows.push([T("Pisos", "Floors"), own ? String(lv) : `≈ ${Math.max(1, Math.round((b.h - (b.b || 0)) / 3))}`]);
+      if (t.building !== "lighthouse")  // el faro es una torre hueca con su escalera, sin pisos
+        rows.push([T("Pisos", "Floors"), own ? String(lv) : `≈ ${Math.max(1, Math.round((b.h - (b.b || 0)) / 3))}`]);
       // una altura estimada se dice con su margen y con de donde sale (los ± son los de docs/datos-osm.md)
       const gem = b.src === "gem15", est = gem || b.est;
       rows.push([T("Altura", "Height"), `${est ? "≈ " : ""}${fmtNum(Math.round(b.h))} m${est ? `, ${T("más o menos", "give or take")} ${gem ? 8 : 14}` : ""}`]);
