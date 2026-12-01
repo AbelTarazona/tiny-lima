@@ -17,7 +17,7 @@ Esto es lo que se usó para generar el mapa:
 |---|---|---|
 | `python servidor.py 8642` | sirve el visor en http://127.0.0.1:8642, con `/api/aviones` (ver [visor.md](visor.md#aviones)). Con `--muestra pruebas/aviones_muestra.json` los aviones salen de ese archivo y no se consulta afuera | — |
 | `python -m http.server 8642 --bind 127.0.0.1` | lo mismo, sin aviones (`/api/aviones` da 404 y el visor vuelve a preguntar cada 10 min) | — |
-| `python render.py --all` | genera las 8 vistas, los 64 cuadros de giro, `scene.json` y `manifest.json` | ~11 min (8 procesos en paralelo en 6 núcleos/12 hilos; cada vista tarda ~22 s sola, pero en paralelo se reparten la CPU). Eran ~7 min antes de ampliar el mapa al sur |
+| `python render.py --all` | genera las 8 vistas, los 64 cuadros de giro, `scene.json` y `manifest.json` | ~49 min con `--par 4` y ~7 min más de contornos (medido el 1 dic 2026 con el mapa ampliado al noreste, 1376 ha, mientras corría otra descarga). Con 812 ha eran ~11 min con 8 procesos en 6 núcleos/12 hilos, y ~7 min antes de ampliar el mapa al sur |
 | `python render.py --heading 90` | genera solo una vista fija | ~22 s |
 | `python render.py --heading 15 --motion` | genera solo un cuadro de giro | ~22 s |
 | `python render.py` | genera solo la vista 0 y `scene.json`, **sin** actualizar el manifiesto | ~18 s |
@@ -57,16 +57,16 @@ En el app de Claude, `.claude/launch.json` tiene la configuración `tiny-lima` q
 
 | Carpeta | Tamaño |
 |---|---|
-| `tiles/` en total | ~262 MB |
-| `tiles/motion/` | ~233 MB: 64 cuadros chicos (~52 MB) y 2 304 partes nítidas (~181 MB) que casi nunca se bajan todas. Se midió quitarlas y no conviene (ver [visor.md](visor.md#por-qué-siguen-las-partes-nítidas)) |
-| una vista fija (`tiles/h0`) | 2.3 a 3.0 MB en WebP sin pérdida con el dibujo base; las 8 suman ~22 MB (en PNG ya ampliado eran 5.3 a 6.9 MB y ~49 MB). El visor solo baja los cuadros en pantalla |
-| `tiles/scene.json` | ~1.6 MB |
-| `data/osm_miraflores.json` | ~4.2 MB |
-| `data/gem15_heights.json` | ~130 KB |
-| `data/osm_parts.json` | ~48 KB (partes de edificio, ver [datos-osm.md](datos-osm.md#partes-de-edificio)) |
-| `data/osm_relations.json` | ~37 KB (edificios mapeados como relación, ver [datos-osm.md](datos-osm.md#edificios-mapeados-como-relación)) |
-| `data/overture_buildings.json` | ~317 KB (huellas de Overture, ver [datos-osm.md](datos-osm.md#huellas-de-overture)) |
-| `data/osm_malecon_raw.json` | ~6.1 MB (descarga cruda, antes del recorte) |
+| `tiles/` en total | ~457 MB (sin las otras zonas ni la maqueta) |
+| `tiles/motion/` | ~416 MB: 64 cuadros chicos (~98 MB) y 2 304 partes nítidas (~318 MB) que casi nunca se bajan todas. Se midió quitarlas y no conviene (ver [visor.md](visor.md#por-qué-siguen-las-partes-nítidas)) |
+| una vista fija (`tiles/h0`) | 4.3 a 5.1 MB en WebP sin pérdida con el dibujo base; las 8 suman ~38 MB (con 812 ha eran 2.3 a 3.0 MB y ~22 MB) (en PNG ya ampliado eran 5.3 a 6.9 MB y ~49 MB). El visor solo baja los cuadros en pantalla |
+| `tiles/scene.json` | ~3.2 MB |
+| `data/osm_miraflores.json` | ~7.4 MB |
+| `data/gem15_heights.json` | ~300 KB |
+| `data/osm_parts.json` | ~75 KB (partes de edificio, ver [datos-osm.md](datos-osm.md#partes-de-edificio)) |
+| `data/osm_relations.json` | ~110 KB (edificios mapeados como relación, ver [datos-osm.md](datos-osm.md#edificios-mapeados-como-relación)) |
+| `data/overture_buildings.json` | ~1.1 MB (huellas de Overture, ver [datos-osm.md](datos-osm.md#huellas-de-overture)) |
+| `data/osm_malecon_raw.json` | ~11 MB (descarga cruda, antes del recorte) |
 
 El usuario no baja todo esto: solo lo que ve. Al abrir baja los cuadros en pantalla, la escena y el manifiesto (~2.2 MB en una ventana de 1024 × 768, de los que 0.7 MB son 6 cuadros, que en PNG pesaban 2.3 MB, y el resto `scene.json` y el manifiesto), y cada giro de 45° con el zoom inicial suma ~2.3 MB (ver [visor.md](visor.md#giro-fluido)). En reposo, desde que abre, el visor adelanta los dos giros vecinos y las dos vistas vecinas (~8.4 MB al abrir, 2 a 3 MB tras cada giro; nada con ahorro de datos) y suelta de memoria lo que queda lejos (ver [visor.md](visor.md#memoria-y-precarga-en-reposo)).
 

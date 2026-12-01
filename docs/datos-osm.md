@@ -5,10 +5,10 @@ El mapa sale de OpenStreetMap. Para las alturas de los edificios que OSM no trae
 ## Zona
 
 ```
-"bbox": (-12.1409, -77.0450, -12.1080, -77.0245),  # sur, oeste, norte, este
+"bbox": (-12.1409, -77.0450, -12.1028, -77.0150),  # sur, oeste, norte, este
 ```
 
-Va desde la Huaca Pucllana hasta el mar y, al sur, hasta el borde del recuadro de Barranco: unos 2.2 km de este a oeste por 3.6 km de norte a sur (812 ha). Incluye la Huaca (con ~180 m de margen al norte), el Parque Kennedy, el malecón, Larcomar, la Quebrada de Armendáriz con el Puente de la Paz, el acantilado, el Circuito de Playas, las playas, los muelles y la Rosa Náutica. Se amplió al sur el 20 de noviembre de 2026 (antes el borde sur iba en −12.1345, 654 ha). Al noreste no se amplió: la Av. Pardo ya está dentro, al norte el recuadro topa con el de San Isidro y al este quedan ~300 m hasta el de Surquillo. El recuadro es el `bbox` de la zona `miraflores` en `zonas.py` (abajo, `BBOX`).
+Va desde la Huaca Pucllana hasta el mar y, al sur, hasta el borde del recuadro de Barranco: unos 3.3 km de este a oeste por 4.2 km de norte a sur (1376 ha). Incluye la Huaca (con ~180 m de margen al norte), el Parque Kennedy, el malecón, Larcomar, la Quebrada de Armendáriz con el Puente de la Paz, el acantilado, el Circuito de Playas, las playas, los muelles y la Rosa Náutica. Se amplió al sur el 20 de noviembre de 2026 (antes el borde sur iba en −12.1345, 654 ha) y al noreste el 1 de diciembre de 2026 (antes el norte iba en −12.1080 y el este en −77.0245, 812 ha): al norte llega a la punta del distrito, entre la Av. Arequipa y la Vía Expresa, y al este pasa la Vía Expresa y la Av. República de Panamá, con Benavides y Angamos hasta el borde. Para eso se recortaron los recuadros vecinos, que no tenían datos: el de San Isidro empieza ahora en −12.1028 y el de Surquillo se corrió al este, a partir de −77.0150. El recuadro suma 178 ha del distrito de Miraflores y, de relleno, ~226 ha del de Surquillo y ~100 del de San Isidro. El recuadro es el `bbox` de la zona `miraflores` en `zonas.py` (abajo, `BBOX`).
 
 ## Cómo bajar los datos de nuevo
 
@@ -17,7 +17,7 @@ Son dos pasos: bajar un área algo más grande que el bbox y después recortarla
 **1. Consulta a Overpass.** Se baja con margen hacia el sur (~670 m) y el oeste para que el acantilado y la línea de costa queden completos. La consulta trae además `natural` (acantilado, playa, costa), `man_made` (muelles, rompeolas, espigones) e `historic` (el sitio de la Huaca Pucllana):
 
 ```bash
-B='-12.1470,-77.0500,-12.1080,-77.0245'
+B='-12.1470,-77.0500,-12.1028,-77.0150'
 Q="[out:json][timeout:180];(way[\"building\"]($B);way[\"highway\"]($B);way[\"leisure\"]($B);way[\"landuse\"]($B);way[\"amenity\"]($B);way[\"natural\"]($B);way[\"man_made\"]($B);way[\"historic\"]($B);node[\"natural\"=\"tree\"]($B););out geom tags;"
 curl -sS -A "tiny-lima-prototype" --data-urlencode "data=$Q" https://overpass-api.de/api/interpreter -o data/osm_malecon_raw.json
 ```
@@ -31,8 +31,9 @@ curl -sS -A "tiny-lima-prototype" --data-urlencode "data=$Q" https://overpass-ap
 Notas:
 
 - `out geom` trae las coordenadas dentro de cada way, así que no hace falta resolver nodos aparte.
-- Overpass a veces responde 429 o 504 cuando está saturado. Hay que reintentar con espera (se usó un bucle de 6 intentos que alterna `overpass-api.de` y `overpass.kumi.systems`).
-- Pesos: `osm_malecon_raw.json` ~6.1 MB, `osm_miraflores.json` ~4.2 MB (10 850 elementos, bajados el 20 de noviembre de 2026). El recorte anterior, solo Kennedy, sigue en `data/osm_kennedy.json`.
+- Overpass a veces responde 429, 502 o 504 cuando está saturado. Hay que reintentar con espera (se usó un bucle que alterna `overpass-api.de` y `overpass.kumi.systems`).
+- Hay que mirar `osm3s.timestamp_osm_base` en la respuesta: el 1 de diciembre de 2026 `overpass.kumi.systems` devolvió datos de junio de 2026, sin 75 ways que ya estaban en la descarga anterior. Se descartó y se volvió a bajar de `overpass-api.de`.
+- Pesos: `osm_malecon_raw.json` ~11 MB (22 279 elementos), `osm_miraflores.json` ~7.4 MB (19 121 elementos, 9761 edificios), bajados el 1 de diciembre de 2026. Antes de ampliar al noreste eran ~6.1 MB y ~4.2 MB (10 850 elementos). El recorte anterior, solo Kennedy, sigue en `data/osm_kennedy.json`.
 - Después de bajar datos nuevos corre, en orden, `python overture.py` (ver [Huellas de Overture](#huellas-de-overture)), `python gem15.py` y `python render.py --all`.
 
 ## El terreno: qué ways lo definen
@@ -106,7 +107,7 @@ Alrededor del **90 %** de los edificios de la zona no tiene altura en OSM. Casi 
 
 ### GEM-15
 
-Se usó **GEM-15 v1** (celda `m20_m80/wm78sm13`; la última vez, el 20 de noviembre de 2026, al ampliar el mapa al sur) para 5584 de los 5598 edificios del recorte, contando los 23 que son relaciones. Las relaciones van con la clave `"r<id>"`, porque en OSM los ids de way y de relación se numeran aparte. Además se calculó para las 917 huellas de [Overture](#huellas-de-overture), todas con altura, con la clave `"o<id>"`: en total 6501 de 6515 (2819 por el centroide). `data/gem15_heights.json` guarda la fuente, el método y la fecha. En `tiles/scene.json` hay 6485 edificios dibujados: 5883 llevan `"src": "gem15"`, 586 tienen altura en OSM y 16 quedan con la tabla. Esos 16 son los mismos que antes de ampliar, todos al norte del borde viejo: la iglesia, la Rosa Náutica y la Huaca (que se dibujan a mano), 9 techos `building=roof` junto a la Rosa Náutica y otros 4 (435823774, 460122676 y 460122682 en la Av. Ricardo Palma, 443113150 en la playa). Ningún edificio de la parte nueva quedó sin GEM-15.
+Se usó **GEM-15 v1** (celda `m20_m80/wm78sm13`; la última vez, el 1 de diciembre de 2026, al ampliar el mapa al noreste) para 12 972 de los 12 991 edificios del recorte, contando los 56 que son relaciones y las 3174 huellas de [Overture](#huellas-de-overture) (5622 por el centroide). Las relaciones van con la clave `"r<id>"`, porque en OSM los ids de way y de relación se numeran aparte, y las huellas con `"o<id>"`. `data/gem15_heights.json` guarda la fuente, el método y la fecha. En `tiles/scene.json` hay 12 941 edificios dibujados: 11 759 llevan `"src": "gem15"` (90.9 %), 1163 tienen altura en OSM y 19 quedan con la tabla. 16 de esos 19 son los de antes de ampliar: la iglesia, la Rosa Náutica y la Huaca (que se dibujan a mano), 9 techos `building=roof` junto a la Rosa Náutica y otros 4 (435823774, 460122676 y 460122682 en la Av. Ricardo Palma, 443113150 en la playa). Los otros 3 están en la parte nueva y caen en un hueco sin dato de GEM-15: dos casas al este de la Vía Expresa (633716810 y 653653793) y una huella de Overture al norte. Antes de ampliar al noreste (812 ha) eran 6485 dibujados, 5883 con GEM-15, 586 con altura de OSM y 16 por la tabla.
 
 **Zona de Breña y Cercado de Lima** (`data/cercado/`, ver [arquitectura.md](arquitectura.md#zonas)): la misma celda de GEM-15, el 20 de noviembre de 2026, al juntar las antiguas zonas del Estadio Nacional y de Breña. `gem15.py` dio altura a 14 923 de los 14 924 edificios del recuadro (130 relaciones y 4132 huellas de Overture incluidas; 5989 por el centroide). Contando solo los que se dibujan en `tiles/z/cercado/scene.json`, son 14 784: 12 007 llevan `"src": "gem15"` (81 %; el estadio entre ellos: su `height` 50 de OSM se ignora, ver [Casos especiales](#casos-especiales)), 2766 tienen altura en OSM y 10 la sacan de sus partes de OSM (entre ellos la Catedral, el Palacio de Gobierno, el Ministerio de Economía y la "Antorcha"). Solo una casa (`1066694660`) queda con la tabla. Antes de juntarlas, la zona del estadio tenía 3306 de 3523 con GEM-15 y la de Breña, 4067 de 4571.
 
@@ -170,12 +171,12 @@ En total 44 edificios tienen alguna de las tres primeras (4 son relaciones: tres
 OSM describe algunos edificios por partes (`building:part`): podio y torre, volúmenes de distinta altura. No vienen en la descarga principal; están en `data/osm_parts.json`, que `render.py` lee si existe (junto al archivo de datos). Se bajó el 17 de noviembre de 2026 con el `BBOX` del mapa:
 
 ```bash
-B='-12.1409,-77.0450,-12.1080,-77.0245'
+B='-12.1409,-77.0450,-12.1028,-77.0150'
 Q="[out:json][timeout:120];(way[\"building:part\"]($B);relation[\"building\"]($B);relation[\"type\"=\"building\"]($B););out geom tags;"
 curl -sS -A "tiny-lima-prototype" --data-urlencode "data=$Q" https://overpass-api.de/api/interpreter -o data/osm_parts.json
 ```
 
-Trae 39 partes. Cada una se cuelga del edificio que contiene su centro (`_load_parts()`):
+Trae 39 partes. Se volvió a bajar el 1 de diciembre de 2026, al ampliar el recuadro al noreste: hoy trae 55 partes y 58 relaciones (las cifras de esta sección son de antes). Cada una se cuelga del edificio que contiene su centro (`_load_parts()`):
 
 - Altura: `height`, o `building:levels × 3 + 1`; la base es `min_height` o `building:min_level × 3`. Si `height` no supera a `min_height` se toma como grosor. Una parte sin altura usa la de su edificio (o la de sus hermanas, si la del edificio es estimada).
 - Color y material: los de la parte; lo que no diga lo hereda de su edificio.
@@ -188,10 +189,10 @@ Quedan 25 partes dibujadas en 8 edificios, entre ellos una torre de 50 m sobre s
 
 ## Edificios mapeados como relación
 
-OSM guarda 23 edificios del recuadro como relación multipolígono (un contorno y sus patios) y no como un way: el Club Social Miraflores, el Expocentro, la Universidad Peruana Cayetano Heredia, tres volúmenes de Larcomar. Están en `data/osm_relations.json`, bajado el 17 de noviembre de 2026 con la geometría de cada miembro:
+OSM guardaba 23 edificios del recuadro como relación multipolígono (desde la ampliación al noreste del 1 de diciembre de 2026 son 58, 56 dibujados; las cifras de esta sección son de antes) (un contorno y sus patios) y no como un way: el Club Social Miraflores, el Expocentro, la Universidad Peruana Cayetano Heredia, tres volúmenes de Larcomar. Están en `data/osm_relations.json`, bajado el 17 de noviembre de 2026 con la geometría de cada miembro:
 
 ```bash
-B='-12.1409,-77.0450,-12.1080,-77.0245'
+B='-12.1409,-77.0450,-12.1028,-77.0150'
 Q="[out:json][timeout:120];(relation[\"building\"]($B);relation[\"type\"=\"building\"]($B););out geom;"
 curl -sS -A "tiny-lima-prototype" --data-urlencode "data=$Q" https://overpass-api.de/api/interpreter -o data/osm_relations.json
 ```
@@ -207,21 +208,21 @@ No duplican nada: antes de agregarlas, ningún edificio dibujado cubría siquier
 
 ## Huellas de Overture
 
-OSM no tiene todas las construcciones de Miraflores: faltan sobre todo las chicas de los interiores de manzana. [Overture Maps](https://overturemaps.org) junta OSM con huellas detectadas en imágenes satelitales, y de ahí salen las que se agregan. `overture.py` baja con DuckDB el tema `buildings` de la release `2026-10-21.0` dentro del `BBOX` (8536 huellas, ~1 min, sin cuenta) y guarda en `data/overture_buildings.json` solo las que no vienen de OSM y pasan estos filtros:
+OSM no tiene todas las construcciones de Miraflores: faltan sobre todo las chicas de los interiores de manzana. [Overture Maps](https://overturemaps.org) junta OSM con huellas detectadas en imágenes satelitales, y de ahí salen las que se agregan. `overture.py` baja con DuckDB el tema `buildings` de la release `2026-10-21.0` dentro del `BBOX` (18 641 huellas, ~1 min, sin cuenta) y guarda en `data/overture_buildings.json` solo las que no vienen de OSM y pasan estos filtros:
 
 | Filtro | Descartadas |
 |---|---|
-| No vienen de OSM | 2940 de 8536 quedan |
-| Centroide fuera del `BBOX` | 30 |
-| De Microsoft: no traen confianza (Overture conserva pocas, por inferencia porque descarta las que chocan con OSM o Google) | 128 |
-| Google Open Buildings con confianza < 0.75 | 1641 |
-| Menos de 30 m² (toldos, tanques, ruido) | 140 |
-| Pisan un edificio o parte de OSM en 2 % o más de su área | 1 |
-| 15 % o más sobre la calzada (cada calle con un ancho estimado por tipo) | 46 |
-| La mitad o más dentro de parques, playas, canchas, estacionamientos, obras o el sitio de la Huaca Pucllana (sumados) | 37 |
+| No vienen de OSM | 8863 de 18 641 quedan |
+| Centroide fuera del `BBOX` | 82 |
+| De Microsoft: no traen confianza (Overture conserva pocas, por inferencia porque descarta las que chocan con OSM o Google) | 723 |
+| Google Open Buildings con confianza < 0.75 | 4300 |
+| Menos de 30 m² (toldos, tanques, ruido) | 384 |
+| Pisan un edificio o parte de OSM en 2 % o más de su área | 15 |
+| 15 % o más sobre la calzada (cada calle con un ancho estimado por tipo) | 107 |
+| La mitad o más dentro de parques, playas, canchas, estacionamientos, obras o el sitio de la Huaca Pucllana (sumados) | 78 |
 | Pisan más de 20 % a otra huella de Overture más grande | 0 |
 
-Quedan **917 huellas** (11.0 ha, mediana 96 m²; eran 889 antes de ampliar el mapa al sur). Se dibujan como edificios genéricos (`building=yes`, sin nombre) con altura de GEM-15: mediana 6 m, 25 de más de 20 m. Antes de adoptarlas se compararon recortes con y sin ellas: llenan manzanas que se veían vacías. Ahí se vio que una huella de 1133 m² tapaba tres canchas vecinas (por eso las áreas se suman) y que había 3 dentro del sitio de la Huaca, donde OSM ya mapea lo que hay.
+Quedan **3174 huellas** (42.7 ha; eran 889 antes de ampliar el mapa al sur y 917 antes de ampliarlo al noreste: la parte de Surquillo tiene pocos edificios en OSM). Se dibujan como edificios genéricos (`building=yes`, sin nombre) con altura de GEM-15: mediana 5 m, 34 de más de 20 m. Antes de adoptarlas se compararon recortes con y sin ellas: llenan manzanas que se veían vacías. Ahí se vio que una huella de 1133 m² tapaba tres canchas vecinas (por eso las áreas se suman) y que había 3 dentro del sitio de la Huaca, donde OSM ya mapea lo que hay.
 
 - **Ids.** El id es el GERS de Overture (un UUID), así que no choca con los de OSM. `gem15_heights.json` lo guarda como `"o<id>"` y `scene.json` marca estas huellas con `"ov": "g"`. En el visor la tarjeta dice de dónde sale la planta y no lleva el enlace a OSM, porque ahí no existen. `render.py --preview` acepta también estos ids.
 - **Lo que no son.** Overture no trae alturas propias en Miraflores (las que tiene son las de OSM), ni uso, ni dirección. Si alguien mapea en OSM una de estas construcciones, la próxima corrida de `overture.py` la descarta sola porque pisa un edificio de OSM.
@@ -282,4 +283,4 @@ Una calle de un solo sentido lleva carril exclusivo si tiene `busway:right=lane`
 - `tracks`: van de 5 en 5 números. Es la costa remuestreada cada 8 m, con la normal suavizada hacia el mar (`nx`, `ny`). `run` es cuántos metros se puede avanzar por esa normal sin topar tierra, un muelle, un espigón ni el borde del mapa, con un tope de 90. También se corta pasada la línea media con otra orilla (la distancia al mar crece menos que `0.75·d`): ahí manda la ola de esa otra orilla y los frentes no se cruzan. `run` es 0 en los costados de muelles y espigones (normal a más de 60° de la dirección media del mar), que no tienen frente propio.
 - `glint`: 150 puntos al azar (semilla fija) entre 30 y 300 m de la orilla.
 
-La zona actual (desde el 20 nov 2026, ampliada al sur) tiene 6485 edificios (31 abajo, en la Costa Verde; 23 son relaciones y 917 huellas de Overture), 54 parques, playas y muelles (12 abajo), 857 tramos de calle (37 abajo o bajando), 1066 senderos y 3854 árboles (172 abajo; desde el 18 nov 2026 los árboles de relleno de los parques salen de a uno, dos o tres). La costa tiene 500 puntos (128 con `run` 0). `scene.json` pesa ~1.6 MB.
+La zona actual (desde el 1 dic 2026, ampliada al noreste) tiene 12 941 edificios (56 son relaciones y 3174 huellas de Overture), 93 parques, playas y muelles, 1670 tramos de calle, 1953 senderos y 7740 árboles. La costa tiene 500 puntos. `scene.json` pesa ~3.2 MB. Antes de ampliar al noreste eran 6485 edificios, 54 parques, 857 tramos de calle, 1066 senderos, 3854 árboles y ~1.6 MB.
