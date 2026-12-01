@@ -113,6 +113,10 @@ Se usó **GEM-15 v1** (celda `m20_m80/wm78sm13`; la última vez, el 1 de diciemb
 
 **Zona del aeropuerto** (`data/aeropuerto/`, ver [El aeropuerto](#el-aeropuerto)): la misma celda de GEM-15, el 20 de noviembre de 2026. `gem15.py` guardó 2518 alturas (edificios de OSM, 9 relaciones y 1414 huellas de Overture). En `tiles/z/aeropuerto/scene.json` hay 2500 edificios dibujados: 2442 llevan `"src": "gem15"` (98 %), 56 tienen altura o pisos en OSM y 2, las terminales, van con la altura a mano de `"alturas"` en `zonas.py` (ver [El aeropuerto](#el-aeropuerto)). Ninguno queda con la tabla.
 
+**Zona de Ancón** (`data/ancon/`): la celda `m20_m80/wm78sm12`, el 19 de noviembre de 2026. `gem15.py` guardó 480 alturas (1 relación y 429 huellas de Overture). En `tiles/z/ancon/scene.json` hay 483 edificios dibujados: 474 llevan `"src": "gem15"` (98 %), 4 tienen altura en OSM y 5 quedan con la tabla, todos huellas de Overture sin dato de GEM-15.
+
+**Zona de Ate** (`data/ate/`): la celda `m20_m80/wm77sm13`, el 19 de noviembre de 2026. `gem15.py` guardó 1761 alturas (3 relaciones y 1376 huellas de Overture). En `tiles/z/ate/scene.json` hay 1740 edificios dibujados: 1735 llevan `"src": "gem15"` (100 %) y 5 tienen altura en OSM. Ninguno queda con la tabla.
+
 `gem15.py` se corre una sola vez, y de nuevo cuando cambian los edificios de OSM o el recuadro `BBOX` (si el mapa se amplía, los edificios nuevos quedan fuera del archivo y vuelven a la tabla). Escribe `data/gem15_heights.json` con una altura por id de edificio:
 
 ```bash
@@ -294,4 +298,4 @@ Una calle de un solo sentido lleva carril exclusivo si tiene `busway:right=lane`
 - `tracks`: van de 5 en 5 números. Es la costa remuestreada cada 8 m, con la normal suavizada hacia el mar (`nx`, `ny`). `run` es cuántos metros se puede avanzar por esa normal sin topar tierra, un muelle, un espigón ni el borde del mapa, con un tope de 90. También se corta pasada la línea media con otra orilla (la distancia al mar crece menos que `0.75·d`): ahí manda la ola de esa otra orilla y los frentes no se cruzan. `run` es 0 en los costados de muelles y espigones (normal a más de 60° de la dirección media del mar), que no tienen frente propio.
 - `glint`: 150 puntos al azar (semilla fija) entre 30 y 300 m de la orilla.
 
-La zona actual (desde el 1 dic 2026, ampliada al noreste) tiene 12 941 edificios (56 son relaciones y 3174 huellas de Overture), 93 parques, playas y muelles, 1670 tramos de calle, 1953 senderos y 7740 árboles. La costa tiene 500 puntos. `scene.json` pesa ~3.2 MB. Antes de ampliar al noreste eran 6485 edificios, 54 parques, 857 tramos de calle, 1066 senderos, 3854 árboles y ~1.6 MB.
+La zona actual (desde el 1 dic 2026, ampliada al noreste) tiene 12 942 edificios (56 son relaciones y 3174 huellas de Overture), 93 parques, playas y muelles, 1670 tramos de calle, 1953 senderos y 7740 árboles. La costa tiene 500 puntos. `scene.json` pesa ~3.2 MB. Antes de ampliar al noreste eran 6485 edificios, 54 parques, 857 tramos de calle, 1066 senderos, 3854 árboles y ~1.6 MB.
