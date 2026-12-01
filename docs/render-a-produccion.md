@@ -27,7 +27,7 @@ flowchart LR
 | 2. Alturas | `python gem15.py` | `gem15_heights.json` de la zona | ~10 s |
 | 3. Render | `python render.py --all [--par N]` | `tiles/` (o `tiles/z/<zona>/`): vistas, cuadros de giro, `scene.json`, `manifest.json`, `contornos.json`; también `visor/distritos.json` | ~49 min con `--par 4`, más ~7 min de contornos (Miraflores, 1376 ha) |
 | 4. Revisión | `python pruebas/revisar_pr.py --base main`, `python pruebas/correr.py`, `python publish.py --check` | nada: pasa o falla | segundos; ~20 s las otras dos |
-| 5. Subida | `python publish.py --dry-run` y `python publish.py` | `c/…` y `<build>/…` en el bucket, y `publish.json` en local | según lo que cambió |
+| 5. Subida | `python publish.py --dry-run` y `python publish.py` | `c/…`, `m/…` y `<build>/…` en el bucket, y `publish.json` en local | según lo que cambió |
 | 6. Publicación | commit y push de `publish.json`, o `python publish.py --deploy` | `publish.json` en `main`; Vercel lo publica | lo que tarde Vercel |
 | 7. Visor | abrir www.tinylima.com | — | — |
 
@@ -46,8 +46,8 @@ flowchart TD
     OSM --> R["python render.py --all --par N"]
     OVJ --> R
     GJ --> R
-    R -->|"8 procesos"| MV["motor.py --heading h<br/>h = 0, 45 … 315<br/>con lugares/"]
-    R -->|"64 procesos"| MM["motor.py --heading h --motion<br/>cada 5°, sin los múltiplos de 45"]
+    R -->|"8 procesos"| MV["render.py datos --heading h<br/>h = 0, 45 … 315<br/>dibuja motor.py, con lugares/"]
+    R -->|"64 procesos"| MM["render.py datos --heading h --motion<br/>cada 5°, sin los múltiplos de 45"]
     MV --> TV[("tiles/h&lt;rumbo&gt;/<br/>fila_col.webp + view.json")]
     MV -->|"solo h = 0"| TS[("tiles/scene.json")]
     MM --> TM[("tiles/motion/<br/>m&lt;h&gt;.webp · m&lt;h&gt;_f_c.webp · m&lt;h&gt;.json")]
@@ -82,7 +82,7 @@ flowchart TD
 
 ### 3. Render
 
-- `python render.py [datos] --all` lanza un proceso de `motor.py` por cada rumbo: 8 vistas fijas (cada 45°) y 64 cuadros de giro (cada 5°). Corren `--par N` a la vez (sin `--par`, núcleos − 2, entre 2 y 8). Cada proceso usa de ~1 a 2.2 GB de memoria. Una vista se puede generar sola con `--heading`, pero eso no cambia el `build`.
+- `python render.py [datos] --all` lanza un proceso por cada rumbo (`render.py [datos] --heading h`, con `--motion` en los cuadros de giro), y cada uno dibuja con `motor.py`: 8 vistas fijas (cada 45°) y 64 cuadros de giro (cada 5°). Corren `--par N` a la vez (sin `--par`, núcleos − 2, entre 2 y 8). Cada proceso ocupa ~1–1.5 GB de memoria, y hasta 2.2 GB en zonas grandes. Una vista se puede generar sola con `--heading`, pero eso no cambia el `build`.
 - `motor.py` lee los datos de OSM, `overture_buildings.json` y `gem15_heights.json` de la carpeta del archivo de datos. Los edificios dibujados a mano salen de los módulos de `lugares/`.
 - Cada vista fija deja `tiles/h<rumbo>/` con sus cuadros (`<fila>_<col>.webp`) y `view.json`. Cada cuadro de giro deja en `tiles/motion/` una imagen chica (`m<h>.webp`), sus partes nítidas (`m<h>_<f>_<c>.webp`) y `m<h>.json`. La vista 0 escribe además `tiles/scene.json` (la escena en metros, para clic y animación) y `out/full.png`.
 - **Aquí se decide algo:** al terminar, `render.py` comprueba que las 8 vistas y los 64 cuadros vieron los mismos objetos y que el mismo punto cae donde dice cada vista. Si no, sale con error y no escribe el manifiesto. Si todo cuadra, escribe `manifest.json` con un `build` nuevo (un timestamp). Ese `build` es el que se publica después.
@@ -128,14 +128,16 @@ flowchart TD
     subgraph vis["7 · Visor en www.tinylima.com"]
         VER --> IDX["index.html + visor/"]
         IDX --> FPJ["pide publish.json<br/>sin caché"]
-        FPJ --> MAN2["base/manifest.json<br/>y base/scene.json"]
+        FPJ --> BASE{"¿responde la base<br/>de publish.json?"}
+        BASE -->|"sí"| MAN2["base/manifest.json<br/>y base/scene.json"]
+        BASE -->|"no, dos intentos"| LOC["tiles/ si existe;<br/>si no, aviso con Reintentar"]
         MAN2 --> IMG["imágenes en<br/>tiles.tinylima.com/c/…"]
     end
 ```
 
 ### 4. Revisión
 
-- **El PR.** Quien suma un distrito manda solo código y datos: su entrada en `zonas.py`, `data/<zona>/` y, si hace falta, un módulo de `lugares/` ([CONTRIBUTING.md](../CONTRIBUTING.md#cómo-llega-un-distrito-al-sitio)). GitHub Actions corre `python pruebas/revisar_pr.py --base origin/main` ([.github/workflows/revisar-pr.yml](../.github/workflows/revisar-pr.yml)). El script no genera el mapa. Falla si el PR lleva `tiles/`, `out/`, `publish.json`, un `.env` o una clave, si `zonas.py` no importa o si los datos de una zona no tienen Overture y GEM-15 al día ([operacion.md](operacion.md#revisión-de-los-pr)). Por eso `publish.json` solo llega a `main` con el push directo del mantenedor.
+- **El PR.** Quien suma un distrito manda solo código y datos: su entrada en `zonas.py`, `data/<zona>/` y, si hace falta, un módulo de `lugares/` ([CONTRIBUTING.md](../CONTRIBUTING.md#cómo-llega-un-distrito-al-sitio)). GitHub Actions corre `python pruebas/revisar_pr.py --base origin/main` ([.github/workflows/revisar-pr.yml](../.github/workflows/revisar-pr.yml)). El script no genera el mapa. Falla si el PR lleva `tiles/`, `out/` (salvo las imágenes del README, como `out/full.png`, que solo avisan), `publish.json`, un `.env` o una clave, si `zonas.py` no importa o si los datos de una zona no tienen Overture y GEM-15 al día ([operacion.md](operacion.md#revisión-de-los-pr)). Por eso `publish.json` solo llega a `main` con el push directo del mantenedor.
 - **Después del merge**, el mantenedor vuelve a generar en su máquina (`render.py --all` de la zona). `python pruebas/correr.py` corre las pruebas del visor en Chrome o Edge sin ventana sobre ese `tiles/` (~20 s).
 - **Aquí se decide algo:** `python publish.py --check` revisa `tiles/` sin red ni claves (~20 s). Tiene que estar cada archivo que pide el manifiesto, cada imagen tiene que abrirse y medir lo que dice, y ninguna puede salir negra, de un solo color o vacía en medio del mapa. Si algo falla, `publish.py` no toca el bucket ni `publish.json`. Esta revisión también corre antes de `--dry-run`, de la subida y de `--deploy`.
 
@@ -170,7 +172,7 @@ Un cambio de `index.html` o de `visor/` llega al sitio con su propio push a `mai
 
 ### 7. Visor
 
-Al abrir www.tinylima.com, `index.html` elige de dónde salen las imágenes, una sola vez, para no mezclar builds:
+**Aquí se decide algo:** al abrir www.tinylima.com, `index.html` elige de dónde salen las imágenes, una sola vez, para no mezclar builds:
 
 - Pide `publish.json` sin caché. Si trae una `base` `https://`, pide `<base>manifest.json` y usa esa base.
 - En `localhost` o `127.0.0.1` usa `tiles/` (lo recién generado), salvo con `?publicado`.
