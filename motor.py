@@ -310,9 +310,14 @@ def at_local(pts, lx, ly):
 
 
 # ---- lugares hechos a mano ("fichas") ---------------------------------------------------------
-# Edificios con partes y dibujo propios, uno por modulo en lugares/ (ver lugares/__init__.py), por id de way.
-# clip_half, clip_band, ngon y at_local son para armar sus partes.
+# Edificios con partes y dibujo propios, uno por modulo en lugares/ (ver lugares/__init__.py): por id de way,
+# o "r<id>" si en OSM son una relacion. clip_half, clip_band, ngon y at_local son para armar sus partes.
 FICHAS = lugares.FICHAS
+
+
+def ficha(e):
+    """La ficha a mano de un edificio, o None. Las relaciones van con la clave "r<id>" (numeran aparte de los ways)."""
+    return FICHAS.get(f"r{e['id']}" if e["type"] == "relation" else e["id"])
 
 
 def osm_colour(v):
@@ -329,7 +334,7 @@ def base_z(e, h):
     """Altura a la que empieza un edificio: el min_height de OSM, solo si la altura tambien viene de OSM
     (con una altura estimada no se sabe si la base quedaria por encima del techo)."""
     t = e["tags"]
-    if e["id"] in FICHAS or "height" not in t or est.is_estadio(e):
+    if ficha(e) or "height" not in t or est.is_estadio(e):
         return 0.0
     try:
         z = float(t.get("min_height", "0").split()[0].replace(",", "."))
@@ -1647,7 +1652,7 @@ for e in ELEMENTS + RELS + OV:
     if e["type"] not in ("way", "overture") and not (e["type"] == "relation" and "inner" in e):  # solo las de RELS
         continue
     pseudo = "building" not in t and t.get("amenity") in ("restaurant", "cafe")
-    sitio = FICHAS.get(e["id"], {}).get("sitio", False)  # un lugar a mano sin building en OSM
+    sitio = (ficha(e) or {}).get("sitio", False)  # un lugar a mano sin building en OSM
     if ("building" not in t or t["building"] == "no") and not pseudo and not sitio:  # building=no: el terreno, no la casa
         continue
     pts = geom(e)
@@ -1667,11 +1672,11 @@ for e in ELEMENTS + RELS + OV:
         e = dict(e, tags=dict(t, building="restaurant"))
     if signed_area(pts) < 0:
         pts = pts[::-1]  # antihorario: la normal exterior de (dx, dy) es (dy, -dx)
-    if "preparar" in FICHAS.get(e["id"], {}):  # sus etiquetas y el punto por el que se ordena
-        e, cx, cy = FICHAS[e["id"]]["preparar"](e, pts)
+    if "preparar" in (ficha(e) or {}):  # sus etiquetas y el punto por el que se ordena
+        e, cx, cy = ficha(e)["preparar"](e, pts)
     if est.is_estadio(e):  # la ficha: el nombre esta en el sports_centre; la altura (34 m) sale de GEM-15, no del height
         e = est.estadio_preparar(e, t)
-    h = FICHAS[e["id"]]["base"] if e["id"] in FICHAS else 8.0 if pseudo else building_height(e)
+    h = ficha(e)["base"] if ficha(e) else 8.0 if pseudo else building_height(e)
     buildings.append((e, pts, h, cx, cy, lvl))
 
 
@@ -1698,8 +1703,8 @@ def _load_parts():
     clash = {e["id"] for e in RELS} & {e["id"] for e in els}
     if clash:
         sys.exit(f"relaciones con el mismo id que una parte de edificio: {sorted(clash)}")
-    hand = set(FICHAS)  # los dibujados a mano ya tienen su silueta
-    world = [(i, wpts(b[0]), abs(signed_area(b[1]))) for i, b in enumerate(buildings) if b[0]["id"] not in hand | PSEUDO]
+    # los dibujados a mano ya tienen su silueta
+    world = [(i, wpts(b[0]), abs(signed_area(b[1]))) for i, b in enumerate(buildings) if not ficha(b[0]) and b[0]["id"] not in PSEUDO]
     covered = {}
     for pe in els:
         pts = geom(pe)
@@ -1765,8 +1770,8 @@ _load_parts()
 
 def parts_of(e, pts):
     """Las partes extra de un edificio para sombras y scene.json: las de una ficha a mano o las de OSM."""
-    if "parts" in FICHAS.get(e["id"], {}):
-        return FICHAS[e["id"]]["parts"](pts)
+    if "parts" in (ficha(e) or {}):
+        return ficha(e)["parts"](pts)
     return [{"p": q["p"], "z0": q["z0"], "z1": q["z1"], "w": 1} for q in PARTS.get(e["id"], ())]
 
 
@@ -1824,7 +1829,7 @@ for _, _, color, ae, lvl in areas:
                     trees_w.append((qx, qy, f"{tid}g{j}", lvl))
                     TREE_KIND[f"{tid}g{j}"] = "copa" if kind == "ficus" else kind
 # ni dentro de los lugares a mano que lo piden, como la piramide de la Huaca (plantas en el mundo, cerradas)
-FUERA_W = [FICHAS[e["id"]]["fuera"](e) for e in ELEMENTS if e["type"] == "way" and "fuera" in FICHAS.get(e["id"], {})]
+FUERA_W = [ficha(e)["fuera"](e) for e in ELEMENTS if e["type"] == "way" and "fuera" in (ficha(e) or {})]
 if FUERA_W:
     trees_w = [tr for tr in trees_w if not any(pip(tr[0], tr[1], b) for b in FUERA_W)]
 TREE_Z = {}  # arboles de la meseta que quedaron dentro de la quebrada -> altura de su suelo
@@ -2305,8 +2310,8 @@ def paint_ground(lvl):
             cast_building(e, pts, h)
         for q in parts_of(e, pts):
             cast_part(q)
-        if "sombra" in FICHAS.get(e["id"], {}):
-            FICHAS[e["id"]]["sombra"](pts)
+        if "sombra" in (ficha(e) or {}):
+            ficha(e)["sombra"](pts)
     for x, y, tid, tl in trees:
         if tl != lvl:
             continue
@@ -2688,19 +2693,20 @@ def draw_spire(pts, z0, z1, color):
     d.line([apex, (apex[0], apex[1] - 3)], fill=(60, 60, 64), width=1)  # remate
 
 
-def draw_patios(e, pts, h, z0):
+def draw_patios(e, pts, h, z0, **kw):
     """Un edificio con patios: se dibuja macizo y luego, por la boca de cada patio (su anillo a la altura
-    de la azotea), se devuelve lo que habia antes -el suelo- con las paredes del fondo del patio encima."""
+    de la azotea), se devuelve lo que habia antes -el suelo- con las paredes del fondo del patio encima.
+    kw (facade, roof, plain) pasa a draw_building: para los dibujados a mano."""
     hs = holes_of(e)
     boxes = [_bbox([P(x, y, z) for x, y in hp for z in (z0, h)]) for hp in hs]
     before = [img.crop(b) if b[2] > b[0] and b[3] > b[1] else None for b in boxes]
-    draw_building(e, pts, h, z0)
+    draw_building(e, pts, h, z0, **kw)
     for hp, box, was in zip(hs, boxes, before):
         if was is None:
             continue
         solid = img.crop(box)
         img.paste(was, box[:2])
-        edge = draw_building(e, hp, h, z0, inner=True)
+        edge = draw_building(e, hp, h, z0, inner=True, **kw)
         patio = img.crop(box)
         img.paste(solid, box[:2])
         m = Image.new("L", patio.size, 0)
@@ -2780,8 +2786,8 @@ def _est_hash(a, b):
 
 
 def draw_any(e, pts, h):
-    if e["id"] in FICHAS:
-        FICHAS[e["id"]]["dibujar"](e, pts, h)
+    if ficha(e):
+        ficha(e)["dibujar"](e, pts, h)
     elif e["id"] in ZANJA_BLDS:
         draw_station(e, pts, h)
     elif est.is_estadio(e):
@@ -3167,7 +3173,7 @@ if HEADING == 0:
                 b.pop("src", None)
         if e["id"] == est.ESTADIO_TORRE and EST:  # el fuste y lo de arriba, sin ventanas de noche
             est.estadio_escena_torre(b, e, pts, h)
-        lm = FICHAS.get(e["id"])
+        lm = ficha(e)
         if lm and "escena" in lm:
             lm["escena"](b, pts)
         elif lm:
