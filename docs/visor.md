@@ -105,7 +105,7 @@ Girar 45° pasa por los 8 cuadros intermedios (cada 5°), así que no se nota un
 | `MAXW` | 5° | lo más que se deforma un cuadro de giro; más que eso y los edificios se ven inclinados y estirados |
 | `SKIP` | 250 ms | si el giro lleva este tiempo detenido esperando cuadros y la vista final ya está, se salta a ella con un fundido |
 | `STUCK` | 8 s | si el giro lleva este tiempo detenido, sigue igual aunque falten cuadros |
-| `ZMIN` / `ZMAX` | 0.15 / 4 | límites de zoom |
+| `ZMIN` / `ZMAX` | 0.15 / 8 | límites de zoom |
 
 - El giro no arranca de inmediato: espera a que carguen los cuadros del arco, hasta `WAIT` ms como máximo, para no saltarse cuadros. Si hubo ~1 s de reposo antes (lo normal, también al abrir y tras mover el mapa) el arco ya está adelantado y arranca en el acto. Con el mapa alejado (cuadros chicos) solo está bajado, no decodificado (`readyAt` se pone recién cuando `decode()` termina, y un cuadro chico tarda ~180 ms, medido de a uno): los 8 o 9 del arco no llegan antes de `WAIT` y arranca a los ~0.6 s.
 - Mientras gira se muestra el cuadro de 5° más cercano, **deformado** (`drawWarped`) hasta el ángulo exacto del momento. Así el movimiento es continuo y no va a saltos de 5°.
