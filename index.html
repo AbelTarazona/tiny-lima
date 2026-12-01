@@ -862,7 +862,7 @@ import { conectarFondo, iniciarFondo, fondoListo, drawFondo, recorte, ordenarFon
     if (z === rotZ) return;
     rotZ = z; rotEl.textContent = ROT[z]; letrero();  // otro ancho: puede que ahora no quepa, o que vuelva a caber
   }
-  const ZMIN = 0.15, ZMAX = 4, DUR = 520, WAIT = 400, FADE = 180;
+  const ZMIN = 0.15, ZMAX = 8, DUR = 520, WAIT = 400, FADE = 180;
   // un cuadro deformado mas de MAXW grados ya se ve estirado (los edificios se inclinan): el giro no avanza
   // a donde no hay un cuadro listo asi de cerca. Si tras SKIP ms siguen sin llegar y la vista final ya esta,
   // se funde directo a ella (red lenta: el giro no tarda mas que antes); a los STUCK ms sigue como sea
