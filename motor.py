@@ -3179,6 +3179,10 @@ if HEADING == 0:
         elif lm:
             b["h"], b["nave"] = lm["top"], lm["base"]
             b["x"] = [dict(q, p=flat(q["p"])) for q in lm["parts"](pts)]
+        # con est en False el dibujo va a la altura de OSM, y la tarjeta la da como de OSM;
+        # las torres del malecon que van a la de GEM-15 la conservan
+        if lm and b["est"] and b.get("src") != "gem15":
+            b["src"] = "mano"  # la altura es la del dibujo a mano (sacada de fotos), no la de GEM-15 ni la tabla
         scene["buildings"].append(b)
     def pier_name(ae, pts):
         # los muelles no tienen nombre en OSM: se nombran por el local que tienen encima

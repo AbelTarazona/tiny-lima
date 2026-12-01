@@ -145,10 +145,12 @@ export function showCard(s) {
       : t.name || t.brand || kind;
     if (title === kind) kind = "";
     const lv = parseInt(t["building:levels"], 10);
+    const MANO = T("Dibujada a mano, a partir de fotos", "Drawn by hand, from photos");  // un lugar de lugares/: ni tabla ni GEM-15
     if (t.building === "huaca" || t.building === "stadium") {  // la piramide y las tribunas no tienen pisos; el area es la del sitio entero
       const gem = b.src === "gem15";  // el estadio: lo alto de la tribuna sale de GEM-15
       rows.push([T("Altura", "Height"), `≈ ${fmtNum(Math.round(b.h))} m${gem ? T(", más o menos 8", ", give or take 8") : ""}`]);
       if (gem) rows.push([T("Fuente", "Source"), T("GEM-15, no una cinta métrica", "GEM-15, not a tape measure")]);
+      else if (b.src === "mano") rows.push([T("Fuente", "Source"), MANO]);
       rows.push([T("Área", "Area"), `${fmtNum(Math.round(Math.abs(area2(b.p)) / 2000) / 10)} ha`]);
     } else {
       // si la altura sale de una parte mas alta que el cuerpo, los pisos de OSM son los del cuerpo: se estiman;
@@ -156,10 +158,12 @@ export function showCard(s) {
       const own = lv > 0 && (st || !(b.x && b.h > (b.nave ?? b.h) + 0.5));  // la estacion: el techo no es otra parte
       if (t.building !== "lighthouse")  // el faro es una torre hueca con su escalera, sin pisos
         rows.push([T("Pisos", "Floors"), own ? String(lv) : `≈ ${Math.max(1, Math.round((b.h - (b.b || 0)) / 3))}`]);
-      // una altura estimada se dice con su margen y con de donde sale (los ± son los de docs/datos-osm.md)
-      const gem = b.src === "gem15", est = gem || b.est;
-      rows.push([T("Altura", "Height"), `${est ? "≈ " : ""}${fmtNum(Math.round(b.h))} m${est ? `, ${T("más o menos", "give or take")} ${gem ? 8 : 14}` : ""}`]);
-      if (est) rows.push([T("Fuente", "Source"), gem ? T("GEM-15, no una cinta métrica", "GEM-15, not a tape measure")
+      // una altura estimada se dice con su margen y con de donde sale (los ± son los de docs/datos-osm.md);
+      // la de un lugar dibujado a mano sale de fotos: aproximada, pero sin un margen que dar
+      const mano = b.src === "mano", gem = b.src === "gem15", est = !mano && (gem || b.est);
+      rows.push([T("Altura", "Height"), `${est || mano ? "≈ " : ""}${fmtNum(Math.round(b.h))} m${est ? `, ${T("más o menos", "give or take")} ${gem ? 8 : 14}` : ""}`]);
+      if (mano) rows.push([T("Fuente", "Source"), MANO]);
+      else if (est) rows.push([T("Fuente", "Source"), gem ? T("GEM-15, no una cinta métrica", "GEM-15, not a tape measure")
         : T("Estimada por tipo de edificio, no medida", "Estimated from the building type, not measured")]);
     }
     if (b.ov) rows.push([T("Planta", "Footprint"), T("Google Open Buildings, vía Overture Maps (no está en OpenStreetMap)",

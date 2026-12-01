@@ -131,10 +131,11 @@ def por_rehacer_render(z, r):
 
 
 def cobertura(r):
-    """(con GEM-15, por la tabla, total) en scene.json. "est" marca las alturas que no son de OSM: GEM-15 o la tabla."""
+    """(con GEM-15, por la tabla, total) en scene.json. "est" marca las alturas que no son de OSM: GEM-15, la tabla
+    o un dibujo a mano ("src": "mano", que no cuenta como tabla)."""
     b = leer(r["scene"])["buildings"]
     g = sum(x.get("src") == "gem15" for x in b)
-    t = sum(bool(x.get("est")) and x.get("src") != "gem15" for x in b)
+    t = sum(bool(x.get("est")) and not x.get("src") for x in b)
     return g, t, len(b)
 
 
