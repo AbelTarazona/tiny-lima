@@ -2,11 +2,13 @@
 // arrastre ahi lleva la vista a ese punto; la lista de arriba salta (volando) de una zona a otra.
 // Se dibuja con la misma proyeccion que el mapa (lin(h), sin alturas), asi que gira con el y el recuadro
 // de la pantalla es siempre un rectangulo derecho. El dibujo de fondo se guarda y solo se rehace si cambia
-// el rumbo, la zona o el tamano; en cada cuadro se pega y encima va el recuadro.
+// el rumbo, la zona o el tamano; en cada cuadro se pega y encima va el recuadro. Debajo de la zona va la maqueta
+// de fondo (fondo.js), como en el mapa grande: el recuadro girado no llena el minimapa y sus esquinas no quedan negras.
 import { T } from "./idioma.js";
 import { invL, app } from "./proyeccion.js";
 import { dpr } from "./estado.js";
 import { $, NEON } from "./lienzos.js";
+import { fondoListo, fondoEnMini, miniFaltan } from "./fondo.js";
 
 // lo que viene de index.html: la camara, la proyeccion y como mover la vista
 let H = null;
@@ -18,6 +20,7 @@ let ZS = [];          // las zonas con recuadro: { nombre, start, bbox, c: centr
 let capas = null;     // Path2D en metros: edificios, parques, meseta, huecos
 let calles = [];      // [ancho en px css, lista de calles] de mas finas a mas gruesas
 let clave = "", W = 0, Hh = 0, zi = 0, listo = false;
+let faltan = -1;      // cuadros de la maqueta que el dibujo de fondo todavia espera (-1: sin maqueta)
 let lista = null;     // el <select> de zonas
 let arrastre = null;  // el puntero que esta moviendo la vista desde el minimapa
 
@@ -110,11 +113,13 @@ const matriz = (z, h) => H.lin(h).map(a => a * z.k);
 function aMini(z, M, x, y) { const [px, py] = app(M, x - z.c[0], y - z.c[1]); return [W / 2 + px, Hh / 2 + py]; }
 function aMundo(z, M, px, py) { const [x, y] = app(invL(M), px - W / 2, py - Hh / 2); return [z.c[0] + x, z.c[1] + y]; }
 
-function dibujarBase(z, M) {
+function dibujarBase(z, M, h) {
   base.width = cv.width; base.height = cv.height;
   const [a, b, c, d] = M, [ex, ey] = aMini(z, M, 0, 0);
   bg.setTransform(1, 0, 0, 1, 0, 0);
   bg.fillStyle = "#0e0d13"; bg.fillRect(0, 0, base.width, base.height);
+  // alrededor del recuadro, la maqueta (mientras no llega, o con ?sinfondo, queda el negro)
+  faltan = fondoEnMini(bg, M, z.c, [W / 2, Hh / 2], h, dpr, z.bbox);
   const enMetros = () => bg.setTransform(dpr * a, dpr * b, dpr * c, dpr * d, dpr * ex, dpr * ey);
   enMetros();
   // el recuadro de la zona: lo que queda bajo la meseta (playa y mar) va de mar. Todo se recorta a el: las
@@ -150,8 +155,9 @@ export function pintarMinimapa(h) {
   const z = ZS[zi];
   escala(z, h);
   const M = matriz(z, h);
-  const k = `${zi}|${h.toFixed(2)}|${cv.width}x${cv.height}`;
-  if (k !== clave) { clave = k; dibujarBase(z, M); }
+  // se rehace tambien cuando llega la maqueta o alguno de sus cuadros que faltaban
+  const k = `${zi}|${h.toFixed(2)}|${cv.width}x${cv.height}|${fondoListo()}`;
+  if (k !== clave || (faltan > 0 && miniFaltan() < faltan)) { clave = k; dibujarBase(z, M, h); }
   if (lista && lista.value !== String(zi)) lista.value = zi;
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.drawImage(base, 0, 0);

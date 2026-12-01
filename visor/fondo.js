@@ -53,7 +53,7 @@ export function fondoCompleto(h) {
   const n = idx.views.length, paso = 360 / n, hh = ((h % 360) + 360) % 360, i = Math.round(hh / paso) % n;
   if (Math.abs(hh - i * paso) > 1e-6 && Math.abs(hh - 360) > 1e-6) return true;  // girando: no se espera
   const fv = vistas.get(idx.views[i].heading);
-  return enPantalla(fv, h).every(([r, c]) => { const e = pedir(fv, r, c); return e.ready || e.fallo; });
+  return miniFaltan() === 0 && enPantalla(fv, h).every(([r, c]) => { const e = pedir(fv, r, c); return e.ready || e.fallo; });
 }
 
 // el contorno de cada cuadro como Path2D en sus px (los mismos de su affine)
@@ -101,10 +101,12 @@ function transf(fv, h) {
   return [M[0], M[1], M[2], M[3], cv.width / 2 - qx, cv.height / 2 - qy + dz];
 }
 // los cuadros de la vista fv que caen en pantalla con rumbo h (lo alto, cerros y bloques, sube desde abajo)
-function enPantalla(fv, h, pad = 0.1) {
-  const T = transf(fv, h), Mi = invL(T);
+const enPantalla = (fv, h, pad = 0.1) => cuadros(fv, transf(fv, h), cv.width, cv.height, pad);
+// los cuadros de fv que caen en un lienzo de w x hh px dibujada con la transformacion T
+function cuadros(fv, T, w, hh, pad) {
+  const Mi = invL(T);
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  for (const [sx, sy] of [[0, 0], [cv.width, 0], [0, cv.height], [cv.width, cv.height]]) {
+  for (const [sx, sy] of [[0, 0], [w, 0], [0, hh], [w, hh]]) {
     const [px, py] = app(Mi, sx - T[4], sy - T[5]);
     x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py);
   }
@@ -170,8 +172,48 @@ export function ordenarFondo(h, keepPad, adelantar) {
   }
 }
 function soltar(fv, keep) {
-  for (const [k, e] of fv.imgs) if (!keep.has(k)) { e.img.gone = true; e.img.src = ""; fv.imgs.delete(k); }
+  for (const [k, e] of fv.imgs)
+    if (!keep.has(k) && !mini.some(q => q[0] === fv && q[1] === k)) { e.img.gone = true; e.img.src = ""; fv.imgs.delete(k); }
 }
+
+// La maqueta en el minimapa (minimapa.js), debajo de la zona: asi sus esquinas, que el recuadro girado deja
+// fuera, muestran lo que hay alrededor como en el mapa grande y no negro. g esta en px de dispositivo (s = dpr),
+// M lleva metros a px css del minimapa y el punto c del mundo cae en el px o. Va la vista mas cercana al rumbo,
+// deformada al rumbo exacto. Los cuadros que quedan enteros bajo el recuadro b de la zona no se piden: los tapa.
+// Devuelve cuantos cuadros faltan por llegar (-1: no hay maqueta). Los suyos no los suelta ordenarFondo.
+let mini = [];  // [vista, "fila_col", entrada] de lo que usa el minimapa
+export function fondoEnMini(g, M, c, o, h, s, b) {
+  mini = [];
+  if (!fondoListo()) return -1;
+  const n = idx.views.length, paso = 360 / n, hh = ((h % 360) + 360) % 360;
+  const fv = vistas.get(idx.views[Math.round(hh / paso) % n].heading);
+  const A = mul(M, invL(fv.affine)).map(x => x * s);
+  const [px, py] = fwd(fv, c[0], c[1]), [qx, qy] = app(A, px, py);
+  const dz = -idx.z * Math.sqrt(det(M)) * s * ISO_SZ / ISO_S;
+  const T = [A[0], A[1], A[2], A[3], o[0] * s - qx, o[1] * s - qy + dz], Ai = invL(A);
+  // el recuadro de la zona en px de la maqueta (donde lo pinta el minimapa, sin el corrimiento dz)
+  const q = [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]].map(([x, y]) => {
+    const [mx, my] = app(M, x - c[0], y - c[1]);
+    return app(Ai, (o[0] + mx) * s - T[4], (o[1] + my) * s - T[5]);
+  });
+  const lado = (i, x, y) => { const [ax, ay] = q[i], [bx, by] = q[(i + 1) % 4]; return (bx - ax) * (y - ay) - (by - ay) * (x - ax); };
+  const bajo = (x, y) => { const l = [0, 1, 2, 3].map(i => lado(i, x, y)); return l.every(v => v >= 0) || l.every(v => v <= 0); };
+  g.setTransform(T[0], T[1], T[2], T[3], T[4], T[5]);
+  g.imageSmoothingEnabled = true;  // se achica: suavizada se ve mejor que pixelada
+  const e = 0.6 / Math.sqrt(det(T));
+  for (const [r, cc] of cuadros(fv, T, g.canvas.width, g.canvas.height, 0)) {
+    const x0 = cc * fv.tile_w, y0 = r * fv.tile_h, x1 = x0 + fv.tile_w, y1 = y0 + fv.tile_h;
+    if (bajo(x0, y0) && bajo(x1, y0) && bajo(x0, y1) && bajo(x1, y1)) continue;
+    const t = pedir(fv, r, cc);
+    mini.push([fv, `${r}_${cc}`, t]);
+    if (t.ready && t.img.naturalWidth)
+      g.drawImage(t.img, cc * fv.tile_w - e, r * fv.tile_h - e, t.img.naturalWidth + 2 * e, t.img.naturalHeight + 2 * e);
+  }
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  return miniFaltan();
+}
+// cuantos cuadros del minimapa siguen sin llegar (uno que fallo cuenta como llegado: no se espera)
+export const miniFaltan = () => mini.filter(([, , t]) => !(t.ready || t.fallo)).length;
 // para medir (pruebas y consola): cuantos cuadros de la maqueta hay pedidos y listos
 export const fondoEstado = () => ({ listo: fondoListo(), build: idx?.build ?? null,
   pedidos: [...vistas.values()].reduce((s, v) => s + v.imgs.size, 0),
