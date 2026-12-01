@@ -79,4 +79,11 @@ def draw_ac(e, pts, h):
     motor.draw_prism(ac_mech(pts), AC_CROWN, AC_TOP, (176, 178, 176), outline=True)
 
 
-FICHAS = {AC_ID: {"base": AC_LOBBY, "top": AC_TOP, "parts": ac_parts, "dibujar": draw_ac}}
+def escena(b, pts):
+    """En scene.json un solo cuerpo hasta los 60 m de OSM (el cuarto de maquinas son 2 m): asi la tarjeta da
+    los 17 pisos de OSM tal cual, como antes de la ficha."""
+    b["h"] = b["nave"] = AC_TOP
+    b.pop("x", None)
+
+
+FICHAS = {AC_ID: {"base": AC_LOBBY, "top": AC_TOP, "parts": ac_parts, "dibujar": draw_ac, "escena": escena}}

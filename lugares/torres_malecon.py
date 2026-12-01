@@ -104,7 +104,14 @@ def _ficha(i):
         f["top"] = round(h + MAQ, 1)
         return (e, *motor.centroid(pts))
 
+    def escena(b, pts):
+        """En scene.json el cuerpo llega a la azotea y la caja de maquinas va aparte: asi la tarjeta da la
+        altura del edificio (la de OSM o GEM-15) y los pisos de OSM tal cual, como antes de la ficha."""
+        b["h"] = b["nave"] = round(ALTO[i], 1)
+        b["x"] = [{"p": motor.flat(_maquinas(pts)), "z0": round(ALTO[i], 1), "z1": round(ALTO[i] + MAQ, 1)}]
+
     f["preparar"] = preparar
+    f["escena"] = escena
     f["parts"] = lambda pts: [{"p": pts[:-1], "z0": LOBBY, "z1": ALTO[i], "w": 1},
                               {"p": _maquinas(pts), "z0": ALTO[i], "z1": ALTO[i] + MAQ}]
     return f
