@@ -4,6 +4,8 @@
 // de la pantalla es siempre un rectangulo derecho. El dibujo de fondo se guarda y solo se rehace si cambia
 // el rumbo, la zona o el tamano; en cada cuadro se pega y encima va el recuadro. Debajo de la zona va la maqueta
 // de fondo (fondo.js), como en el mapa grande: el recuadro girado no llena el minimapa y sus esquinas no quedan negras.
+// La lista trae todos los distritos de zonas.py (visor/distritos.json): los que todavia no se dibujaron se
+// ven solo en la maqueta, con su recuadro marcado.
 import { T } from "./idioma.js";
 import { invL, app } from "./proyeccion.js";
 import { dpr } from "./estado.js";
@@ -16,7 +18,7 @@ export function conectarMinimapa(h) { H = h; }
 
 const caja = $("mini"), cv = $("minic"), g = cv.getContext("2d"), zonasEl = $("minizonas"), plegar = $("miniplegar");
 const base = document.createElement("canvas"), bg = base.getContext("2d");
-let ZS = [];          // las zonas con recuadro: { nombre, start, bbox, c: centro, k: escala con el rumbo de ahora }
+let ZS = [];          // las zonas con recuadro: { slug, nombre, start, bbox, dibujada, c: centro, k: escala con el rumbo de ahora }
 let capas = null;     // Path2D en metros: edificios, parques, meseta, huecos
 let calles = [];      // [ancho en px css, lista de calles] de mas finas a mas gruesas
 let clave = "", W = 0, Hh = 0, zi = 0, listo = false;
@@ -29,12 +31,16 @@ const MAYOR = new Set(["motorway", "trunk", "primary", "busway"]), MEDIA = new S
 const ring = (P, p) => { P.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) P.lineTo(p[i], p[i + 1]); P.closePath(); };
 const dentro = (b, x, y) => x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3];
 
+// todos los distritos de zonas.py, en metros (los escribe zonas.py; va en el repo y no en tiles/, asi el sitio
+// los tiene sin volver a publicar). Si no llega, la lista queda con las zonas dibujadas, como antes
+const DISTRITOS = fetch("visor/distritos.json").then(r => r.ok ? r.json() : []).catch(() => []);
+
 // lo llama index.html cuando llega scene.json (ya unido con las zonas)
 export function iniciarMinimapa(sc, zonas) {
   if (!sc || !sc.bbox) return;
   const bbs = sc.bboxes || [sc.bbox];
   // cada zona con el recuadro que contiene su punto de inicio (si la escena de una zona no llego, no aparece)
-  ZS = zonas.map(z => ({ ...z, bbox: bbs.find(b => dentro(b, z.start[0], z.start[1])) })).filter(z => z.bbox);
+  ZS = zonas.map(z => ({ ...z, dibujada: true, bbox: bbs.find(b => dentro(b, z.start[0], z.start[1])) })).filter(z => z.bbox);
   if (!ZS.length) return;
   const edif = new Path2D(), parq = new Path2D(), mes = new Path2D(), hue = new Path2D();
   for (const b of sc.buildings || []) ring(edif, b.p);
@@ -48,19 +54,18 @@ export function iniciarMinimapa(sc, zonas) {
   const fina = [], media = [], mayor = [];
   for (const r of sc.roads || []) (MAYOR.has(r.hw) ? mayor : MEDIA.has(r.hw) ? media : fina).push(r.p);
   calles = [[0.6, fina, "rgba(190, 182, 164, .55)"], [1.1, media, "#d8d0bb"], [1.7, mayor, "#ece6cc"]];
-  // la lista de zonas, por nombre: solo si hay mas de una. Una lista y no un boton por zona: con varias
-  // no caben y los nombres quedaban cortados en una letra
-  zonasEl.textContent = ""; lista = null;
-  if (ZS.length > 1) {
-    lista = document.createElement("select");
-    lista.className = "btn";
-    lista.setAttribute("aria-label", T("Ir a otra zona", "Go to another zone"));
-    lista.title = lista.getAttribute("aria-label");
-    ZS.map((z, i) => [z.nombre, i]).sort((a, b) => a[0].localeCompare(b[0], "es"))
-      .forEach(([n, i]) => lista.add(new Option(n, i)));
-    lista.onchange = () => irZona(+lista.value);
-    zonasEl.append(lista);
-  }
+  armarLista();
+  // despues, los distritos que faltan (sin dibujar): se suman a la lista cuando llega visor/distritos.json
+  DISTRITOS.then(ds => {
+    const hay = new Set(ZS.map(z => z.slug));
+    const mas = (Array.isArray(ds) ? ds : []).filter(d => d && !hay.has(d.slug) && d.bbox && d.start)
+      .map(d => ({ slug: d.slug, nombre: d.nombre, start: d.start, bbox: d.bbox, dibujada: false }));
+    if (!mas.length) return;
+    const z = ZS[zi];
+    ZS.push(...mas);
+    zi = ZS.indexOf(z);
+    armarLista(); clave = ""; H.redraw();
+  }).catch(e => console.error("minimapa: distritos", e));
   listo = true;
   let plegado = matchMedia("(max-width: 600px)").matches;
   try { const s = localStorage.getItem("tinyLima.minimapa"); if (s === "0" || s === "1") plegado = s === "0"; } catch {}
@@ -68,6 +73,28 @@ export function iniciarMinimapa(sc, zonas) {
   caja.hidden = false;
   medir();
   H.redraw();
+}
+
+// la lista de zonas, por nombre: solo si hay mas de una. Una lista y no un boton por zona: con varias
+// no caben y los nombres quedaban cortados en una letra. Arriba las dibujadas; abajo las que solo estan en la maqueta
+function armarLista() {
+  zonasEl.textContent = ""; lista = null;
+  if (ZS.length < 2) return;
+  lista = document.createElement("select");
+  lista.className = "btn";
+  lista.setAttribute("aria-label", T("Ir a otra zona", "Go to another zone"));
+  lista.title = lista.getAttribute("aria-label");
+  const opciones = dib => ZS.map((z, i) => [z, i]).filter(([z]) => z.dibujada === dib)
+    .sort((a, b) => a[0].nombre.localeCompare(b[0].nombre, "es")).map(([z, i]) => new Option(z.nombre, i));
+  const sin = opciones(false);
+  if (!sin.length) lista.append(...opciones(true));
+  else for (const [titulo, ops] of [[T("Dibujadas", "Drawn"), opciones(true)], [T("Por dibujar (solo la maqueta)", "Not drawn yet (scale model only)"), sin]]) {
+    const og = document.createElement("optgroup");
+    og.label = titulo; og.append(...ops); lista.append(og);
+  }
+  lista.value = zi;
+  lista.onchange = () => irZona(+lista.value);
+  zonasEl.append(lista);
 }
 
 function ponerPlegado(on, guardar = true) {
@@ -89,10 +116,15 @@ function medir() {
 new ResizeObserver(medir).observe(document.querySelector(".tools"));
 addEventListener("resize", medir);
 
-// la zona que se mira: la de punto de inicio mas cercano al centro de la vista (como el letrero)
+// la zona que se mira: la que tiene el centro de la vista dentro de su recuadro (no se pisan); fuera de todos,
+// la de punto de inicio mas cercano (como el letrero). Primero el recuadro: con todos los distritos, cerca del
+// borde de Miraflores el inicio de San Isidro puede quedar mas cerca que el Parque Kennedy
 function zonaVista() {
+  const { wx, wy } = H.view;
+  const i = ZS.findIndex(z => dentro(z.bbox, wx, wy));
+  if (i >= 0) return i;
   let best = 0, bd = Infinity;
-  ZS.forEach((z, i) => { const d = Math.hypot(H.view.wx - z.start[0], H.view.wy - z.start[1]); if (d < bd) { bd = d; best = i; } });
+  ZS.forEach((z, i) => { const d = Math.hypot(wx - z.start[0], wy - z.start[1]); if (d < bd) { bd = d; best = i; } });
   return best;
 }
 // escala de la zona: que entre entera con el rumbo de ahora, con un margen (al girar se reajusta de a poco,
@@ -119,9 +151,17 @@ function dibujarBase(z, M, h) {
   bg.setTransform(1, 0, 0, 1, 0, 0);
   bg.fillStyle = "#0e0d13"; bg.fillRect(0, 0, base.width, base.height);
   // alrededor del recuadro, la maqueta (mientras no llega, o con ?sinfondo, queda el negro)
-  faltan = fondoEnMini(bg, M, z.c, [W / 2, Hh / 2], h, dpr, z.bbox);
+  faltan = fondoEnMini(bg, M, z.c, [W / 2, Hh / 2], h, dpr, z.dibujada ? z.bbox : null);
   const enMetros = () => bg.setTransform(dpr * a, dpr * b, dpr * c, dpr * d, dpr * ex, dpr * ey);
   enMetros();
+  if (!z.dibujada) {  // sin dibujar: la maqueta y el recuadro que se dibujara, en linea punteada
+    const [x0, y0, x1, y1] = z.bbox;
+    bg.beginPath(); bg.rect(x0, y0, x1 - x0, y1 - y0);
+    bg.setTransform(dpr, 0, 0, dpr, 0, 0);
+    bg.lineWidth = 3; bg.strokeStyle = "rgba(14, 13, 19, .75)"; bg.stroke();
+    bg.setLineDash([4, 3]); bg.lineWidth = 1.2; bg.strokeStyle = "#ece6cc"; bg.stroke(); bg.setLineDash([]);
+    return;
+  }
   // el recuadro de la zona: lo que queda bajo la meseta (playa y mar) va de mar. Todo se recorta a el: las
   // capas traen todas las zonas, y lo de una vecina (o un parque que sale del recuadro) no es de esta
   const [x0, y0, x1, y1] = z.bbox;
@@ -201,12 +241,14 @@ cv.addEventListener("pointercancel", suelta);
 // la rueda sobre el minimapa acerca y aleja el mapa grande, desde el centro
 cv.addEventListener("wheel", e => { e.preventDefault(); H.zoomAt(Math.exp(-e.deltaY * 0.0015), innerWidth / 2, innerHeight / 2); }, { passive: false });
 
-// saltar a otra zona: se vuela a su punto de inicio, con el zoom de entrada
+// saltar a otra zona: se vuela a su punto de inicio, con el zoom de entrada. A una sin dibujar, mas de lejos:
+// la maqueta es gruesa y de cerca se ve borrosa
+const Z_DIBUJADA = 0.75, Z_MAQUETA = 0.3;
 function irZona(i) {
-  const z = ZS[i];
+  const z = ZS[i], zz = z.dibujada ? Z_DIBUJADA : Z_MAQUETA;
   H.corta();
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches || !H.despegar(z.start[0], z.start[1], 0.75)) {
-    H.view.wx = z.start[0]; H.view.wy = z.start[1]; H.view.z = 0.75;
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches || !H.despegar(z.start[0], z.start[1], zz)) {
+    H.view.wx = z.start[0]; H.view.wy = z.start[1]; H.view.z = zz;
     H.zoomEnds(); H.idleSoon(); H.anotar();
   }
   H.redraw();

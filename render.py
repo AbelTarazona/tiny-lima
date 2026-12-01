@@ -76,6 +76,9 @@ if ARGS.all:
         json.dump({"build": int(time.time()), "views": views, "motion": motion,
                    "start": views[0]["start_world"]}, f, indent=1)
     print(f"{len(views)} vistas listas")
+    # la lista de todos los distritos del minimapa (va en el repo, no en tiles/): por si cambio un recuadro
+    if zonas.escribir_distritos():
+        print("visor/distritos.json actualizado: va en el commit")
     # el manifiesto principal (tiles/) lleva ademas las otras zonas ya dibujadas, para que el visor las ponga
     # en su lugar. Se rehace al terminar cualquier zona: asi da igual en que orden se dibujen
     main = os.path.join(zonas.ZONAS["miraflores"]["out"], "manifest.json")

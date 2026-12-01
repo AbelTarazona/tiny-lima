@@ -9,6 +9,8 @@ GEM-15) y su carpeta de salida. Miraflores sigue en data/ y tiles/, como antes.
 
 render.py, gem15.py y overture.py eligen la zona por el archivo de datos que reciben.
 """
+import json
+import math
 import os
 
 # El origen de la proyeccion (LAT0, LON0) es el centro de este recuadro, el de Miraflores. No cambiarlo:
@@ -474,3 +476,46 @@ def por_src(src):
         if os.path.normcase(os.path.abspath(z["src"])) == p:
             return slug, z
     return "miraflores", ZONAS["miraflores"]
+
+
+def a_metros(lat, lon):
+    """Metros del mundo (+x este, +y norte) desde el centro de ORIGEN_BBOX: la misma cuenta que to_w de motor.py."""
+    lat0 = (ORIGEN_BBOX[0] + ORIGEN_BBOX[2]) / 2
+    lon0 = (ORIGEN_BBOX[1] + ORIGEN_BBOX[3]) / 2
+    return (lon - lon0) * 111320 * math.cos(math.radians(lat0)), (lat - lat0) * 110574
+
+
+def distritos():
+    """Todas las zonas, dibujadas o no, en metros del mundo: para la lista del minimapa (visor/distritos.json).
+    bbox [x0, y0, x1, y1]; start, el punto de inicio (Miraflores no lo tiene en ZONAS: el centro del recuadro)."""
+    out = []
+    for slug, z in ZONAS.items():
+        s, w, n, e = z["bbox"]
+        x0, y0 = a_metros(s, w)
+        x1, y1 = a_metros(n, e)
+        st = a_metros(*z["inicio"]) if "inicio" in z else ((x0 + x1) / 2, (y0 + y1) / 2)
+        out.append({"slug": slug, "nombre": z["nombre"], "bbox": [round(v, 1) for v in (x0, y0, x1, y1)],
+                    "start": [round(v, 1) for v in st]})
+    return out
+
+
+DISTRITOS_JSON = os.path.join(os.path.dirname(os.path.abspath(__file__)), "visor", "distritos.json")
+
+
+def escribir_distritos(ruta=DISTRITOS_JSON):
+    """Escribe visor/distritos.json (va en el repo: asi el sitio lo tiene sin volver a publicar las imagenes).
+    Lo llaman render.py y `python zonas.py`; devuelve True si cambio."""
+    texto = "[\n" + ",\n".join(json.dumps(d, ensure_ascii=False) for d in distritos()) + "\n]\n"
+    try:
+        with open(ruta, encoding="utf-8") as f:
+            if f.read() == texto:
+                return False
+    except FileNotFoundError:
+        pass
+    with open(ruta, "w", encoding="utf-8", newline="\n") as f:
+        f.write(texto)
+    return True
+
+
+if __name__ == "__main__":
+    print("visor/distritos.json:", "actualizado" if escribir_distritos() else "sin cambios", f"({len(ZONAS)} zonas)")
