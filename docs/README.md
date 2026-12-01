@@ -4,12 +4,13 @@ Estas son notas para retomar el proyecto sin tener que volver a descubrir cómo 
 
 1. [arquitectura.md](arquitectura.md): las piezas del proyecto y cómo pasan los datos de una a otra.
 2. [operacion.md](operacion.md): los comandos del día a día, cuánto tardan y cuánto pesan.
-3. [datos-osm.md](datos-osm.md): de dónde salen los datos, cómo se bajan y cómo se estiman las alturas.
-4. [proyeccion.md](proyeccion.md): las fórmulas. Lee esto antes de tocar cualquier cosa geométrica.
-5. [visor.md](visor.md): cómo funciona `index.html` por dentro.
-6. [decisiones.md](decisiones.md): por qué se eligió este método y cuánto costaría hacerlo con IA.
-7. [pendientes.md](pendientes.md): qué falta y qué está roto.
-8. [ideas.md](ideas.md): novedades posibles para agregar.
+3. [render-a-produccion.md](render-a-produccion.md): el camino completo, de los datos de OSM al sitio, con diagramas: qué comando corre cada etapa, qué archivo deja y dónde se decide algo.
+4. [datos-osm.md](datos-osm.md): de dónde salen los datos, cómo se bajan y cómo se estiman las alturas.
+5. [proyeccion.md](proyeccion.md): las fórmulas. Lee esto antes de tocar cualquier cosa geométrica.
+6. [visor.md](visor.md): cómo funciona `index.html` por dentro.
+7. [decisiones.md](decisiones.md): por qué se eligió este método y cuánto costaría hacerlo con IA.
+8. [pendientes.md](pendientes.md): qué falta y qué está roto.
+9. [ideas.md](ideas.md): novedades posibles para agregar.
 
 Para sumar un distrito al mapa, la guía paso a paso está en [CONTRIBUTING.md](../CONTRIBUTING.md).
 
