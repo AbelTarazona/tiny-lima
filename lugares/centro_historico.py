@@ -4,9 +4,12 @@ con sus balcones de cajon. La pileta y los jardines de la plaza salen de OSM (el
 los chorros los anima el visor): una pileta de bronce dibujada aqui seria un edificio en scene.json y
 taparia los chorros.
 
-Las plantas son las de OSM; las medidas de lo que se dibuja encima (torres, portada, cupulas, balcones) se
-dan en metros desde el centro de la pileta (x este, y norte, sin girar), sacadas de esas mismas plantas y
-de sus partes de OSM (building:part con min_height y height)."""
+Las plantas son las de OSM; donde va lo que se dibuja encima (torres, portada, cupulas, balcones) se da en
+metros desde el centro de la pileta (x este, y norte, sin girar), sacado de esas plantas y de las de sus
+partes de OSM (las torres, las cupulas, las alas del Palacio). Las alturas son a ojo, por la proporcion en
+las fotos: las partes de OSM dejan las torres de la Catedral en 26 m y GEM-15 da 22 m en su planta (sus
+pixeles de 15 m mezclan las torres con la nave), pero en las fotos las torres doblan la nave; el Palacio
+(GEM-15: 18 m) y las casonas si siguen a OSM y GEM-15."""
 import math
 
 import motor
@@ -396,9 +399,9 @@ def casona(facade, h, portada=False):
     return dibujar
 
 
-def escena_casona(h, portada=False):
-    def escena(b, pts):
-        b["h"], b["nave"] = h + (4.2 if portada else 0), h
+def escena_casona(h):
+    def escena(b, pts):  # el remate de la portada del Arzobispal no cuenta: es una franja delgada
+        b["h"], b["nave"] = h, h
     return escena
 
 
@@ -407,5 +410,5 @@ FICHAS = {
     PALACIO: {"base": PALACIO_H, "dibujar": draw_palacio, "sombra": sombra_palacio, "escena": escena_palacio},
     MUNICIPALIDAD: {"base": MUNI_H, "dibujar": casona(AMARILLO, MUNI_H), "escena": escena_casona(MUNI_H)},
     CLUB_UNION: {"base": CLUB_H, "dibujar": casona(AMARILLO, CLUB_H), "escena": escena_casona(CLUB_H)},
-    ARZOBISPAL: {"base": ARZ_H, "dibujar": casona(CREMA, ARZ_H, portada=True), "escena": escena_casona(ARZ_H, True)},
+    ARZOBISPAL: {"base": ARZ_H, "dibujar": casona(CREMA, ARZ_H, portada=True), "escena": escena_casona(ARZ_H)},
 }
