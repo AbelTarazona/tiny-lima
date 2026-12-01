@@ -29,7 +29,7 @@ y revisas que se vea bien                 (código y datos,           y publica 
 - Python 3.11 o más reciente.
 - Las bibliotecas: `pip install pillow numpy scipy rasterio duckdb shapely`. Si `gem15.py` falla con `affine` 3, `pip install "affine<3"`.
 - `curl` (viene con Windows 10+, macOS y Linux) y una terminal tipo bash. En Windows sirve Git Bash.
-- **Unos 10 GB de RAM libres** y paciencia: el mapa de Miraflores tarda ~11 min en generarse y una zona grande, hasta media hora. Con menos memoria, baja `PAR` en `render.py` (son las vistas que se generan a la vez) y tardará más.
+- **Unos 10 GB de RAM libres** y paciencia: el mapa de Miraflores tarda ~11 min en generarse y una zona grande, hasta media hora. Con menos memoria, agrega `--par 4` (o menos) a `render.py --all`: son las vistas que se generan a la vez, y tardará más. Con muchos núcleos y RAM de sobra, súbelo para que termine antes (ver [docs/operacion.md](docs/operacion.md)).
 - En Windows, `export PYTHONIOENCODING=utf-8` antes de correr los scripts, para que no fallen al imprimir tildes.
 
 ## Paso a paso
@@ -160,6 +160,23 @@ python pruebas/correr.py
 
 Necesita Chrome o Edge y tarda ~20 s. Tiene que terminar con todo en verde.
 
+Después corre la misma revisión que GitHub le hace a cada PR:
+
+```bash
+python pruebas/revisar_pr.py --base main --zona lince
+```
+
+Compara tu carpeta con `main`, incluido lo que todavía no commiteaste (`--zona` revisa los datos de tu zona aunque ya estén en `main`). Revisa varias cosas:
+
+- que no lleves lo que no va;
+- que `zonas.py` importe;
+- que tu zona tenga los cinco archivos;
+- que `overture.py` y `gem15.py` se hayan corrido después de bajar los datos;
+- que `gem15_heights.json` traiga altura para al menos el 90 % de los edificios. Esta cifra cuenta todos los edificios, también los que ya tienen altura en OSM, así que sale más alta que la del paso 5, que solo cuenta los que usan GEM-15 en el mapa;
+- que tu zona esté en `docs/datos-osm.md`.
+
+Tarda un par de segundos y solo usa Python. Tiene que decir **Pasa**. Lo que sale en «Revisar a mano» no bloquea, pero léelo.
+
 ### 8. Actualiza la documentación
 
 - En [docs/datos-osm.md](docs/datos-osm.md#gem-15), agrega un párrafo con tu zona: qué celdas de GEM-15 usó y cuántos edificios tienen altura de GEM-15, de OSM y de la tabla (como el de Breña y Cercado de Lima).
@@ -167,6 +184,10 @@ Necesita Chrome o Edge y tarda ~20 s. Tiene que terminar con todo en verde.
 - Si encontraste algo que no se ve bien y no supiste arreglar, anótalo en [docs/pendientes.md](docs/pendientes.md).
 
 ### 9. Abre el pull request
+
+Al abrirlo, GitHub llena la descripción con una plantilla ([.github/pull_request_template.md](.github/pull_request_template.md)) que tiene un checklist de todo lo anterior. Márcalo a medida que lo compruebas: es lo primero que se revisa.
+
+Al abrirlo también corre la revisión automática (**Revisar PR**, el mismo `pruebas/revisar_pr.py` del paso 7). Si falla, sale con una ✗ y el detalle está en la pestaña **Checks** del PR; mientras no pase, no se une. Corrige, haz push y vuelve a correr sola.
 
 Debe llevar:
 

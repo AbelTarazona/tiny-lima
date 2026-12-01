@@ -9,7 +9,7 @@ Esto es lo que se usó para generar el mapa:
 - Solo para `gem15.py`: rasterio (`pip install rasterio`).
 - Solo para `overture.py`: duckdb y shapely (`pip install duckdb shapely`).
 - Para ver el mapa, cualquier navegador moderno.
-- `render.py --all` usa hasta 8 procesos (núcleos − 2) y cada uno ocupa ~1 GB de memoria (pico medido en la vista 0 con el mapa hasta la Huaca Pucllana). Con el mapa ampliado al sur (20 nov 2026), la suma de todos los procesos de Python, muestreada cada 5 s, llegó a 8.8 GB en un `--all`: hacen falta unos 10 GB libres. Con menos RAM, baja `PAR` en `render.py`.
+- `render.py --all` usa hasta 8 procesos (núcleos − 2) y cada uno ocupa ~1 GB de memoria (pico medido en la vista 0 con el mapa hasta la Huaca Pucllana). Con el mapa ampliado al sur (20 nov 2026), la suma de todos los procesos de Python, muestreada cada 5 s, llegó a 8.8 GB en un `--all`: hacen falta unos 10 GB libres. Con menos RAM, baja los procesos con `--par` (por ejemplo `python render.py --all --par 4`). En una máquina con más núcleos y RAM, súbelos igual: con `--par 36` en 36 núcleos físicos y ~55 GB libres, los 72 procesos van en dos tandas (estimado, no medido). Conviene contar núcleos físicos, no hilos: con más procesos que núcleos cada uno se hace más lento (~2.2× con 8 en 6 núcleos).
 
 ## Comandos
 
@@ -22,15 +22,36 @@ Esto es lo que se usó para generar el mapa:
 | `python render.py --heading 15 --motion` | genera solo un cuadro de giro | ~22 s |
 | `python render.py` | genera solo la vista 0 y `scene.json`, **sin** actualizar el manifiesto | ~18 s |
 | `python render.py --preview 384435929 [--heading 90] [--radius 100]` | dibuja solo un recorte alrededor de ese way (radio en metros) en `out/preview_<id>_h<rumbo>.png`; no toca `tiles/`. Sirve para probar cambios en un edificio | ~10 s |
+| `python render.py --all --par N` | igual que `--all`, con `N` procesos a la vez en vez de núcleos − 2 (tope 8). Cada uno ocupa ~1–1.5 GB (hasta 2.2 GB en zonas grandes) | según `N` y la máquina |
 | `python render.py otra.json --all` | usa otro archivo de datos OSM (busca `gem15_heights.json` en la misma carpeta) | depende del área |
 | `python overture.py` | rehace `data/overture_buildings.json` con las huellas de Overture que OSM no tiene; después hay que correr `gem15.py` | ~1 min (consulta el parquet público de Overture en S3, sin cuenta) |
 | `python gem15.py` | rehace `data/gem15_heights.json` con las alturas de GEM-15; después hay que correr `render.py --all` | ~10 s (baja ~1 MB) |
 
-| `python render.py data/cercado/osm.json --all` | dibuja la zona de Breña y Cercado de Lima (con el Estadio Nacional) en `tiles/z/cercado/` y la suma a `"zones"` del manifiesto principal (ver [arquitectura.md](arquitectura.md#zonas)). Antes van `python overture.py data/cercado/osm.json` y `python gem15.py data/cercado/osm.json`. Una vista sola tarda ~82 s y llega a 2.2 GB (14 784 edificios, 1.7 veces el recuadro de Miraflores): `render.py` corre `os.cpu_count() - 2` vistas a la vez (hasta 8), y en un equipo con 10 GB libres no alcanzaban, así que se corrió con 4, parcheando `os.cpu_count` a 6 sin tocar `render.py` | ~27 min |
+| `python render.py data/cercado/osm.json --all` | dibuja la zona de Breña y Cercado de Lima (con el Estadio Nacional) en `tiles/z/cercado/` y la suma a `"zones"` del manifiesto principal (ver [arquitectura.md](arquitectura.md#zonas)). Antes van `python overture.py data/cercado/osm.json` y `python gem15.py data/cercado/osm.json`. Una vista sola tarda ~82 s y llega a 2.2 GB (14 784 edificios, 1.7 veces el recuadro de Miraflores): `render.py` corre `os.cpu_count() - 2` vistas a la vez (hasta 8), y en un equipo con 10 GB libres no alcanzaban, así que se corrió con 4, parcheando `os.cpu_count` a 6 sin tocar `render.py` (hoy se hace con `--par 4`) | ~27 min |
 
 Si regeneras sin `--all`, el `build` del manifiesto no cambia y el navegador puede seguir mostrando lo que tiene en caché. En ese caso recarga con Ctrl+F5 o corre `--all`.
 
 En el app de Claude, `.claude/launch.json` tiene la configuración `tiny-lima` que levanta `servidor.py`, y `tiny-lima-aviones` (puerto 8672) con la muestra de aviones.
+
+### Varias zonas seguidas
+
+`lote.py` hace, zona por zona, lo mismo que se haría a mano: bajar los tres archivos de Overpass (las consultas de [CONTRIBUTING.md](../CONTRIBUTING.md)), `overture.py`, `gem15.py` y `render.py --all`. Salta lo que ya está hecho, así que se puede cortar y volver a correr. Solo usa la biblioteca estándar (más lo que piden los otros scripts), y anda igual en Windows y en una VM con Linux.
+
+| Comando | Qué hace |
+|---|---|
+| `python lote.py --todas --dry-run` | dice qué le falta a cada zona de `zonas.py`, sin correr nada |
+| `python lote.py lince rimac --bajar` | baja los datos que falten de esas zonas y las prepara y genera |
+| `python lote.py --todas --bajar --par 36` | todas las zonas, con 36 vistas a la vez en cada `render.py` |
+| `python lote.py --todas --bajar --sin-render` | solo los datos (Overpass y Overture necesitan internet; el render no) |
+| `python lote.py cercado --force` | genera la zona aunque esté al día |
+
+- **Datos de OSM**: solo con `--bajar` y solo los archivos que faltan; nunca pisa uno que ya está. Reintenta hasta 6 veces, alternando `overpass-api.de` y `overpass.kumi.systems`, y descarta la respuesta si no es JSON, si trae `remark` (Overpass no terminó) o si `osm.json` viene sin elementos.
+- **Overture y GEM-15**: se rehacen si falta su archivo, si se hizo con otro archivo de OSM o si es de más de un día antes que los datos (las mismas reglas que la [revisión de los PR](#revisión-de-los-pr)). GEM-15 va siempre después de Overture.
+- **Render**: si la zona no tiene `manifest.json`, si se acaban de preparar sus datos o si algún archivo de datos es más nuevo que su `build` (por la fecha del archivo: algo que lo reescriba igual también la manda a generar, así que conviene mirar antes con `--dry-run`). En un clon nuevo no hay `tiles/`, así que se generan todas.
+- **Una zona a la vez**: cada `render.py --all` reescribe `tiles/manifest.json` al terminar, y dos a la vez se pisarían. Para usar una máquina grande se sube `--par`, no se corren zonas en paralelo. Si falta el manifiesto de Miraflores, la genera primero: el visor arma la lista de zonas desde él.
+- **Al terminar**: la salida de cada zona queda en `out/lote/<zona>.log`. El resumen da el tiempo y la cobertura de GEM-15 de cada zona según su `scene.json`: cuántos edificios tienen `"src": "gem15"` y cuántos van por la tabla (`"est"` sin GEM-15). Marca «revisar GEM-15» si menos del 90 % tiene altura de GEM-15 o de OSM. Una zona que falla (una descarga que no llega, un script que sale con error, un JSON que no se lee) no detiene las demás, pero el script sale con error.
+- **Zonas con mar**: salen con `"costa": False`, como Ancón (el agua queda como suelo). Hay que mirarlas a mano.
+- **Después**: cada zona nueva necesita su entrada en [datos-osm.md](datos-osm.md#gem-15) con sus cifras de GEM-15, como pide la [revisión de los PR](#revisión-de-los-pr), y va mejor en su propio PR: con varias zonas, el PR sale en «Revisar a mano».
 
 ## Pesos
 
@@ -149,6 +170,40 @@ Borra las carpetas de los demás builds y las imágenes de `c/` que no nombra ni
 - Ampliar la zona agranda `tiles/` casi en proporción al área: al estirar el mapa al norte hasta la Huaca Pucllana (+45 % de área) pasó de ~158 MB a ~235 MB (con las vistas en PNG; con WebP eran ~202 MB). Al estirarlo al sur hasta Barranco (+24 % de área, casi todo mar y playa) pasó de ~202 MB a ~262 MB (+30 %). Eso ahora ocupa espacio en el bucket, no en `.git`.
 - `out/` y `__pycache__/` están en `.gitignore` porque se regeneran. De `out/` solo se versionan `full.png` (lo usa el README) y `crop_kennedy.png` (lo usan los scripts de `social/`, que también leen `out/preview_h0.png`: sale de `python render.py`).
 - **Nunca** subas claves de API. Si alguna vez se usa una clave de Google, va solo en `.env`.
+
+## Revisión de los PR
+
+Cada PR a `main` corre [.github/workflows/revisar-pr.yml](../.github/workflows/revisar-pr.yml), que llama a `python pruebas/revisar_pr.py --base origin/main`. El script solo usa la biblioteca estándar y no genera el mapa. Tarda unos segundos. Se corre igual en local con `--base main`, y con `--todas` revisa además los datos de todas las zonas que tienen.
+
+Estas cosas hacen fallar el PR:
+
+- llevar `tiles/`, `out/`, `publish.json`, un `.env` o algo que parezca una clave;
+- un `.py` que no compila;
+- un `zonas.py` que no importa (recuadros que se pisan) o que cambia `ORIGEN_BBOX`.
+
+Para cada zona cuyos datos o entrada en `zonas.py` cambian, también falla:
+
+- si le falta alguno de los cinco archivos o alguno no se lee;
+- si `osm.json` está vacío o trae el aviso de error de Overpass;
+- si cambió el recuadro o `osm.json` y no se rehicieron `overture_buildings.json` y `gem15_heights.json` (o si se rehizo Overture y no GEM-15);
+- si alguno de los dos se hizo con otro archivo de OSM o es de antes de bajar los datos;
+- si `gem15_heights.json` trae altura para menos del 90 % de los edificios, contados como los elige `gem15.py` y con los que ya tienen altura en OSM. No es la cifra de `scene.json` (`"src": "gem15"`), que deja fuera a esos y sale más baja: 81 % en Breña y Cercado;
+- si es una zona nueva y no está en `docs/datos-osm.md`.
+
+El 20 de noviembre de 2026 daban 99 % (Ancón, que tiene mar) y 100 % (Ate, Breña y Cercado de Lima, y Miraflores).
+
+Lo que sale en «Revisar a mano» no bloquea: cambios en `.github/`, en el propio script o en `publish.py`, más de una zona en un PR, `out/full.png`, archivos en `data/` que no son de ninguna zona, datos que no llegan a un borde del recuadro y una zona nueva que falta en `docs/arquitectura.md`. El script del PR es el que corre, así que un PR que lo cambia puede saltarse la revisión: esos se leen enteros antes de unirlos.
+
+Para que una falla **bloquee el merge** hace falta una regla en GitHub. Se configura en Settings → Rules → Rulesets → New branch ruleset:
+
+- *Target*: `main`.
+- *Require status checks to pass*, con el check `revisar`. Aparece en la lista después de que corra una vez.
+- *Require a pull request before merging*.
+- En *Bypass list*, el mantenedor. `python publish.py --deploy` hace push de `publish.json` directo a `main` y la regla lo rechazaría.
+
+Las reglas solo se aplican en repos públicos, o en privados con un plan de pago. Los PR que vienen de un fork corren sin secretos y con permiso de solo lectura (`pull_request`, no `pull_request_target`): el script importa el `zonas.py` del PR, así que no debe correr con más permisos.
+
+La primera vez que alguien manda un PR desde un fork, GitHub no corre el workflow hasta que el mantenedor aprieta **Approve and run** en el PR. Mientras tanto, el check obligatorio queda esperando.
 
 ## Problemas conocidos al trabajar en Windows
 

@@ -30,18 +30,28 @@ if ARGS.all:
     # cada vista en su propio proceso, varias a la vez; luego los cuadros de giro cada 5 grados
     jobs = [(hd, []) for hd in HEADINGS] + [(hd, ["--motion"]) for hd in MOTION_HEADINGS]
     results, running = {}, []
-    PAR = max(2, min(8, (os.cpu_count() or 4) - 2))  # cada vista usa ~1.5 GB de memoria
+    # cada vista usa ~1.5 GB de memoria; en una maquina con muchos nucleos y RAM, subirlo con --par
+    PAR = ARGS.par or max(2, min(8, (os.cpu_count() or 4) - 2))
+    print(f"{len(jobs)} procesos, {PAR} a la vez", flush=True)
     while jobs or running:
         while jobs and len(running) < PAR:
             hd, extra = jobs.pop(0)
             running.append((hd, extra, subprocess.Popen([sys.executable, __file__, SRC, "--heading", str(hd), *extra],
                                                         stdout=subprocess.PIPE, text=True)))
-        hd, extra, p = running.pop(0)
+        # el primero que termine, no el mas viejo: asi ningun lugar queda libre esperando a uno lento
+        done = next((r for r in running if r[2].poll() is not None), None)
+        if done is None:
+            time.sleep(0.1)
+            continue
+        running.remove(done)
+        hd, extra, p = done
         out, _ = p.communicate()
         if p.returncode:
+            for _, _, q in running:
+                q.kill()
             sys.exit(f"fallo la vista {hd}")
         if not extra:
-            print(f"rumbo {hd:3d}: {out.strip()}")
+            print(f"rumbo {hd:3d}: {out.strip()}", flush=True)
         results[(hd, bool(extra))] = out.strip().split(";")[0]
     print(f"{len(MOTION_HEADINGS)} cuadros de giro")
     if len(set(results.values())) != 1:
