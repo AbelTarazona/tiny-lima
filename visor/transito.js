@@ -70,6 +70,7 @@ function graph(lines, isRoad) {
       const len = Math.hypot(b.x - a.x, b.y - a.y);
       const mk = (u, v) => {
         const e = { a: u, b: v, len, ux: (v.x - u.x) / len, uy: (v.y - u.y) / len, L, ok: u.ins && v.ins };
+        if (!e.ok) u.corte = v.corte = true;  // un tramo que cruza el borde del mapa (lo usan las rutas: rutas.js)
         u.out.push(e); out.push(e); return e;
       };
       const f = ow >= 0 ? mk(a, b) : null, r = ow <= 0 ? mk(b, a) : null;

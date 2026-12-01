@@ -47,7 +47,10 @@ export function armarRutas(roads, { puede, principal, RANK, borde, n = 8, sem = 
   const sale = e => e.b.out.filter(f => f.ok && f !== e.rev && puede(f));
   const llega = e => (e.a.inc || []).filter(f => f !== e.rev && puede(f));
   // entran por el borde: una avenida a la que no llega nada que no sea su vuelta, cerca del borde del mapa
-  const entradas = roads.filter(e => principal(e) && !llega(e).length && borde(e.a.x, e.a.y) < 130);
+  let entradas = roads.filter(e => principal(e) && !llega(e).length && borde(e.a.x, e.a.y) < 130);
+  // si no hay ninguna (Ancon: su unica avenida entra por el borde justo a un cruce), una avenida que arranca donde el
+  // borde corto una calle (e.a.corte, de graph() en transito.js). Solo entonces, para no cambiar el sorteo de las demas
+  if (!entradas.length) entradas = roads.filter(e => principal(e) && e.a.corte && borde(e.a.x, e.a.y) < 130);
   const rutas = [], usado = new Set();  // los tramos que ya tiene alguna ruta
   const elegir = (arr, w) => {
     let t = 0; const c = arr.map(x => (t += w(x)));

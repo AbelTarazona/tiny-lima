@@ -48,15 +48,15 @@ Lo que está roto o a medias. Las novedades que se podrían agregar están en [i
   - En el borde de una zona, una avenida o la costa de la maqueta puede no calzar por unos metros con la de la zona.
   - La dirección (`#v=`) limita el centro a ±20 km del origen: Pucusana y Ancón se ven al alejar, pero no se puede centrar la vista en ellos.
   - Pesa ~200 MB (190 MiB) en el bucket (8243 cuadros, las 8 vistas). Se midió solo en local, sin la red de verdad del bucket, y no se probó en un teléfono.
-  - No se probó publicada. `publish.py --check` pasa y `by_content()` arma bien las claves (`m/<build>/` para la maqueta, `c/<sha256>.json` para los contornos), pero `--dry-run` necesita el `.env` y la red, y no se corrió: falta ver la subida y que `fondo.js` cargue desde el bucket. La poda (`prune_plan`) se probó con una lista inventada: borra solo las `m/<build>/` que no usa ningún manifiesto que se conserva.
+  - Ya está publicada (comprobado el 1 de diciembre de 2026): el manifiesto en vivo del build 1795291169 la trae en `m/3436802764/`, `maqueta.json` responde con CORS, una muestra de 60 de sus 8244 archivos está en el bucket y tinylima.com baja sus cuadros desde `tiles.tinylima.com/m/…`. Lo que sigue sin probarse de verdad es la poda (`prune_plan`) se probó con una lista inventada: borra solo las `m/<build>/` que no usa ningún manifiesto que se conserva.
 - **Combis y micros** (ver [visor.md](visor.md#capa-viva-animación)):
   - Las rutas son simuladas: en los datos del mapa no hay relaciones `route=bus` de OSM. Son caminos creíbles por las avenidas, no las rutas reales, y ni el código ni el nombre son los de una empresa.
   - Cada ruta va en un solo sentido, de un borde del mapa a otro, y vuelve a entrar por el mismo comienzo: no hay viaje de vuelta. Cada zona del mapa tiene sus propias rutas, y sus vehículos se quedan quietos mientras esa zona no se ve, como los demás.
   - Las paradas son al azar en las esquinas, no donde la gente las pide de verdad, y nadie sube ni baja: solo se abre la puerta. La puerta es un hueco oscuro en el costado derecho, así que en las vistas que muestran el lado izquierdo no se ve.
   - Paran en su carril. Los de atrás esperan, no las pasan, y nadie se cierra para recoger gente como en la realidad.
   - No tienen ficha al hacer click ni letrero con la ruta.
-  - En la tercera zona del mapa (`bboxes[2]`) no sale ninguna ruta, así que no hay combis.
-  - La prueba `combis` solo mira las de Miraflores (11 de 40). Las de las otras zonas se revisaron una vez a mano, con 4 min de `step(0.1)` en cada una: 0 trabados, 0 en rojo y ninguna fuera de su ruta.
+  - Ancón tiene una sola ruta (con un vehículo): sus únicas avenidas de buses son ~1.4 km de `secondary`, y entra por la regla de respaldo (ver [visor.md](visor.md#capa-viva-animación)).
+  - La prueba `combis` solo mira las de Miraflores (11 de 35). Las de las otras zonas se revisaron una vez a mano, con 4 min de `step(0.1)` en cada una: 0 trabados, 0 en rojo y ninguna fuera de su ruta.
   - Una corrida de la prueba `semaforos`, mientras se hacían, falló con 1 auto que «ya no alcanzaba a frenar». Después se corrieron `semaforos` y `combis` 10 veces seguidas y pasaron las 20, con 0: no se pudo repetir, pero puede ser una prueba que falla de vez en cuando.
 - **Semáforos y tráfico** (ver [visor.md](visor.md#semáforos-y-pares)):
   - Los semáforos y los pares salen del grafo de calles, no de OSM: hay semáforo donde se cruzan dos avenidas con nombre, aunque en la realidad no lo haya, y falta donde una avenida cruza una calle chica que sí lo tiene. También salen en las rotondas (Óvalo Gutiérrez, Plaza Centroamérica), que en la realidad se manejan distinto.
