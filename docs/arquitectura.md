@@ -84,7 +84,7 @@ Cada módulo de `lugares/` exporta `FICHAS = {id_del_way: ficha}`; si es una rel
 | `preparar(e, pts)` | no | devuelve `(e, cx, cy)`: cambia sus etiquetas y el punto por el que se ordena |
 | `fuera(e)` | no | un polígono del mundo donde no van árboles ni senderos |
 
-En `scene.json` el motor marca todo lo que tiene ficha con `"src": "mano"`, después de `escena`: la tarjeta del visor dice entonces que la altura es la del dibujo, no la de la tabla.
+En `scene.json` el motor marca con `"src": "mano"`, después de `escena`, lo que tiene ficha y no va a la altura de OSM (`"est": true`, que `escena` puede poner): la tarjeta del visor dice entonces que la altura es la del dibujo, no la de la tabla. Si OSM trae la altura, el dibujo la sigue y la tarjeta la da como de OSM, sin marca.
 
 Los módulos hacen `import motor` y usan `motor.X` solo dentro de las funciones: al importarse, el motor todavía no terminó de cargar. Las relaciones van con `"r<id>"` (`motor.ficha(e)` busca la ficha de un elemento). El estadio, que usa partes de OSM y cambia el orden de dibujo, no es una ficha: el motor llama a `estadio_nacional` por nombre en cada punto donde hace falta, y todo es un no-op si el estadio no está en el mapa.
 
