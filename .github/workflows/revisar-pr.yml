@@ -1,0 +1,34 @@
+# Revisa cada PR a main con pruebas/revisar_pr.py: lo que no va (tiles/, out/, publish.json, .env, claves),
+# que zonas.py importe sin recuadros que se pisen, y que los datos de cada zona que cambia esten completos
+# y con GEM-15 al dia. No genera el mapa ni usa secretos.
+#
+# Para que bloquee el merge, el check "revisar" tiene que ser obligatorio en una regla de la rama main
+# (ver docs/operacion.md#revisión-de-los-pr).
+#
+# Es pull_request y no pull_request_target a proposito: el script importa zonas.py del PR, y asi corre sin
+# secretos y con permiso de solo lectura, tambien para los PR que vienen de un fork. Sin filtro de paths:
+# un check obligatorio que no corre deja el PR bloqueado para siempre.
+name: Revisar PR
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  revisar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # hace falta la historia de main para saber donde se separo la rama
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Revisar
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: python pruebas/revisar_pr.py --base "origin/$BASE_REF"
