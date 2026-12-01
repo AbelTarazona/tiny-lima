@@ -14,6 +14,7 @@ import { dpr } from "./estado.js";
 import { $, NEON } from "./lienzos.js";
 import { fondoListo, fondoEnMini, miniFaltan } from "./fondo.js";
 import { papaNoelEn } from "./navidad.js";
+import { viajeEnMini } from "./viaje.js";
 
 // lo que viene de index.html: la camara, la proyeccion y como mover la vista
 let H = null;
@@ -243,6 +244,23 @@ function encima(z, M) {
   g.lineWidth = 1.3; g.strokeStyle = `rgb(${NEON})`; g.strokeRect(cx - rw / 2, cy - rh / 2, rw, rh);
   // si el recuadro es muy chico (mapa muy acercado), una cruz para encontrarlo
   if (rw < 14) { g.beginPath(); g.moveTo(cx - 7, cy); g.lineTo(cx + 7, cy); g.moveTo(cx, cy - 7); g.lineTo(cx, cy + 7); g.stroke(); }
+  // el viaje en el Metropolitano: lo que falta del recorrido, el destino y el bus (visor/viaje.js); con la vista
+  // siguiendo al bus el fondo se repinta en cada paso, y esto con el
+  const vj = viajeEnMini();
+  cv.dataset.viaje = vj ? "si" : "";
+  if (vj) {
+    g.beginPath();
+    vj.ruta.forEach(([x, y], i) => { const [px, py] = aMini(z, M, x, y); i ? g.lineTo(px, py) : g.moveTo(px, py); });
+    g.lineCap = g.lineJoin = "round";
+    g.lineWidth = 3.6; g.strokeStyle = "rgba(14, 13, 19, .75)"; g.stroke();
+    g.lineWidth = 1.8; g.strokeStyle = "rgb(96, 158, 238)"; g.stroke();
+    const [dx, dy] = aMini(z, M, ...vj.destino), [bx, by] = aMini(z, M, ...vj.bus);
+    g.beginPath(); g.arc(dx, dy, 2.6, 0, Math.PI * 2);
+    g.fillStyle = "#f4f1e8"; g.fill(); g.lineWidth = 1.2; g.strokeStyle = "rgb(96, 158, 238)"; g.stroke();
+    g.beginPath(); g.arc(bx, by, 3.2, 0, Math.PI * 2);
+    g.lineWidth = 2.4; g.strokeStyle = "rgba(14, 13, 19, .8)"; g.stroke();
+    g.fillStyle = "rgb(96, 158, 238)"; g.fill(); g.lineWidth = 1; g.strokeStyle = "#f4f1e8"; g.stroke();
+  }
   // Papa Noel, encima de todo: rojo con borde oscuro y un brillo blanco, se lee sobre la maqueta y sobre el mar
   const pn = dondePapaNoel(z, M);
   marca = pn.clave;

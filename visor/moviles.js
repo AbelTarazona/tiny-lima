@@ -59,7 +59,7 @@ function shadow(g, P, p, h) {
   hull.forEach(([x, y], i) => { const [sx, sy] = P.p(x, y, 0); i ? g.lineTo(sx, sy) : g.moveTo(sx, sy); });
   g.fill();
 }
-function drawArticulated(g, P, c) {
+export function drawArticulated(g, P, c) {
   const h = c.head, fa = Math.cos(c.ang), fs = Math.sin(c.ang), ra = Math.cos(c.rang), rs = Math.sin(c.rang);
   const front = boxPts(h.x, h.y, fa, fs, ART.front, c.wid), rear = boxPts(c.rx, c.ry, ra, rs, ART.rear, c.wid);
   // el fuelle, entre la cola del frente y la trompa del de atras, girado a medias

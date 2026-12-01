@@ -12,6 +12,7 @@ import { inPoly } from "./util.js";
 import { ubicarMuestras } from "./muestra.js";
 import { aviones, drawAvionSel, fichaAvion, pickAvion, zDe } from "./aviones.js";
 import { fichaSimulado, pickAeropuerto, simulados } from "./aeropuerto.js";
+import { estacionDe, ponerViajeFicha } from "./viaje.js";
 
 // lo que viene de index.html (la proyeccion del cuadro, la direccion de la pagina y el bucle): se conecta una vez, al cargar
 let projector, anotar, schedule;
@@ -119,7 +120,7 @@ export function showCard(s) {
   document.body.classList.toggle("ficha", !!s);
   if (!s) { card.hidden = true; return; }
   const t = s.item.t || {}, rows = [];
-  let title, kind, avion = null;
+  let title, kind, avion = null, linea = null;
   if (s.kind === "a") {
     avion = s.item.sim ? fichaSimulado(s.item) : fichaAvion(s.item);
     title = avion.titulo; kind = avion.tipo;
@@ -136,8 +137,11 @@ export function showCard(s) {
   } else {
     const b = s.item;
     const st = metroSt.find(m => m.mods.some(q => q[0] === b.id));  // modulo de una estacion del Metropolitano
+    // la estacion de la linea (visor/viaje.js): el nombre que OSM no trae en el Centro y a donde viajar desde ahi
+    if (st) linea = estacionDe(st.mods.reduce((a, q) => a + q[1], 0) / st.mods.length, st.mods.reduce((a, q) => a + q[2], 0) / st.mods.length);
+    const nom = st && (st.name || linea?.e.nombre);
     kind = st ? "Metropolitano" : TYPE[t.building] || TYPE.yes;
-    title = st ? (st.name ? T(`Estación ${st.name}`, `${st.name} Station`) : T("Estación del Metropolitano", "Metropolitano station"))
+    title = st ? (nom ? T(`Estación ${nom}`, `${nom} Station`) : T("Estación del Metropolitano", "Metropolitano station"))
       : t.name || t.brand || kind;
     if (title === kind) kind = "";
     const lv = parseInt(t["building:levels"], 10);
@@ -187,6 +191,7 @@ export function showCard(s) {
   vuelo.hidden = !avion?.enlace;
   if (avion?.enlace) vuelo.href = avion.enlace;
   $("cardc").hidden = !navigator.clipboard || !deItem.has(s.item);  // un surfista no tiene dirección propia
+  ponerViajeFicha(linea);  // una estacion: la lista para viajar a otra
   card.hidden = false;
   document.body.style.setProperty("--credh", document.querySelector(".credit").offsetHeight + "px");  // la etiqueta va encima del crédito, que en pantallas angostas ocupa dos o tres líneas
   document.body.style.setProperty("--cardh", card.offsetHeight + "px");  // en pantallas angostas las herramientas suben

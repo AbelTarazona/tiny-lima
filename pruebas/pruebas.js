@@ -538,6 +538,54 @@ prueba("minimapa", "La lista del minimapa trae todos los distritos y lleva a uno
   }
 });
 
+// viajar en el Metropolitano de Miraflores al Centro (visor/viaje.js): con el reloj del viaje a mano, step()
+// lo mueve; la camara sigue al bus, el bus baja a la maqueta entre zonas y la vista termina en la estacion
+prueba("viaje", "El Metropolitano lleva de Domingo Orué (Miraflores) a México (Centro)", async () => {
+  const ls = await fetch("../visor/lineas.json", { cache: "no-store" }).then(r => r.json()).catch(() => null);
+  if (!ls?.length) noCorre("no hay visor/lineas.json (python lineas.py)");
+  if (!await hasta(() => TL.viaje.lineas().length, 10000)) falla("el visor no cargó las líneas de visor/lineas.json");
+  const est = n => ls[0].estaciones.find(e => e.nombre === n);
+  const A = est("Domingo Orué"), B = est("México");
+  if (!A || !B) falla("visor/lineas.json no trae Domingo Orué y México");
+  await fijar();
+  const v = TL.view, antes = [v.wx, v.wy, v.z];
+  const hud = W.document.getElementById("viaje");
+  try {
+    [v.wx, v.wy, v.z] = [A.x, A.y, 0.75];
+    await quieta();
+    TL.viaje.reloj(false);
+    if (!TL.viaje.ir("México", "Domingo Orué")) falla("viaje.ir() no arrancó el viaje");
+    if (hud.hidden) falla("al arrancar no se ve el aviso del viaje");
+    let n = 0, zmin = 0, lejos = 0, zoom = Infinity, fases = new Set();
+    for (; TL.viaje.estado && n < 1500; n++) {
+      const e = TL.viaje.estado;
+      fases.add(e.fase);
+      if (e.fase === "despegue") { TL.paint(); await espera(50); TL.step(0.1); continue; }  // el vuelo hasta la estacion va con su propio reloj
+      zmin = Math.min(zmin, e.bus.z); zoom = Math.min(zoom, v.z);
+      if (e.fase === "ruta" && e.camara === "sigue") lejos = Math.max(lejos, Math.hypot(v.wx - e.bus.x, v.wy - e.bus.y));
+      TL.step(0.1);
+    }
+    if (TL.viaje.estado) falla(`el viaje no terminó en ${n} pasos: ${JSON.stringify(TL.viaje.estado)}`);
+    if (!fases.has("ruta") || !fases.has("fin")) falla("el viaje no pasó por la ruta y la llegada: " + [...fases].join(", "));
+    if (zmin > -60) falla(`entre Miraflores y el Centro el bus no bajó a la maqueta de fondo (z mínimo ${zmin.toFixed(1)})`);
+    if (lejos > 150) falla(`la cámara se alejó ${Math.round(lejos)} m del bus mientras lo seguía`);
+    const d = Math.hypot(v.wx - B.x, v.wy - B.y);
+    if (d > 60) falla(`la vista terminó a ${Math.round(d)} m de la estación México (${Math.round(v.wx)}, ${Math.round(v.wy)})`);
+    if (!hud.hidden) falla("al llegar el aviso del viaje sigue a la vista");
+    // bajarse a mitad de camino deja la vista donde esta
+    TL.viaje.ir("Domingo Orué", "México");
+    for (let i = 0; i < 300 && TL.viaje.estado?.fase !== "ruta"; i++) { TL.paint(); await espera(50); TL.step(0.1); }
+    for (let i = 0; i < 20; i++) TL.step(0.1);
+    TL.viaje.parar();
+    if (TL.viaje.estado || !hud.hidden) falla("viaje.parar() no bajó del bus");
+    return `${n} pasos, ${[...fases].join(" → ")}; zoom mínimo ${zoom.toFixed(2)}, bus hasta z ${zmin.toFixed(0)}, cámara a ≤ ${Math.round(lejos)} m del bus; llegó a ${Math.round(d)} m de México`;
+  } finally {
+    TL.viaje.parar(); TL.viaje.reloj(true);
+    [v.wx, v.wy, v.z] = antes;
+    await quieta();
+  }
+});
+
 prueba("sinerrores", "Sin errores en la consola durante las pruebas", async () => {
   if (TL.errores.length) falla(TL.errores.slice(0, 5).join("\n"));
   return "ninguno";
