@@ -1,5 +1,5 @@
 [
-{"slug": "miraflores", "nombre": "Miraflores", "bbox": [-1115.6, -2172.8, 1115.6, 1465.1], "start": [0.0, -353.8]},
+{"slug": "miraflores", "nombre": "Miraflores", "bbox": [-1115.6, -2172.8, 2149.6, 2040.1], "start": [517.0, -66.3]},
 {"slug": "cercado", "nombre": "Breña y Cercado de Lima", "bbox": [-1877.5, 5003.5, 1115.6, 9526.0], "start": [125.2, 5987.6]},
 {"slug": "ancon", "nombre": "Ancón", "bbox": [-16559.7, 37490.1, -14404.7, 39314.6], "start": [-15442.0, 38406.8]},
 {"slug": "ate", "nombre": "Ate", "bbox": [9920.6, 7259.2, 12151.8, 8652.4], "start": [11039.5, 8169.2]},
@@ -29,7 +29,7 @@
 {"slug": "rimac", "nombre": "Rímac", "bbox": [1115.6, 7911.6, 3009.4, 9736.0], "start": [1250.6, 8826.0]},
 {"slug": "san_bartolo", "nombre": "San Bartolo", "bbox": [26583.7, -30501.8, 28814.9, -28721.6], "start": [27697.1, -29637.1]},
 {"slug": "san_borja", "nombre": "San Borja", "bbox": [2399.9, 2206.0, 4631.1, 4041.5], "start": [3510.0, 3123.7]},
-{"slug": "san_isidro", "nombre": "San Isidro", "bbox": [-1115.6, 1465.1, 1115.6, 2913.6], "start": [-1.1, 2217.0]},
+{"slug": "san_isidro", "nombre": "San Isidro", "bbox": [-1115.6, 2040.1, 1115.6, 2913.6], "start": [-1.1, 2217.0]},
 {"slug": "sjl", "nombre": "San Juan de Lurigancho", "bbox": [4173.9, 10631.7, 6405.1, 12456.2], "start": [5285.2, 11548.3]},
 {"slug": "sjm", "nombre": "San Juan de Miraflores", "bbox": [5850.1, -4317.9, 8081.2, -2493.4], "start": [6962.4, -3407.9]},
 {"slug": "san_luis", "nombre": "San Luis", "bbox": [3052.9, 4306.9, 4783.4, 6142.4], "start": [3662.4, 5224.6]},
@@ -39,7 +39,7 @@
 {"slug": "santa_maria", "nombre": "Santa María del Mar", "bbox": [27051.7, -32282.1, 29282.9, -30501.8], "start": [28161.9, -31375.4]},
 {"slug": "santa_rosa", "nombre": "Santa Rosa", "bbox": [-14404.7, 36152.2, -12249.7, 37976.6], "start": [-13361.0, 37058.9]},
 {"slug": "surco", "nombre": "Santiago de Surco", "bbox": [5110.0, 2438.2, 7341.1, 4262.6], "start": [6225.5, 3344.9]},
-{"slug": "surquillo", "nombre": "Surquillo", "bbox": [1420.3, 5.5, 3651.5, 1830.0], "start": [2530.5, 912.2]},
+{"slug": "surquillo", "nombre": "Surquillo", "bbox": [2149.6, 5.5, 4380.7, 1830.0], "start": [2530.5, 912.2]},
 {"slug": "ves", "nombre": "Villa El Salvador", "bbox": [10051.2, -9957.2, 12282.4, -8132.7], "start": [11167.9, -9043.8]},
 {"slug": "vmt", "nombre": "Villa María del Triunfo", "bbox": [12173.5, -3864.6, 14404.7, -2040.1], "start": [13290.2, -2949.0]}
 ]

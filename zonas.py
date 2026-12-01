@@ -21,9 +21,12 @@ ZONAS = {
     "miraflores": {
         "nombre": "Miraflores",
         # sur, oeste, norte, este: de la Huaca Pucllana y Kennedy hasta el mar, y al sur hasta el borde del recuadro
-        # de Barranco (pasando Larcomar y la Quebrada de Armendariz). Al norte topa con San Isidro y al este, casi,
-        # con Surquillo
-        "bbox": (-12.1409, -77.0450, -12.1080, -77.0245),
+        # de Barranco (pasando Larcomar y la Quebrada de Armendariz). Se amplio al noreste el 2026-12-01 (antes el
+        # norte iba en -12.1080 y el este en -77.0245): al norte hasta la punta del distrito (relacion 1944770, entre
+        # la Av. Arequipa y la Via Expresa) y al este pasando la Via Expresa y la Av. Republica de Panama (Benavides y
+        # Angamos llegan hasta el borde). Topa al norte con San Isidro y al este con Surquillo, que se recortaron para
+        # eso (no tenian datos)
+        "bbox": (-12.1409, -77.0450, -12.1028, -77.0150),
         "src": "data/osm_miraflores.json",
         "out": "tiles",
         "costa": {  # acantilado, Costa Verde y mar; una zona sin costa lleva False
@@ -341,7 +344,8 @@ ZONAS = {
     "san_isidro": {
         "nombre": "San Isidro",
         "lugar": "Bosque El Olivar",
-        "bbox": (-12.1080, -77.0450, -12.0949, -77.0245),
+        # el borde sur se subio de -12.1080 a -12.1028 el 2026-12-01, al ampliar Miraflores al noreste
+        "bbox": (-12.1028, -77.0450, -12.0949, -77.0245),
         "src": "data/san_isidro/osm.json",
         "out": "tiles/z/san_isidro",
         "costa": False,
@@ -431,7 +435,8 @@ ZONAS = {
     "surquillo": {
         "nombre": "Surquillo",
         "lugar": "Por definir (el Mercado N.º 1 cae en la zona Miraflores)",
-        "bbox": (-12.1212, -77.0217, -12.1047, -77.0012),
+        # corrido al este el 2026-12-01 (antes de -77.0217 a -77.0012), al ampliar Miraflores al noreste
+        "bbox": (-12.1212, -77.0150, -12.1047, -76.9945),
         "src": "data/surquillo/osm.json",
         "out": "tiles/z/surquillo",
         "costa": False,

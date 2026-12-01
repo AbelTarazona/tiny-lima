@@ -2,7 +2,7 @@
   "version": 0.6,
   "generator": "Overpass API 0.7.62.11 87bfad18",
   "osm3s": {
-    "timestamp_osm_base": "2026-11-20T16:46:58Z",
+    "timestamp_osm_base": "2026-12-01T21:10:19Z",
     "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL."
   },
   "elements": [
@@ -108,6 +108,43 @@
     "building:levels": "11",
     "building:part": "yes",
     "height": "16"
+  }
+},
+{
+  "type": "way",
+  "id": 437198793,
+  "bounds": {
+    "minlat": -12.1353394,
+    "minlon": -77.0200167,
+    "maxlat": -12.1351167,
+    "maxlon": -77.0197896
+  },
+  "geometry": [
+    { "lat": -12.1353300, "lon": -77.0199508 },
+    { "lat": -12.1353097, "lon": -77.0199820 },
+    { "lat": -12.1352805, "lon": -77.0200048 },
+    { "lat": -12.1352457, "lon": -77.0200167 },
+    { "lat": -12.1352091, "lon": -77.0200165 },
+    { "lat": -12.1351744, "lon": -77.0200041 },
+    { "lat": -12.1351456, "lon": -77.0199809 },
+    { "lat": -12.1351256, "lon": -77.0199494 },
+    { "lat": -12.1351167, "lon": -77.0199128 },
+    { "lat": -12.1351199, "lon": -77.0198752 },
+    { "lat": -12.1351349, "lon": -77.0198408 },
+    { "lat": -12.1351601, "lon": -77.0198132 },
+    { "lat": -12.1351926, "lon": -77.0197955 },
+    { "lat": -12.1352290, "lon": -77.0197896 },
+    { "lat": -12.1352653, "lon": -77.0197961 },
+    { "lat": -12.1352976, "lon": -77.0198144 },
+    { "lat": -12.1353223, "lon": -77.0198424 },
+    { "lat": -12.1353367, "lon": -77.0198771 },
+    { "lat": -12.1353394, "lon": -77.0199145 },
+    { "lat": -12.1353300, "lon": -77.0199508 }
+  ],
+  "tags": {
+    "building:part": "roof",
+    "height": "3",
+    "min_height": "12"
   }
 },
 {
@@ -310,6 +347,31 @@
 },
 {
   "type": "way",
+  "id": 602289521,
+  "bounds": {
+    "minlat": -12.1127646,
+    "minlon": -77.0176873,
+    "maxlat": -12.1122860,
+    "maxlon": -77.0171686
+  },
+  "geometry": [
+    { "lat": -12.1123960, "lon": -77.0176873 },
+    { "lat": -12.1125087, "lon": -77.0176829 },
+    { "lat": -12.1125057, "lon": -77.0176433 },
+    { "lat": -12.1125638, "lon": -77.0176408 },
+    { "lat": -12.1127646, "lon": -77.0174939 },
+    { "lat": -12.1127398, "lon": -77.0171686 },
+    { "lat": -12.1122860, "lon": -77.0171894 },
+    { "lat": -12.1122928, "lon": -77.0173208 },
+    { "lat": -12.1123692, "lon": -77.0173183 },
+    { "lat": -12.1123960, "lon": -77.0176873 }
+  ],
+  "tags": {
+    "building:part": "yes"
+  }
+},
+{
+  "type": "way",
   "id": 621809853,
   "bounds": {
     "minlat": -12.1311012,
@@ -390,6 +452,29 @@
     "min_height": "10",
     "roof:colour": "blue",
     "roof:height": "2"
+  }
+},
+{
+  "type": "way",
+  "id": 627199589,
+  "bounds": {
+    "minlat": -12.1107892,
+    "minlon": -77.0181463,
+    "maxlat": -12.1104569,
+    "maxlon": -77.0176627
+  },
+  "geometry": [
+    { "lat": -12.1104807, "lon": -77.0181463 },
+    { "lat": -12.1107892, "lon": -77.0181278 },
+    { "lat": -12.1107719, "lon": -77.0176627 },
+    { "lat": -12.1104569, "lon": -77.0176866 },
+    { "lat": -12.1104807, "lon": -77.0181463 }
+  ],
+  "tags": {
+    "building:levels": "12",
+    "building:part": "yes",
+    "height": "36",
+    "name": "Nissan Maquinarias"
   }
 },
 {
@@ -544,6 +629,262 @@
     "height": "62",
     "roof:colour": "gray",
     "roof:material": "concrete"
+  }
+},
+{
+  "type": "way",
+  "id": 1409314733,
+  "bounds": {
+    "minlat": -12.1252639,
+    "minlon": -77.0237430,
+    "maxlat": -12.1249485,
+    "maxlon": -77.0231805
+  },
+  "geometry": [
+    { "lat": -12.1252639, "lon": -77.0237367 },
+    { "lat": -12.1252382, "lon": -77.0235959 },
+    { "lat": -12.1251706, "lon": -77.0232249 },
+    { "lat": -12.1251375, "lon": -77.0232312 },
+    { "lat": -12.1251283, "lon": -77.0231805 },
+    { "lat": -12.1249485, "lon": -77.0232672 },
+    { "lat": -12.1249618, "lon": -77.0233397 },
+    { "lat": -12.1251509, "lon": -77.0233036 },
+    { "lat": -12.1252311, "lon": -77.0237430 },
+    { "lat": -12.1252639, "lon": -77.0237367 }
+  ],
+  "tags": {
+    "building:colour": "#87c0d1",
+    "building:levels": "14",
+    "building:material": "glass",
+    "building:part": "yes",
+    "height": "52.7",
+    "roof:colour": "#ededed",
+    "roof:material": "concrete"
+  }
+},
+{
+  "type": "way",
+  "id": 1409314734,
+  "bounds": {
+    "minlat": -12.1252465,
+    "minlon": -77.0238710,
+    "maxlat": -12.1249315,
+    "maxlon": -77.0233036
+  },
+  "geometry": [
+    { "lat": -12.1250270, "lon": -77.0238710 },
+    { "lat": -12.1250114, "lon": -77.0237851 },
+    { "lat": -12.1249560, "lon": -77.0234801 },
+    { "lat": -12.1249315, "lon": -77.0233455 },
+    { "lat": -12.1249618, "lon": -77.0233397 },
+    { "lat": -12.1251509, "lon": -77.0233036 },
+    { "lat": -12.1252311, "lon": -77.0237430 },
+    { "lat": -12.1252465, "lon": -77.0238293 },
+    { "lat": -12.1250270, "lon": -77.0238710 }
+  ],
+  "tags": {
+    "building:colour": "#87c0d1",
+    "building:levels": "17",
+    "building:material": "glass",
+    "building:part": "yes",
+    "height": "63.5",
+    "roof:material": "grass"
+  }
+},
+{
+  "type": "way",
+  "id": 1409314735,
+  "bounds": {
+    "minlat": -12.1250114,
+    "minlon": -77.0238051,
+    "maxlat": -12.1248465,
+    "maxlon": -77.0234801
+  },
+  "geometry": [
+    { "lat": -12.1249560, "lon": -77.0234801 },
+    { "lat": -12.1250114, "lon": -77.0237851 },
+    { "lat": -12.1249078, "lon": -77.0238051 },
+    { "lat": -12.1248465, "lon": -77.0235806 },
+    { "lat": -12.1249449, "lon": -77.0235616 },
+    { "lat": -12.1249311, "lon": -77.0234848 },
+    { "lat": -12.1249560, "lon": -77.0234801 }
+  ],
+  "tags": {
+    "building:colour": "#87c0d1",
+    "building:levels": "14",
+    "building:material": "glass",
+    "building:part": "yes",
+    "height": "52.7",
+    "roof:colour": "#ededed",
+    "roof:material": "concrete"
+  }
+},
+{
+  "type": "way",
+  "id": 1409314736,
+  "bounds": {
+    "minlat": -12.1253125,
+    "minlon": -77.0235959,
+    "maxlat": -12.1251283,
+    "maxlon": -77.0231166
+  },
+  "geometry": [
+    { "lat": -12.1252382, "lon": -77.0235959 },
+    { "lat": -12.1251706, "lon": -77.0232249 },
+    { "lat": -12.1251375, "lon": -77.0232312 },
+    { "lat": -12.1251283, "lon": -77.0231805 },
+    { "lat": -12.1252539, "lon": -77.0231166 },
+    { "lat": -12.1252799, "lon": -77.0231805 },
+    { "lat": -12.1253019, "lon": -77.0232493 },
+    { "lat": -12.1253125, "lon": -77.0233280 },
+    { "lat": -12.1253098, "lon": -77.0234012 },
+    { "lat": -12.1252946, "lon": -77.0234772 },
+    { "lat": -12.1252710, "lon": -77.0235456 },
+    { "lat": -12.1252382, "lon": -77.0235959 }
+  ],
+  "tags": {
+    "building:colour": "#383838",
+    "building:levels": "3",
+    "building:material": "concrete",
+    "building:part": "yes",
+    "height": "13.1",
+    "roof:colour": "#ededed",
+    "roof:material": "concrete"
+  }
+},
+{
+  "type": "way",
+  "id": 1409314737,
+  "bounds": {
+    "minlat": -12.1252133,
+    "minlon": -77.0238269,
+    "maxlat": -12.1249688,
+    "maxlon": -77.0233477
+  },
+  "geometry": [
+    { "lat": -12.1250510, "lon": -77.0238269 },
+    { "lat": -12.1252133, "lon": -77.0237958 },
+    { "lat": -12.1251311, "lon": -77.0233477 },
+    { "lat": -12.1249688, "lon": -77.0233788 },
+    { "lat": -12.1250510, "lon": -77.0238269 }
+  ],
+  "tags": {
+    "building:colour": "#d1ccd1",
+    "building:levels": "1",
+    "building:material": "glass",
+    "building:min_level": "16",
+    "building:part": "yes",
+    "height": "70",
+    "min_height": "63.5",
+    "roof:material": "concrete"
+  }
+},
+{
+  "type": "way",
+  "id": 1409626685,
+  "bounds": {
+    "minlat": -12.1039324,
+    "minlon": -77.0207797,
+    "maxlat": -12.1034542,
+    "maxlon": -77.0207222
+  },
+  "geometry": [
+    { "lat": -12.1034542, "lon": -77.0207723 },
+    { "lat": -12.1034551, "lon": -77.0207797 },
+    { "lat": -12.1039324, "lon": -77.0207290 },
+    { "lat": -12.1039317, "lon": -77.0207222 },
+    { "lat": -12.1035797, "lon": -77.0207592 },
+    { "lat": -12.1035437, "lon": -77.0207630 },
+    { "lat": -12.1035121, "lon": -77.0207663 },
+    { "lat": -12.1034542, "lon": -77.0207723 }
+  ],
+  "tags": {
+    "building:colour": "#FFEA00",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "11",
+    "min_height": "4"
+  }
+},
+{
+  "type": "way",
+  "id": 1409626686,
+  "bounds": {
+    "minlat": -12.1039324,
+    "minlon": -77.0207797,
+    "maxlat": -12.1034542,
+    "maxlon": -77.0207222
+  },
+  "geometry": [
+    { "lat": -12.1039317, "lon": -77.0207222 },
+    { "lat": -12.1039324, "lon": -77.0207290 },
+    { "lat": -12.1034551, "lon": -77.0207797 },
+    { "lat": -12.1034542, "lon": -77.0207723 },
+    { "lat": -12.1035121, "lon": -77.0207663 },
+    { "lat": -12.1035437, "lon": -77.0207630 },
+    { "lat": -12.1035797, "lon": -77.0207592 },
+    { "lat": -12.1039317, "lon": -77.0207222 }
+  ],
+  "tags": {
+    "building:colour": "#F40A0A",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "12",
+    "min_height": "11",
+    "roof:colour": "#F40A0A",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1413305308,
+  "bounds": {
+    "minlat": -12.1079377,
+    "minlon": -77.0261999,
+    "maxlat": -12.1078873,
+    "maxlon": -77.0261810
+  },
+  "geometry": [
+    { "lat": -12.1079377, "lon": -77.0261841 },
+    { "lat": -12.1079369, "lon": -77.0261810 },
+    { "lat": -12.1078873, "lon": -77.0261967 },
+    { "lat": -12.1078882, "lon": -77.0261999 },
+    { "lat": -12.1079377, "lon": -77.0261841 }
+  ],
+  "tags": {
+    "building:colour": "#FF6E01",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "12",
+    "min_height": "10",
+    "roof:colour": "white",
+    "roof:material": "metal"
+  }
+},
+{
+  "type": "way",
+  "id": 1413305309,
+  "bounds": {
+    "minlat": -12.1079871,
+    "minlon": -77.0261841,
+    "maxlat": -12.1079369,
+    "maxlon": -77.0261653
+  },
+  "geometry": [
+    { "lat": -12.1079871, "lon": -77.0261683 },
+    { "lat": -12.1079862, "lon": -77.0261653 },
+    { "lat": -12.1079369, "lon": -77.0261810 },
+    { "lat": -12.1079377, "lon": -77.0261841 },
+    { "lat": -12.1079871, "lon": -77.0261683 }
+  ],
+  "tags": {
+    "building:colour": "#1F164F",
+    "building:material": "metal",
+    "building:part": "yes",
+    "height": "12",
+    "min_height": "10",
+    "roof:colour": "white",
+    "roof:material": "metal"
   }
 },
 {
@@ -1342,6 +1683,119 @@
 },
 {
   "type": "relation",
+  "id": 5588140,
+  "bounds": {
+    "minlat": -12.1255972,
+    "minlon": -77.0185203,
+    "maxlat": -12.1254306,
+    "maxlon": -77.0183256
+  },
+  "tags": {
+    "addr:city": "Miraflores",
+    "addr:housenumber": "6160",
+    "addr:postcode": "15047",
+    "addr:street": "Avenida Roosevelt",
+    "building": "yes",
+    "building:levels": "7",
+    "name": "Hotel TAC",
+    "stars": "3",
+    "tourism": "hotel",
+    "type": "multipolygon"
+  }
+},
+{
+  "type": "relation",
+  "id": 5588141,
+  "bounds": {
+    "minlat": -12.1260222,
+    "minlon": -77.0185783,
+    "maxlat": -12.1258733,
+    "maxlon": -77.0185010
+  },
+  "tags": {
+    "name": "Primax",
+    "type": "building"
+  }
+},
+{
+  "type": "relation",
+  "id": 6453966,
+  "bounds": {
+    "minlat": -12.1047049,
+    "minlon": -77.0184915,
+    "maxlat": -12.1041342,
+    "maxlon": -77.0178788
+  },
+  "tags": {
+    "addr:street": "Avenida República de Panamá",
+    "building": "yes",
+    "name": "LimAutos - Chery",
+    "shop": "car",
+    "type": "multipolygon"
+  }
+},
+{
+  "type": "relation",
+  "id": 6463514,
+  "bounds": {
+    "minlat": -12.1235743,
+    "minlon": -77.0242951,
+    "maxlat": -12.1234601,
+    "maxlon": -77.0240121
+  },
+  "tags": {
+    "addr:street": "Calle José Félix Olcay",
+    "amenity": "fuel",
+    "brand": "Primax",
+    "brand:wikidata": "Q62332638",
+    "building": "roof",
+    "layer": "1",
+    "name": "Primax",
+    "type": "multipolygon"
+  }
+},
+{
+  "type": "relation",
+  "id": 6479862,
+  "bounds": {
+    "minlat": -12.1260912,
+    "minlon": -77.0184543,
+    "maxlat": -12.1257245,
+    "maxlon": -77.0182601
+  },
+  "tags": {
+    "addr:city": "Lima",
+    "addr:street": "Avenida Alfredo Benavides",
+    "amenity": "fuel",
+    "brand": "Primax",
+    "brand:wikidata": "Q62332638",
+    "building": "roof",
+    "name": "Primax",
+    "type": "multipolygon"
+  }
+},
+{
+  "type": "relation",
+  "id": 6482493,
+  "bounds": {
+    "minlat": -12.1340829,
+    "minlon": -77.0177838,
+    "maxlat": -12.1338798,
+    "maxlon": -77.0175942
+  },
+  "tags": {
+    "addr:city": "Santiago de Surco",
+    "addr:street": "Avenida República de Panamá",
+    "amenity": "fuel",
+    "brand": "Repsol",
+    "brand:wikidata": "Q174747",
+    "building": "roof",
+    "name": "Repsol",
+    "type": "multipolygon"
+  }
+},
+{
+  "type": "relation",
   "id": 7283138,
   "bounds": {
     "minlat": -12.1138837,
@@ -1356,12 +1810,50 @@
 },
 {
   "type": "relation",
+  "id": 8067071,
+  "bounds": {
+    "minlat": -12.1261693,
+    "minlon": -77.0179084,
+    "maxlat": -12.1253897,
+    "maxlon": -77.0173721
+  },
+  "tags": {
+    "addr:city": "Miraflores",
+    "addr:housenumber": "1475",
+    "addr:postcode": "15048",
+    "addr:street": "Avenida Alfredo Benavides",
+    "building": "yes",
+    "name": "Wong Benavides",
+    "opening_hours": "Mo-Sa 07:00-24:00",
+    "operator": "Cencosud Retail Peru S.A.",
+    "phone": "+51 1 625 0000",
+    "shop": "supermarket",
+    "type": "multipolygon",
+    "website": "https://www.wong.pe"
+  }
+},
+{
+  "type": "relation",
   "id": 8110599,
   "bounds": {
     "minlat": -12.1204643,
     "minlon": -77.0324026,
     "maxlat": -12.1201698,
     "maxlon": -77.0320780
+  },
+  "tags": {
+    "building": "yes",
+    "type": "multipolygon"
+  }
+},
+{
+  "type": "relation",
+  "id": 8411752,
+  "bounds": {
+    "minlat": -12.1115105,
+    "minlon": -77.0155466,
+    "maxlat": -12.1110432,
+    "maxlon": -77.0151950
   },
   "tags": {
     "building": "yes",
@@ -1428,6 +1920,20 @@
     "name": "Hyundai",
     "shop": "car",
     "source": "Reconocimiento cartográfico de campo 2016 por KG",
+    "type": "multipolygon"
+  }
+},
+{
+  "type": "relation",
+  "id": 8798730,
+  "bounds": {
+    "minlat": -12.1113120,
+    "minlon": -77.0195767,
+    "maxlat": -12.1110029,
+    "maxlon": -77.0193909
+  },
+  "tags": {
+    "building": "yes",
     "type": "multipolygon"
   }
 },
@@ -1507,6 +2013,26 @@
     "building": "yes",
     "building:levels": "4",
     "name": "Corriente Alterna, Escuela de Arte y Diseño",
+    "type": "multipolygon"
+  }
+},
+{
+  "type": "relation",
+  "id": 9089570,
+  "bounds": {
+    "minlat": -12.1293009,
+    "minlon": -77.0236277,
+    "maxlat": -12.1289430,
+    "maxlon": -77.0232267
+  },
+  "tags": {
+    "addr:city": "Miraflores",
+    "addr:housenumber": "1091",
+    "addr:street": "Avenida Reducto",
+    "building": "yes",
+    "building:height": "50",
+    "building:levels": "18",
+    "height": "40",
     "type": "multipolygon"
   }
 },
@@ -1676,6 +2202,36 @@
 },
 {
   "type": "relation",
+  "id": 11656727,
+  "bounds": {
+    "minlat": -12.1064408,
+    "minlon": -77.0247281,
+    "maxlat": -12.1059859,
+    "maxlon": -77.0242010
+  },
+  "tags": {
+    "building": "apartments",
+    "building:levels": "10",
+    "type": "multipolygon"
+  }
+},
+{
+  "type": "relation",
+  "id": 11656728,
+  "bounds": {
+    "minlat": -12.1062253,
+    "minlon": -77.0250282,
+    "maxlat": -12.1054974,
+    "maxlon": -77.0244691
+  },
+  "tags": {
+    "building": "apartments",
+    "building:levels": "10",
+    "type": "multipolygon"
+  }
+},
+{
+  "type": "relation",
   "id": 13546139,
   "bounds": {
     "minlat": -12.1325256,
@@ -1733,6 +2289,521 @@
 },
 {
   "type": "relation",
+  "id": 18746172,
+  "bounds": {
+    "minlat": -12.1045672,
+    "minlon": -77.0236919,
+    "maxlat": -12.1044405,
+    "maxlon": -77.0235682
+  },
+  "tags": {
+    "building": "yes",
+    "type": "multipolygon"
+  }
+},
+{
+  "type": "relation",
+  "id": 19215373,
+  "bounds": {
+    "minlat": -12.1066896,
+    "minlon": -77.0252549,
+    "maxlat": -12.1064585,
+    "maxlon": -77.0250115
+  },
+  "tags": {
+    "addr:city": "Surquillo",
+    "addr:housenumber": "198",
+    "addr:postcode": "15047",
+    "addr:street": "Plaza de la Integración",
+    "building": "apartments",
+    "building:colour": "#d57352",
+    "building:flats": "16",
+    "building:levels": "4",
+    "building:material": "brick",
+    "height": "12",
+    "roof:colour": "grey",
+    "roof:material": "concrete",
+    "type": "multipolygon"
+  }
+},
+{
+  "type": "relation",
+  "id": 19224290,
+  "bounds": {
+    "minlat": -12.1066186,
+    "minlon": -77.0250641,
+    "maxlat": -12.1063865,
+    "maxlon": -77.0248192
+  },
+  "tags": {
+    "addr:city": "Surquillo",
+    "addr:housenumber": "151",
+    "addr:postcode": "15047",
+    "addr:street": "Pasaje de la Perspectiva",
+    "building": "apartments",
+    "building:colour": "#d57352",
+    "building:flats": "20",
+    "building:levels": "5",
+    "building:material": "brick",
+    "height": "15",
+    "roof:colour": "grey",
+    "roof:material": "concrete",
+    "type": "multipolygon"
+  }
+},
+{
+  "type": "relation",
+  "id": 19224291,
+  "bounds": {
+    "minlat": -12.1068065,
+    "minlon": -77.0249637,
+    "maxlat": -12.1065731,
+    "maxlon": -77.0247177
+  },
+  "tags": {
+    "addr:city": "Surquillo",
+    "addr:housenumber": "152",
+    "addr:postcode": "15047",
+    "addr:street": "Plaza de la Composición",
+    "building": "apartments",
+    "building:colour": "#d57352",
+    "building:flats": "20",
+    "building:levels": "5",
+    "building:material": "brick",
+    "height": "15",
+    "roof:colour": "grey",
+    "roof:material": "concrete",
+    "type": "multipolygon"
+  }
+},
+{
+  "type": "relation",
+  "id": 19224292,
+  "bounds": {
+    "minlat": -12.1069427,
+    "minlon": -77.0250511,
+    "maxlat": -12.1067100,
+    "maxlon": -77.0248055
+  },
+  "tags": {
+    "addr:city": "Surquillo",
+    "addr:housenumber": "172",
+    "addr:postcode": "15047",
+    "addr:street": "Plaza de la Composición",
+    "building": "apartments",
+    "building:colour": "#d57352",
+    "building:flats": "20",
+    "building:levels": "5",
+    "building:material": "brick",
+    "height": "15",
+    "roof:colour": "grey",
+    "roof:material": "concrete",
+    "type": "multipolygon"
+  }
+},
+{
+  "type": "relation",
+  "id": 19224311,
+  "bounds": {
+    "minlat": -12.1066251,
+    "minlon": -77.0247859,
+    "maxlat": -12.1063940,
+    "maxlon": -77.0245425
+  },
+  "tags": {
+    "addr:city": "Surquillo",
+    "addr:housenumber": "121",
+    "addr:postcode": "15047",
+    "addr:street": "Pasaje de la Perspectiva",
+    "building": "apartments",
+    "building:colour": "#d57352",
+    "building:flats": "12",
+    "building:levels": "3",
+    "building:material": "brick",
+    "height": "9",
+    "roof:colour": "grey",
+    "roof:material": "concrete",
+    "type": "multipolygon"
+  }
+},
+{
+  "type": "relation",
+  "id": 19224312,
+  "bounds": {
+    "minlat": -12.1069050,
+    "minlon": -77.0245287,
+    "maxlat": -12.1066740,
+    "maxlon": -77.0242853
+  },
+  "tags": {
+    "addr:city": "Surquillo",
+    "addr:housenumber": "1371",
+    "addr:postcode": "15047",
+    "addr:street": "Avenida General Recavarren",
+    "building": "apartments",
+    "building:colour": "#d57352",
+    "building:flats": "20",
+    "building:levels": "5",
+    "building:material": "brick",
+    "height": "15",
+    "roof:colour": "grey",
+    "roof:material": "concrete",
+    "type": "multipolygon"
+  }
+},
+{
+  "type": "relation",
+  "id": 19224313,
+  "bounds": {
+    "minlat": -12.1070925,
+    "minlon": -77.0244306,
+    "maxlat": -12.1068611,
+    "maxlon": -77.0241872
+  },
+  "tags": {
+    "addr:city": "Surquillo",
+    "addr:housenumber": "102",
+    "addr:postcode": "15047",
+    "addr:street": "Plaza de la Composición",
+    "building": "apartments",
+    "building:colour": "#d57352",
+    "building:flats": "20",
+    "building:levels": "5",
+    "building:material": "brick",
+    "height": "15",
+    "roof:colour": "grey",
+    "roof:material": "concrete",
+    "type": "multipolygon"
+  }
+},
+{
+  "type": "relation",
+  "id": 19228403,
+  "bounds": {
+    "minlat": -12.1075085,
+    "minlon": -77.0249382,
+    "maxlat": -12.1072775,
+    "maxlon": -77.0246948
+  },
+  "tags": {
+    "addr:city": "Surquillo",
+    "addr:housenumber": "1311",
+    "addr:postcode": "15047",
+    "addr:street": "Plaza Recavarren",
+    "building": "apartments",
+    "building:colour": "#d57352",
+    "building:flats": "12",
+    "building:levels": "3",
+    "building:material": "brick",
+    "height": "9",
+    "roof:colour": "grey",
+    "roof:material": "concrete",
+    "type": "multipolygon"
+  }
+},
+{
+  "type": "relation",
+  "id": 19228404,
+  "bounds": {
+    "minlat": -12.1075133,
+    "minlon": -77.0247222,
+    "maxlat": -12.1072823,
+    "maxlon": -77.0244784
+  },
+  "tags": {
+    "addr:city": "Surquillo",
+    "addr:housenumber": "1331",
+    "addr:postcode": "15047",
+    "addr:street": "Plaza Recavarren",
+    "building": "apartments",
+    "building:colour": "#d57352",
+    "building:flats": "20",
+    "building:levels": "5",
+    "building:material": "brick",
+    "height": "15",
+    "roof:colour": "grey",
+    "roof:material": "concrete",
+    "type": "multipolygon"
+  }
+},
+{
+  "type": "relation",
+  "id": 19228405,
+  "bounds": {
+    "minlat": -12.1074407,
+    "minlon": -77.0245300,
+    "maxlat": -12.1072097,
+    "maxlon": -77.0242859
+  },
+  "tags": {
+    "addr:city": "Surquillo",
+    "addr:housenumber": "1351",
+    "addr:postcode": "15047",
+    "addr:street": "Avenida General Recavarren",
+    "building": "apartments",
+    "building:colour": "#d57352",
+    "building:flats": "20",
+    "building:levels": "5",
+    "building:material": "brick",
+    "height": "15",
+    "roof:colour": "grey",
+    "roof:material": "concrete",
+    "type": "multipolygon"
+  }
+},
+{
+  "type": "relation",
+  "id": 19228712,
+  "bounds": {
+    "minlat": -12.1079687,
+    "minlon": -77.0258159,
+    "maxlat": -12.1077368,
+    "maxlon": -77.0255709
+  },
+  "tags": {
+    "addr:city": "Surquillo",
+    "addr:housenumber": "105",
+    "addr:postcode": "15047",
+    "addr:street": "Plaza de la Volumetría",
+    "building": "apartments",
+    "building:colour": "#d57352",
+    "building:flats": "16",
+    "building:levels": "4",
+    "building:material": "brick",
+    "height": "12",
+    "roof:colour": "grey",
+    "roof:material": "concrete",
+    "type": "multipolygon"
+  }
+},
+{
+  "type": "relation",
+  "id": 19228713,
+  "bounds": {
+    "minlat": -12.1073337,
+    "minlon": -77.0251254,
+    "maxlat": -12.1071027,
+    "maxlon": -77.0248819
+  },
+  "tags": {
+    "addr:city": "Surquillo",
+    "addr:housenumber": "163",
+    "addr:postcode": "15047",
+    "addr:street": "Plaza de la Composición",
+    "building": "apartments",
+    "building:colour": "#d57352",
+    "building:flats": "20",
+    "building:levels": "5",
+    "building:material": "brick",
+    "height": "15",
+    "roof:colour": "grey",
+    "roof:material": "concrete",
+    "type": "multipolygon"
+  }
+},
+{
+  "type": "relation",
+  "id": 19228714,
+  "bounds": {
+    "minlat": -12.1074064,
+    "minlon": -77.0253161,
+    "maxlat": -12.1071754,
+    "maxlon": -77.0250728
+  },
+  "tags": {
+    "addr:city": "Surquillo",
+    "addr:housenumber": "165",
+    "addr:postcode": "15047",
+    "addr:street": "Plaza de la Volumetría",
+    "building": "apartments",
+    "building:colour": "#d57352",
+    "building:flats": "20",
+    "building:levels": "5",
+    "building:material": "brick",
+    "height": "15",
+    "roof:colour": "grey",
+    "roof:material": "concrete",
+    "type": "multipolygon"
+  }
+},
+{
+  "type": "relation",
+  "id": 19228715,
+  "bounds": {
+    "minlat": -12.1074788,
+    "minlon": -77.0255069,
+    "maxlat": -12.1072478,
+    "maxlon": -77.0252635
+  },
+  "tags": {
+    "addr:city": "Surquillo",
+    "addr:housenumber": "145",
+    "addr:postcode": "15047",
+    "addr:street": "Plaza de la Volumetría",
+    "building": "apartments",
+    "building:colour": "#d57352",
+    "building:flats": "20",
+    "building:levels": "5",
+    "building:material": "brick",
+    "height": "15",
+    "roof:colour": "grey",
+    "roof:material": "concrete",
+    "type": "multipolygon"
+  }
+},
+{
+  "type": "relation",
+  "id": 19228716,
+  "bounds": {
+    "minlat": -12.1076152,
+    "minlon": -77.0255943,
+    "maxlat": -12.1073831,
+    "maxlon": -77.0253502
+  },
+  "tags": {
+    "addr:city": "Surquillo",
+    "addr:housenumber": "125",
+    "addr:postcode": "15047",
+    "addr:street": "Plaza de la Volumetría",
+    "building": "apartments",
+    "building:colour": "#d57352",
+    "building:flats": "20",
+    "building:levels": "5",
+    "building:material": "brick",
+    "height": "15",
+    "roof:colour": "grey",
+    "roof:material": "concrete",
+    "type": "multipolygon"
+  }
+},
+{
+  "type": "relation",
+  "id": 19228732,
+  "bounds": {
+    "minlat": -12.1079851,
+    "minlon": -77.0254298,
+    "maxlat": -12.1077541,
+    "maxlon": -77.0251865
+  },
+  "tags": {
+    "addr:city": "Surquillo",
+    "addr:housenumber": "201",
+    "addr:postcode": "15047",
+    "addr:street": "Avenida Domingo Orué",
+    "building": "apartments",
+    "building:colour": "#d57352",
+    "building:flats": "20",
+    "building:levels": "5",
+    "building:material": "brick",
+    "height": "15",
+    "roof:colour": "grey",
+    "roof:material": "concrete",
+    "type": "multipolygon"
+  }
+},
+{
+  "type": "relation",
+  "id": 19228733,
+  "bounds": {
+    "minlat": -12.1079133,
+    "minlon": -77.0252374,
+    "maxlat": -12.1076823,
+    "maxlon": -77.0249951
+  },
+  "tags": {
+    "addr:city": "Surquillo",
+    "addr:housenumber": "221",
+    "addr:postcode": "15047",
+    "addr:street": "Avenida Domingo Orué",
+    "building": "apartments",
+    "building:colour": "#d57352",
+    "building:flats": "20",
+    "building:levels": "5",
+    "building:material": "brick",
+    "height": "15",
+    "roof:colour": "grey",
+    "roof:material": "concrete",
+    "type": "multipolygon"
+  }
+},
+{
+  "type": "relation",
+  "id": 19228734,
+  "bounds": {
+    "minlat": -12.1078413,
+    "minlon": -77.0250460,
+    "maxlat": -12.1076103,
+    "maxlon": -77.0248026
+  },
+  "tags": {
+    "addr:city": "Surquillo",
+    "addr:housenumber": "241",
+    "addr:postcode": "15047",
+    "addr:street": "Avenida Domingo Orué",
+    "building": "apartments",
+    "building:colour": "#d57352",
+    "building:flats": "20",
+    "building:levels": "5",
+    "building:material": "brick",
+    "height": "15",
+    "roof:colour": "grey",
+    "roof:material": "concrete",
+    "type": "multipolygon"
+  }
+},
+{
+  "type": "relation",
+  "id": 19228735,
+  "bounds": {
+    "minlat": -12.1077691,
+    "minlon": -77.0248552,
+    "maxlat": -12.1075381,
+    "maxlon": -77.0246108
+  },
+  "tags": {
+    "addr:city": "Surquillo",
+    "addr:housenumber": "261",
+    "addr:postcode": "15047",
+    "addr:street": "Avenida Domingo Orué",
+    "building": "apartments",
+    "building:colour": "#d57352",
+    "building:flats": "20",
+    "building:levels": "5",
+    "building:material": "brick",
+    "height": "15",
+    "roof:colour": "grey",
+    "roof:material": "concrete",
+    "type": "multipolygon"
+  }
+},
+{
+  "type": "relation",
+  "id": 19238447,
+  "bounds": {
+    "minlat": -12.1075226,
+    "minlon": -77.0263727,
+    "maxlat": -12.1071646,
+    "maxlon": -77.0260577
+  },
+  "tags": {
+    "addr:city": "Surquillo",
+    "addr:housenumber": "120",
+    "addr:postcode": "15047",
+    "addr:state": "Lima",
+    "addr:street": "Calle Las Palomas",
+    "building": "apartments",
+    "building:colour": "#A49277",
+    "building:levels": "16",
+    "building:material": "concrete",
+    "height": "48",
+    "layer": "1",
+    "roof:colour": "grey",
+    "roof:material": "concrete",
+    "type": "multipolygon"
+  }
+},
+{
+  "type": "relation",
   "id": 20422026,
   "bounds": {
     "minlat": -12.1316728,
@@ -1759,6 +2830,22 @@
   },
   "tags": {
     "building": "yes",
+    "type": "multipolygon"
+  }
+},
+{
+  "type": "relation",
+  "id": 22380116,
+  "bounds": {
+    "minlat": -12.1050785,
+    "minlon": -77.0270344,
+    "maxlat": -12.1042017,
+    "maxlon": -77.0267583
+  },
+  "tags": {
+    "addr:city": "Surquillo",
+    "building": "apartments",
+    "building:levels": "5",
     "type": "multipolygon"
   }
 }
