@@ -88,8 +88,11 @@ def preparar(e, pts):
 
 
 def fuera(e):
-    """La plazuela en el mundo: sin arboles ni peatones encima de la torre."""
-    return [motor.to_w(q["lat"], q["lon"]) for q in e["geometry"]]
+    """La plazuela en el mundo, encogida un poco: sin arboles adentro, pero el anillo y los caminos que
+    llegan a el (sus vertices caen justo en el borde) siguen siendo sendas para los peatones."""
+    w = [motor.to_w(q["lat"], q["lon"]) for q in e["geometry"]]
+    cx, cy = motor.centroid(w)
+    return [(cx + 0.85 * (x - cx), cy + 0.85 * (y - cy)) for x, y in w]
 
 
 FICHAS = {FARO_ID: {"base": 0.0, "top": FARO_TOP, "parts": faro_parts, "dibujar": draw_faro, "sitio": True,
