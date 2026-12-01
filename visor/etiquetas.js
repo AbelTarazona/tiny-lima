@@ -8,7 +8,7 @@ export const TYPE_ES = { yes: "Edificio", apartments: "Edificio de departamentos
   garages: "Cocheras", parking: "Estacionamiento", industrial: "Industria", warehouse: "Almacén",
   construction: "En construcción", public: "Edificio público", government: "Gobierno", civic: "Edificio cívico",
   kiosk: "Quiosco", roof: "Techado", supermarket: "Supermercado", train_station: "Estación", service: "Servicio",
-  huaca: "Sitio arqueológico", stadium: "Estadio" };
+  huaca: "Sitio arqueológico", stadium: "Estadio", lighthouse: "Faro" };
 export const USE_ES = { restaurant: "Restaurante", cafe: "Café", fast_food: "Comida rápida", bar: "Bar", pub: "Bar",
   bank: "Banco", atm: "Cajero", pharmacy: "Farmacia", hospital: "Hospital", clinic: "Clínica", doctors: "Consultorio",
   dentist: "Dentista", school: "Colegio", university: "Universidad", college: "Instituto", kindergarten: "Nido",
@@ -35,7 +35,7 @@ export const TYPE_EN = { yes: "Building", apartments: "Apartment building", resi
   garages: "Garages", parking: "Parking", industrial: "Industrial", warehouse: "Warehouse",
   construction: "Under construction", public: "Public building", government: "Government", civic: "Civic building",
   kiosk: "Kiosk", roof: "Roof", supermarket: "Supermarket", train_station: "Station", service: "Service",
-  huaca: "Archaeological site", stadium: "Stadium" };
+  huaca: "Archaeological site", stadium: "Stadium", lighthouse: "Lighthouse" };
 export const USE_EN = { restaurant: "Restaurant", cafe: "Café", fast_food: "Fast food", bar: "Bar", pub: "Pub",
   bank: "Bank", atm: "ATM", pharmacy: "Pharmacy", hospital: "Hospital", clinic: "Clinic", doctors: "Doctor's office",
   dentist: "Dentist", school: "School", university: "University", college: "College", kindergarten: "Kindergarten",
