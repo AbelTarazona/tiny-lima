@@ -119,6 +119,8 @@ Cada vez que cambie el mapa:
 
 Cada build tiene su carpeta, así que el sitio publicado no cambia hasta que se sube el `publish.json` nuevo, y volver atrás es restaurar el anterior. Si la subida se corta, se vuelve a correr y sigue donde quedó.
 
+`python publish.py --help` muestra las opciones. Una opción que no existe (un error de tipeo como `--dry-rn`) o un `--nota` sin texto detiene el script antes de tocar nada; antes se ignoraban y el script subía de verdad.
+
 **Todo de una vez.** Después de generar, `python publish.py --deploy` hace los pasos que siguen sin preguntar:
 
 1. Revisa los cuadros, como `--check`.

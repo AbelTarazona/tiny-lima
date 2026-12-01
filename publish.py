@@ -452,7 +452,33 @@ def git_publish(build, nota):
     return True
 
 
+OPCIONES = {"--dry-run", "--deploy", "--prune", "--force", "--check"}  # y --nota "texto"
+
+
+def revisar_opciones(args):
+    """Antes de tocar nada: --help (o -h) muestra el uso y sale; una opcion que no existe, o --nota sin texto,
+    detiene el script. Sin esto, un error de tipeo (o un --help) se ignoraba y el script publicaba de verdad."""
+    if "--help" in args or "-h" in args:
+        print(__doc__)
+        sys.exit(0)
+    malas, i = [], 0
+    while i < len(args):
+        a = args[i]
+        if a == "--nota":
+            if i + 1 >= len(args) or args[i + 1].startswith("--"):
+                malas.append('--nota va con un texto: --nota "texto"')
+            i += 2
+            continue
+        if a not in OPCIONES:
+            malas.append(f"{a} no existe")
+        i += 1
+    if malas:
+        sys.exit("No se hizo nada:\n  - " + "\n  - ".join(malas)
+                 + "\nOpciones: " + " ".join(sorted(OPCIONES)) + ' --nota "texto" (ver python publish.py --help)')
+
+
 def main():
+    revisar_opciones(sys.argv[1:])
     dry, deploy = "--dry-run" in sys.argv, "--deploy" in sys.argv
     do_prune = deploy or "--prune" in sys.argv
     nota = sys.argv[sys.argv.index("--nota") + 1] if "--nota" in sys.argv[:-1] else ""
