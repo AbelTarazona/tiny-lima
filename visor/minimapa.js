@@ -6,11 +6,14 @@
 // de fondo (fondo.js), como en el mapa grande: el recuadro girado no llena el minimapa y sus esquinas no quedan negras.
 // La lista trae todos los distritos de zonas.py (visor/distritos.json): los que todavia no se dibujaron se
 // ven solo en la maqueta, con su recuadro marcado.
+// En Navidad, un punto rojo marca a Papa Noel; si va por otra zona, una flecha roja en el borde apunta hacia el.
+// Como se mueve, live() llama a vivoMinimapa en cada cuadro y se repinta solo si el punto cambio de lugar.
 import { T } from "./idioma.js";
 import { invL, app } from "./proyeccion.js";
 import { dpr } from "./estado.js";
 import { $, NEON } from "./lienzos.js";
 import { fondoListo, fondoEnMini, miniFaltan } from "./fondo.js";
+import { papaNoelEn } from "./navidad.js";
 
 // lo que viene de index.html: la camara, la proyeccion y como mover la vista
 let H = null;
@@ -25,6 +28,7 @@ let clave = "", W = 0, Hh = 0, zi = 0, listo = false;
 let faltan = -1;      // cuadros de la maqueta que el dibujo de fondo todavia espera (-1: sin maqueta)
 let lista = null;     // el <select> de zonas
 let arrastre = null;  // el puntero que esta moviendo la vista desde el minimapa
+let ultH = null, marca = "";  // el rumbo del ultimo pintado y donde quedo la marca de Papa Noel (para no repintar de mas)
 
 const MAYOR = new Set(["motorway", "trunk", "primary", "busway"]), MEDIA = new Set(["secondary", "tertiary", "motorway_link", "primary_link"]);
 
@@ -199,6 +203,35 @@ export function pintarMinimapa(h) {
   const k = `${zi}|${h.toFixed(2)}|${cv.width}x${cv.height}|${fondoListo()}`;
   if (k !== clave || (faltan > 0 && miniFaltan() < faltan)) { clave = k; dibujarBase(z, M, h); }
   if (lista && lista.value !== String(zi)) lista.value = zi;
+  ultH = h;
+  encima(z, M);
+}
+
+// lo llama live() en cada cuadro: si Papa Noel se movio (o aparecio, o se fue) en el minimapa, se repinta
+// lo de encima con el rumbo del ultimo pintado (el fondo guardado no cambia)
+export function vivoMinimapa() {
+  if (!listo || ultH === null || caja.classList.contains("plegado") || !W) return;
+  const z = ZS[zi];
+  if (!z || !z.k) return;
+  const M = matriz(z, ultH);
+  if (dondePapaNoel(z, M).clave !== marca) encima(z, M);
+}
+
+// donde cae Papa Noel en el minimapa: adentro, un punto; afuera, la flecha en el borde, hacia el
+const BORDE = 7;
+function dondePapaNoel(z, M) {
+  const p = papaNoelEn();
+  if (!p) return { clave: "" };
+  const [x, y] = aMini(z, M, p[0], p[1]);
+  if (x >= BORDE && x <= W - BORDE && y >= BORDE && y <= Hh - BORDE)
+    return { clave: `p${Math.round(x * 2)},${Math.round(y * 2)}`, x, y };
+  // la flecha: sobre la recta del centro a Papa Noel, donde corta el borde (con BORDE px de margen)
+  const dx = x - W / 2, dy = y - Hh / 2, f = Math.min((W / 2 - BORDE) / Math.abs(dx || 1e-9), (Hh / 2 - BORDE) / Math.abs(dy || 1e-9));
+  const ang = Math.atan2(dy, dx);
+  return { clave: `f${Math.round(W / 2 + dx * f)},${Math.round(Hh / 2 + dy * f)},${Math.round(ang * 20)}`, x: W / 2 + dx * f, y: Hh / 2 + dy * f, ang };
+}
+
+function encima(z, M) {
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.drawImage(base, 0, 0);
   // el recuadro de la pantalla: en el minimapa mide la pantalla por k / zoom (la misma lin, otra escala)
@@ -210,6 +243,21 @@ export function pintarMinimapa(h) {
   g.lineWidth = 1.3; g.strokeStyle = `rgb(${NEON})`; g.strokeRect(cx - rw / 2, cy - rh / 2, rw, rh);
   // si el recuadro es muy chico (mapa muy acercado), una cruz para encontrarlo
   if (rw < 14) { g.beginPath(); g.moveTo(cx - 7, cy); g.lineTo(cx + 7, cy); g.moveTo(cx, cy - 7); g.lineTo(cx, cy + 7); g.stroke(); }
+  // Papa Noel, encima de todo: rojo con borde oscuro y un brillo blanco, se lee sobre la maqueta y sobre el mar
+  const pn = dondePapaNoel(z, M);
+  marca = pn.clave;
+  cv.dataset.papaNoel = !pn.clave ? "" : pn.ang === undefined ? "punto" : "flecha";
+  if (!pn.clave) return;
+  g.lineJoin = "round";
+  g.beginPath();
+  if (pn.ang === undefined) g.arc(pn.x, pn.y, 3.4, 0, Math.PI * 2);
+  else {
+    const c = Math.cos(pn.ang), s = Math.sin(pn.ang), a = (f, l) => [pn.x + c * f - s * l, pn.y + s * f + c * l];
+    g.moveTo(...a(5, 0)); g.lineTo(...a(-3.5, 4)); g.lineTo(...a(-3.5, -4)); g.closePath();
+  }
+  g.lineWidth = 2.4; g.strokeStyle = "rgba(14, 13, 19, .8)"; g.stroke();
+  g.fillStyle = "#e0353c"; g.fill();
+  g.lineWidth = 1; g.strokeStyle = "#fff4e8"; g.stroke();
 }
 
 // llevar la vista al punto del minimapa bajo el puntero (sin vuelo: es para ir rapido)

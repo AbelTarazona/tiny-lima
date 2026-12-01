@@ -262,35 +262,146 @@ function lucesParques(P, g, now) {
 // ======== Papa Noel ========
 // El trineo y nueve renos (cuatro parejas y Rudolph adelante, con la nariz que brilla de noche), a escala de
 // cuento (x2.2: en metros de verdad no se verian de lejos). Vuela sobre el edificio mas alto (maxTop), asi
-// nada lo tapa. Una pasada a la vez: una recta por donde se esta mirando (el centro de la pantalla al empezar),
-// sin importar la zona, que cruza la pantalla entera; entre pasadas descansa unos segundos. Con
-// prefers-reduced-motion se queda quieto al medio de su recta. De noche se dibuja en #beam, con los colores
-// multiplicados por el tinte, para que las ventanas prendidas de #glow no se le pinten encima.
-const ESC = 2.2;
+// nada lo tapa. Recorre todo el mapa: una vuelta cerrada por las zonas dibujadas (sc.bboxes), en el orden
+// mas corto. Cada zona la cruza entera en una recta, a paso de paseo (CRUCERO); de una zona a la siguiente
+// vuela rapido sobre la maqueta, en una curva que sale y llega con el rumbo de los cruces, asi el trineo
+// nunca gira de golpe. La primera pasada pasa por el centro de la pantalla, para que se vea al empezar;
+// despues la camara no lo mueve. Con la animacion apagada se queda quieto donde esta (si recien aparece, al
+// medio de la pantalla). De noche se dibuja en #beam, con los colores multiplicados por el tinte, para que
+// las ventanas prendidas de #glow no se le pinten encima.
+const ESC = 2.2, CRUCERO = 45, MARGEN = 150;
 let santa = null, espera = 1.5, santaVisto = false;
+let zonas = [], orden = [];  // los recuadros de las zonas (en metros) y la vuelta: sus indices, en orden
 const ROJO = [198, 32, 38], ROJO_O = [150, 22, 28], CAFE = [136, 92, 58], CAFE_O = [112, 74, 46], PIEL = [232, 190, 160];
-function nuevaPasada(P, enMedio) {
-  const W = fx.width, H = fx.height, u = ISO_S * P.unit, z = Math.max(110, maxTop + 25);
+const altura = () => Math.max(110, maxTop + 25);  // maxTop crece a medida que llegan las zonas
+const centro = b => [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2];
+const adentro = (b, x, y) => x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3];
+
+// la vuelta mas corta por los centros de las zonas, empezando en la primera (Miraflores). Con pocas zonas se
+// prueban todas; con muchas, la mas cercana cada vez
+function vuelta(bbs) {
+  const c = bbs.map(centro), n = c.length, d = (i, j) => Math.hypot(c[i][0] - c[j][0], c[i][1] - c[j][1]);
+  const resto = [...Array(n).keys()].slice(1);
+  if (n <= 3) return [0, ...resto];
+  if (n <= 8) {
+    let mejor = null, ml = Infinity;
+    const perm = k => {
+      if (k === resto.length) {
+        let l = d(0, resto[0]) + d(resto[resto.length - 1], 0);
+        for (let i = 1; i < resto.length; i++) l += d(resto[i - 1], resto[i]);
+        if (l < ml) { ml = l; mejor = [0, ...resto]; }
+        return;
+      }
+      for (let i = k; i < resto.length; i++) { [resto[k], resto[i]] = [resto[i], resto[k]]; perm(k + 1); [resto[k], resto[i]] = [resto[i], resto[k]]; }
+    };
+    perm(0);
+    return mejor;
+  }
+  const r = [0], libres = new Set(resto);
+  while (libres.size) {
+    let best = -1, bd = Infinity;
+    for (const j of libres) if (d(r[r.length - 1], j) < bd) { bd = d(r[r.length - 1], j); best = j; }
+    r.push(best); libres.delete(best);
+  }
+  return r;
+}
+// un tramo del vuelo: una polilinea con su largo acumulado
+function tramo(pts) {
+  const cum = [0];
+  for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  return { pts, cum, L: cum[cum.length - 1] };
+}
+// donde se esta a s metros del comienzo del tramo, y hacia donde se mira
+function enTramo(t, s) {
+  const { pts, cum } = t;
+  let i = 1;
+  while (i < cum.length - 1 && cum[i] < s) i++;
+  const [ax, ay] = pts[i - 1], [bx, by] = pts[i], f = cum[i] > cum[i - 1] ? clamp01((s - cum[i - 1]) / (cum[i] - cum[i - 1])) : 0;
+  return [ax + (bx - ax) * f, ay + (by - ay) * f, Math.atan2(by - ay, bx - ax)];
+}
+// el cruce de una zona: la recta por p con rumbo ang, de borde a borde del recuadro (con un margen afuera). Si
+// p queda fuera de la zona, el recuadro se agranda hasta r metros alrededor de p. s0: a cuanto del comienzo esta p
+function cruce(b, p, ang, r = 0) {
+  const lo = [Math.min(b[0] - MARGEN, p[0] - r), Math.min(b[1] - MARGEN, p[1] - r)];
+  const hi = [Math.max(b[2] + MARGEN, p[0] + r), Math.max(b[3] + MARGEN, p[1] + r)];
+  const dir = [Math.cos(ang), Math.sin(ang)];
+  let t0 = -Infinity, t1 = Infinity;
+  for (const j of [0, 1]) {
+    if (Math.abs(dir[j]) < 1e-9) continue;
+    let a = (lo[j] - p[j]) / dir[j], c = (hi[j] - p[j]) / dir[j];
+    if (a > c) [a, c] = [c, a];
+    t0 = Math.max(t0, a); t1 = Math.min(t1, c);
+  }
+  const t = tramo([[p[0] + dir[0] * t0, p[1] + dir[1] * t0], [p[0] + dir[0] * t1, p[1] + dir[1] * t1]]);
+  return { ...t, ang, zona: zonas.indexOf(b), s0: -t0 };
+}
+// el cruce de la zona i llegando desde q: hacia su centro (mas o menos), corrido un poco a un lado
+function cruceDesde(i, q) {
+  const b = zonas[i], [cx, cy] = centro(b);
+  const ang = Math.atan2(cy - q[1], cx - q[0]) + rnd(-0.8, 0.8), off = rnd(-0.3, 0.3) * Math.min(b[2] - b[0], b[3] - b[1]);
+  return cruce(b, [cx - Math.sin(ang) * off, cy + Math.cos(ang) * off], ang);
+}
+// el viaje de una zona a otra: una curva (Bezier cubica) que sale de A con rumbo dA y llega a B con rumbo dB.
+// Dura de 10 a 40 s segun el largo: arranca y llega a paso de crucero y en el medio va mucho mas rapido
+function viaje(A, dA, B, dB) {
+  const D = Math.hypot(B[0] - A[0], B[1] - A[1]), k = Math.max(D / 3, 400);
+  const P1 = [A[0] + Math.cos(dA) * k, A[1] + Math.sin(dA) * k], P2 = [B[0] - Math.cos(dB) * k, B[1] - Math.sin(dB) * k], pts = [];
+  for (let i = 0; i <= 64; i++) {
+    const t = i / 64, u = 1 - t, w = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t];
+    pts.push([0, 1].map(j => w[0] * A[j] + w[1] * P1[j] + w[2] * P2[j] + w[3] * B[j]));
+  }
+  const t = tramo(pts);
+  return { ...t, T: Math.min(Math.max(10, Math.min(40, 8 + t.L / 1500)), t.L / CRUCERO), zona: -1 };
+}
+// cuanto se avanzo en el viaje a los tau segundos: a paso de crucero en las puntas, rapido en el medio
+function sViaje(t, tau) {
+  const f = Math.min(1, tau / t.T), a = CRUCERO * t.T;
+  return a * f + (t.L - a) * f * f * (3 - 2 * f);
+}
+// la primera pasada: el cruce de la zona que se mira, por el punto que cae al centro de la pantalla
+function empezar(P) {
+  const W = fx.width, H = fx.height, u = ISO_S * P.unit, z = altura();
   // el punto del suelo que, a la altura del vuelo, cae al centro de la pantalla
   const [a, b, c, d] = P.G, det = a * d - b * c, X = W / 2 - P.ex - P.hx * z, Y = H / 2 - P.ey - P.hy * z;
-  const cx = (d * X - c * Y) / det, cy = (-b * X + a * Y) / det;
-  const L = (W + 2 * H) / u + 80, ang = rnd(0, TAU), ca = Math.cos(ang), sa = Math.sin(ang), off = rnd(-0.12, 0.12) * L;
-  santa = { x0: cx - ca * L / 2 - sa * off, y0: cy - sa * L / 2 + ca * off, ang, L, s: enMedio ? L / 2 : 0, z, t: 0,
-    v: Math.max(28, L / 24), x: 0, y: 0 };
+  const cx = (d * X - c * Y) / det, cy = (-b * X + a * Y) / det, r = (W + 2 * H) / u / 2 + 40;
+  let i = zonas.findIndex(bb => adentro(bb, cx, cy));
+  if (i < 0) {
+    let bd = Infinity;
+    zonas.forEach((bb, j) => { const [x, y] = centro(bb), dd = Math.hypot(x - cx, y - cy); if (dd < bd) { bd = dd; i = j; } });
+  }
+  const tr = cruce(zonas[i] || [cx, cy, cx, cy], [cx, cy], rnd(0, TAU), r);
+  // con la animacion, entra por el borde de la pantalla; sin ella, quieto al medio
+  santa = { tr, s: animOn ? Math.max(0, tr.s0 - r) : tr.s0, tau: 0, k: Math.max(0, orden.indexOf(i)), t: 0 };
+  ubicar();
+}
+function ubicar() {
+  const o = santa;
+  [o.x, o.y, o.ang] = enTramo(o.tr, o.s);
+  o.z = altura();
+}
+// termino un tramo: despues de un cruce, el viaje a la zona que sigue en la vuelta; despues del viaje, su cruce
+function siguiente() {
+  const o = santa;
+  if (o.tr.T) { o.tr = o.prox; o.s = 0; o.prox = null; return; }
+  if (!orden.length) { santa = null; espera = rnd(5, 12); return; }
+  o.k = (o.k + 1) % orden.length;
+  const fin = o.tr.pts[o.tr.pts.length - 1], prox = cruceDesde(orden[o.k], fin);
+  o.prox = prox; o.tr = viaje(fin, o.tr.ang, prox.pts[0], prox.ang); o.tau = 0; o.s = 0;
 }
 function moverSanta(P, dt) {
   if (!santa) {
-    if (!animOn) { nuevaPasada(P, true); return; }
-    espera -= dt;
-    if (espera > 0) return;
-    nuevaPasada(P, false);
+    if (animOn) { espera -= dt; if (espera > 0) return; }
+    empezar(P);
+    return;
   }
-  santa.s += santa.v * dt; santa.t += dt;
-  if (santa.s > santa.L) { santa = null; espera = rnd(5, 12); }
+  const o = santa;
+  o.t += dt;
+  if (o.tr.T) { o.tau += dt; o.s = sViaje(o.tr, o.tau); } else o.s += CRUCERO * dt;
+  if (o.tr.T ? o.tau >= o.tr.T : o.s >= o.tr.L) siguiente();
+  if (santa) ubicar();
 }
 function drawSanta(g, P, col, noche) {
   const o = santa, ca = Math.cos(o.ang), sa = Math.sin(o.ang), u = ISO_S * P.unit;
-  o.x = o.x0 + ca * o.s; o.y = o.y0 + sa * o.s;
   const z = o.z + 1.5 * Math.sin(o.t * 1.7);
   const at = (f, l) => [o.x + (ca * f - sa * l) * ESC, o.y + (sa * f + ca * l) * ESC];
   const Z = h => z + h * ESC;
@@ -374,6 +485,8 @@ function narizSanta(P, g) {
 
 // ======== desde fiestas.js ========
 export function setupNavidad(sc) {
+  zonas = (sc.bboxes || [sc.bbox]).filter(Boolean);
+  orden = vuelta(zonas);
   arbol = ubicarArbol(sc);
   if (arbol) adornos.push(arbol);
   conLuces = [];
@@ -406,5 +519,9 @@ export function drawNavidad(c, activa) {
 }
 // el paso de las pruebas (tinyLima.step): Papa Noel avanza sin dibujar
 export function moverNavidad(P, dt, activa) { if (activa != null) moverSanta(P, dt); }
-export const navidadInfo = () => ({ ...cuenta, papaNoel: santa ? { x: Math.round(santa.x), y: Math.round(santa.y), z: Math.round(santa.z) } : null,
+// donde va Papa Noel, en metros sobre el suelo: el minimapa lo marca. null si hoy no vuela
+export const papaNoelEn = () => santa ? [santa.x, santa.y] : null;
+// papaNoel.zona: el indice en sc.bboxes de la zona que cruza (-1 entre zonas); vuelta: el orden de las zonas
+export const navidadInfo = () => ({ ...cuenta, vuelta: orden.slice(), papaNoel: santa ? { x: Math.round(santa.x), y: Math.round(santa.y), z: Math.round(santa.z),
+  zona: santa.tr.zona, tramo: santa.tr.T ? "viaje" : "cruce" } : null,
   arbolEn: arbol ? [Math.round(arbol.x), Math.round(arbol.y)] : null });

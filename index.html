@@ -488,7 +488,7 @@ import { setupFiestas, drawFiestas, fiestas, pasoFiestas } from "./visor/fiestas
 import { conectarMuestra, iniciarMuestras, muestra, muestras, muestrab, abrirMuestras, sacarMuestra } from "./visor/muestra.js";
 import { conectarTransito, cars, walkers, cats, bbIn, BBS, viva, refrescarVivas, setupScene, simulate, trafico, semaforos, postes, luz, rutas } from "./visor/transito.js";
 import { drawMovers } from "./visor/moviles.js";
-import { conectarMinimapa, iniciarMinimapa, pintarMinimapa } from "./visor/minimapa.js";
+import { conectarMinimapa, iniciarMinimapa, pintarMinimapa, vivoMinimapa } from "./visor/minimapa.js";
 import { conectarFicha, conectarCamara, drawSelection, pickAt, hover, seguirFicha, seguirCamara, pasoCamara, setHoverOn, select } from "./visor/ficha.js";
 import { lugares, sinLugares, setSinLugares, deItem, indexar, lugarDe, buscar } from "./visor/lugares.js";
 import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./visor/buscador.js";
@@ -1394,6 +1394,7 @@ import { conectarFondo, iniciarFondo, fondoListo, drawFondo, recorte, ordenarFon
     drawNight(P, now, advance);  // tinte y luces segun la hora (dia y noche, mas abajo)
     drawGarua(P, now, advance);  // la neblina, la garua y el velo gris segun el clima (visor/garua.js)
     drawFiestas(P, now, advance);  // Navidad y Ano Nuevo segun la fecha (visor/fiestas.js)
+    vivoMinimapa();  // el punto de Papa Noel en el minimapa, si se movio
     guia(P, now);  // la flecha de la persona que se maneja, encima de todo
     if (debugOutlines) drawOutlines(P);
     if (gridOn) { fctx.setTransform(1, 0, 0, 1, 0, 0); drawGrid(); }
