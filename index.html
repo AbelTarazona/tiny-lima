@@ -1824,7 +1824,7 @@ import { conectarFondo, iniciarFondo, fondoListo, drawFondo, recorte, ordenarFon
     try { indexar(sc, zonas); } catch (e) { setSinLugares(true); console.error("lugares", e); }  // sin indice no hay buscador, pero si autos y fichas
     setupScene(sc); setupFiestas(sc); lastNow = performance.now(); schedule();
     try { iniciarAeropuerto(sc); } catch (e) { console.error("aeropuerto", e); }  // los aviones simulados (sin scene.aero, nada)
-    try { iniciarMinimapa(sc, [{ nombre: "Miraflores", start: m.start }, ...zonas.map(z => ({ nombre: z.nombre, start: z.start }))]); }
+    try { iniciarMinimapa(sc, [{ slug: "miraflores", nombre: "Miraflores", start: m.start }, ...zonas.map(z => ({ slug: z.slug, nombre: z.nombre, start: z.start }))]); }
     catch (e) { console.error("minimapa", e); }
     irPendiente(false);
     if (busca.open) listar();

@@ -191,13 +191,14 @@ export function fondoEnMini(g, M, c, o, h, s, b) {
   const [px, py] = fwd(fv, c[0], c[1]), [qx, qy] = app(A, px, py);
   const dz = -idx.z * Math.sqrt(det(M)) * s * ISO_SZ / ISO_S;
   const T = [A[0], A[1], A[2], A[3], o[0] * s - qx, o[1] * s - qy + dz], Ai = invL(A);
-  // el recuadro de la zona en px de la maqueta (donde lo pinta el minimapa, sin el corrimiento dz)
-  const q = [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]].map(([x, y]) => {
+  // el recuadro de la zona en px de la maqueta (donde lo pinta el minimapa, sin el corrimiento dz). Sin recuadro
+  // (un distrito que todavia no se dibujo) no se salta ningun cuadro: el minimapa es todo maqueta
+  const q = (b ? [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]] : []).map(([x, y]) => {
     const [mx, my] = app(M, x - c[0], y - c[1]);
     return app(Ai, (o[0] + mx) * s - T[4], (o[1] + my) * s - T[5]);
   });
   const lado = (i, x, y) => { const [ax, ay] = q[i], [bx, by] = q[(i + 1) % 4]; return (bx - ax) * (y - ay) - (by - ay) * (x - ax); };
-  const bajo = (x, y) => { const l = [0, 1, 2, 3].map(i => lado(i, x, y)); return l.every(v => v >= 0) || l.every(v => v <= 0); };
+  const bajo = (x, y) => { if (!b) return false; const l = [0, 1, 2, 3].map(i => lado(i, x, y)); return l.every(v => v >= 0) || l.every(v => v <= 0); };
   g.setTransform(T[0], T[1], T[2], T[3], T[4], T[5]);
   g.imageSmoothingEnabled = true;  // se achica: suavizada se ve mejor que pixelada
   const e = 0.6 / Math.sqrt(det(T));

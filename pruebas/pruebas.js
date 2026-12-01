@@ -495,6 +495,31 @@ prueba("fondo", "La maqueta de fondo tapa el negro entre zonas", async () => {
   }
 });
 
+prueba("minimapa", "La lista del minimapa trae todos los distritos y lleva a uno sin dibujar", async () => {
+  const ds = await fetch("../visor/distritos.json", { cache: "no-store" }).then(r => r.json());
+  const sel = await hasta(() => { const s = W.document.querySelector("#minizonas select"); return s && s.options.length === ds.length && s; }, 10000);
+  if (!sel) falla(`la lista no tiene los ${ds.length} distritos de visor/distritos.json (tiene ${W.document.querySelector("#minizonas select")?.options.length ?? 0})`);
+  const nombres = [...sel.options].map(o => o.text);
+  const faltan = ds.filter(d => !nombres.includes(d.nombre)).map(d => d.nombre);
+  if (faltan.length) falla("faltan en la lista: " + faltan.join(", "));
+  const grupos = [...sel.querySelectorAll("optgroup")].map(g => g.children.length);
+  if (grupos.length !== 2) falla("la lista no separa las zonas dibujadas de las que no: " + grupos.length + " grupo(s)");
+  // ir a uno sin dibujar (el primero del segundo grupo) y volver
+  const v = TL.view, antes = [v.wx, v.wy, v.z];
+  const op = sel.querySelectorAll("optgroup")[1].children[0], d = ds.find(x => x.nombre === op.text);
+  try {
+    sel.value = op.value; sel.dispatchEvent(new W.Event("change"));
+    const llego = await hastaPintando(() => Math.hypot(v.wx - d.start[0], v.wy - d.start[1]) < 1, 20000);
+    if (!llego) falla(`elegir ${d.nombre} no llevó la vista a su inicio: quedó en ${Math.round(v.wx)}, ${Math.round(v.wy)}`);
+    await espera(1500); await pintar(2);  // que el vuelo termine (al final se acerca de a poco)
+    if (sel.selectedOptions[0]?.text !== d.nombre) falla(`en ${d.nombre} la lista marca ${sel.selectedOptions[0]?.text}`);
+    return `${ds.length} distritos (${grupos[0]} dibujados, ${grupos[1]} solo en la maqueta); ${d.nombre} en ${Math.round(v.wx)}, ${Math.round(v.wy)}`;
+  } finally {
+    [v.wx, v.wy, v.z] = antes;
+    await quieta();
+  }
+});
+
 prueba("sinerrores", "Sin errores en la consola durante las pruebas", async () => {
   if (TL.errores.length) falla(TL.errores.slice(0, 5).join("\n"));
   return "ninguno";

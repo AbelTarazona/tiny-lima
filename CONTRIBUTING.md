@@ -15,7 +15,7 @@ y revisas que se vea bien                 (código y datos,           y publica 
 ```
 
 - **Tú** bajas los datos, generas el mapa en tu máquina y lo revisas.
-- **El pull request** lleva solo código y datos: la entrada en `zonas.py`, la carpeta `data/<zona>/` y, si hace falta, un módulo en `lugares/`. **No** lleva imágenes: `tiles/` y `out/` están en `.gitignore`.
+- **El pull request** lleva solo código y datos: la entrada en `zonas.py`, la carpeta `data/<zona>/` y, si hace falta, un módulo en `lugares/`. Si moviste el `bbox`, también `visor/distritos.json` (la lista del minimapa: la reescribe `render.py`). **No** lleva imágenes: `tiles/` y `out/` están en `.gitignore`.
 - **El mantenedor** revisa, hace merge, vuelve a generar el mapa y lo sube al bucket de imágenes. No necesitas acceso a Cloudflare ni ninguna clave.
 
 ## Antes de empezar
