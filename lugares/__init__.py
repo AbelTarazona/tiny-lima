@@ -1,7 +1,8 @@
 """Los lugares hechos a mano: edificios que no salen bien de su planta y su altura de OSM y se arman con
 partes y un dibujo propios (la Huaca Pucllana, el JW Marriott, la Rosa Nautica, la iglesia del parque Kennedy).
 
-Cada modulo de esta carpeta trae uno o mas lugares en FICHAS = {id de OSM: ficha}. Se cargan todos, en orden
+Cada modulo de esta carpeta trae uno o mas lugares en FICHAS = {id de OSM: ficha}: el id del way, o "r<id>"
+(un texto) si en OSM el edificio es una relacion multipoligono, porque las relaciones numeran aparte. Se cargan todos, en orden
 alfabetico, para todas las zonas: una ficha cuyo id no esta en los datos de la zona no hace nada. Para agregar
 un lugar basta un modulo nuevo; el motor no se toca.
 
@@ -17,7 +18,6 @@ Una ficha es un dict con:
   preparar  f(e, pts) -> (e, cx, cy): cambia sus etiquetas y el punto por el que se ordena al dibujar
   fuera     f(e) -> planta en el mundo (sin girar, cerrada) donde no van arboles ni sendas peatonales
 
-Los ids son de ways: las relaciones y las huellas de Overture numeran aparte.
 Los modulos importan motor y lo usan como motor.X dentro de las funciones, nunca al importarse: motor los
 carga antes de terminar de armarse y reasigna varios globales en cada vista (d, sd, ZOFF...).
 """

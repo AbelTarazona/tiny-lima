@@ -65,11 +65,12 @@ Lo que el motor hace con cada vista:
   - La iglesia del Parque Kennedy (OSM way `245447349`, `iglesia_virgen_milagrosa.py`): nave y torre con chapitel.
   - El JW Marriott (way `28993400`, `marriott.py`), la Rosa Náutica (way `384435929`, `rosa_nautica.py`) y la pirámide de la Huaca Pucllana (way `496000353`, `huaca_pucllana.py`, terrazas de adobe sobre el sitio arqueológico). Ver [datos-osm.md](datos-osm.md#casos-especiales).
   - El Estadio Nacional (relación `6560466`, `estadio_nacional.py`), con la torre Miguel Dasso y la Antorcha.
+  - El Centro Histórico (`centro_historico.py`): la Catedral, el Palacio de Gobierno, el Palacio Arzobispal, la Municipalidad y el Club de la Unión, alrededor de la Plaza de Armas.
 - El tráfico **no** se dibuja en las imágenes. Lo anima el visor encima. Los autos estacionados sí van en las imágenes (`PARKED_W`): son quietos, van junto al cordón de las calles chicas de un solo sentido de la meseta (`residential` o `unclassified`), lejos de esquinas y cruces, y se dejan fuera los que quedarían mal ordenados contra un edificio en alguna de las 8 vistas.
 
 ### Agregar un lugar dibujado a mano
 
-Cada módulo de `lugares/` exporta `FICHAS = {id_del_way: ficha}`. `lugares/__init__.py` los junta todos (en orden alfabético, y se detiene si dos traen el mismo id), así que un lugar nuevo es un archivo nuevo: no se toca el motor. La ficha es un diccionario:
+Cada módulo de `lugares/` exporta `FICHAS = {id_del_way: ficha}`; si es una relación, la clave es `"r<id>"` (como en `gem15_heights.json`), porque en OSM los ids de way y de relación se numeran aparte. `lugares/__init__.py` los junta todos (en orden alfabético, y se detiene si dos traen el mismo id), así que un lugar nuevo es un archivo nuevo: no se toca el motor. La ficha es un diccionario:
 
 | Clave | Obligatoria | Qué es |
 |---|---|---|
@@ -83,7 +84,7 @@ Cada módulo de `lugares/` exporta `FICHAS = {id_del_way: ficha}`. `lugares/__in
 | `preparar(e, pts)` | no | devuelve `(e, cx, cy)`: cambia sus etiquetas y el punto por el que se ordena |
 | `fuera(e)` | no | un polígono del mundo donde no van árboles ni senderos |
 
-Los módulos hacen `import motor` y usan `motor.X` solo dentro de las funciones: al importarse, el motor todavía no terminó de cargar. Los ids son de ways; el estadio, que es una relación, usa partes de OSM y cambia el orden de dibujo, no es una ficha: el motor llama a `estadio_nacional` por nombre en cada punto donde hace falta, y todo es un no-op si el estadio no está en el mapa.
+Los módulos hacen `import motor` y usan `motor.X` solo dentro de las funciones: al importarse, el motor todavía no terminó de cargar. Las relaciones van con `"r<id>"` (`motor.ficha(e)` busca la ficha de un elemento). El estadio, que usa partes de OSM y cambia el orden de dibujo, no es una ficha: el motor llama a `estadio_nacional` por nombre en cada punto donde hace falta, y todo es un no-op si el estadio no está en el mapa.
 
 ### `tiles/manifest.json`
 

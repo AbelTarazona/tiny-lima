@@ -244,6 +244,9 @@ def cast_estadio(e, pts, h):
     rings, zs = estadio_geo(e, pts)
     hole = motor.holes_of(e)[0]
     box = motor._bbox([motor.P(x, y) for x, y in hole])
+    if box[2] <= box[0] or box[3] <= box[1]:  # el hueco cae fuera de la imagen (un --preview lejos del estadio)
+        motor.cast(estadio_roof_rings(e, pts)[1] + estadio_roof_rings(e, pts)[1][:1], ESTADIO_ROOF_Z)
+        return
     m = motor.Image.new("L", (box[2] - box[0], box[3] - box[1]), 0)
     motor.ImageDraw.Draw(m).polygon([(x - box[0], y - box[1]) for x, y in (motor.P(*p) for p in hole)], fill=255)
     for ring, z in list(zip(rings, zs)) + [(estadio_roof_rings(e, pts)[0], ESTADIO_ROOF_Z)]:
@@ -364,6 +367,8 @@ def draw_estadio(e, pts, h):
             north[i] = ((x - cx) * tx + (y - cy) * ty) > 0.6 * math.hypot(x - cx, y - cy) * math.hypot(tx, ty)
     base = pts[:-1]
     box = motor._bbox([motor.P(x, y, z) for x, y in base for z in (0, h)])
+    if box[2] <= box[0] or box[3] <= box[1]:  # fuera de la imagen (un --preview lejos del estadio)
+        return
     before = motor.img.crop(box)
     estadio_facade(base, h)
     motor.d.polygon([motor.P(x, y, h) for x, y in base], fill=EST_TOPC)
