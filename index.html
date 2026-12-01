@@ -174,6 +174,9 @@ addEventListener("unhandledrejection", e => __errores.push("promesa: " + (e.reas
   .card a[hidden] { display: none; }
   .card .enl { padding: 6px 0; border: 0; background: none; color: var(--ink); font: inherit; text-decoration: underline; cursor: pointer; }
   .card .enl[hidden] { display: none; }
+  .card select { display: block; width: 100%; margin: 2px 0 4px; padding: 6px 8px; border: 1px solid var(--tinta-2);
+    border-radius: var(--r-s); background: transparent; color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
+  .card select[hidden] { display: none; }
   .card #cardx { position: absolute; top: 2px; right: 2px; border: 0; background: transparent; box-shadow: none; color: var(--dim); }
   .card #cardx:hover, .card #cardx:focus-visible { color: var(--ink); }
 
@@ -212,6 +215,14 @@ addEventListener("unhandledrejection", e => __errores.push("promesa: " + (e.reas
   .aviso.leve { top: auto; bottom: calc(var(--eb) + 56px); transform: translateX(-50%); border-color: var(--border);
     font-size: var(--fs-s); max-width: calc(100vw - 2 * (var(--er) + var(--tap) + var(--s2))); }
   .aviso a { color: var(--accent); }
+  /* el letrero del viaje en el Metropolitano: arriba al centro, entre el letrero de la ciudad y los botones */
+  .viaje { left: 50%; top: calc(var(--et) + var(--tap) + var(--s2)); transform: translateX(-50%); display: flex; align-items: center; gap: var(--s2);
+    padding: 4px 4px 4px 14px; font-size: var(--fs-s); max-width: calc(100vw - 2 * (var(--el) + var(--s2))); }
+  .viaje[hidden] { display: none; }
+  .viaje span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .viaje span::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-right: 8px; border-radius: 50%;
+    background: rgb(96, 158, 238); box-shadow: 0 0 0 2px rgba(14, 13, 19, .75); vertical-align: 0; }
+  .viaje .btn { flex: none; }
   /* caminar: el botón queda con tinta aunque esté apagado (no es un interruptor de la vista, es una herramienta)
      y en pantallas táctiles aparece la palanca, encima del crédito (y de la ficha, si hay una abierta) */
   .tools .btn[aria-pressed="false"]:not([aria-disabled="true"]) { color: var(--ink); }
@@ -301,16 +312,19 @@ addEventListener("unhandledrejection", e => __errores.push("promesa: " + (e.reas
   .mini .cab { display: flex; gap: 4px; align-items: center; width: 0; min-width: 100%; }  /* el ancho lo da el lienzo */
   #minizonas { display: flex; gap: 4px; flex: 1; min-width: 0; }
   /* la lista de zonas: un <select> con la forma de un boton y su flecha dibujada */
-  #minizonas select { width: 100%; height: 28px; min-height: 28px; min-width: 0; padding: 0 26px 0 8px; font-size: 12px;
+  #minizonas select, #miniviaje select { width: 100%; height: 28px; min-height: 28px; min-width: 0; padding: 0 26px 0 8px; font-size: 12px;
     text-align: left; text-overflow: ellipsis; appearance: none; -webkit-appearance: none;
     background: var(--panel) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23999' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 10l5 5 5-5'/%3E%3C/svg%3E") no-repeat right 6px center / 14px; }
-  #minizonas option { background: #16151d; color: #eee; }
+  #minizonas option, #miniviaje option { background: #16151d; color: #eee; }
   #miniplegar { width: 28px; height: 28px; min-height: 28px; margin-left: auto; }
   #miniplegar svg { transition: transform .2s; }
   .mini.plegado { padding: 0; }
   .mini.plegado .cab { width: auto; min-width: 0; }
   @media (max-width: 760px) { body.ficha .mini { display: none; } }  /* la ficha de abajo a la izquierda no le deja lugar */
-  .mini.plegado #minic, .mini.plegado #minizonas { display: none; }
+  .mini.plegado #minic, .mini.plegado #minizonas, .mini.plegado #miniviaje { display: none; }
+  /* el viaje en el Metropolitano: la lista de estaciones va en su fila, con la forma de la de zonas */
+  #miniviaje[hidden] { display: none; }
+  #miniviaje select { flex: 1; }
   .mini.plegado #miniplegar { width: var(--tap); height: var(--tap); }
   .mini.plegado #miniplegar svg { transform: rotate(180deg); }
 
@@ -328,7 +342,7 @@ addEventListener("unhandledrejection", e => __errores.push("promesa: " + (e.reas
     .arranque { --u: 32px; --tiny: 24px; }
     .mini { bottom: calc(var(--eb) + var(--credh, 40px) + var(--s2)); }
     #minic { width: 212px; height: 118px; }
-    #minizonas select { font-size: 11px; }
+    #minizonas select, #miniviaje select { font-size: 11px; }
     body.caminando .mini { display: none; }
     .busca { --arriba: var(--et); }
     .busca[open] { max-height: min(560px, 54dvh); }  /* lo de abajo es del teclado */
@@ -394,6 +408,7 @@ addEventListener("unhandledrejection", e => __errores.push("promesa: " + (e.reas
 </div>
 <div class="ui panel mini" id="mini" hidden>
   <div class="cab"><div id="minizonas"></div><button type="button" class="btn ico" id="miniplegar" aria-expanded="true" aria-controls="minic"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg></button></div>
+  <div class="cab" id="miniviaje" hidden></div>
   <canvas id="minic" aria-label="Minimapa: un clic o un arrastre lleva la vista ahí"></canvas>
 </div>
 <div class="ui tools">
@@ -417,9 +432,11 @@ addEventListener("unhandledrejection", e => __errores.push("promesa: " + (e.reas
   <div class="tag" id="cardk"></div>
   <h2 id="cardt"></h2>
   <dl id="cardd"></dl>
+  <select id="cardv" aria-label="Viajar en el Metropolitano desde esta estación" hidden></select>
   <a id="cardw" target="_blank" rel="noopener" hidden>Sitio web</a><a id="cardl" target="_blank" rel="noopener">Ver en OpenStreetMap</a><a id="carda" target="_blank" rel="noopener" hidden>Ver el vuelo en adsb.lol</a><button type="button" class="enl" id="cardc" hidden>Copiar enlace</button>
 </div>
 <div class="ui panel aviso" id="aviso" role="alert" hidden></div>
+<div class="ui panel viaje" id="viaje" role="status" hidden><span id="viajet"></span><button type="button" class="btn ico" id="viajex" aria-label="Bajarse" title="Bajarse (Esc)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
 <div class="ui joy" id="joy" aria-hidden="true"><i></i></div>
 <div class="ui credit">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · <a href="about/#creditos" title="OpenStreetMap, GEM-15 (Google), Overture Maps Foundation, Open-Meteo, OpenSky y adsb.lol">Créditos</a> · <a id="idioma" href="?lang=en" hreflang="en" lang="en">English</a></div>
 <dialog class="ayuda" id="ayuda" aria-labelledby="ayudat">
@@ -436,6 +453,7 @@ addEventListener("unhandledrejection", e => __errores.push("promesa: " + (e.reas
     <tr><td>Volver al Parque Kennedy</td><td>Botón de la casa</td><td><kbd>H</kbd> <kbd>0</kbd></td></tr>
     <tr><td>Buscar un lugar</td><td>Botón de la lupa</td><td><kbd>/</kbd></td></tr>
     <tr><td>Ver los datos de un lugar</td><td>Clic en un edificio o parque</td><td><kbd>Esc</kbd> cierra</td></tr>
+    <tr><td>Viajar a otra zona</td><td>Lista del Metropolitano bajo el minimapa, o la ficha de una estación</td><td><kbd>Esc</kbd> se baja</td></tr>
     <tr><td>Caminar por las calles</td><td>Botón de la persona; se la lleva con la palanca</td><td><kbd>P</kbd>, luego <kbd>←</kbd> <kbd>↑</kbd> <kbd>→</kbd> <kbd>↓</kbd> (con <kbd>Mayús</kbd> corre)</td></tr>
     <tr><td>Animación</td><td>Botón Animación</td><td><kbd>A</kbd></td></tr>
     <tr><td>Efecto maqueta</td><td>Botón Maqueta</td><td><kbd>M</kbd></td></tr>
@@ -488,6 +506,7 @@ import { setupFiestas, drawFiestas, fiestas, pasoFiestas } from "./visor/fiestas
 import { conectarMuestra, iniciarMuestras, muestra, muestras, muestrab, abrirMuestras, sacarMuestra } from "./visor/muestra.js";
 import { conectarTransito, cars, walkers, cats, bbIn, BBS, viva, refrescarVivas, setupScene, simulate, trafico, semaforos, postes, luz, rutas } from "./visor/transito.js";
 import { drawMovers } from "./visor/moviles.js";
+import { conectarViaje, iniciarViaje, seguirViaje, pasoViaje, viajando, rutaViaje, marcaViaje, estadoViaje, viajarPorNombre, lineasViaje, relojViaje, parar as pararViaje } from "./visor/viaje.js";
 import { conectarMinimapa, iniciarMinimapa, pintarMinimapa, vivoMinimapa } from "./visor/minimapa.js";
 import { conectarFicha, conectarCamara, drawSelection, pickAt, hover, seguirFicha, seguirCamara, pasoCamara, setHoverOn, select } from "./visor/ficha.js";
 import { lugares, sinLugares, setSinLugares, deItem, indexar, lugarDe, buscar } from "./visor/lugares.js";
@@ -551,6 +570,8 @@ import { conectarFondo, iniciarFondo, fondoListo, drawFondo, recorte, ordenarFon
       ["#home", "aria-label", "Back to Parque Kennedy"], ["#home", "title", "Back to Parque Kennedy (H)"],
       ["#ayudab", "aria-label", "Help and shortcuts"], ["#ayudab", "title", "Help and shortcuts (?)"],
       ["#cardx", "aria-label", "Close"], ["#cardx", "title", "Close (Esc)"],
+      ["#cardv", "aria-label", "Ride the Metropolitano from this station"],
+      ["#viajex", "aria-label", "Get off"], ["#viajex", "title", "Get off (Esc)"],
       ["#cardw", "text", "Website"], ["#cardl", "text", "View on OpenStreetMap"], ["#carda", "text", "View the flight on adsb.lol"], ["#cardc", "text", "Copy link"],
       ['.credit a[href^="about"]', "text", "Credits"],
       ['.credit a[href^="about"]', "title", "OpenStreetMap, GEM-15 (Google), Overture Maps Foundation, Open-Meteo, OpenSky and adsb.lol"],
@@ -567,6 +588,7 @@ import { conectarFondo, iniciarFondo, fondoListo, drawFondo, recorte, ordenarFon
     <tr><td>Back to Parque Kennedy</td><td>House button</td><td><kbd>H</kbd> <kbd>0</kbd></td></tr>
     <tr><td>Search for a place</td><td>Magnifier button</td><td><kbd>/</kbd></td></tr>
     <tr><td>See a place's details</td><td>Click a building or park</td><td><kbd>Esc</kbd> closes</td></tr>
+    <tr><td>Travel to another area</td><td>Metropolitano list under the minimap, or a station's info card</td><td><kbd>Esc</kbd> gets off</td></tr>
     <tr><td>Walk the streets</td><td>Person button; steer with the stick</td><td><kbd>P</kbd>, then <kbd>←</kbd> <kbd>↑</kbd> <kbd>→</kbd> <kbd>↓</kbd> (hold <kbd>Shift</kbd> to run)</td></tr>
     <tr><td>Animation</td><td>Animation button</td><td><kbd>A</kbd></td></tr>
     <tr><td>Miniature effect</td><td>Miniature button</td><td><kbd>M</kbd></td></tr>
@@ -975,6 +997,7 @@ import { conectarFondo, iniciarFondo, fondoListo, drawFondo, recorte, ordenarFon
     if (quieto) return;
     caminar(now);  // antes del cuadro: si la persona camina, la camara que la sigue ensucia el fondo
     seguirCamara(now);  // lo mismo con un avion elegido (visor/ficha.js)
+    seguirViaje(now);  // y con el Metropolitano en un viaje entre zonas (visor/viaje.js)
     const base = baseDirty;
     if (baseDirty) { baseDirty = false; frame(now); }
     // En celular la capa viva va a 30 por segundo cuando es lo unico que se mueve (autos, mar, luces): repintarla
@@ -982,7 +1005,7 @@ import { conectarFondo, iniciarFondo, fondoListo, drawFondo, recorte, ordenarFon
     // giro, zoom, vuelo) va con el, a todo lo que da la pantalla. El margen de 4 ms es para no perder un cuadro
     // por redondeo: a 60 Hz sale uno de cada dos, a 120 Hz uno de cada cuatro.
     if (base || !TACTIL || now - lastLive >= LIVE_MS - 4) { setLastLive(now); live(now); }
-    if (scene && (animOn || andando())) schedule();
+    if (scene && (animOn || andando() || viajando())) schedule();
   }
 
   // vista quieta: cada cuadro en pixeles enteros, nitido, sin rayas entre vecinos
@@ -1387,7 +1410,9 @@ import { conectarFondo, iniciarFondo, fondoListo, drawFondo, recorte, ordenarFon
     const P = projector();
     drawSea(P);
     if (sel) drawSelection(P, now);
+    rutaViaje(P);  // lo que falta del viaje en el Metropolitano, bajo los moviles (visor/viaje.js)
     drawMovers(P);
+    marcaViaje(P);  // y el destino y, de lejos, un anillo en el bus
     drawAeropuerto(fctx, P, now);  // los simulados del aeropuerto, ámbar (visor/aeropuerto.js)
     drawAviones(fctx, P, now);  // los aviones de verdad, encima de todo (visor/aviones.js)
     seguirFicha(now);  // la ficha de un avión elegido sigue sus datos
@@ -1606,6 +1631,14 @@ import { conectarFondo, iniciarFondo, fondoListo, drawFondo, recorte, ordenarFon
   conectarMuestra({ view, projector, paint, aviso, dirAhora });
   // el minimapa (visor/minimapa.js) mueve la misma camara: se le pasa como y se lo arranca cuando llega la escena
   conectarMinimapa({ view, lin, heading, corta, redraw, idleSoon, anotar, zoomAt, despegar, zoomEnds });
+  // el viaje en el Metropolitano (visor/viaje.js) tambien: la camara sigue al bus como a un avion elegido
+  conectarViaje({ view, projector, screenToWorld, pointers, despegar, corta, redraw, tidy, zoomEnds, idleSoon, anotar, select, ZMIN,
+    soltar: () => { if (yo.on) setCaminar(false); }, camina: () => yo.on,
+    precargar(pts) {  // pedir los cuadros de esos puntos [x, y, zoom], como al despegar
+      const v0 = [view.wx, view.wy, view.z];
+      for (const p of pts) { [view.wx, view.wy, view.z] = p; loadView(cur); }
+      [view.wx, view.wy, view.z] = v0;
+    } });
   iniciarMuestras();
   zoomEnds();
   $("maqueta").onclick = () => setMaqueta(!document.body.classList.contains("maqueta"));
@@ -1619,6 +1652,7 @@ import { conectarFondo, iniciarFondo, fondoListo, drawFondo, recorte, ordenarFon
       const h = $("horas");
       if (!muestras.hidden) { abrirMuestras(false); muestrab.focus(); }
       else if (!h.hidden) { $("hora").click(); $("hora").focus(); }
+      else if (viajando()) pararViaje();  // bajarse del Metropolitano
       else if (sel || !yo.on) select(null); else setCaminar(false);  // y al final se deja de caminar
       return;
     }
@@ -1717,7 +1751,11 @@ import { conectarFondo, iniciarFondo, fondoListo, drawFondo, recorte, ordenarFon
     // capa viva
     get scene() { return scene; }, get sel() { return sel; }, cars, walkers, cats, surfers, parapentes, fountains, jugadores, get partido() { return partido; }, get publico() { return publico; },
     get seaT() { return seaT; }, sea: () => seaData,
-    step(sec, dt = 1 / 30) { const P = projector(); for (let t = 0; t < sec; t += dt) { simulate(dt); pasear(dt); pasoCamara(dt); pasoFiestas(P, dt); } paint(); },
+    step(sec, dt = 1 / 30) { const P = projector(); for (let t = 0; t < sec; t += dt) { simulate(dt); pasear(dt); pasoCamara(dt); pasoViaje(dt); pasoFiestas(P, dt); } paint(); },
+    // el viaje en el Metropolitano (visor/viaje.js): las lineas, viajar por nombre de estacion (desde la mas cercana
+    // si no se dice), el viaje en curso, bajarse y avanzarlo solo con step() (reloj(false)) en vez de con el tiempo
+    viaje: { lineas: lineasViaje, ir: (hasta, desde) => viajarPorNombre(desde, hasta), get estado() { return estadoViaje(); }, parar: () => pararViaje(),
+      reloj: relojViaje },
     // caminar: la persona que se maneja, entrar y salir del modo, y un mando fijo (en pantalla) para las pruebas
     get persona() { return yo.on ? yo : null; }, caminar: setCaminar,
     mando(dx = 0, dy = 0, run = false) { setMandoFijo(dx || dy ? [dx, dy, !!run] : null); schedule(); },
@@ -1737,7 +1775,7 @@ import { conectarFondo, iniciarFondo, fondoListo, drawFondo, recorte, ordenarFon
     // para las pruebas (pruebas/): lo que fallo desde que abrio la pagina; si la vista esta quieta y completa;
     // cuantos parapentes estan en el aire; si un movil esta en una zona que se simula (las que no se ven, no)
     get errores() { return window.__errores || []; },
-    listo: () => !!scene && !anim && !vuelo && !!cur.readyAt && viewShown(cur) && shown?.v === cur && fondoCompleto(hAim),
+    listo: () => !!scene && !anim && !vuelo && !viajando() && !!cur.readyAt && viewShown(cur) && shown?.v === cur && fondoCompleto(hAim),
     get volando() { return parapentes.filter(enElAire).length; },
     viva: o => { refrescarVivas(); return !!viva(o); },
     // el transito (visor/transito.js): las cuentas (trabados, salidas, enRojo), los semaforos, sus postes y la luz de cada grupo,
@@ -1827,6 +1865,7 @@ import { conectarFondo, iniciarFondo, fondoListo, drawFondo, recorte, ordenarFon
     try { iniciarAeropuerto(sc); } catch (e) { console.error("aeropuerto", e); }  // los aviones simulados (sin scene.aero, nada)
     try { iniciarMinimapa(sc, [{ slug: "miraflores", nombre: "Miraflores", start: m.start }, ...zonas.map(z => ({ slug: z.slug, nombre: z.nombre, start: z.start }))]); }
     catch (e) { console.error("minimapa", e); }
+    iniciarViaje(sc).catch(e => console.error("viaje", e));  // necesita las calles: la altura del carril sale de ahi
     irPendiente(false);
     if (busca.open) listar();
   }).catch(e => {
