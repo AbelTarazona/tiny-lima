@@ -24,7 +24,7 @@ export function conectarNoche(d) {
 // ======== dia y noche ========
 // Los cuadros no se vuelven a renderizar: encima de la capa viva va un tinte (#tint, multiply) segun la hora
 // y, encima, las luces. #glow tiene las ventanas encendidas y los faroles: se dibuja solo cuando cambia la
-// vista o cuantas ventanas hay prendidas, con un margen alrededor de la pantalla, y al arrastrar o hacer zoom
+// vista o cuantas ventanas hay prendidas (por partes, ver mas abajo), con un margen alrededor de la pantalla, y al arrastrar o hacer zoom
 // se corre y escala con CSS. #beam tiene los faros de autos y buses (y la seleccion), en cada cuadro.
 // Oclusion de #glow: de pintor, como el render. De atras hacia adelante, cada edificio (y de cerca cada
 // arbol) borra lo que tapa antes de prender lo suyo; lo de la Costa Verde va primero y la meseta lo borra
@@ -213,15 +213,75 @@ const CONE = (() => {  // haz de los faros en el suelo, hacia +x
 
 // ---- #glow: ventanas y faroles, con oclusion de pintor ----
 export let gk = null;  // con que vista se dibujo #glow, y como se lo corre/escala ahora
-let settle = 0;
+let settle = 0, sharpen = false;
+// Redibujar #glow de una vez cuesta 30-75 ms y se notaba como un tiron al arrastrar de noche. Por eso, antes
+// de que la vista se salga del margen (o al quedarse quieta tras un zoom, o al cambiar cuantas ventanas hay
+// prendidas), la capa nueva se dibuja por partes en un lienzo aparte, SLICE ms por cuadro, mientras se sigue
+// viendo la vieja corrida con CSS; al terminar se copia a #glow. Solo si la vista se sale del margen antes
+// de que este lista se redibuja de una vez, como antes.
+const back = document.createElement("canvas"), backCtx = back.getContext("2d");
+const SLICE = 6, REDO = 0.6;  // ms por cuadro; empezar cuando lo que sobra del margen baja de REDO * M
+let job = null;  // { it: el generador, gk: la vista con que se dibuja, done }
+const glowSize = () => { const W = fx.width, H = fx.height, M = Math.round(0.18 * Math.max(W, H)); return [W, H, M, W + 2 * M, H + 2 * M]; };
 function renderGlow(P, win) {
-  const t0 = performance.now();
-  if (!lamps) prepNight();
-  const W = fx.width, H = fx.height, M = Math.round(0.18 * Math.max(W, H)), CW = W + 2 * M, CH = H + 2 * M;
+  job = null;  // comparten o._d y las caras de las ventanas: el de una vez gana
+  const [, , , CW, CH] = glowSize();
   if (glow.width !== CW || glow.height !== CH) {
     glow.width = CW; glow.height = CH; glow.style.width = CW / dpr + "px"; glow.style.height = CH / dpr + "px";
   }
-  const g = gctx, [a, b, c, d] = P.G, ex = P.ex + M, ey = P.ey + M, hx = P.hx, hy = P.hy;
+  gk = glowGen(P, win, gctx, 0).next().value;
+}
+function startJob(P, win) {
+  if (job && !job.done && job.win === win) return;  // ya hay uno en camino: que termine
+  const [, , , CW, CH] = glowSize();
+  if (back.width !== CW || back.height !== CH) { back.width = CW; back.height = CH; }
+  const j = job = { it: glowGen(P, win, backCtx, SLICE), win, gk: null, done: false };
+  const pump = () => {
+    if (job !== j) return;
+    let r;
+    try { r = j.it.next(); } catch (e) { job = null; throw e; }  // que no quede trabado: el proximo empieza de cero
+    if (r.done) { j.gk = r.value; j.done = true; schedule(); } else requestAnimationFrame(pump);
+  };
+  requestAnimationFrame(pump);
+}
+// el terminado se usa si la vista sigue siendo la suya corrida o escalada
+function adopt(P) {
+  const k = job.gk;
+  job = null;
+  if (k.W !== fx.width || k.H !== fx.height || !similar(k, P)) return;
+  const CW = k.W + 2 * k.M, CH = k.H + 2 * k.M;
+  if (glow.width !== CW || glow.height !== CH) {
+    glow.width = CW; glow.height = CH; glow.style.width = CW / dpr + "px"; glow.style.height = CH / dpr + "px";
+  }
+  gctx.setTransform(1, 0, 0, 1, 0, 0); gctx.globalCompositeOperation = "copy"; gctx.globalAlpha = 1;
+  gctx.drawImage(back, 0, 0);
+  gctx.globalCompositeOperation = "source-over";
+  gk = k;
+}
+// el borde de la meseta como un solo camino, en metros, con los huecos al reves (con "nonzero" restan)
+let platP = null, platDe = null;
+function platPath() {
+  const rs = platRings();
+  if (platDe === rs) return platP;
+  const p = new Path2D();
+  for (const [r, neg] of rs) {
+    const n = r.length / 2;
+    let A = 0;
+    for (let i = 0, j = n - 1; i < n; j = i++) A += r[2 * j] * r[2 * i + 1] - r[2 * i] * r[2 * j + 1];
+    if ((A >= 0) !== neg) { p.moveTo(r[0], r[1]); for (let i = 1; i < n; i++) p.lineTo(r[2 * i], r[2 * i + 1]); }
+    else { p.moveTo(r[2 * n - 2], r[2 * n - 1]); for (let i = n - 2; i >= 0; i--) p.lineTo(r[2 * i], r[2 * i + 1]); }
+    p.closePath();
+  }
+  platDe = rs;
+  return platP = p;
+}
+// dibuja #glow para la vista P en g; con slice > 0 cede (yield) cada slice ms y hay que llamarlo de nuevo
+function* glowGen(P, win, g, slice) {
+  let ts = performance.now(), spent = 0, n = 0;
+  const tired = () => slice > 0 && (++n & 15) === 0 && performance.now() - ts > slice;
+  if (!lamps) prepNight();
+  const [W, H, M, CW, CH] = glowSize();
+  const [a, b, c, d] = P.G, ex = P.ex + M, ey = P.ey + M, hx = P.hx, hy = P.hy;
   g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = "source-over"; g.globalAlpha = 1;
   g.clearRect(0, 0, CW, CH);
   const pxm = ISO_S * P.unit, tiny = pxm < TINY_PPM, small = pxm < 1.4, dot = Math.max(1, Math.round(pxm * 0.9));
@@ -232,21 +292,24 @@ function renderGlow(P, win) {
   // caja en pantalla de cada edificio: como la proyeccion es lineal, cada termino se minimiza por separado
   const mn = (k, u, v) => k < 0 ? k * v : k * u, mx = (k, u, v) => k < 0 ? k * u : k * v;
   for (const o of scene.buildings) {
+    if (tired()) { spent += performance.now() - ts; yield; ts = performance.now(); }
     const [x0, y0, x1, y1] = o.bb, z0 = o.z0, z1 = o.top;
     if (!inC(mn(a, x0, x1) + mn(c, y0, y1) + mn(hx, z0, z1) + ex - M, mn(b, x0, x1) + mn(d, y0, y1) + mn(hy, z0, z1) + ey - M,
              mx(a, x0, x1) + mx(c, y0, y1) + mx(hx, z0, z1) + ex - M, mx(b, x0, x1) + mx(d, y0, y1) + mx(hy, z0, z1) + ey - M)) continue;
-    o._d = P.depth(o.cx, o.cy); (o.z0 < -1 ? low : up).push(o);
+    o._d = P.depth(o.cx, o.cy); o.z0 < -1 ? low.push(o) : up.push(o);
   }
   const lr = 9 * pxm + 2;
   for (const o of lamps) {
+    if (tired()) { spent += performance.now() - ts; yield; ts = performance.now(); }
     const sx = X(o.x, o.y, o.z) - M, sy = Y(o.x, o.y, o.z) - M;
     if (!inC(sx - lr, sy - lr - 7 * pxm, sx + lr, sy + lr)) continue;
-    o._d = P.depth(o.x, o.y) - (o.st ? 12 : 0); (o.low ? low : up).push(o);  // la estacion: despues de su techo
+    o._d = P.depth(o.x, o.y) - (o.st ? 12 : 0); o.low ? low.push(o) : up.push(o);  // la estacion: despues de su techo
   }
   if (!tiny) for (const o of scene.trees) {
+    if (tired()) { spent += performance.now() - ts; yield; ts = performance.now(); }
     const sx = X(o.x, o.y, o.z + o.h) - M, sy = Y(o.x, o.y, o.z + o.h) - M, r = o.r * pxm + 1;
     if (!inC(sx - r, sy - r, sx + r, sy + r)) continue;
-    o._d = P.depth(o.x, o.y); (o.z < -1 ? low : up).push(o);
+    o._d = P.depth(o.x, o.y); o.z < -1 ? low.push(o) : up.push(o);
   }
   // borrar (destination-out) o prender (source-over): se juntan en un solo camino hasta que cambia el modo
   let mode = 0, style = "";
@@ -320,22 +383,30 @@ function renderGlow(P, win) {
     const cx = X(o.x, o.y, o.z + o.h), cy = Y(o.x, o.y, o.z + o.h), rx = o.r * pxm + 0.5;
     g.moveTo(cx + rx, cy); g.ellipse(cx, cy, rx, rx * 0.85, 0, 0, Math.PI * 2);
   };
-  const run = list => {
+  // al ceder se cierra el camino que va: sale igual salvo el suavizado donde se tocan dos cosas de uno y otro
+  // lado del corte (unas decenas de pixeles apenas distintos; con un corte cada 16 objetos, unos cientos)
+  const run = function* (list) {
     list.sort((u, v) => v._d - u._d);
-    for (const o of list) o.kind === "b" ? building(o) : o.kind === "l" ? lamp(o) : tree(o);
-  };
-  run(low);
-  if (PLAT && low.length) {  // la meseta tapa lo de abajo que queda detras de ella
-    begin(1);
-    for (const [ring, neg] of platRings()) {
-      for (let i = 0; i < ring.length; i += 2) { xs.push(X(ring[i], ring[i + 1], 0)); ys.push(Y(ring[i], ring[i + 1], 0)); }
-      poly(neg);
+    for (const o of list) {
+      if (tired()) { flush(); spent += performance.now() - ts; yield; ts = performance.now(); }
+      o.kind === "b" ? building(o) : o.kind === "l" ? lamp(o) : tree(o);
     }
+  };
+  // por partes, tambien se cede antes de cada orden (con miles de cosas son unos ms) y despues de la meseta
+  if (slice > 0) { spent += performance.now() - ts; yield; ts = performance.now(); }
+  yield* run(low);
+  if (PLAT && low.length) {  // la meseta tapa lo de abajo que queda detras de ella
+    // con el camino armado una sola vez, en metros: son 18 000 puntos y armarlo en cada redibujo costaba 20-45 ms
+    flush();
+    g.setTransform(a, b, c, d, ex, ey); g.globalCompositeOperation = "destination-out"; g.fillStyle = "#000";
+    g.fill(platPath());
+    g.setTransform(1, 0, 0, 1, 0, 0);
   }
-  run(up);
+  if (slice > 0) { flush(); spent += performance.now() - ts; yield; ts = performance.now(); }
+  yield* run(up);
   flush();
   g.globalCompositeOperation = "source-over";
-  gk = { G: P.G.slice(), ex: P.ex, ey: P.ey, hx, hy, W, H, M, win, cost: performance.now() - t0, cur: null };
+  return { G: P.G.slice(), ex: P.ex, ey: P.ey, hx, hy, W, H, M, win, cost: spent + performance.now() - ts, cur: null };
 }
 // la vista nueva es la de #glow escalada y corrida? (zoom y arrastre si; un giro no)
 function similar(k, P) {
@@ -348,20 +419,29 @@ function similar(k, P) {
   return [s, tx - s * M, ty - s * M];
 }
 function updateGlow(P, L) {
-  let t = gk && gk.W === fx.width && gk.H === fx.height && gk.win === L.win ? similar(gk, P) : null;
+  if (job && job.done) adopt(P);
+  const W = fx.width, H = fx.height;
+  let t = gk && gk.W === W && gk.H === H && gk.win !== -1 ? similar(gk, P) : null;
   if (!t) {
     // girando, solo si redibujar es barato; si no, se apaga hasta que termine el giro
-    if (anim && gk && gk.cost > 12) { glow.style.visibility = "hidden"; gk.win = -1; return; }
+    if (anim && gk && gk.cost > 12) { glow.style.visibility = "hidden"; gk.win = -1; job = null; return; }
     renderGlow(P, L.win);
     t = [1, -gk.M, -gk.M];
+  } else {
+    // lo que sobra del margen a cada lado, en pixeles de pantalla; con poco, o con otra escala u otras
+    // ventanas, se va dibujando la capa nueva
+    const [s, tx, ty] = t, M = gk.M;
+    const room = Math.min(-tx, -ty, tx + s * (W + 2 * M) - W, ty + s * (H + 2 * M) - H);
+    if (gk.win !== L.win || room < REDO * M || Math.abs(s - 1) > 0.15 || (sharpen && Math.abs(s - 1) > 1e-3)) startJob(P, L.win);
+    sharpen = false;
   }
   glow.style.visibility = "";
   if (!gk.cur || t.some((v, i) => v !== gk.cur[i])) {
     gk.cur = t;
     glow.style.transform = `matrix(${t[0]},0,0,${t[0]},${t[1] / dpr},${t[2] / dpr})`;
-    // con zoom, al quedarse quieto se redibuja nitido
+    // con zoom, al quedarse quieto se redibuja nitido (por partes)
     clearTimeout(settle);
-    if (Math.abs(t[0] - 1) > 1e-3) settle = setTimeout(() => { if (gk) gk.win = -1; schedule(); }, 250);
+    if (Math.abs(t[0] - 1) > 1e-3) settle = setTimeout(() => { sharpen = true; schedule(); }, 250);
   }
   const op = L.level.toFixed(3);
   if (op !== glowOp) glow.style.opacity = glowOp = op;
