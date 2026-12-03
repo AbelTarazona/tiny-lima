@@ -48,10 +48,15 @@ export function gridQuery(x0, y0, x1, y1, fn) {
 // ---- siluetas (para borrar lo que tapan) ----
 function addPoly(g, pts) {
   let a = 0;
-  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) a += pts[j][0] * pts[i][1] - pts[i][0] * pts[j][1];
-  if (a < 0) pts = pts.slice().reverse();  // todas igual orientadas: con "nonzero" se suman, nunca se anulan
-  g.moveTo(pts[0][0], pts[0][1]);
-  for (let i = 1; i < pts.length; i++) g.lineTo(pts[i][0], pts[i][1]);
+  const n = pts.length;
+  for (let i = 0, j = n - 1; i < n; j = i++) a += pts[j][0] * pts[i][1] - pts[i][0] * pts[j][1];
+  if (a < 0) {  // todas igual orientadas: con "nonzero" se suman, nunca se anulan
+    g.moveTo(pts[n - 1][0], pts[n - 1][1]);
+    for (let i = n - 2; i >= 0; i--) g.lineTo(pts[i][0], pts[i][1]);
+  } else {
+    g.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < n; i++) g.lineTo(pts[i][0], pts[i][1]);
+  }
   g.closePath();
 }
 export function prismPts(P, pr) {
@@ -168,13 +173,19 @@ export const overlap = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[
 
 // dibuja algo en un lienzo aparte, le borra lo que tiene delante y lo pega en #fx
 const mc = document.createElement("canvas");
-let mg = mc.getContext("2d");
+let mg = mc.getContext("2d"), mcSmall = 0;
 export function drawOccluded(P, bb, occ, draw, out = fctx) {
   const bx = Math.floor(bb[0]), by = Math.floor(bb[1]);
   const bw = Math.min(fx.width, Math.ceil(bb[2]) - bx + 1), bh = Math.min(fx.height, Math.ceil(bb[3]) - by + 1);
   if (bw <= 0 || bh <= 0) return;
   if (mc.width < bw || mc.height < bh) {
     mc.width = Math.max(mc.width, bw); mc.height = Math.max(mc.height, bh); mg = mc.getContext("2d");
+    mcSmall = 0;
+  } else if (bw <= 256 && bh <= 256 && (mc.width > 768 || mc.height > 768)) {
+    // tras selecciones grandes, libera el backing store si solo quedan objetos chicos
+    if (++mcSmall > 30) { mc.width = 256; mc.height = 256; mg = mc.getContext("2d"); mcSmall = 0; }
+  } else {
+    mcSmall = 0;
   }
   mg.setTransform(1, 0, 0, 1, 0, 0);
   mg.globalCompositeOperation = "source-over";

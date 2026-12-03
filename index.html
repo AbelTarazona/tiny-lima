@@ -1068,9 +1068,8 @@ import { XRAY_CAPAS, abrirRadiografia, conectarRadiografia, drawRadiografia, ini
   }
 
   function resize() {
-    // en celular, a lo mas 2: con el dpr 3 de un iPhone son ~3 millones de pixeles por lienzo (y hay cuatro
-    // apilados), mas del doble que a 2, y el telefono se calentaba
-    setDpr(Math.min(window.devicePixelRatio || 1, TACTIL ? 2 : Infinity));
+    // a lo mas 2: evita lienzos 4K innecesarios en #fx/#beam (y en celular, con dpr 3, ~3 millones de pixeles por lienzo)
+    setDpr(Math.min(window.devicePixelRatio || 1, 2));
     cv.width = layer.width = fx.width = innerWidth * dpr;
     cv.height = layer.height = fx.height = innerHeight * dpr;
     redraw();

@@ -157,22 +157,24 @@ function prepWindows(b, i) {
 // faroles: a lo largo de las calles, a cada lado y alternados (~30 m), y por los senderos de los parques y
 // el malecon (~22 m); nunca dentro de un edificio ni dos casi en el mismo lugar
 function prepNight() {
-  scene.buildings.forEach(prepWindows);
   lamps = [];
   const seen = new Set();
+  const keyOf = (x, y) => ((Math.round(x / 9) + 32768) << 16) | ((Math.round(y / 9) + 32768) & 0xffff);
   // las estaciones del Metropolitano: un tubo de luz fria bajo el techo de cada modulo, sobre el anden
-  const byId = new Map(scene.buildings.map(b => [b.id, b]));
+  const byId = metroSt.length ? new Map(scene.buildings.map(b => [b.id, b])) : null;
   for (const st of metroSt) for (const [id, x, y] of st.mods) {
     const b = byId.get(id);
     if (!b) continue;
-    seen.add(Math.round(x / 9) + "," + Math.round(y / 9));
+    seen.add(keyOf(x, y));
     lamps.push({ kind: "l", x, y, z: b.z0 + (b.nave || 0), low: b.z0 < -1, st: true });
   }
   const put = (x, y, z) => {
-    const key = Math.round(x / 9) + "," + Math.round(y / 9);
+    const key = keyOf(x, y);
     if (seen.has(key) || !bbIn(x, y)) return;
     let inside = false;
-    gridQuery(x, y, x, y, o => { if (!inside && o.prisms && o.prisms.some(pr => inPoly(pr.p, x, y))) inside = true; });
+    gridQuery(x, y, x, y, o => {
+      if (!inside && o.prisms && x >= o.bb[0] && x <= o.bb[2] && y >= o.bb[1] && y <= o.bb[3] && o.prisms.some(pr => inPoly(pr.p, x, y))) inside = true;
+    });
     if (inside) return;
     seen.add(key);
     lamps.push({ kind: "l", x, y, z, low: isLow(z, x, y) });
@@ -291,11 +293,13 @@ function* glowGen(P, win, g, slice) {
   const low = [], up = [];
   // caja en pantalla de cada edificio: como la proyeccion es lineal, cada termino se minimiza por separado
   const mn = (k, u, v) => k < 0 ? k * v : k * u, mx = (k, u, v) => k < 0 ? k * u : k * v;
-  for (const o of scene.buildings) {
+  for (let i = 0; i < scene.buildings.length; i++) {
+    const o = scene.buildings[i];
     if (tired()) { spent += performance.now() - ts; yield; ts = performance.now(); }
     const [x0, y0, x1, y1] = o.bb, z0 = o.z0, z1 = o.top;
     if (!inC(mn(a, x0, x1) + mn(c, y0, y1) + mn(hx, z0, z1) + ex - M, mn(b, x0, x1) + mn(d, y0, y1) + mn(hy, z0, z1) + ey - M,
              mx(a, x0, x1) + mx(c, y0, y1) + mx(hx, z0, z1) + ex - M, mx(b, x0, x1) + mx(d, y0, y1) + mx(hy, z0, z1) + ey - M)) continue;
+    if (!o.win && o._winDone === undefined) { o._winDone = true; prepWindows(o, i); }
     o._d = P.depth(o.cx, o.cy); o.z0 < -1 ? low.push(o) : up.push(o);
   }
   const lr = 9 * pxm + 2;
@@ -456,7 +460,7 @@ function drawBeams(P, now, level) {
   g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = "source-over"; g.globalAlpha = 1;
   g.clearRect(0, 0, W, H);
   g.globalAlpha = level;
-  const pxm = ISO_S * P.unit, tiny = pxm < TINY_PPM, dot = Math.max(1, 0.45 * pxm), m = 16 * pxm + 4;
+  const pxm = ISO_S * P.unit, tiny = pxm < TINY_PPM, noCone = tiny || pxm / dpr < 1.5, dot = Math.max(1, 0.45 * pxm), m = 16 * pxm + 4;
   const fronts = [], tails = [], bands = [];
   for (const o of cars) {
     if (!viva(o)) continue;
@@ -470,7 +474,7 @@ function drawBeams(P, now, level) {
       const ca = Math.cos(ang), sa = Math.sin(ang), hl = len / 2;
       // el haz en el suelo, 16 m hacia adelante y 7 de ancho al final; si algo tapa la punta (o la mitad)
       // se acorta (o no se dibuja)
-      const reach = tiny || !hasFront ? 0 : coneSeen(P, x + ca * (hl + 14), y + sa * (hl + 14), z) ? 1
+      const reach = noCone || !hasFront ? 0 : coneSeen(P, x + ca * (hl + 14), y + sa * (hl + 14), z) ? 1
         : coneSeen(P, x + ca * (hl + 6), y + sa * (hl + 6), z) ? 0.5 : 0;
       if (reach) {
         const [qx, qy] = P.p(x + ca * hl, y + sa * hl, z), U = 16 / 64 * reach, V = 7 / 32 * (0.4 + 0.6 * reach);

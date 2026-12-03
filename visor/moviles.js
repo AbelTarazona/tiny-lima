@@ -1,7 +1,7 @@
 // El dibujo de lo que se mueve: autos, buses, articulados, gente y gatos, de cerca y de lejos. Ver docs/visor.md.
 import { ART, METRO_SIDE, METRO_SKIRT, METRO_TOP, cars, cats, luz, postes, refrescarVivas, viva, walkers } from "./transito.js";
 import { EST, drawPublico, estTapa, jugadores, drawBall } from "./partido.js";
-import { ISO_S, PLAT, TINY_PPM, dpr } from "./estado.js";
+import { ISO_S, PLAT, TINY_PPM, animOn, dpr } from "./estado.js";
 import { PLATO, maxTop, onGround, onPlat } from "./terreno.js";
 import { clamp01, lift, rgb } from "./util.js";
 import { drawFountain, drawFountainTiny, fountainBox, fountains } from "./piletas.js";
@@ -10,6 +10,7 @@ import { drawSurferTiny, surfers, drawSurfer } from "./mar.js";
 import { drawParapente, drawParapenteTiny, enElAire, parapentes } from "./parapentes.js";
 import { drawYo, yo } from "./caminar.js";
 import { fctx, fx } from "./lienzos.js";
+import { ambulantes, eventos } from "./vida.js";
 
 // lo que agregan las fechas del calendario (visor/fiestas.js): objetos quietos en el suelo, como el arbol de
 // Navidad del Parque Kennedy, que se ordenan y se tapan como un movil mas. Cada uno trae o.adorno = { on(),
@@ -120,10 +121,10 @@ function drawPoste(g, P, o) {
   drawBox(g, P, boxPts(o.x, o.y, 1, 0, 0.2, 0.2), 0, 2.7, [70, 72, 78], [70, 72, 78]);
   drawBox(g, P, boxPts(o.x, o.y, 1, 0, 0.5, 0.5), 2.7, 3.6, [34, 36, 40], [34, 36, 40], [[2.85, 3.45, LUZ[luz(o.sm, o.g)], 0.1]]);
 }
-// por debajo de POSTE_PPM px por metro la cabeza mide menos de 3 px: tres rectangulos y la oclusion probada en un
+// por debajo de POSTE_PPM px CSS por metro la cabeza mide menos de ~5 px: tres rectangulos y la oclusion probada en un
 // punto (hiddenTiny, a la altura de la cabeza) en vez de dos cajas recortadas con siluetas en el lienzo aparte, que
 // con unas decenas de postes a la vista subia paint ~2.5 ms
-const POSTE_PPM = 6;
+const POSTE_PPM = 10;
 function drawPosteChico(g, P, o) {
   const [bx, by] = P.p(o.x, o.y, 0), s = ISO_S * P.unit, hz = -P.hy, r = Math.round;
   const w = Math.max(1, r(0.2 * s)), hw = Math.max(1, r(0.6 * s)), x = r(bx - w / 2), hx = r(bx - hw / 2);
@@ -133,22 +134,82 @@ function drawPosteChico(g, P, o) {
   g.fillStyle = rgb(LUZ[luz(o.sm, o.g)]); g.fillRect(hx, yb, hw, Math.max(1, r(by - 2.85 * hz) - yb));
 }
 export function drawWalker(g, P, w) {
-  const big = w.big || 1.4;  // figuritas un poco mas grandes que la escala, como en una maqueta (la que se maneja, mas)
-  const [bx, by] = P.p(w.x, w.y, 0), u = P.unit, hz = -P.hy * big;  // px por metro de altura
+  const big = w.big || 1.4, G = P.G, wz = w.z || 0;  // figuritas un poco mas grandes que la escala, como en una maqueta (la que se maneja, mas)
+  const bx = G[0] * w.x + G[2] * w.y + P.ex + P.hx * wz;
+  const by = G[1] * w.x + G[3] * w.y + P.ey + P.hy * wz;
+  const u = P.unit, hz = -P.hy * big;  // px por metro de altura
   const half = Math.max(0.6, 0.24 * ISO_S * u * big);
   const bob = w.wait > 0 ? 0 : Math.abs(Math.sin(w.phase)) * 0.05 * hz;
-  const [sx, sy] = P.p(w.x + SUNV[0] * 0.9, w.y + SUNV[1] * 0.9, 0);
+  const jump = w.festeja && animOn ? Math.abs(Math.sin(w.phase * 1.8)) * 0.25 * hz : 0;
+  const jit = w.agitado && animOn ? Math.sin(w.phase * 4) * 0.12 * half : 0;
+  const px = bx + jit, py = by - jump;
+  const sx = bx + (G[0] * SUNV[0] + G[2] * SUNV[1]) * 0.9;
+  const sy = by + (G[1] * SUNV[0] + G[3] * SUNV[1]) * 0.9;
   g.fillStyle = "rgba(0,0,0,.25)";
   g.beginPath(); g.ellipse((bx + sx) / 2, (by + sy) / 2, half * 1.6, half * 0.7, 0, 0, Math.PI * 2); g.fill();
+  // perros y correa desde la mano
+  if (w.dogs && w.dogs.length) {
+    const hx = px + half * 0.9, hy = py - 0.95 * hz - bob;
+    const dw = Math.max(1.2, half * 1.35), dh = Math.max(0.9, 0.28 * hz);
+    g.strokeStyle = "rgba(40,36,34,.75)";
+    g.lineWidth = Math.max(0.6, 0.05 * hz);
+    for (let i = 0; i < w.dogs.length; i++) {
+      const d = w.dogs[i];
+      const dx = G[0] * d.x + G[2] * d.y + P.ex + P.hx * wz;
+      const dy = G[1] * d.x + G[3] * d.y + P.ey + P.hy * wz;
+      g.beginPath(); g.moveTo(hx, hy); g.lineTo(dx, dy - dh * 0.8); g.stroke();
+      g.fillStyle = d._dc ||= rgb(d.color);
+      g.fillRect(dx - dw * 0.5, dy - dh, dw, dh);
+      g.beginPath(); g.arc(dx + dw * 0.45, dy - dh * 1.05, Math.max(0.7, dh * 0.55), 0, Math.PI * 2); g.fill();
+    }
+  }
   // piernas que se alternan al caminar
   const step = w.wait > 0 ? 0 : Math.sin(w.phase) * 0.12 * hz;
-  g.fillStyle = rgb(w.pants);
-  g.fillRect(bx - half, by - 0.85 * hz + Math.max(0, step), half * 0.9, 0.85 * hz - Math.max(0, step));
-  g.fillRect(bx + half * 0.1, by - 0.85 * hz + Math.max(0, -step), half * 0.9, 0.85 * hz - Math.max(0, -step));
-  g.fillStyle = rgb(w.shirt);
-  g.fillRect(bx - half * 1.1, by - 1.45 * hz - bob, half * 2.2, 0.62 * hz);
-  g.fillStyle = rgb(w.skin);
-  g.beginPath(); g.arc(bx, by - 1.62 * hz - bob, Math.max(0.6, 0.15 * hz), 0, Math.PI * 2); g.fill();
+  g.fillStyle = w._pc ||= rgb(w.pants);
+  g.fillRect(px - half, py - 0.85 * hz + Math.max(0, step), half * 0.9, 0.85 * hz - Math.max(0, step));
+  g.fillRect(px + half * 0.1, py - 0.85 * hz + Math.max(0, -step), half * 0.9, 0.85 * hz - Math.max(0, -step));
+  if (w.hincha) {
+    // camiseta blanquirroja: fondo blanco con banda roja diagonal
+    const tx = px - half * 1.1, ty = py - 1.45 * hz - bob, tw = half * 2.2, th = 0.62 * hz;
+    g.fillStyle = "#f6f4ef";
+    g.fillRect(tx, ty, tw, th);
+    g.fillStyle = "#d4262c";
+    g.beginPath();
+    g.moveTo(px - half * 0.85, ty);
+    g.lineTo(px - half * 0.15, ty);
+    g.lineTo(px + half * 0.85, ty + th);
+    g.lineTo(px + half * 0.15, ty + th);
+    g.closePath();
+    g.fill();
+  } else {
+    g.fillStyle = w._sc ||= rgb(w.shirt);
+    g.fillRect(px - half * 1.1, py - 1.45 * hz - bob, half * 2.2, 0.62 * hz);
+  }
+  g.fillStyle = w._sk ||= rgb(w.skin);
+  g.beginPath(); g.arc(px, py - 1.62 * hz - bob, Math.max(0.6, 0.15 * hz), 0, Math.PI * 2); g.fill();
+  if (w.paraguas) {
+    // cúpula compacta de paraguas encima de la cabeza
+    const uy = py - 1.82 * hz - bob, ur = Math.max(1.4, half * 2.1);
+    g.fillStyle = w._uc ||= w._umb ? (typeof w._umb === "string" ? w._umb : rgb(w._umb)) : "rgb(56,112,188)";
+    g.beginPath(); g.arc(px, uy, ur, Math.PI, 0); g.closePath(); g.fill();
+  }
+}
+export function drawAmbulante(g, P, o) {
+  const ca = Math.cos(o.ang), sa = Math.sin(o.ang);
+  const cx = o.x + ca * 0.65, cy = o.y + sa * 0.65;
+  const cartPts = boxPts(cx, cy, ca, sa, 0.85, 0.55);
+  const drawCart = () => {
+    shadow(g, P, cartPts, 0.95);
+    drawBox(g, P, cartPts, 0.12, 0.88, o.carritoColor, o.carritoColor);
+    drawBox(g, P, cartPts, 0.88, 0.98, [248, 246, 240], o.carritoColor);
+  };
+  if (P.depth(cx, cy) > P.depth(o.x, o.y)) {
+    drawCart();
+    drawWalker(g, P, o);
+  } else {
+    drawWalker(g, P, o);
+    drawCart();
+  }
 }
 export function drawBike(g, P, o) {
   const big = 1.65, ca = Math.cos(o.ang), sa = Math.sin(o.ang), u = ISO_S * P.unit, hz = -P.hy * big;
@@ -211,7 +272,10 @@ export function occluders(P, o, bb, d) {
       return;
     }
     if (b.top <= zp || (!low && b.z0 < -1) || (o.est && b.id === EST.id)) return;  // el estadio: ya lo vio estTapa
-    for (const pr of b.prisms) for (const [x, y] of pts) if (rayPrism(x, y, zp, pr, dx, dy) >= 0) { out.push(b); return; }
+    for (const pr of b.prisms) {
+      if (pr.z1 < zp) continue;
+      for (const [x, y] of pts) if (rayPrism(x, y, zp, pr, dx, dy) >= 0) { out.push(b); return; }
+    }
   });
   return out;
 }
@@ -257,11 +321,15 @@ function drawTiny(g, P, o) {
   if (o.parapente) return drawParapenteTiny(g, P, o);
   if (o.fountain) return drawFountainTiny(g, P, o);
   if (o.ball) { const [bx, by] = P.p(o.x, o.y, o.zp); g.fillStyle = "rgb(250,250,246)"; g.fillRect(Math.round(bx - 0.5), Math.round(by - 0.5), 1, 1); return; }
-  if (o.walker) {
+  if (o.walker || o.bike || o.ambulante) {
     const [bx, by] = P.p(o.x, o.y, 0), hz = -P.hy * 1.4, half = Math.max(0.6, 0.24 * ISO_S * P.unit * 1.4);
     const lh = Math.max(1, 0.85 * hz), th = Math.max(1, 0.75 * hz);
-    g.fillStyle = rgb(o.pants); g.fillRect(Math.round(bx - half), Math.round(by - lh), Math.max(1, Math.round(half * 2)), lh);
-    g.fillStyle = rgb(o.shirt); g.fillRect(Math.round(bx - half), Math.round(by - lh - th), Math.max(1, Math.round(half * 2)), th);
+    g.fillStyle = o._pc ||= rgb(o.pants); g.fillRect(Math.round(bx - half), Math.round(by - lh), Math.max(1, Math.round(half * 2)), lh);
+    g.fillStyle = o._sc ||= rgb(o.shirt); g.fillRect(Math.round(bx - half), Math.round(by - lh - th), Math.max(1, Math.round(half * 2)), th);
+    if (o.ambulante && o.carritoColor) {
+      g.fillStyle = o._cc ||= rgb(o.carritoColor);
+      g.fillRect(Math.round(bx + half), Math.round(by - lh), Math.max(1, Math.round(half * 1.5)), Math.max(1, Math.round(lh)));
+    }
     return;
   }
   if (o.cat) {
@@ -277,39 +345,129 @@ function drawTiny(g, P, o) {
   else if (o.bus) drawBox(g, P, body, 0, 3.2, [214, 216, 222], [232, 234, 238]);
   else drawBox(g, P, body, 0, 1.3, o.color, o.color);
 }
+const visList = [], visPool = [];
+function pushVis(o, bb, d) {
+  const i = visList.length;
+  let item = visPool[i];
+  if (!item) visPool[i] = item = { o: null, bb: null, d: 0 };
+  item.o = o; item.bb = bb; item.d = d;
+  visList.push(item);
+}
+function drawEventoBurbuja(g, sx, sy, ev) {
+  const tremor = ev.burbuja === "pelea" && animOn ? Math.sin((ev.t || 0) * 28) * 1.2 * dpr : 0;
+  const w = 13 * dpr, h = 10.5 * dpr, r = 3.2 * dpr;
+  const cx = sx + tremor, cy = sy - h * 0.5 - 4 * dpr;
+  const x0 = cx - w * 0.5, y0 = cy - h * 0.5, x1 = cx + w * 0.5, y1 = cy + h * 0.5;
+  g.beginPath();
+  g.moveTo(x0 + r, y0);
+  g.lineTo(x1 - r, y0);
+  g.quadraticCurveTo(x1, y0, x1, y0 + r);
+  g.lineTo(x1, y1 - r);
+  g.quadraticCurveTo(x1, y1, x1 - r, y1);
+  g.lineTo(cx + 2.2 * dpr, y1);
+  g.lineTo(cx, y1 + 3.4 * dpr);
+  g.lineTo(cx - 2.2 * dpr, y1);
+  g.lineTo(x0 + r, y1);
+  g.quadraticCurveTo(x0, y1, x0, y1 - r);
+  g.lineTo(x0, y0 + r);
+  g.quadraticCurveTo(x0, y0, x0 + r, y0);
+  g.closePath();
+  g.fillStyle = "#f4f1e8";
+  g.fill();
+  g.lineWidth = 1.4 * dpr;
+  g.strokeStyle = "#1e1c24";
+  g.stroke();
+
+  if (ev.burbuja === "nota") {
+    g.fillStyle = "#2b59c3";
+    g.strokeStyle = "#2b59c3";
+    g.lineWidth = 1.4 * dpr;
+    g.beginPath();
+    g.ellipse(cx - 1.4 * dpr, cy + 1.8 * dpr, 1.8 * dpr, 1.3 * dpr, -0.35, 0, Math.PI * 2);
+    g.fill();
+    g.beginPath();
+    g.moveTo(cx, cy + 1.6 * dpr);
+    g.lineTo(cx, cy - 2.8 * dpr);
+    g.lineTo(cx + 2.8 * dpr, cy - 1.8 * dpr);
+    g.stroke();
+  } else if (ev.burbuja === "pelea") {
+    g.fillStyle = "#d93829";
+    g.fillRect(cx - 0.85 * dpr, cy - 3.1 * dpr, 1.7 * dpr, 3.8 * dpr);
+    g.beginPath();
+    g.arc(cx, cy + 2.2 * dpr, 0.95 * dpr, 0, Math.PI * 2);
+    g.fill();
+  } else {
+    g.fillStyle = "#2a7b4c";
+    for (let k = -1; k <= 1; k++) {
+      g.beginPath();
+      g.arc(cx + k * 2.8 * dpr, cy, 1.05 * dpr, 0, Math.PI * 2);
+      g.fill();
+    }
+  }
+}
+function drawMover(g, P, o) {
+  const Q = lift(P, o.z || 0);
+  o.adorno ? o.adorno.draw(g, Q, o)
+    : o.persona ? drawYo(g, Q, o)
+    : o.poste ? drawPoste(g, Q, o)
+    : o.car ? drawCar(g, Q, o)
+    : o.bike ? drawBike(g, Q, o)
+    : o.ambulante ? drawAmbulante(g, Q, o)
+    : o.walker ? drawWalker(g, Q, o)
+    : o.ball ? drawBall(g, Q, o)
+    : o.surfer ? drawSurfer(g, Q, o)
+    : o.parapente ? drawParapente(g, Q, o)
+    : o.fountain ? drawFountain(g, Q, o, false)
+    : drawCat(g, Q, o);
+}
 export function drawMovers(P) {
-  const W = fx.width, H = fx.height, list = [], tiny = ISO_S * P.unit < TINY_PPM, chico = ISO_S * P.unit < POSTE_PPM;
+  const W = fx.width, H = fx.height, cssPpm = ISO_S * P.unit / dpr, tiny = cssPpm < TINY_PPM, chico = cssPpm < POSTE_PPM;
+  visList.length = 0;
   for (const f of fountains) f._vis = false;
   refrescarVivas();
   drawPublico(P);  // antes que los jugadores: esta en las gradas, detras de la cancha
-  for (const arr of [cars, walkers, cats, surfers, parapentes, fountains, jugadores, tiny ? [] : postes, adornos]) for (const o of arr) {
+  for (const arr of [cars, walkers, ambulantes, cats, surfers, parapentes, fountains, jugadores, tiny ? [] : postes, adornos]) for (const o of arr) {
     if (o.adorno ? !o.adorno.on() : !o.poste && (!viva(o) || o.fuera || (o.parapente && !enElAire(o)))) continue;  // surfistas fuera del agua y parapentes de noche
     const bb = moverBox(P, o);
     if (bb[2] < 0 || bb[0] > W || bb[3] < 0 || bb[1] > H) continue;
-    list.push({ o, bb, d: P.depth(o.x, o.y) });
+    pushVis(o, bb, P.depth(o.x, o.y));
   }
   yo._vis = false;
   if (yo.on && yo.st) {  // la persona que se maneja: una mas en la lista, para que la tapen los edificios
     const bb = moverBox(P, yo);
-    if (!(bb[2] < 0 || bb[0] > W || bb[3] < 0 || bb[1] > H)) list.push({ o: yo, bb, d: P.depth(yo.x, yo.y) });
+    if (!(bb[2] < 0 || bb[0] > W || bb[3] < 0 || bb[1] > H)) pushVis(yo, bb, P.depth(yo.x, yo.y));
   }
-  list.sort((a, b) => b.d - a.d);  // de atras hacia adelante, como el render
+  visList.sort((a, b) => b.d - a.d);  // de atras hacia adelante, como el render
   if (tiny) {
-    for (const { o, d } of list) if (!(o.est && estTapa(P, o)) && !hiddenTiny(P, o, d)) drawTiny(fctx, lift(P, o.z || 0), o);
+    for (let i = 0; i < visList.length; i++) {
+      const { o, d } = visList[i];
+      if (!(o.est && estTapa(P, o)) && !hiddenTiny(P, o, d)) drawTiny(fctx, lift(P, o.z || 0), o);
+    }
     return;
   }
-  const draw = o => g => {
-    const Q = lift(P, o.z || 0);
-    o.adorno ? o.adorno.draw(g, Q, o) : o.persona ? drawYo(g, Q, o) : o.poste ? drawPoste(g, Q, o) : o.car ? drawCar(g, Q, o) : o.walker ? drawWalker(g, Q, o) : o.ball ? drawBall(g, Q, o) : o.surfer ? drawSurfer(g, Q, o)
-      : o.parapente ? drawParapente(g, Q, o)
-      : o.fountain ? drawFountain(g, Q, o, false) : drawCat(g, Q, o);
-  };
-  for (const { o, bb, d } of list) {
+  for (let i = 0; i < visList.length; i++) {
+    const { o, bb, d } = visList[i];
     if (o.est && estTapa(P, o)) continue;  // dentro del estadio: lo tapan las gradas o el techo
     if (o.poste && chico) { if (!hiddenTiny(P, o, d)) drawPosteChico(fctx, lift(P, o.z || 0), o); continue; }
+    // zoom medio/general: peatones y gatos miden < ~6 px CSS, basta probar oclusion en un punto
+    if (!o.persona && (o.walker || o.cat) && cssPpm < 3.5) {
+      if (!hiddenTiny(P, o, d)) drawMover(fctx, P, o);
+      continue;
+    }
     const occ = occluders(P, o, bb, d);
     if (o.fountain || o.persona) { o._vis = true; o._bb = bb; o._occ = occ; }  // de noche drawBeams la vuelve a dibujar con luz
-    if (occ.length) drawOccluded(P, bb, occ, draw(o));
-    else draw(o)(fctx);
+    if (occ.length) drawOccluded(P, bb, occ, g => drawMover(g, P, o));
+    else drawMover(fctx, P, o);
+  }
+  if (cssPpm >= 2.0 && eventos.length) {
+    const pad = 24 * dpr;
+    for (let i = 0; i < eventos.length; i++) {
+      const ev = eventos[i];
+      if (!viva(ev)) continue;
+      const [sx, sy] = P.p(ev.x, ev.y, (ev.z || 0) + (ev.zp || 2.3));
+      if (sx < -pad || sx > W + pad || sy < -pad || sy > H + pad) continue;
+      if (hiddenTiny(P, ev, P.depth(ev.x, ev.y))) continue;
+      drawEventoBurbuja(fctx, sx, sy, ev);
+    }
   }
 }

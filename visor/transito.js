@@ -11,6 +11,10 @@ import { setupParapentes, simParapentes } from "./parapentes.js";
 import { simAviones } from "./aviones.js";
 import { simAeropuerto } from "./aeropuerto.js";
 import { TIPOS, armarRutas } from "./rutas.js";
+import { hour } from "./noche.js";
+import { ambulantes, eventos, setupVida, simVida } from "./vida.js";
+
+export { ambulantes, eventos };
 
 // lo que viene de index.html (que imagenes hay a la vista y de que zona): se conecta una vez, al cargar
 let visibleTiles, VIEW_PAD, zonas, zonasDe;
@@ -46,7 +50,7 @@ export let bbIn = null;
 // de una zona que no se ve se quedan quietos y no se pintan: asi una zona mas no encarece el cuadro de las otras
 export let BBS = [], vivas = null;
 const zonaDe = o => { for (let k = 0; k < BBS.length; k++) { const b = BBS[k]; if (o.x >= b[0] && o.x <= b[2] && o.y >= b[1] && o.y <= b[3]) return k; } return 0; };
-export const viva = o => !vivas || vivas[zonaDe(o)];
+export const viva = o => !o._off && (!vivas || vivas[o._z ?? zonaDe(o)]);
 export function refrescarVivas() { vivas = zonasVivas(); }
 function zonasVivas() {
   if (BBS.length < 2) return null;
@@ -263,13 +267,37 @@ export function setupScene(sc) {
   }
   setupRutas(roads, bbs);
   setupMetro(sc, redVial.filter(e => e.L.hw === "busway"));
-  // gente: casi toda en los senderos de los parques, algo en las veredas (sin invadir ciclovias)
+  // gente: ~38% en parques, ~45% en ejes comerciales/veredas principales, ~17% en el resto (sin invadir ciclovias)
   const walks = graph(sc.walks.filter(w => w.hw !== "cycleway"), false);
-  const inPark = walks.filter(e => e.L.pk), other = walks.filter(e => !e.L.pk);
-  const parkW = inPark.length ? sampler(inPark, e => e.len) : null, otherW = other.length ? sampler(other, e => e.len) : null;
-  const pickWalk = () => (parkW && (Math.random() < 0.7 || !otherW) ? parkW : otherW)();
-  if (parkW || otherW) for (let i = 0; i < 110 * nz; i++) {
+  const esComercial = e => !e.L.pk && (e.L.n || /^(primary|secondary|tertiary|pedestrian|living_street)$/.test(e.L.hw));
+  const inPark = walks.filter(e => e.L.pk);
+  const comercial = walks.filter(esComercial);
+  const resto = walks.filter(e => !e.L.pk && !esComercial(e));
+  const parkW = inPark.length ? sampler(inPark, e => e.len) : null;
+  const comW = comercial.length ? sampler(comercial, e => e.len) : null;
+  const restoW = resto.length ? sampler(resto, e => e.len) : null;
+  const pickWalk = () => {
+    const r = Math.random();
+    if (r < 0.38 && parkW) return parkW();
+    if (r < 0.83 && comW) return comW();
+    return (restoW || comW || parkW)();
+  };
+  if (parkW || comW || restoW) for (let i = 0; i < 260 * nz; i++) {
     walkers.push(spawn({ walker: true, len: 0.5, zp: 0.9, side: rnd(-0.6, 0.6), vf: rnd(0.75, 1.25), pick: pickWalk,
+      shirt: SHIRTS[(Math.random() * SHIRTS.length) | 0], pants: PANTS[(Math.random() * PANTS.length) | 0],
+      skin: SKIN[(Math.random() * SKIN.length) | 0], phase: Math.random() * 9 }));
+  }
+  // ciclistas en ciclovias (o calles tranquilas si una zona no tiene ciclovia)
+  const cycles = graph(sc.walks.filter(w => w.hw === "cycleway"), false);
+  const calm = walks.filter(e => /^(living_street|residential|pedestrian|footway)$/.test(e.L.hw));
+  const bikeEdges = [...cycles];
+  for (const [X0, Y0, X1, Y1] of bbs) {
+    const enZona = e => e.a.x >= X0 && e.a.x <= X1 && e.a.y >= Y0 && e.a.y <= Y1;
+    if (!cycles.some(enZona)) bikeEdges.push(...calm.filter(enZona));
+  }
+  const pickBike = bikeEdges.length ? sampler(bikeEdges, e => e.len) : (walks.length ? sampler(walks, e => e.len) : null);
+  if (pickBike) for (let i = 0; i < 24 * nz; i++) {
+    walkers.push(spawn({ walker: true, bike: true, len: 1.6, zp: 0.9, side: rnd(-0.4, 0.4), vf: rnd(1.8, 2.8), pick: pickBike,
       shirt: SHIRTS[(Math.random() * SHIRTS.length) | 0], pants: PANTS[(Math.random() * PANTS.length) | 0],
       skin: SKIN[(Math.random() * SKIN.length) | 0], phase: Math.random() * 9 }));
   }
@@ -286,6 +314,7 @@ export function setupScene(sc) {
   setupParapentes(sc);
   setupFountains(sc);
   setupPartido(sc);
+  setupVida(sc, { walkers, cats, cars, parkPoint, bbIn });
   if (yo.on) setCaminar(false);
   yo.M = null; yo.Mbici = null;  // las calles por las que se camina o pedalea se arman de nuevo con la escena
   document.getElementById("caminar").setAttribute("aria-disabled", "false");
@@ -449,7 +478,7 @@ function chooseNext(o, e) {
   if (!opts.length) return !o.metro && e.rev && e.rev.ok ? e.rev : null;  // calle sin salida: media vuelta
   return pickW(opts, n => {
     const straight = Math.max(0, e.ux * n.ux + e.uy * n.uy);
-    if (o.walker) return (n.L.pk ? 4 : 1) * (0.4 + straight);
+    if (o.walker) return (n.L.pk ? (o.rol === "transeunte" ? 1.1 : 1.5) : 1) * (0.4 + straight);
     let w = (0.4 + 3 * straight * straight) * (RANK[n.L.hw] || 1);
     if (o.bus) {
       if (n.L.n && n.L.n === e.L.n) w *= 10;
@@ -463,6 +492,7 @@ function chooseNext(o, e) {
 const VE = 60;
 function enter(o, e) {
   o.e = e;
+  o._z = zonaDe(e.a);
   o.lane = laneFor(o, e);
   o.vmax = o.walker ? 1.3 * o.vf : (SPEED[e.L.hw] || 7) * o.vf * (o.bus && !o.metro ? 0.8 : 1) * 0.8;
   if (o.walker) { o.next = chooseNext(o, e); return; }
@@ -496,6 +526,7 @@ function spawn(o) {
   o.x = undefined;
   if (o.metro) metroTrip(o);
   move(o, 0);
+  o._z = zonaDe(o);
   return o;
 }
 function place(o) {
@@ -550,6 +581,21 @@ function vieneAlguien(tramos, byEdge) {
   return false;
 }
 
+// Curva horaria suave para la fraccion activa de peatones y ciclistas
+function fraccionHoraria(h) {
+  const hr = ((h % 24) + 24) % 24;
+  if (hr < 5) return 0.25;
+  if (hr < 6) return 0.25 + (hr - 5) * 0.60;
+  if (hr < 9) return 0.85;
+  if (hr < 10) return 0.85 + (hr - 9) * 0.05;
+  if (hr < 16) return 0.90;
+  if (hr < 17) return 0.90 + (hr - 16) * 0.10;
+  if (hr < 21) return 1.00;
+  if (hr < 22) return 1.00 - (hr - 21) * 0.45;
+  if (hr < 23) return 0.55;
+  return 0.55 - (hr - 23) * 0.30;
+}
+
 export function simulate(dt) {
   if (!scene || dt <= 0) return;
   avanzarPiletas(dt);
@@ -602,7 +648,10 @@ export function simulate(dt) {
     }
     if (!gone) move(c, dt);
   }
-  for (const w of walkers) {
+  const limiteWalkers = Math.round(walkers.length * fraccionHoraria(hour));
+  for (let i = 0; i < walkers.length; i++) {
+    const w = walkers[i];
+    w._off = i >= limiteWalkers;
     if (!viva(w)) continue;
     w.phase += dt * 7 * (w.wait > 0 ? 0 : 1);
     if (w.wait > 0) { w.wait -= dt; continue; }
@@ -616,6 +665,7 @@ export function simulate(dt) {
     }
     if (!gone) follow(w, dt);
   }
+  simVida(dt);
   for (const c of cats) {
     if (c.wait > 0) { c.wait -= dt; continue; }
     const dx = c.tx - c.x, dy = c.ty - c.y, d = Math.hypot(dx, dy);

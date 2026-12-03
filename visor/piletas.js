@@ -80,10 +80,19 @@ export function drawFountain(g, P, o, lit) {
     }
     g.closePath();
   };
-  if (lit) {  // el resplandor en el agua
-    const [cx, cy] = P.p(o.x, o.y, z0), R = Math.max(2, o.r * 1.2 * pxm), gr = g.createRadialGradient(cx, cy, 0, cx, cy, R);
-    gr.addColorStop(0, `hsla(${hue},100%,70%,.75)`); gr.addColorStop(1, `hsla(${hue},100%,60%,0)`);
-    ring(o.r * 1.15, z0); g.fillStyle = gr; g.fill();
+  if (lit) {  // el resplandor en el agua: cachea el sprite radial por pileta cada 5° de tono
+    const [cx, cy] = P.p(o.x, o.y, z0), R = Math.max(2, o.r * 1.2 * pxm), hq = Math.floor(hue / 5) * 5;
+    let sp = o._glow;
+    if (!sp) { sp = o._glow = document.createElement("canvas"); sp.width = sp.height = 64; }
+    if (o._glowH !== hq) {
+      o._glowH = hq;
+      const sg = sp.getContext("2d"), gr = sg.createRadialGradient(32, 32, 0, 32, 32, 32);
+      gr.addColorStop(0, `hsla(${hq},100%,70%,.75)`); gr.addColorStop(1, `hsla(${hq},100%,60%,0)`);
+      sg.clearRect(0, 0, 64, 64); sg.fillStyle = gr; sg.fillRect(0, 0, 64, 64);
+    }
+    g.save(); ring(o.r * 1.15, z0); g.clip();
+    g.drawImage(sp, cx - R, cy - R, 2 * R, 2 * R);
+    g.restore();
   } else {  // espuma donde cae la columna y destellos en la superficie
     ring(k * (0.9 + 0.15 * Math.sin(t * 5)), z0); g.fillStyle = "rgba(255,255,255,.45)"; g.fill();
     const dot = Math.min(3, Math.max(1, 0.22 * pxm));

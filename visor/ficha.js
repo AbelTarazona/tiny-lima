@@ -13,10 +13,11 @@ import { ubicarMuestras } from "./muestra.js";
 import { aviones, drawAvionSel, fichaAvion, pickAvion, zDe } from "./aviones.js";
 import { fichaSimulado, pickAeropuerto, simulados } from "./aeropuerto.js";
 import { estacionDe, ponerViajeFicha } from "./viaje.js";
-import { cars, cats, viva } from "./transito.js";
+import { cars, cats, viva, walkers } from "./transito.js";
 import { hiddenTiny, moverBox, occluders } from "./moviles.js";
 import { enElAire, fichaParapente, parapentes } from "./parapentes.js";
 import { abrirEditorLugar, drawPostalPin, pickPostal, renderPostalCard } from "./postal.js";
+import { ambulantes, eventos, rolDe, textoEvento } from "./vida.js";
 
 // lo que viene de index.html (la proyeccion del cuadro, la direccion de la pagina y el bucle): se conecta una vez, al cargar
 let projector, anotar, schedule;
@@ -24,7 +25,7 @@ export function conectarFicha(d) {
   ({ projector, anotar, schedule } = d);
 }
 
-export const esMovil = s => !!s && (s.kind === "a" || s.kind === "v" || s.kind === "s" || s.kind === "c" || s.kind === "g");
+export const esMovil = s => !!s && (s.kind === "a" || s.kind === "v" || s.kind === "s" || s.kind === "c" || s.kind === "g" || s.kind === "u" || s.kind === "w");
 
 export function drawRutaCombi(P) {
   if (sel?.kind !== "c" || !sel.item?.rt?.tramos?.length) return;
@@ -86,6 +87,16 @@ export function drawSelection(P, now, out = fctx) {  // out: de noche tambien se
   if (sel.kind === "g") {
     return drawRing(P, sel.item, Math.max(5 * dpr, 1.4 * u), Math.max(2.5 * dpr, 0.7 * u), now, out);
   }
+  if (sel.kind === "e") {
+    return drawRing(P, sel.item, Math.max(8 * dpr, 1.8 * u), Math.max(4 * dpr, 0.9 * u), now, out);
+  }
+  if (sel.kind === "u") {
+    return drawRing(P, sel.item, Math.max(7 * dpr, 1.6 * u), Math.max(3.5 * dpr, 0.8 * u), now, out);
+  }
+  if (sel.kind === "w") {
+    const l = sel.item.bike ? 1.8 : 1.3;
+    return drawRing(P, sel.item, Math.max(6 * dpr, l * u), Math.max(3 * dpr, l * 0.5 * u), now, out);
+  }
   if (sel.kind === "v") {
     const o = sel.item, pulse = animOn ? 0.82 + 0.18 * Math.sin(now / 280) : 1;
     const [cx, cy] = P.p(o.x, o.y, (o.z || 0) + 3);
@@ -105,23 +116,37 @@ export function drawSelection(P, now, out = fctx) {  // out: de noche tambien se
     return;
   }
   const pulse = animOn ? 0.82 + 0.18 * Math.sin(now / 280) : 1;
-  const W = fx.width, H = fx.height, glow = 10 * dpr;
+  const W = fx.width, H = fx.height, glow = Math.min(8, 4 * dpr);
   if (sel.kind === "p") {
     const p = sel.item.p, pts = [], pz = sel.item.z || 0, low = pz < -0.5;
-    for (let i = 0; i < p.length; i += 2) pts.push(P.p(p[i], p[i + 1], pz));
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (let i = 0; i < p.length; i += 2) {
+      const wx = p[i], wy = p[i + 1];
+      if (wx < x0) x0 = wx; if (wx > x1) x1 = wx;
+      if (wy < y0) y0 = wy; if (wy > y1) y1 = wy;
+      pts.push(P.p(wx, wy, pz));
+    }
     let bb = [Infinity, Infinity, -Infinity, -Infinity];
     for (const [x, y] of pts) bb = [Math.min(bb[0], x), Math.min(bb[1], y), Math.max(bb[2], x), Math.max(bb[3], y)];
     bb = [Math.max(0, bb[0] - glow), Math.max(0, bb[1] - glow), Math.min(W, bb[2] + glow), Math.min(H, bb[3] + glow)];
-    // el suelo del parque: lo tapa todo lo que tenga altura encima
-    const occ = scene.buildings.filter(b => (low || b.z0 > -1) && overlap(sbox(P, b), bb))
-      .concat(scene.trees.filter(t => (low || t.z > -1) && overlap(treeBox(P, t), bb)));
+    if (bb[2] <= bb[0] || bb[3] <= bb[1]) return;
+    // el suelo del parque: lo tapa todo lo que tenga altura encima (consulta espacial hacia la camara)
+    const [dx, dy] = P.dir, T = Math.max(0, (maxTop - pz) / 1.2), pad = Math.max(15, glow / (ISO_S * P.unit || 1) + 5);
+    const occ = [];
+    gridQuery(Math.min(x0, x0 + dx * T) - pad, Math.min(y0, y0 + dy * T) - pad,
+              Math.max(x1, x1 + dx * T) + pad, Math.max(y1, y1 + dy * T) + pad, o => {
+      if (o.kind === "t") { if ((low || o.z > -1) && overlap(treeBox(P, o), bb)) occ.push(o); }
+      else if ((low || o.z0 > -1) && overlap(sbox(P, o), bb)) occ.push(o);
+    });
     if (low && PLAT) occ.push(PLATO);
+    const big = (bb[2] - bb[0]) * (bb[3] - bb[1]) > 200000;
     drawOccluded(P, bb, occ, g => {
       g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath();
       g.fillStyle = `rgba(${NEON},${0.26 * pulse})`; g.fill();
       g.lineJoin = "round"; filo(g, 2 * dpr);
       g.lineWidth = 2 * dpr; g.strokeStyle = `rgba(${NEON},${0.95 * pulse})`;
-      g.shadowColor = `rgba(${NEON},.9)`; g.shadowBlur = glow; g.stroke();
+      if (!big) { g.shadowColor = `rgba(${NEON},.9)`; g.shadowBlur = glow; }
+      g.stroke();
     }, out);
     return;
   }
@@ -132,9 +157,15 @@ export function drawSelection(P, now, out = fctx) {  // out: de noche tambien se
   // lo que el render pinto despues y se le superpone: lo de delante en su nivel; si esta abajo, ademas
   // todo lo de la meseta, que se pinta encima
   const after = (z, dd) => low ? (z > -1 || dd < d) : (z > -1 && dd < d);
-  const occ = scene.buildings.filter(o => o !== b && after(o.z0, P.depth(o.cx, o.cy)) && overlap(sbox(P, o), bb))
-    .concat(scene.trees.filter(t => after(t.z, P.depth(t.x, t.y)) && overlap(treeBox(P, t), bb)));
+  const [x0, y0, x1, y1] = b.bb, [dx, dy] = P.dir, T = Math.max(0, (maxTop - b.z0) / 1.2), pad = Math.max(15, glow / (ISO_S * P.unit || 1) + 5);
+  const occ = [];
+  gridQuery(Math.min(x0, x0 + dx * T) - pad, Math.min(y0, y0 + dy * T) - pad,
+            Math.max(x1, x1 + dx * T) + pad, Math.max(y1, y1 + dy * T) + pad, o => {
+    if (o.kind === "t") { if (after(o.z, P.depth(o.x, o.y)) && overlap(treeBox(P, o), bb)) occ.push(o); }
+    else if (o !== b && after(o.z0, P.depth(o.cx, o.cy)) && overlap(sbox(P, o), bb)) occ.push(o);
+  });
   if (low && PLAT) occ.push(PLATO);
+  const big = (bb[2] - bb[0]) * (bb[3] - bb[1]) > 200000;
   drawOccluded(P, bb, occ, g => {
     const faces = [], roofs = [];
     for (const pr of b.prisms) {
@@ -154,7 +185,8 @@ export function drawSelection(P, now, out = fctx) {  // out: de noche tambien se
     path(faces.concat(roofs));
     filo(g, 1.6 * dpr);
     g.lineWidth = 1.6 * dpr; g.strokeStyle = `rgba(${NEON},${0.95 * pulse})`;
-    g.shadowColor = `rgba(${NEON},.9)`; g.shadowBlur = glow; g.stroke();
+    if (!big) { g.shadowColor = `rgba(${NEON},.9)`; g.shadowBlur = glow; }
+    g.stroke();
   }, out);
 }
 
@@ -168,22 +200,57 @@ function pickParapente(P, sx, sy) {
   }
   return best && { kind: "v", item: best };
 }
+function pickVida(P, sx, sy) {
+  const u = ISO_S * P.unit;
+  let best = null, bd = Infinity, bk = null;
+  const evR = Math.max((TACTIL ? 20 : 14) * dpr, 1.8 * u);
+  for (const ev of eventos) {
+    if (!viva(ev)) continue;
+    const [x, y] = P.p(ev.x, ev.y, (ev.z || 0) + (ev.zp || 2.3));
+    if (Math.abs(x - sx) >= evR || Math.abs(y - sy) >= evR) continue;
+    const d = Math.hypot(x - sx, y - sy);
+    if (d < evR && d / evR < bd && !hiddenTiny(P, ev, P.depth(ev.x, ev.y))) { bd = d / evR; best = ev; bk = "e"; }
+  }
+  if (best) return { kind: bk, item: best };
+  const ambR = Math.max((TACTIL ? 18 : 11) * dpr, 1.6 * u);
+  for (const o of ambulantes) {
+    if (!viva(o) || o.fuera) continue;
+    const [x, y] = P.p(o.x, o.y, (o.z || 0) + (o.zp || 0.9));
+    if (Math.abs(x - sx) >= ambR || Math.abs(y - sy) >= ambR) continue;
+    const d = Math.hypot(x - sx, y - sy);
+    if (d < ambR && d / ambR < bd && !hiddenTiny(P, o, P.depth(o.x, o.y))) { bd = d / ambR; best = o; bk = "u"; }
+  }
+  const wR = Math.max((TACTIL ? 16 : 10) * dpr, 1.4 * u);
+  for (const o of walkers) {
+    if (!viva(o) || o.fuera) continue;
+    if (!(o.rol === "paseador" || o.bike || o.hincha || o.rol === "grupo")) continue;
+    const [x, y] = P.p(o.x, o.y, (o.z || 0) + (o.zp || 0.9));
+    if (Math.abs(x - sx) >= wR || Math.abs(y - sy) >= wR) continue;
+    const d = Math.hypot(x - sx, y - sy);
+    if (d < wR && d / wR < bd && !hiddenTiny(P, o, P.depth(o.x, o.y))) { bd = d / wR; best = o; bk = "w"; }
+  }
+  return best && { kind: bk, item: best };
+}
 function pickTransito(P, sx, sy) {
   let best = null, bd = Infinity, bk = null;
-  const u = ISO_S * P.unit;
+  const u = ISO_S * P.unit, carBaseR = (TACTIL ? 18 : 10) * dpr, catR = Math.max((TACTIL ? 16 : 9) * dpr, 1.5 * u);
   for (const o of cars) {
     if (!viva(o) || o.fuera) continue;
-    const ca = Math.cos(o.ang) * (o.len || 4) * 0.45, sa = Math.sin(o.ang) * (o.len || 4) * 0.45, z = (o.z || 0) + (o.zp || 0.6);
+    const z = (o.z || 0) + (o.zp || 0.6), r = Math.max(carBaseR, (o.wid || 2) * 0.7 * u);
+    const [cx, cy] = P.p(o.x, o.y, z), mr = (o.len || 4) * 0.5 * u + r + 2;
+    if (Math.abs(cx - sx) >= mr || Math.abs(cy - sy) >= mr) continue;
+    const ca = Math.cos(o.ang) * (o.len || 4) * 0.45, sa = Math.sin(o.ang) * (o.len || 4) * 0.45;
     const [ax, ay] = P.p(o.x + ca, o.y + sa, z), [bx, by] = P.p(o.x - ca, o.y - sa, z);
     const dx = bx - ax, dy = by - ay, k = Math.max(0, Math.min(1, ((sx - ax) * dx + (sy - ay) * dy) / (dx * dx + dy * dy || 1)));
-    const d = Math.hypot(sx - ax - dx * k, sy - ay - dy * k), r = Math.max((TACTIL ? 18 : 10) * dpr, (o.wid || 2) * 0.7 * u);
+    const d = Math.hypot(sx - ax - dx * k, sy - ay - dy * k);
     if (d < r && d / r < bd && !hiddenTiny(P, o, P.depth(o.x, o.y))) { bd = d / r; best = o; bk = "c"; }
   }
   for (const o of cats) {
     if (!viva(o) || o.fuera) continue;
-    const [x, y] = P.p(o.x, o.y, (o.z || 0) + o.zp), d = Math.hypot(x - sx, y - sy);
-    const r = Math.max((TACTIL ? 16 : 9) * dpr, 1.5 * u);
-    if (d < r && d / r < bd && !hiddenTiny(P, o, P.depth(o.x, o.y))) { bd = d / r; best = o; bk = "g"; }
+    const [x, y] = P.p(o.x, o.y, (o.z || 0) + o.zp);
+    if (Math.abs(x - sx) >= catR || Math.abs(y - sy) >= catR) continue;
+    const d = Math.hypot(x - sx, y - sy);
+    if (d < catR && d / catR < bd && !hiddenTiny(P, o, P.depth(o.x, o.y))) { bd = d / catR; best = o; bk = "g"; }
   }
   return best && { kind: bk, item: best };
 }
@@ -201,6 +268,8 @@ export function pickAt(sx, sy) {
   if (pp) return pp;
   const sf = pickSurfer(P, sx, sy);
   if (sf) return sf;
+  const vd = pickVida(P, sx, sy);
+  if (vd) return vd;
   const tr = pickTransito(P, sx, sy);
   if (tr) return tr;
   const [gx, gy] = app(invL(P.G), sx - P.ex, sy - P.ey), [dx, dy] = P.dir;
@@ -265,6 +334,33 @@ export function showCard(s) {
     title = o.name || T("Gato", "Cat"); kind = "Parque Kennedy";
     rows.push([T("Ahora", "Now"), o.wait > 0 ? T("Descansando", "Resting") : T("Caminando por el parque", "Walking in the park")]);
     if (o.coat != null) rows.push([T("Pelaje", "Coat"), pelajes[o.coat]]);
+  } else if (s.kind === "e") {
+    const o = s.item;
+    title = textoEvento(o) || o.titulo || T("Evento", "Event");
+    kind = o.subtitulo || o.tipo || T("Vida urbana", "Urban life");
+    if (o.detalle) rows.push([T("Detalle", "Detail"), o.detalle]);
+    rows.push([T("Estado", "Status"), T("Activo", "Active")]);
+  } else if (s.kind === "u") {
+    const o = s.item;
+    title = o.name || rolDe(o);
+    kind = T("Ambulante", "Street vendor");
+    const nota = textoEvento(o);
+    if (nota) rows.push([T("Detalle", "Detail"), nota]);
+    rows.push([T("Estado", "Status"), o.wait > 0 ? T("Atendiendo", "Serving") : T("Recorriendo el parque", "Walking through the park")]);
+    if (o.paraguas) rows.push([T("Clima", "Weather"), T("Con paraguas", "With umbrella")]);
+  } else if (s.kind === "w") {
+    const o = s.item;
+    title = rolDe(o);
+    kind = o.bike ? T("Movilidad", "Mobility") : T("Peatón", "Pedestrian");
+    const est = o.festeja ? T("¡Celebrando!", "Celebrating!")
+      : o.agitado ? T("Discutiendo", "Arguing")
+      : o.talk ? T("Conversando", "Chatting")
+      : o.bike ? (o.wait > 0 ? T("Detenido", "Stopped") : T("Pedaleando", "Cycling"))
+      : o.dogs && o.dogs.length ? T(`Paseando ${o.dogs.length} ${o.dogs.length === 1 ? "perro" : "perros"}`, `Walking ${o.dogs.length} ${o.dogs.length === 1 ? "dog" : "dogs"}`)
+      : (o.wait > 0 ? T("Detenido", "Stopped") : T("Caminando", "Walking"));
+    rows.push([T("Estado", "Status"), est]);
+    if (o.paraguas) rows.push([T("Clima", "Weather"), T("Con paraguas", "With umbrella")]);
+    if (o.e?.L?.n) rows.push([T("Vía", "Street"), o.e.L.n]);
   } else if (s.kind === "c") {
     const o = s.item, via = o.e?.L?.n || T("Calle", "Street"), vel = `${Math.round((o.v || 0) * 3.6)} km/h`;
     const est = o.wait > 0 ? (o.metro ? T("En estación", "At station") : T("Recogiendo pasajeros", "Picking up passengers"))
@@ -379,6 +475,9 @@ function movilVivo(s) {
   if (s.kind === "s") return !s.item.fuera;
   if (s.kind === "c") return cars.includes(s.item);
   if (s.kind === "g") return cats.includes(s.item);
+  if (s.kind === "e") return eventos.includes(s.item);
+  if (s.kind === "u") return ambulantes.includes(s.item) && viva(s.item);
+  if (s.kind === "w") return walkers.includes(s.item) && viva(s.item) && !s.item.fuera;
   return true;
 }
 export function seguirFicha(now) {
@@ -391,6 +490,8 @@ export function seguirFicha(now) {
   else if (sel.kind === "v") txt = `${Math.round(sel.item.z || 0)}|${Math.round(sel.item.d || 0)}|${sel.item.turn >= 0}`;
   else if (sel.kind === "s") txt = sel.item.state;
   else if (sel.kind === "g") txt = `${sel.item.wait > 0}`;
+  else if (sel.kind === "u") txt = `${sel.item.wait > 0}|${!!sel.item.paraguas}`;
+  else if (sel.kind === "w") txt = `${sel.item.wait > 0}|${!!sel.item.talk}|${!!sel.item.festeja}|${!!sel.item.agitado}|${!!sel.item.paraguas}|${sel.item.e?.L?.n || ""}`;
   else txt = `${sel.item.e?.L?.n || ""}|${Math.round((sel.item.v || 0) * 3.6)}|${sel.item.wait > 0}|${sel.item.pare > 0}`;
   if (txt !== fichaTxt) { fichaTxt = txt; showCard(sel); }
 }

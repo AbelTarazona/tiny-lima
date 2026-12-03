@@ -1,0 +1,198 @@
+{
+  "version": 1,
+  "artista": [
+    {
+      "titulo": "Músico criollo",
+      "subtitulo": "Guitarra y cajón en la esquina",
+      "detalle": "Toca valses limeños y festejo para los que pasan",
+      "clima": "soleado",
+      "franja": "dia"
+    },
+    {
+      "titulo": "Guitarrista en el malecón",
+      "subtitulo": "Acordes frente al mar",
+      "detalle": "Rasguea una melodía suave mirando el acantilado",
+      "clima": "soleado",
+      "franja": "dia"
+    },
+    {
+      "titulo": "Mimo en Parque Kennedy",
+      "subtitulo": "Pantomima entre los árboles",
+      "detalle": "Imita a los transeúntes y arranca sonrisas en el parque",
+      "clima": "soleado",
+      "franja": "dia"
+    },
+    {
+      "titulo": "Violinista bajo la garúa",
+      "subtitulo": "Notas entre la neblina",
+      "detalle": "Toca bajo un paraguas mientras la brisa humedece la vereda",
+      "clima": "garua",
+      "franja": "dia"
+    },
+    {
+      "titulo": "Saxofonista nocturno",
+      "subtitulo": "Jazz bajo los faroles",
+      "detalle": "Improvisa un solo tibio junto a la glorieta iluminada",
+      "franja": "noche"
+    },
+    {
+      "titulo": "Artista urbano",
+      "subtitulo": "Malabares al paso",
+      "detalle": "Atrae a un pequeño corro con clavas de colores",
+      "franja": "dia"
+    },
+    {
+      "titulo": "Cantautor bohemio",
+      "subtitulo": "Trova en la plazuela",
+      "detalle": "Canta baladas antiguas acompañado de su guitarra acústica",
+      "clima": "garua",
+      "franja": "noche"
+    },
+    {
+      "titulo": "Charanguista andino",
+      "subtitulo": "Huaynos en el paseo",
+      "detalle": "Llena la alameda de arpegios ligeros y alegres"
+    }
+  ],
+  "discusion": [
+    {
+      "titulo": "Discusión en el cruce",
+      "subtitulo": "Quién tenía el paso",
+      "detalle": "Dos vecinos gesticulan sobre la cebra antes de seguir su camino",
+      "franja": "dia"
+    },
+    {
+      "titulo": "Disputa por una banca",
+      "subtitulo": "Sombra compartida",
+      "detalle": "Debaten con vehemencia quién llegó primero al mejor sitio del parque",
+      "clima": "soleado",
+      "franja": "dia"
+    },
+    {
+      "titulo": "Discusión futbolera",
+      "subtitulo": "Clásico en la vereda",
+      "detalle": "Repasan el último penal cobrado con ademanes de árbitro"
+    },
+    {
+      "titulo": "Reclamo por la garúa",
+      "subtitulo": "Choque de paraguas",
+      "detalle": "Se enredan con los paraguas en la esquina y negocian la retirada",
+      "clima": "garua"
+    },
+    {
+      "titulo": "Debate de direcciones",
+      "subtitulo": "Por la paralela o por la avenida",
+      "detalle": "Ninguno cede sobre cuál es el atajo más rápido hacia el óvalo"
+    },
+    {
+      "titulo": "Intercambio en la cola",
+      "subtitulo": "Cuestión de turnos",
+      "detalle": "Aclaran en voz alta quién estaba cuidando el lugar",
+      "franja": "noche"
+    }
+  ],
+  "charla": [
+    {
+      "titulo": "Turistas mirando el mapa",
+      "subtitulo": "Rumbo al malecón",
+      "detalle": "Un vecino les indica con la mano hacia dónde queda el mar",
+      "clima": "soleado",
+      "franja": "dia"
+    },
+    {
+      "titulo": "Vecinos poniéndose al día",
+      "subtitulo": "Encuentro en la esquina",
+      "detalle": "Conversan animados sobre las novedades del barrio"
+    },
+    {
+      "titulo": "Charla bajo la garúa",
+      "subtitulo": "Refugio improvisado",
+      "detalle": "Comparten comentarios sobre el frío húmedo de la temporada",
+      "clima": "garua"
+    },
+    {
+      "titulo": "Paseadores de perros",
+      "subtitulo": "Pausa en la alameda",
+      "detalle": "Intercambian consejos mientras las mascotas se saludan",
+      "franja": "dia"
+    },
+    {
+      "titulo": "Salida de oficina",
+      "subtitulo": "Respiro de la tarde",
+      "detalle": "Comentan la jornada camino al paradero del Metropolitano",
+      "franja": "noche"
+    },
+    {
+      "titulo": "Cómplices de café",
+      "subtitulo": "Planes para el fin de semana",
+      "detalle": "Ríen un momento antes de despedirse en la vereda"
+    }
+  ],
+  "ambulante": {
+    "heladero": [
+      {
+        "detalle": "Hace sonar la corneta de bronce entre las bancas soleadas",
+        "clima": "soleado",
+        "franja": "dia"
+      },
+      {
+        "detalle": "Ofrece paletas de lúcuma y maracuyá bajo el sol limeño",
+        "clima": "soleado",
+        "franja": "dia"
+      },
+      {
+        "detalle": "Recorre el parque con su triciclo amarillo pese a la neblina",
+        "clima": "garua"
+      },
+      {
+        "detalle": "Cierra la jornada empujando el carrito bajo los faroles",
+        "franja": "noche"
+      },
+      {
+        "detalle": "Anuncia helados artesanales con su clásica corneta"
+      }
+    ],
+    "emolientero": [
+      {
+        "detalle": "Sirve emoliente tibio con cebada, linaza y limón contra la garúa",
+        "clima": "garua",
+        "franja": "noche"
+      },
+      {
+        "detalle": "Prepara vasos humeantes de quinua y maca en la esquina",
+        "clima": "garua",
+        "franja": "dia"
+      },
+      {
+        "detalle": "Atiende a los noctámbulos con emoliente caliente y pan con palta",
+        "franja": "noche"
+      },
+      {
+        "detalle": "Ofrece refresco de cebada bien helado para el calor",
+        "clima": "soleado",
+        "franja": "dia"
+      },
+      {
+        "detalle": "Mantiene el carrito impecable con frascos de hierbas andinas"
+      }
+    ],
+    "florista": [
+      {
+        "detalle": "Ordena ramos de rosas y girasoles recién rociados al sol",
+        "clima": "soleado",
+        "franja": "dia"
+      },
+      {
+        "detalle": "Protege los claveles y pompones de la brisa húmeda",
+        "clima": "garua"
+      },
+      {
+        "detalle": "Arma pequeños bouquets para quienes salen a cenar",
+        "franja": "noche"
+      },
+      {
+        "detalle": "Llena la vereda de aroma a jazmín y margaritas frescas"
+      }
+    ]
+  }
+}
