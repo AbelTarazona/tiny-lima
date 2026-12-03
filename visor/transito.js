@@ -259,8 +259,8 @@ export function setupScene(sc) {
   }
   setupRutas(roads, bbs);
   setupMetro(sc, allRoads.filter(e => e.L.hw === "busway"));
-  // gente: casi toda en los senderos de los parques, algo en las veredas
-  const walks = graph(sc.walks, false);
+  // gente: casi toda en los senderos de los parques, algo en las veredas (sin invadir ciclovias)
+  const walks = graph(sc.walks.filter(w => w.hw !== "cycleway"), false);
   const inPark = walks.filter(e => e.L.pk), other = walks.filter(e => !e.L.pk);
   const parkW = inPark.length ? sampler(inPark, e => e.len) : null, otherW = other.length ? sampler(other, e => e.len) : null;
   const pickWalk = () => (parkW && (Math.random() < 0.7 || !otherW) ? parkW : otherW)();
@@ -282,7 +282,7 @@ export function setupScene(sc) {
   setupFountains(sc);
   setupPartido(sc);
   if (yo.on) setCaminar(false);
-  yo.M = null;  // las calles por las que se camina se arman de nuevo con la escena
+  yo.M = null; yo.Mbici = null;  // las calles por las que se camina o pedalea se arman de nuevo con la escena
   document.getElementById("caminar").setAttribute("aria-disabled", "false");
   setScene(sc);
 }

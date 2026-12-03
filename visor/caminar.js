@@ -5,8 +5,11 @@ import { fx, fctx, NEON, filo } from "./lienzos.js";
 import { dpr, ISO_S, LOW_Z, TINY_PPM, animOn, TACTIL, LIVE_MS, setLastLive, vuelo, setVuelo, shown, scene, PLAT } from "./estado.js";
 import { busca } from "./buscador.js";
 import { drawOccluded } from "./siluetas.js";
-import { drawWalker, isLow } from "./moviles.js";
+import { drawBike, drawWalker, isLow } from "./moviles.js";
 import { onPlat } from "./terreno.js";
+import { SEA_CRESTS, SEA_FAR, crest, drawSurfer, seaData, seaPeriod, surfPlace, trackCercano, waveOn } from "./mar.js";
+import { bordeCercano, drawParapente } from "./parapentes.js";
+import { clima } from "./clima.js";
 
 // lo que viene de index.html (la camara, los avisos y el dialogo de ayuda): se conecta una vez, al cargar
 let view, projector, screenToWorld, pointers, despegar, zoomEnds, idleSoon, tidy, redraw, anotar, aviso, avisoEl, ayuda;
@@ -31,7 +34,7 @@ const PASEO = (() => {
   const MARGEN = 3.05, VEREDA = 2, R_SEND = 1, R_SEND_MAX = 2, AIRE = 0.1, PLANO = 0.4, SALTO = 0.4, SUB = 0.5, CEL = 16, HOLG = 1.2;
   const GUIA = 0.5, APEGO = 0.15, ANT = 4, ATRAS = -0.5, LEJOS = 0.25, COSMIN = 0.2, HIST = 0.3, FRANJA = 0.5, MINK = 0.2, EPS = 0.01, TOPE = 1.5, DESC = 0.1, VZ = 30;
 
-  function build(sc) {
+  function build(sc, bici = false) {
     const cajas = (sc.bboxes || [sc.bbox]).map(b => [b[0] + MARGEN, b[1] + MARGEN, b[2] - MARGEN, b[3] - MARGEN]);
     const AX = [], AY = [], BX = [], BY = [], ZA = [], ZB = [], NA = [], NB = [], NM = [], ZO = [], RB = [];
     const ids = new Map(), names = [""], nameId = new Map([["", 0]]);
@@ -59,8 +62,11 @@ const PASEO = (() => {
         NA.push(nodo(x0, y0)); NB.push(nodo(x1, y1)); NM.push(ni); ZO.push(zo); RB.push(rb);
       }
     };
-    for (const r of sc.roads) if (r.hw !== "busway") pon(r, r.w / 2);
-    for (const w of sc.walks) pon(w, R_SEND);
+    for (const r of sc.roads) if (r.hw !== "busway" && (!bici || r.hw !== "motorway")) pon(r, r.w / 2);
+    for (const w of sc.walks) {
+      if (bici && w.hw === "steps") continue;
+      pon(w, bici && w.hw === "cycleway" ? 1.5 : R_SEND);
+    }
     const n = AX.length, F = Float64Array, I = Int32Array;
     const M = {
       n, names, cajas, ax: F.from(AX), ay: F.from(AY), bx: F.from(BX), by: F.from(BY), za: F.from(ZA), zb: F.from(ZB),
@@ -332,8 +338,9 @@ const PASEO = (() => {
 
   return { name: "corredor+ (punto libre en capsulas, sintesis)", build, spawn, step };
 })();
-export const yo = { persona: true, walker: true, on: false, st: null, M: null, x: 0, y: 0, z: 0, zp: 0.9, len: 0.5, big: 2.3,
-             phase: 0, wait: 1, shirt: [226, 64, 60], pants: [34, 40, 66], skin: [226, 176, 136],
+export const yo = { persona: true, walker: true, modo: "pie", on: false, st: null, M: null, Mbici: null,
+             x: 0, y: 0, z: 0, zp: 0.9, len: 0.5, big: 2.3, rBox: 3.4, topBox: 5.2, guiaOff: 1.8 * 2.3,
+             ang: 0, bank: 0, phase: 0, wait: 1, shirt: [226, 64, 60], pants: [34, 40, 66], skin: [226, 176, 136],
              _vis: false, _bb: null, _occ: null };
 export const teclas = new Set();  // las flechas que estan apretadas
 let corre = false, palanca = null, mandoFijo = null, yoT = 0, yoIba = false, yoLimpia = 0, yoVuelo = null;
@@ -352,15 +359,15 @@ function mando() {
   const m = Math.hypot(x, y);
   return m ? [x / m, y / m, corre] : [0, 0, false];
 }
-export const andando = () => { if (!yo.on || !yo.st) return false; const [x, y] = mando(); return Math.hypot(x, y) > 0.05; };
 // donde cae en el suelo (z = 0) el centro de la pantalla para que un punto a la altura z quede en el medio
 const centroPara = (x, y, z) => { const [dx, dy] = projector().dir; return [x - dx * z / 1.2, y - dy * z / 1.2]; };
-// pone a la persona en la calle mas cercana al centro de la pantalla. La vista cruza varios pisos (meseta,
-// bajadas, Costa Verde): se prueba el rayo del centro a cada altura y gana lo que queda mas cerca en pantalla
-// y a la vista (no debajo de la meseta).
-function ubicar() {
-  const M = yo.M || (yo.M = PASEO.build(scene)), P = projector(), [dx, dy] = P.dir;
-  const cx = fx.width / 2, cy = fx.height / 2;
+// pone a la persona en la red mas cercana al centro de la pantalla (o cerca de prev si se cambia de modo)
+function ubicarRed(M, prev = null) {
+  const P = projector(), [dx, dy] = P.dir, cx = fx.width / 2, cy = fx.height / 2;
+  if (prev) {
+    const st = PASEO.spawn(M, prev.x, prev.y, prev.z, 60);
+    if (st) return st;
+  }
   let best = null;
   for (const rmax of [70, 450]) {
     for (let z = 0; z >= LOW_Z - 1; z -= 2.5) {
@@ -373,67 +380,350 @@ function ubicar() {
     }
     if (best) break;
   }
-  if (!best) return false;
-  yo.st = best.st; yo.x = best.st.x; yo.y = best.st.y; yo.z = best.st.z; yo.wait = 1;
+  return best ? best.st : null;
+}
+
+const turnAng = (a, obj, lim) => {
+  const d = ((obj - a + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+  return a + (Math.abs(d) <= lim ? d : Math.sign(d) * lim);
+};
+
+const PASEO_Z = 2.2;  // el zoom para caminar: desde mas lejos la persona no se distingue
+const MODOS = {
+  pie: {
+    zoom: PASEO_Z, zp: 0.9, rBox: 3.4, topBox: 5.2, guiaOff: 1.8 * 2.3,
+    sinLugar: () => T("No hay calles por aquí para caminar.", "There are no streets to walk around here."),
+    ayudaTactil: () => T("Mueve la palanca para caminar.", "Move the stick to walk."),
+    ayudaTeclas: () => T("<kbd>←</kbd> <kbd>↑</kbd> <kbd>→</kbd> <kbd>↓</kbd> para caminar · <kbd>Mayús</kbd> para correr · <kbd>P</kbd> para salir",
+                         "<kbd>←</kbd> <kbd>↑</kbd> <kbd>→</kbd> <kbd>↓</kbd> to walk · <kbd>Shift</kbd> to run · <kbd>P</kbd> to leave"),
+    spawn(prev) {
+      const M = yo.M || (yo.M = PASEO.build(scene, false));
+      return ubicarRed(M, prev);
+    },
+    step(st, wx, wy, m, run, dt) {
+      if (m <= 0.05) { PASEO.step(yo.M, st, 0, 0, dt, 0); yo.wait = 1; return false; }
+      const k = Math.min(1, m), v = Math.min(14, Math.max(5, 75 / (3 * view.z))) * (run ? 1.8 : 1);
+      PASEO.step(yo.M, st, wx * k, wy * k, dt, v);
+      yo.wait = st.moving ? 0 : 1;
+      if (st.moving) {
+        yo.phase += dt * (run ? 15 : 10) * (0.5 + 0.5 * k);
+        if (Math.hypot(st.vx, st.vy) > 0.1) yo.ang = Math.atan2(st.vy, st.vx);
+      }
+      return st.moving;
+    },
+    draw: (g, Q, o) => { drawAnillo(g, Q, o); drawWalker(g, Q, o); },
+  },
+  bici: {
+    zoom: 2.0, zp: 1.1, rBox: 3.6, topBox: 5.2, guiaOff: 1.8 * 2.3,
+    sinLugar: () => T("No hay calles o ciclovías por aquí.", "There are no streets or bikeways around here."),
+    ayudaTactil: () => T("Mueve la palanca para pedalear.", "Move the stick to ride."),
+    ayudaTeclas: () => T("<kbd>←</kbd> <kbd>↑</kbd> <kbd>→</kbd> <kbd>↓</kbd> para pedalear · <kbd>Mayús</kbd> más rápido · <kbd>1–4</kbd> modo",
+                         "<kbd>←</kbd> <kbd>↑</kbd> <kbd>→</kbd> <kbd>↓</kbd> to ride · <kbd>Shift</kbd> faster · <kbd>1–4</kbd> mode"),
+    spawn(prev) {
+      const M = yo.Mbici || (yo.Mbici = PASEO.build(scene, true));
+      return ubicarRed(M, prev);
+    },
+    step(st, wx, wy, m, run, dt) {
+      if (m <= 0.05) { PASEO.step(yo.Mbici, st, 0, 0, dt, 0); yo.wait = 1; return false; }
+      const k = Math.min(1, m), z0 = st.za, x0 = st.x, y0 = st.y;
+      let v = Math.min(26, Math.max(11, 145 / (3 * view.z))) * (run ? 1.45 : 1);
+      PASEO.step(yo.Mbici, st, wx * k, wy * k, dt, v);
+      const dist = Math.hypot(st.x - x0, st.y - y0);
+      if (dist > 0.05) {
+        const slope = (st.za - z0) / dist;
+        if (Math.abs(slope) > 0.01) {
+          const factor = Math.max(0.7, Math.min(1.35, 1 - slope * 2.2));
+          if (factor !== 1) PASEO.step(yo.Mbici, st, wx * k, wy * k, dt * (factor - 1) * 0.5, v);
+        }
+      }
+      yo.wait = st.moving ? 0 : 1;
+      if (st.moving) {
+        yo.phase += dt * (run ? 20 : 14) * (0.5 + 0.5 * k);
+        if (Math.hypot(st.vx, st.vy) > 0.2) yo.ang = turnAng(yo.ang, Math.atan2(st.vy, st.vx), dt * 10);
+      }
+      return st.moving;
+    },
+    draw: (g, Q, o) => { drawAnillo(g, Q, o, 1.65); drawBike(g, Q, o); },
+  },
+  tabla: {
+    zoom: 2.0, zp: 0.3, rBox: 3.4, topBox: 3.0, guiaOff: 2.8,
+    sinLugar: () => T("Acércate a la Costa Verde para entrar al mar con la tabla.", "Move near the Costa Verde to surf."),
+    ayudaTactil: () => T("Mueve la palanca para remar mar adentro y tomar una ola.", "Move the stick to paddle out and catch a wave."),
+    ayudaTeclas: () => T("<kbd>←</kbd> <kbd>↑</kbd> <kbd>→</kbd> <kbd>↓</kbd> para remar y correr la ola · <kbd>Mayús</kbd> más rápido · <kbd>1–4</kbd> modo",
+                         "<kbd>←</kbd> <kbd>↑</kbd> <kbd>→</kbd> <kbd>↓</kbd> to paddle and surf · <kbd>Shift</kbd> faster · <kbd>1–4</kbd> mode"),
+    continuo: st => st.state === "ride",
+    spawn(prev) {
+      if (!seaData || !seaData.tr.length) return null;
+      const P = projector(), [dx, dy] = P.dir;
+      const vx = view.wx + dx * LOW_Z / 1.2, vy = view.wy + dy * LOW_Z / 1.2;
+      const hit = (prev && trackCercano(prev.x, prev.y, 600)) || trackCercano(vx, vy, 600) || trackCercano(vx, vy, 3000);
+      if (!hit) return null;
+      const tr = seaData.tr, p = tr[hit.ti], d = Math.max(4, Math.min(p.run - 4, hit.d > 2 ? hit.d : 8));
+      const st = { x: 0, y: 0, z: LOW_Z, ti: hit.ti, u: hit.u, d, state: d > 20 ? "wait" : "paddle",
+                   k: 0, cyc: 0, t: 1, ph: 0, ang: Math.atan2(p.ny, p.nx), bank: 0,
+                   board: [250, 140, 40], suit: [22, 24, 30], skin: yo.skin };
+      surfPlace(st);
+      return st;
+    },
+    step(st, wx, wy, m, run, dt) {
+      if (!seaData || !seaData.tr.length) return false;
+      const tr = seaData.tr;
+      let p = tr[st.ti];
+      const remando = m > 0.05;
+      if (st.state === "ride") {
+        // la ola empuja hacia la orilla; el mando controla el recorte lateral (tx, ty)
+        const [d, cyc] = crest(p, st.k);
+        const velLat = (run ? 9 : 6) * (remando ? wx * p.tx + wy * p.ty : 0);
+        st.u += velLat * dt;
+        if (Math.abs(st.u) > 4) {
+          const j = st.ti + Math.sign(st.u);
+          if (j > 1 && j < tr.length - 2 && tr[j].run > st.d + 2) {
+            st.u -= Math.sign(st.u) * Math.hypot(tr[j].x - p.x, tr[j].y - p.y);
+            st.ti = j; p = tr[j];
+          } else st.u = Math.sign(st.u) * 4;
+        }
+        const ox = st.x, oy = st.y;
+        const nuevoD = cyc === st.cyc ? (d < st.d ? d : st.d - (SEA_FAR / seaPeriod()) * dt) : -1;
+        if (nuevoD < 3.5 || (remando && wx * p.nx + wy * p.ny > 0.75)) {
+          st.state = "paddle"; st.t = 0.5;
+        } else {
+          st.d = nuevoD;
+          surfPlace(st);
+          if (Math.hypot(st.x - ox, st.y - oy) > 0.01) st.ang = turnAng(st.ang, Math.atan2(st.y - oy, st.x - ox), dt * 8);
+        }
+        yo.wait = 0;
+        return true;
+      }
+      if (remando) {
+        const k = Math.min(1, m), spd = (run ? 6.5 : 4.2) * k;
+        const dd = (wx * p.nx + wy * p.ny) * spd, du = (wx * p.tx + wy * p.ty) * spd;
+        st.d = Math.max(2, Math.min(p.run - 3, st.d + dd * dt));
+        st.u += du * dt;
+        if (Math.abs(st.u) > 4) {
+          const j = st.ti + Math.sign(st.u);
+          if (j > 1 && j < tr.length - 2 && tr[j].run > st.d + 2) {
+            st.u -= Math.sign(st.u) * Math.hypot(tr[j].x - p.x, tr[j].y - p.y);
+            st.ti = j; p = tr[j];
+          } else st.u = Math.sign(st.u) * 4;
+        }
+        st.state = "paddle"; st.t = 0;
+        st.ang = turnAng(st.ang, Math.atan2(wy, wx), dt * 8);
+        yo.wait = 0;
+      } else {
+        st.state = st.d > 16 ? "wait" : "paddle";
+        st.t = 1;
+        yo.wait = 1;
+        if (st.state === "wait") st.ang = turnAng(st.ang, Math.atan2(-p.ny, -p.nx), dt * 2);
+      }
+      // enganchar ola: si esta mas alla de 14 m y pasa una cresta activa (remando hacia la orilla o con Shift)
+      if (st.d > 14 && (!remando || wx * p.nx + wy * p.ny < 0.3)) {
+        for (let k = 0; k < SEA_CRESTS; k++) {
+          const [d, cyc] = crest(p, k);
+          if (Math.abs(d - st.d) < 3.5 && waveOn(st.ti, k, cyc)) {
+            st.state = "ride"; st.k = k; st.cyc = cyc; st.d = d;
+            break;
+          }
+        }
+      }
+      surfPlace(st);
+      return remando || st.state === "ride";
+    },
+    draw: (g, Q, o) => {
+      drawAnillo(g, Q, o, 1.8);
+      Object.assign(o.st, { x: o.x, y: o.y, ang: o.ang });
+      drawSurfer(g, Q, o.st);
+    },
+  },
+  parapente: {
+    zoom: 1.5, zp: 4.0, rBox: 7.5, topBox: 8.5, guiaOff: 8.5,
+    sinLugar: () => T("Acércate al acantilado de Miraflores para despegar en parapente.", "Move near the Miraflores cliff to launch a paraglider."),
+    ayudaTactil: () => T("Mueve la palanca para girar en el viento de ladera.", "Move the stick to steer in the ridge lift."),
+    ayudaTeclas: () => T("<kbd>←</kbd> <kbd>↑</kbd> <kbd>→</kbd> <kbd>↓</kbd> para dirigir · <kbd>Mayús</kbd> acelerar · <kbd>1–4</kbd> modo",
+                         "<kbd>←</kbd> <kbd>↑</kbd> <kbd>→</kbd> <kbd>↓</kbd> to steer · <kbd>Shift</kbd> speed up · <kbd>1–4</kbd> mode"),
+    continuo: st => st.airborne,
+    spawn(prev) {
+      const P = projector(), [dx, dy] = P.dir;
+      const vx = view.wx + dx * LOW_Z / 1.2, vy = view.wy + dy * LOW_Z / 1.2;
+      const b = (prev && bordeCercano(prev.x, prev.y, 900)) || bordeCercano(view.wx, view.wy, 900) || bordeCercano(vx, vy, 3000);
+      if (!b) return null;
+      return {
+        x: b.x + b.nx * 12, y: b.y + b.ny * 12, z: 18,
+        ang: Math.atan2(b.ty, b.tx), bank: 0, airborne: true,
+        wing: [[232, 64, 52], [250, 200, 60]], suit: [40, 44, 56], skin: yo.skin,
+      };
+    },
+    step(st, wx, wy, m, run, dt) {
+      const zSuelo0 = onPlat(st.x, st.y) ? 0 : LOW_Z;
+      if (!st.airborne) {
+        if (m <= 0.05) { yo.wait = 1; return false; }
+        const spd = (run ? 5 : 3.2) * Math.min(1, m);
+        st.x += wx * spd * dt; st.y += wy * spd * dt;
+        st.z = onPlat(st.x, st.y) ? 0 : LOW_Z;
+        st.ang = turnAng(st.ang, Math.atan2(wy, wx), dt * 6);
+        st.bank *= Math.max(0, 1 - dt * 6);
+        const b = bordeCercano(st.x, st.y, 40);
+        if (b && b.d > -4 && b.d < 30 && zSuelo0 >= -0.5) {
+          st.airborne = true; st.z = 4;
+        }
+        yo.wait = 0;
+        return true;
+      }
+      const a0 = st.ang;
+      if (m > 0.05) st.ang = turnAng(st.ang, Math.atan2(wy, wx), dt * 1.8);
+      const w = ((st.ang - a0 + Math.PI * 3) % (Math.PI * 2) - Math.PI) / Math.max(dt, 1e-3);
+      st.bank += (Math.max(-0.5, Math.min(0.5, w * 1.2)) - st.bank) * Math.min(1, dt * 3);
+      const vAir = run ? 12.5 : 9.0, vx = clima.viento.vx || 0, vy = clima.viento.vy || 0;
+      st.x += (vAir * Math.cos(st.ang) + vx) * dt;
+      st.y += (vAir * Math.sin(st.ang) + vy) * dt;
+      // mantener dentro del recuadro del mapa
+      const bb = (scene.bboxes || [scene.bbox])[0];
+      if (bb) {
+        st.x = Math.max(bb[0] + 15, Math.min(bb[2] - 15, st.x));
+        st.y = Math.max(bb[1] + 15, Math.min(bb[3] - 15, st.y));
+      }
+      const zSuelo = onPlat(st.x, st.y) ? 0 : LOW_Z;
+      let vz = run ? -1.35 : -0.95;
+      const b = bordeCercano(st.x, st.y, 180);
+      if (b && b.d > -20 && b.d < 120) {
+        const vOnshore = -(vx * b.nx + vy * b.ny);
+        const wEff = Math.max(2.3, vOnshore);
+        const band = Math.exp(-(((b.d - 25) / 45) ** 2));
+        const techo = st.z > 55 ? Math.max(0, 1 - (st.z - 55) / 25) : 1;
+        vz += wEff * 0.48 * band * techo;
+      }
+      st.z = Math.min(75, st.z + vz * dt);
+      if (st.z <= zSuelo) { st.z = zSuelo; st.airborne = false; st.bank = 0; }
+      yo.wait = 0;
+      return true;
+    },
+    draw: (g, Q, o) => {
+      const zSuelo = onPlat(o.x, o.y) ? 0 : LOW_Z, h = Math.max(0.5, o.z - zSuelo);
+      const [sx, sy] = Q.p(o.x + 0.35 * h, o.y - 0.55 * h, zSuelo - o.z), u = Q.unit;
+      g.save();
+      g.fillStyle = "rgba(0,0,0,.22)";
+      g.beginPath(); g.ellipse(sx, sy, Math.max(2, 3.6 * u), Math.max(1, 1.8 * u), 0, 0, Math.PI * 2); g.fill();
+      g.restore();
+      if (!o.st.airborne) drawAnillo(g, Q, o, 1.8);
+      Object.assign(o.st, { x: o.x, y: o.y, ang: o.ang, bank: o.bank });
+      drawParapente(g, Q, o.st);
+    },
+  },
+};
+const modoDef = () => MODOS[yo.modo] || MODOS.pie;
+export const andando = () => {
+  if (!yo.on || !yo.st) return false;
+  const [x, y] = mando();
+  return Math.hypot(x, y) > 0.05 || !!modoDef().continuo?.(yo.st);
+};
+function aplicarModoVisual(m) {
+  const d = MODOS[m] || MODOS.pie;
+  yo.zp = d.zp; yo.rBox = d.rBox; yo.topBox = d.topBox; yo.guiaOff = d.guiaOff;
+}
+function sincronizarBotonesModo() {
+  for (const b of document.querySelectorAll("#modos [data-modo]")) {
+    b.setAttribute("aria-pressed", b.dataset.modo === yo.modo);
+  }
+}
+function ubicar(prev = null) {
+  const st = modoDef().spawn(prev);
+  if (!st) return false;
+  yo.st = st; yo.x = st.x; yo.y = st.y; yo.z = st.z ?? st.za ?? 0; yo.wait = 1;
+  yo.ang = st.ang ?? yo.ang; yo.bank = st.bank ?? 0;
   return true;
 }
-const PASEO_Z = 2.2;  // el zoom para caminar: desde mas lejos la persona no se distingue
 const avisoLibre = () => avisoEl.hidden || !avisoEl.querySelector("button");  // no se pisa un aviso de carga con su «Reintentar»
-export function setCaminar(on) {
+function centrarEnYo() {
+  const d = modoDef(), [px, py] = projector().p(yo.x, yo.y, yo.z), zq = Math.max(view.z, d.zoom);
+  if (view.z < d.zoom - 0.01 || px < 0 || py < 0 || px > fx.width || py > fx.height) {  // lejos, o quedo fuera de la pantalla
+    const [x, y] = centroPara(yo.x, yo.y, yo.z);
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches && despegar(x, y, zq)) yoVuelo = vuelo;
+    else {
+      setVuelo(null); view.wx = x; view.wy = y; view.z = zq; zoomEnds(); idleSoon(); anotar();
+    }
+  }
+}
+function mostrarAyudaModo() {
+  if (!avisoLibre()) return;
+  const d = modoDef();
+  const tactil = matchMedia("(any-pointer: coarse)").matches && !matchMedia("(any-pointer: fine)").matches;
+  aviso(tactil ? d.ayudaTactil() : d.ayudaTeclas(), true, true);
+}
+export function setModo(m) {
+  if (!MODOS[m]) return false;
+  if (m === yo.modo && yo.on) return true;
+  const prevModo = yo.modo, prevSt = yo.on ? yo.st : null;
+  yo.modo = m;
+  aplicarModoVisual(m);
+  if (yo.on) {
+    if (!ubicar(prevSt)) {
+      yo.modo = prevModo;
+      aplicarModoVisual(prevModo);
+      sincronizarBotonesModo();
+      if (avisoLibre()) aviso(MODOS[m].sinLugar(), true, true);
+      return false;
+    }
+    yoIba = false;
+    centrarEnYo();
+    mostrarAyudaModo();
+    redraw();
+  }
+  sincronizarBotonesModo();
+  return true;
+}
+export function setCaminar(on, modo = null) {
   on = !!on;
-  if (on === yo.on) return;
+  if (modo && MODOS[modo]) { yo.modo = modo; aplicarModoVisual(modo); }
+  if (on === yo.on) { sincronizarBotonesModo(); return; }
   if (on) {
     if (!scene || !shown) { if (avisoLibre()) aviso(T("El mapa todavía está cargando.", "The map is still loading."), true, true); return; }
-    if (!ubicar()) { if (avisoLibre()) aviso(T("No hay calles por aquí para caminar.", "There are no streets to walk around here."), true, true); return; }
+    aplicarModoVisual(yo.modo);
+    if (!ubicar()) { if (avisoLibre()) aviso(modoDef().sinLugar(), true, true); return; }
     yo.on = true; yoIba = false;
-    const [px, py] = projector().p(yo.x, yo.y, yo.z), zq = Math.max(view.z, PASEO_Z);
-    if (view.z < PASEO_Z - 0.01 || px < 0 || py < 0 || px > fx.width || py > fx.height) {  // lejos, o la calle mas cercana quedo fuera de la pantalla
-      const [x, y] = centroPara(yo.x, yo.y, yo.z);
-      if (!matchMedia("(prefers-reduced-motion: reduce)").matches && despegar(x, y, zq)) yoVuelo = vuelo;
-      else {
-        setVuelo(null); view.wx = x; view.wy = y; view.z = zq; zoomEnds(); idleSoon(); anotar();
-      }
-    }
+    centrarEnYo();
     document.body.style.setProperty("--credh", document.querySelector(".credit").offsetHeight + "px");  // la palanca va encima del crédito
-    if (avisoLibre()) aviso(
-      matchMedia("(any-pointer: coarse)").matches && !matchMedia("(any-pointer: fine)").matches
-      ? T("Mueve la palanca para caminar.", "Move the stick to walk.")
-      : T("<kbd>←</kbd> <kbd>↑</kbd> <kbd>→</kbd> <kbd>↓</kbd> para caminar · <kbd>Mayús</kbd> para correr · <kbd>P</kbd> para salir",
-          "<kbd>←</kbd> <kbd>↑</kbd> <kbd>→</kbd> <kbd>↓</kbd> to walk · <kbd>Shift</kbd> to run · <kbd>P</kbd> to leave"), true, true);
+    mostrarAyudaModo();
   } else {
     yo.on = false; yo._vis = false; sueltaTeclas(); palanca = null; mandoFijo = null; anotar();
   }
+  sincronizarBotonesModo();
+  const panelModos = document.getElementById("modos");
+  if (panelModos) panelModos.hidden = !yo.on;
   document.body.classList.toggle("caminando", yo.on);
   document.getElementById("caminar").setAttribute("aria-pressed", yo.on);
   redraw();
 }
-// un paso de la persona. La camara la sigue mientras camina, salvo que haya un dedo en el mapa o un vuelo.
+// un paso de la persona. La camara la sigue mientras se mueve, salvo que haya un dedo en el mapa o un vuelo.
 export function pasear(dt) {
   if (!yo.on || !yo.st) return;
   if (!(dt > 0)) dt = 0.001;  // el primer cuadro tras apretar llega sin tiempo: PASEO divide por dt
-  const st = yo.st, [sx, sy, run] = mando(), m = Math.hypot(sx, sy);
-  // no arranca en pleno vuelo ajeno (una busqueda, un enlace): al aterrizar aparece donde se mira. Con el vuelo propio si camina
-  const va = m > 0.05 && !(vuelo && vuelo !== yoVuelo && !yoIba);
-  if (va && !yoIba && !vuelo) {  // al arrancar, si quedo fuera de la pantalla, aparece donde se esta mirando
-    const [px, py] = projector().p(st.x, st.y, st.za);
+  const st = yo.st, d = modoDef(), [sx, sy, run] = mando(), m = Math.hypot(sx, sy);
+  const cont = !!d.continuo?.(st);
+  // no arranca en pleno vuelo ajeno (una busqueda, un enlace): al aterrizar aparece donde se mira. Con el vuelo propio si avanza
+  const va = (m > 0.05 || cont) && !(vuelo && vuelo !== yoVuelo && !yoIba);
+  if (va && !yoIba && !vuelo && !cont) {  // al arrancar, si quedo fuera de la pantalla, aparece donde se esta mirando
+    const [px, py] = projector().p(yo.x, yo.y, yo.z);
     if ((px < 0 || py < 0 || px > fx.width || py > fx.height) && !ubicar()) { yoIba = va; return; }
   }
   if (!va && yoIba) { anotar(); setLastLive(0); }  // al detenerse, la direccion de la pagina se pone al dia y la capa viva se pinta ya (quieta)
   yoIba = va;
   const s = yo.st;
-  if (!va) { PASEO.step(yo.M, s, 0, 0, dt, 0); yo.wait = 1; }
-  else {
-    const [wx, wy] = screenToWorld(sx, sy), wm = Math.hypot(wx, wy) || 1;
-    const k = Math.min(1, m), v = Math.min(14, Math.max(5, 75 / (3 * view.z))) * (run ? 1.8 : 1);
-    PASEO.step(yo.M, s, wx / wm * k, wy / wm * k, dt, v);
-    yo.wait = s.moving ? 0 : 1;
-    if (s.moving) yo.phase += dt * (run ? 15 : 10) * (0.5 + 0.5 * k);
+  let moved = false;
+  if (!va) {
+    moved = d.step(s, 0, 0, 0, false, dt);
+  } else {
+    let wx = 0, wy = 0;
+    if (m > 0.05) {
+      const [tx, ty] = screenToWorld(sx, sy), wm = Math.hypot(tx, ty) || 1;
+      wx = tx / wm; wy = ty / wm;
+    }
+    moved = d.step(s, wx, wy, m, run, dt);
   }
-  yo.x = s.x; yo.y = s.y; yo.z = s.za;
+  yo.x = s.x; yo.y = s.y; yo.z = s.z ?? s.za ?? 0;
+  yo.ang = s.ang ?? yo.ang; yo.bank = s.bank ?? 0;
   if (va && !vuelo && !pointers.size) {
     // en metros, sin pasar por la proyeccion del cuadro: a 3 * zoom pixeles por metro
-    const [tx, ty] = centroPara(s.x, s.y, s.za), dx = tx - view.wx, dy = ty - view.wy;
-    // si la camara quedo lejos (se arrastro el mapa mientras caminaba) vuelve volando; de cerca, la sigue suave
+    const [tx, ty] = centroPara(yo.x, yo.y, yo.z), dx = tx - view.wx, dy = ty - view.wy;
+    // si la camara quedo lejos (se arrastro el mapa mientras se movia) vuelve volando; de cerca, la sigue suave
     if (Math.hypot(dx, dy) * 3 * view.z > 0.7 * Math.max(innerWidth, innerHeight) && !matchMedia("(prefers-reduced-motion: reduce)").matches) { if (despegar(tx, ty, view.z)) yoVuelo = vuelo; }
     else {
       const f = matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : 1 - Math.exp(-dt * 6);
@@ -442,7 +732,7 @@ export function pasear(dt) {
     // frame() posterga tidy en cada cuadro: en un paseo largo se llama cada tanto para soltar los cuadros que quedaron atras
     if ((yoLimpia += dt) > 2.5) { yoLimpia = 0; tidy(false); }
   }
-  if (va) redraw();
+  if (va || moved) redraw();
 }
 // desde el bucle: el paso lleva su propio reloj, porque camina tambien con la animacion apagada
 export function caminar(now) {
@@ -455,15 +745,17 @@ export function caminar(now) {
   yoT = va ? now : 0;
   pasear(dt);
 }
-// la persona con su anillo en el suelo (del color de la seleccion); va por el mismo recorte que los demas moviles
-export function drawYo(g, Q, o) {
+function drawAnillo(g, Q, o, r = 1.4) {
   const [cx, cy] = Q.p(o.x, o.y, 0), u = Q.unit, pulse = animOn ? 0.8 + 0.2 * Math.sin(performance.now() / 260) : 1;
   g.save();
-  g.beginPath(); g.ellipse(cx, cy, Math.max(5 * dpr, 1.4 * u), Math.max(2.5 * dpr, 0.7 * u), 0, 0, Math.PI * 2);
+  g.beginPath(); g.ellipse(cx, cy, Math.max(5 * dpr, r * u), Math.max(2.5 * dpr, r * 0.5 * u), 0, 0, Math.PI * 2);
   filo(g, 2 * dpr);
   g.lineWidth = 2 * dpr; g.strokeStyle = `rgba(${NEON},${0.95 * pulse})`; g.stroke();
   g.restore();
-  drawWalker(g, Q, o);
+}
+// la persona con su anillo en el suelo (del color de la seleccion); va por el mismo recorte que los demas moviles
+export function drawYo(g, Q, o) {
+  (MODOS[o.modo] || MODOS.pie).draw(g, Q, o);
 }
 // la guia: una flecha sobre la cabeza que no se tapa con nada, para no perderla detras de un edificio;
 // de lejos (modo diminuto) la persona es un punto del color del acento
@@ -478,8 +770,8 @@ export function guia(P, now, g = fctx) {
     g.fillStyle = `rgb(${NEON})`; g.fill();
     g.lineWidth = 1.5 * dpr; g.strokeStyle = "rgba(14, 13, 19, .85)"; g.stroke();
   } else {
-    const hz = -P.hy * yo.big, a = 4.5 * dpr, bote = animOn && !yo.wait ? 0 : animOn ? Math.sin(now / 320) * 1.5 * dpr : 0;
-    const ty = by - 1.8 * hz - 5 * dpr + bote;
+    const a = 4.5 * dpr, bote = animOn && !yo.wait ? 0 : animOn ? Math.sin(now / 320) * 1.5 * dpr : 0;
+    const ty = by + P.hy * yo.guiaOff - 5 * dpr + bote;
     g.beginPath(); g.moveTo(bx - a, ty - a * 1.3); g.lineTo(bx + a, ty - a * 1.3); g.lineTo(bx, ty); g.closePath();
     g.fillStyle = `rgb(${NEON})`; g.fill();
     g.lineWidth = 1.5 * dpr; g.strokeStyle = "rgba(14, 13, 19, .85)"; g.stroke();

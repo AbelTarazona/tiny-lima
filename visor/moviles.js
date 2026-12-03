@@ -150,6 +150,30 @@ export function drawWalker(g, P, w) {
   g.fillStyle = rgb(w.skin);
   g.beginPath(); g.arc(bx, by - 1.62 * hz - bob, Math.max(0.6, 0.15 * hz), 0, Math.PI * 2); g.fill();
 }
+export function drawBike(g, P, o) {
+  const big = 1.65, ca = Math.cos(o.ang), sa = Math.sin(o.ang), u = ISO_S * P.unit, hz = -P.hy * big;
+  const wb = 0.62 * big, wr = Math.max(1.2, 0.34 * hz);
+  shadow(g, P, boxPts(o.x, o.y, ca, sa, 1.6 * big, 0.45 * big), 1.4 * big);
+  const [fx, fy] = P.p(o.x + ca * wb, o.y + sa * wb, 0.34 * big);
+  const [rx, ry] = P.p(o.x - ca * wb, o.y - sa * wb, 0.34 * big);
+  const [cx, cy] = P.p(o.x, o.y, 0.72 * big), [hx, hy] = P.p(o.x + ca * 0.42 * big, o.y + sa * 0.42 * big, 0.96 * big);
+  g.save();
+  g.strokeStyle = "rgb(28,30,36)"; g.lineWidth = Math.max(1.2, 0.13 * u);
+  g.beginPath(); g.arc(rx, ry, wr, 0, Math.PI * 2); g.stroke();
+  g.beginPath(); g.arc(fx, fy, wr, 0, Math.PI * 2); g.stroke();
+  g.strokeStyle = "rgb(238,242,246)"; g.lineWidth = Math.max(1, 0.1 * u);
+  g.beginPath(); g.moveTo(rx, ry); g.lineTo(cx, cy); g.lineTo(hx, hy); g.lineTo(fx, fy); g.moveTo(cx, cy); g.lineTo(fx, fy); g.stroke();
+  // ciclista: piernas pedaleando, torso inclinado y casco
+  const ped = o.wait > 0 ? 0 : Math.sin(o.phase) * 0.12 * big;
+  const [px, py] = P.p(o.x + ca * 0.05 * big, o.y + sa * 0.05 * big, (0.68 + ped) * big);
+  g.strokeStyle = rgb(o.pants); g.lineWidth = Math.max(1.5, 0.2 * u);
+  g.beginPath(); g.moveTo(cx, cy); g.lineTo(px, py); g.stroke();
+  drawBox(g, P, boxPts(o.x + ca * 0.12 * big, o.y + sa * 0.12 * big, ca, sa, 0.44 * big, 0.36 * big), 0.78 * big, 1.32 * big, o.shirt, o.shirt);
+  const [kx, ky] = P.p(o.x + ca * 0.24 * big, o.y + sa * 0.24 * big, 1.52 * big);
+  g.fillStyle = rgb(o.skin); g.beginPath(); g.arc(kx, ky, Math.max(1, 0.15 * hz), 0, Math.PI * 2); g.fill();
+  g.fillStyle = "rgb(245,205,60)"; g.beginPath(); g.arc(kx, ky - 0.06 * hz, Math.max(1, 0.17 * hz), Math.PI, 0); g.fill();
+  g.restore();
+}
 function drawCat(g, P, c) {
   const big = 1.6, ca = Math.cos(c.ang), sa = Math.sin(c.ang);
   const body = boxPts(c.x, c.y, ca, sa, 0.5 * big, 0.2 * big);
@@ -194,8 +218,8 @@ export function occluders(P, o, bb, d) {
 export function moverBox(P, o) {
   if (o.fountain) return fountainBox(P, o);
   // el parapente: el ala (que se inclina al virar) llega ~7 m a los lados y ~8 m sobre el piloto
-  const r = o.adorno ? o.adorno.r : o.persona ? 3.4 : o.parapente ? 7.5 : o.poste ? 0.6 : (o.len || 1) / 2 + 1.2, z0 = o.z || 0;
-  const top = o.adorno ? o.adorno.top : o.persona ? 5.2 : o.parapente ? 8.5 : o.poste ? 3.7 : o.bus ? (o.alto || 3.2) + 0.2 : o.car ? 1.7 : o.walker || o.surfer ? 2.6 : 1;
+  const r = o.adorno ? o.adorno.r : o.persona ? (o.rBox || 3.4) : o.parapente ? 7.5 : o.poste ? 0.6 : (o.len || 1) / 2 + 1.2, z0 = o.z || 0;
+  const top = o.adorno ? o.adorno.top : o.persona ? (o.topBox || 5.2) : o.parapente ? 8.5 : o.poste ? 3.7 : o.bus ? (o.alto || 3.2) + 0.2 : o.car ? 1.7 : o.walker || o.surfer ? 2.6 : 1;
   const pad = o.persona ? 8 * dpr : 2;  // su anillo tiene un minimo en pixeles
   let a = Infinity, c = Infinity, e = -Infinity, f = -Infinity;
   for (const [x, y] of [[o.x - r, o.y - r], [o.x + r, o.y - r], [o.x - r, o.y + r], [o.x + r, o.y + r]]) for (const z of [z0, z0 + top]) {

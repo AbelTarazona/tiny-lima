@@ -3287,11 +3287,13 @@ if HEADING == 0:
                 if e["id"] in BUS_LANE_IDS:
                     item["bl"] = BUS_LANE_W  # carril exclusivo de buses a la derecha
                 scene["roads"].append(item)
-            elif hw in PATH_W and hw not in ("cycleway", "corridor"):
+            elif hw in PATH_W and hw != "corridor":
                 if any(pip(x, y, a) for a in FUERA_W for x, y in p2):
                     print("senda sobre la Huaca, fuera:", e["id"], len(p2), file=sys.stderr)
                     continue  # los caminos de la visita guiada: no hay peatones caminando dentro de la piramide
-                item["pk"] = any(pip(x, y, a) for x, y in p2 for a in walkable)
+                if hw in ("cycleway", "steps"):
+                    item["hw"] = hw
+                item["pk"] = hw != "cycleway" and any(pip(x, y, a) for x, y in p2 for a in walkable)
                 scene["walks"].append(item)
     for x, y, tid, lvl in trees:
         r, h, _ = tree_dims(tid)

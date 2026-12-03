@@ -74,6 +74,19 @@ function at(s) {
   const f = Math.min(RIDGE.length - 1.001, Math.max(0, s / STEP)), i = Math.floor(f), k = f - i, a = RIDGE[i], b = RIDGE[i + 1];
   return [a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k, a.nx + (b.nx - a.nx) * k, a.ny + (b.ny - a.ny) * k];
 }
+// punto del acantilado mas cercano a (x, y) dentro de maxDist, con tangente y distancia con signo al borde (d > 0 mar afuera)
+export function bordeCercano(x, y, maxDist = 800) {
+  if (!RIDGE || RIDGE.length < 2) return null;
+  let bi = -1, bd = maxDist * maxDist;
+  for (let i = 0; i < RIDGE.length; i++) {
+    const p = RIDGE[i], d2 = (p.x - x) ** 2 + (p.y - y) ** 2;
+    if (d2 < bd) { bd = d2; bi = i; }
+  }
+  if (bi < 0) return null;
+  const p = RIDGE[bi], a = RIDGE[Math.max(0, bi - 1)], c = RIDGE[Math.min(RIDGE.length - 1, bi + 1)];
+  const l = Math.hypot(c.x - a.x, c.y - a.y) || 1, tx = (c.x - a.x) / l, ty = (c.y - a.y) / l;
+  return { x: p.x, y: p.y, nx: p.nx, ny: p.ny, tx, ty, d: (x - p.x) * p.nx + (y - p.y) * p.ny };
+}
 
 export function setupParapentes(sc) {
   parapentes.length = 0;

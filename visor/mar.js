@@ -15,11 +15,11 @@ import { clima, cieloVisto } from "./clima.js";
 // El oleaje sigue al de clima.js (Open-Meteo o el simulado): el periodo marca cada cuanto llega una ola y la
 // altura (la «fuerza», 0..1) cuantos tramos rompen, cuanta espuma hay y cuantos surfistas salen. Siempre dentro
 // de un rango que se vea bien: un mar plano o una braveza no cambian el dibujo mas alla de eso.
-const SEA_CRESTS = 3, SEA_FAR = 90;  // olas a la vez, m mar adentro
+export const SEA_CRESTS = 3, SEA_FAR = 90;  // olas a la vez, m mar adentro
 export let seaT = 0, seaData = null;  // reloj del mar (avanza solo con la animacion) y la costa
 let seaU = 0;  // vueltas de las olas: avanza 1/periodo por segundo, asi un periodo nuevo no hace saltar las crestas
 export const surfers = [];
-const seaPeriod = () => Math.max(9, Math.min(17, clima.olas.periodo || 13));  // s que tarda una ola en llegar
+export const seaPeriod = () => Math.max(9, Math.min(17, clima.olas.periodo || 13));  // s que tarda una ola en llegar
 export const seaForce = () => clamp01((clima.olas.alto - 0.4) / 2.2);  // 0 con 0.4 m de ola o menos, 1 con 2.6 m
 
 export function setupSea(sc) {
@@ -43,12 +43,25 @@ export function setupSea(sc) {
   setupSurfers(sc);
 }
 // la ola k en el punto p: a que distancia de la orilla va (de SEA_FAR a 0) y en que vuelta (cyc)
-function crest(p, k) {
+export function crest(p, k) {
   const u = seaU + k / SEA_CRESTS + p.ph, cyc = Math.floor(u);
   return [SEA_FAR * (1 - (u - cyc)), cyc];
 }
 // la espuma rompe a tramos (de ~4 puntos de la orilla) que cambian en cada vuelta; con mas mar, mas tramos
-const waveOn = (i, k, cyc) => hash01(i >> 2, cyc, k) < 0.45 + 0.5 * seaForce();
+export const waveOn = (i, k, cyc) => hash01(i >> 2, cyc, k) < 0.45 + 0.5 * seaForce();
+// punto de orilla mas cercano a (x, y) dentro de maxDist, o null
+export function trackCercano(x, y, maxDist = 450) {
+  const tr = seaData && seaData.tr;
+  if (!tr || !tr.length) return null;
+  let bi = -1, bd = maxDist * maxDist;
+  for (let i = 0; i < tr.length; i++) {
+    const p = tr[i], d2 = (p.x - x) ** 2 + (p.y - y) ** 2;
+    if (d2 < bd && p.run >= 25) { bd = d2; bi = i; }
+  }
+  if (bi < 0) return null;
+  const p = tr[bi];
+  return { ti: bi, u: (x - p.x) * p.tx + (y - p.y) * p.ty, d: (x - p.x) * p.nx + (y - p.y) * p.ny };
+}
 // si un punto del mar se ve con el rumbo actual (la meseta, los edificios y los arboles lo tapan); se guarda por rumbo
 function seaSeen(P, cache, j, x, y) {
   let v = cache[j];
@@ -153,7 +166,7 @@ function setupSurfers(sc) {
     surfers.push(o);
   }
 }
-function surfPlace(o) {
+export function surfPlace(o) {
   const p = seaData.tr[o.ti];
   o.x = p.x + p.nx * o.d + p.tx * o.u; o.y = p.y + p.ny * o.d + p.ty * o.u;
 }
