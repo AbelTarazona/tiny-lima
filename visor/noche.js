@@ -111,7 +111,7 @@ export function iniciarNoche() {
   for (const b of modeBtns) b.onclick = () => setNightMode(b.dataset.modo);
   slider.oninput = () => setHour(+slider.value);
   addEventListener("keydown", e => {
-    if (e.ctrlKey || e.metaKey || e.altKey || e.target.tagName === "INPUT" || $("ayuda").open || $("busca").open || e.key.toLowerCase() !== "n") return;
+    if (e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable || $("ayuda").open || $("busca").open || e.key.toLowerCase() !== "n") return;
     setNightMode(NIGHT_MODES[(NIGHT_MODES.indexOf(nightMode) + 1) % NIGHT_MODES.length]);
   });
   applyHour();
@@ -573,17 +573,17 @@ export function drawNight(P, now, advance) {
   updateGlow(P, L);
   drawBeams(P, now, L.level);
 }
-// para snapshot() y la muestra: tinte, luces y el velo de la garua sobre el fondo y la capa viva
-export function nightOver(g) {
+// para snapshot(), la muestra y clips: tinte, luces y el velo de la garua sobre el fondo y la capa viva
+export function nightOver(g, sx = 0, sy = 0, vh = g.canvas.height) {
   g.setTransform(1, 0, 0, 1, 0, 0);
   if (tintCss) { g.globalCompositeOperation = "multiply"; g.fillStyle = tintCss; g.fillRect(0, 0, g.canvas.width, g.canvas.height); }
   g.globalCompositeOperation = "source-over";
   if (glowOn && gk && gk.cur && glow.style.visibility !== "hidden") {
     const [s, tx, ty] = gk.cur;
-    g.globalAlpha = +glowOp || 1; g.setTransform(s, 0, 0, s, tx, ty); g.drawImage(glow, 0, 0);
+    g.globalAlpha = +glowOp || 1; g.setTransform(s, 0, 0, s, tx - sx, ty - sy); g.drawImage(glow, 0, 0);
     g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
   }
-  cieloOver(g);
+  cieloOver(g, sy, vh);
   g.setTransform(1, 0, 0, 1, 0, 0);
-  if (glowOn) g.drawImage(beam, 0, 0);
+  if (glowOn) g.drawImage(beam, -sx, -sy);
 }

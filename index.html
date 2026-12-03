@@ -79,6 +79,7 @@ addEventListener("unhandledrejection", e => __errores.push("promesa: " + (e.reas
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink);
     font: var(--fs-m)/1.4 var(--f-ui); overflow: hidden; }
   canvas { display: block; width: 100vw; height: 100vh; cursor: grab; touch-action: none; }
+  body.postal-marcando canvas { cursor: crosshair; }
   canvas.drag { cursor: grabbing; }
 
   /* efecto maqueta: desenfoque arriba y abajo (como un lente tilt-shift) y color mas vivo */
@@ -184,6 +185,19 @@ addEventListener("unhandledrejection", e => __errores.push("promesa: " + (e.reas
   .card .seguir:active { background: var(--press); }
   .card .seguir[aria-pressed="true"] { background: var(--ink); color: var(--papel); border-color: var(--ink); }
   .card .seguir[hidden] { display: none; }
+  .card .nota { margin: 4px 0 8px; padding: 6px 10px; border-left: 2px solid var(--tinta-2);
+    font: 500 var(--fs-s)/1.45 var(--f-ui); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .card .nota[hidden], .card .ped[hidden] { display: none; }
+  .card .ped { margin: 4px 0 6px; }
+  .card .ped textarea { display: block; width: 100%; min-height: 68px; padding: 7px 9px; resize: vertical;
+    border: 1px solid var(--tinta-2); border-radius: var(--r-s); background: rgba(255, 255, 255, .28);
+    color: var(--ink); font: 400 14px/1.4 var(--f-ui); }
+  @media (max-width: 600px) { .card .ped textarea { font-size: 16px; } }
+  .card .ped textarea::placeholder { color: var(--dim); opacity: 1; }
+  .card .ped-pie { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; }
+  .card .ped-acc { display: flex; align-items: center; gap: 10px; }
+  .card .ped .seguir { margin: 0; }
+  .card .ped .seguir:disabled { opacity: .45; cursor: default; background: transparent; color: var(--dim); border-color: var(--tinta-2); }
   .card #cardx { position: absolute; top: 2px; right: 2px; border: 0; background: transparent; box-shadow: none; color: var(--dim); }
   .card #cardx:hover, .card #cardx:focus-visible { color: var(--ink); }
 
@@ -204,6 +218,22 @@ addEventListener("unhandledrejection", e => __errores.push("promesa: " + (e.reas
   .horas label { display: flex; align-items: center; gap: var(--s2); color: var(--dim); font-size: var(--fs-s); }
   .horas input { flex: 1; min-width: 0; height: var(--tap); margin: 0; accent-color: var(--accent); cursor: pointer; }
   .horas .tag { margin: 0; }
+  #sonido.mudo .voz, #sonido:not(.mudo) .mudo { display: none; }
+  .sonidos { z-index: 3; top: calc(var(--et) + var(--tap) + var(--s2)); right: var(--er); padding: 12px;
+    width: min(17rem, calc(100vw - var(--el) - var(--er))); display: flex; flex-direction: column; gap: var(--s2); }
+  .sonidos[hidden] { display: none; }
+  .sonidos label { display: flex; align-items: center; gap: var(--s2); color: var(--dim); font-size: var(--fs-s); }
+  .sonidos input { flex: 1; min-width: 0; height: var(--tap); margin: 0; accent-color: var(--accent); cursor: pointer; }
+  .sonidos .tag { min-width: 3.2em; text-align: right; font-variant-numeric: tabular-nums; }
+  .radiografias { z-index: 3; top: calc(var(--et) + var(--tap) + var(--s2)); right: var(--er); padding: 12px;
+    max-width: calc(100vw - var(--el) - var(--er)); display: flex; flex-direction: column; gap: var(--s2); }
+  .radiografias[hidden] { display: none; }
+  .radiografias .grp { box-shadow: none; }
+  .radiografias .grp .btn { flex: 1; font-size: var(--fs-s); padding: 0 10px; }
+  .radiografias .rx-foot { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; }
+  .radiografias .rx-foot .btn { height: 32px; min-height: 32px; font-size: var(--fs-xs); padding: 0 10px; box-shadow: none; }
+  .radiografias .rx-foot .btn[hidden] { display: none; }
+  .radiografias .tag { margin: 0; }
   /* el panel de la muestra: se abre a la izquierda de su boton (lo ubica ubicarMuestras, porque la columna de
      herramientas sube con la ficha y puede partirse en dos) */
   .muestras { z-index: 3; padding: 12px; display: flex; flex-direction: column; gap: var(--s2);
@@ -214,6 +244,14 @@ addEventListener("unhandledrejection", e => __errores.push("promesa: " + (e.reas
     font-size: var(--fs-s); }
   .muestras .grp .btn svg.ic { width: 24px; height: 24px; stroke-width: 1.8; }
   .muestras small { font: 500 10px/1 var(--f-mono); color: var(--dim); }
+  .clipbar { z-index: 3; left: 50%; top: calc(var(--et) + var(--tap) + var(--s2)); transform: translateX(-50%);
+    display: flex; align-items: center; gap: var(--s2); padding: 4px 4px 4px 12px; font-size: var(--fs-s);
+    font-variant-numeric: tabular-nums; max-width: calc(100vw - var(--el) - var(--er)); }
+  .clipbar[hidden] { display: none; }
+  .clipbar .dot { width: 9px; height: 9px; border-radius: 50%; background: #e84a3c; flex: none;
+    animation: clip-pulse 1s ease-in-out infinite; }
+  @keyframes clip-pulse { 50% { opacity: .35; } }
+  .clipbar .btn { height: 36px; box-shadow: none; }
 
   /* aviso cuando las imagenes no cargan: al centro si no hay mapa, abajo si es parcial (.leve) */
   .aviso { left: 50%; top: 50%; transform: translate(-50%, -50%); width: max-content; max-width: calc(100vw - 32px);
@@ -393,7 +431,28 @@ addEventListener("unhandledrejection", e => __errores.push("promesa: " + (e.reas
 <div class="ui toggles">
   <button class="btn" id="vida" aria-pressed="true" aria-label="Animación" title="Autos, gente y gatos (A)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5l12 7-12 7z"/></svg><span class="lbl">Animación</span></button>
   <button class="btn" id="maqueta" aria-pressed="true" aria-label="Maqueta" title="Efecto maqueta (M)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M3 19h18" opacity=".45"/><rect x="5" y="9" width="14" height="6" rx="1.5"/></svg><span class="lbl">Maqueta</span></button>
+  <button class="btn" id="radiob" aria-pressed="false" aria-expanded="false" aria-controls="radiografias" aria-label="Radiografía" title="Modo Radiografía: alturas, tráfico, áreas verdes y rutas (X)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3L3 8l9 5 9-5-9-5z"/><path d="M3 13l9 5 9-5M3 18l9 5 9-5" opacity=".65"/></svg><span class="lbl">Radiografía</span></button>
+  <div class="grp" role="group" aria-label="Sonido">
+    <button class="btn mudo" id="sonido" aria-pressed="false" aria-label="Sonido" title="Sonido ambiente (V)"><svg class="ic voz" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 6a8.5 8.5 0 0 1 0 12"/></svg><svg class="ic mudo" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M22 9l-6 6M16 9l6 6"/></svg><span class="lbl">Sonido</span></button>
+    <button class="btn ico" id="volb" aria-expanded="false" aria-controls="sonidos" aria-label="Volumen" title="Volumen"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg></button>
+  </div>
   <button class="btn" id="hora" aria-expanded="false" aria-controls="horas" title="Día, noche y clima (N, G)"><svg class="ic sol" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><svg class="ic luna" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg><span class="lbl" id="horaf">Día</span><span id="horat">15:00</span></button>
+</div>
+<div class="ui panel sonidos" id="sonidos" role="group" aria-label="Volumen" hidden>
+  <label>Volumen <input type="range" id="volslider" min="0" max="100" step="5" value="70"><span class="tag" id="volval">70%</span></label>
+</div>
+<div class="ui panel radiografias" id="radiografias" role="group" aria-label="Modo Radiografía" hidden>
+  <div class="grp" role="group" aria-label="Capas de radiografía">
+    <button class="btn" data-rx="alturas" aria-pressed="false">Alturas</button>
+    <button class="btn" data-rx="trafico" aria-pressed="false">Tráfico</button>
+    <button class="btn" data-rx="verde" aria-pressed="false">Verde</button>
+    <button class="btn" data-rx="rutas" aria-pressed="false">Rutas</button>
+  </div>
+  <div class="rx-foot">
+    <button class="btn" id="radiogem" aria-pressed="false" hidden>Solo GEM-15</button>
+    <button class="btn" id="radiooff" hidden>Apagar</button>
+  </div>
+  <p class="tag" id="radioley" aria-live="polite">Elige una capa para inspeccionar la muestra</p>
 </div>
 <div class="ui panel horas" id="horas" role="group" aria-label="Hora y clima" hidden>
   <div class="grp modos">
@@ -418,6 +477,12 @@ addEventListener("unhandledrejection", e => __errores.push("promesa: " + (e.reas
     <button class="btn" data-fmt="historia" aria-pressed="false" title="9:16, una historia de 1080 × 1920"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="2" width="11" height="20" rx="1"/></svg>Historia<small>9:16</small></button>
   </div>
   <button class="btn" id="muestrago"><svg class="ic baja" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><svg class="ic comparte" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M7.5 8.5L12 4l4.5 4.5M6 12H5v8h14v-8h-1"/></svg><span id="muestragol">Descargar</span></button>
+  <button class="btn" id="muestraclip" title="Graba un clip animado de 5 a 8 segundos en WebM"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3z"/></svg><span id="muestraclipl">Grabar clip (5–8 s)</span></button>
+</div>
+<div class="ui panel clipbar" id="clipbar" role="status" hidden>
+  <i class="dot" aria-hidden="true"></i><span id="clipt">0:00 / 0:08</span>
+  <button type="button" class="btn" id="clipstop" disabled aria-disabled="true">Detener</button>
+  <button type="button" class="btn ico" id="clipx" aria-label="Cancelar" title="Cancelar (Esc)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
 </div>
 <div class="ui panel mini" id="mini" hidden>
   <div class="cab"><div id="minizonas"></div><button type="button" class="btn ico" id="miniplegar" aria-expanded="true" aria-controls="minic"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg></button></div>
@@ -436,6 +501,7 @@ addEventListener("unhandledrejection", e => __errores.push("promesa: " + (e.reas
   </div>
   <button class="btn ico" id="buscab" aria-label="Buscar un lugar" aria-haspopup="dialog" title="Buscar un lugar (/)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5.5 5.5"/></svg></button>
   <button class="btn ico" id="muestrab" aria-label="Sacar una muestra" aria-expanded="false" aria-controls="muestras" title="Sacar una muestra: elegir el formato y guardarla o compartirla (S la saca directo)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5" opacity=".55"/><path d="M12 7.5l5 2.5-5 2.5-5-2.5z"/><path d="M7 10v4l5 2.5 5-2.5v-4"/></svg></button>
+  <button class="btn ico" id="postalb" aria-pressed="false" aria-label="Dejar una postal" title="Dejar una postal con mensaje en el mapa"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6-5.4-6-10a6 6 0 1 1 12 0c0 4.6-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/></svg></button>
   <button class="btn ico" id="caminar" aria-pressed="false" aria-disabled="true" aria-label="Caminar" title="Manejar una persona por las calles (P)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="13" cy="4.5" r="1.8"/><path d="M12.5 8.5L11 14l3 3 .5 4M11 14l-1.5 3.5L7 21M12.5 9L9 11.5 8 14M12.5 9l3 2.5 2.5.5"/></svg></button>
   <button class="btn ico" id="home" aria-label="Volver al Parque Kennedy" title="Volver al Parque Kennedy (H)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7"/><path d="M6.5 9.5V20h11V9.5"/></svg></button>
   <button class="btn ico" id="ayudab" aria-label="Ayuda y atajos" aria-haspopup="dialog" title="Ayuda y atajos (?)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9a3 3 0 1 1 4.5 2.6c-.9.6-1.5 1.2-1.5 2.4"/><path d="M12 18h.01"/></svg></button>
@@ -445,9 +511,20 @@ addEventListener("unhandledrejection", e => __errores.push("promesa: " + (e.reas
   <div class="tag" id="cardk"></div>
   <h2 id="cardt"></h2>
   <dl id="cardd"></dl>
+  <p class="nota" id="cardm" hidden></p>
+  <div class="ped" id="carded" hidden>
+    <textarea id="cardta" rows="3" maxlength="160" aria-label="Nota de la postal" placeholder="Escribe una nota corta…"></textarea>
+    <div class="ped-pie">
+      <span class="tag" id="cardcnt">0 / 160</span>
+      <div class="ped-acc">
+        <button type="button" class="enl" id="cardn">Cancelar</button>
+        <button type="button" class="seguir" id="cardg">Copiar enlace</button>
+      </div>
+    </div>
+  </div>
   <select id="cardv" aria-label="Viajar en el Metropolitano desde esta estación" hidden></select>
   <button type="button" class="seguir" id="cards" aria-pressed="false" hidden>Seguir</button>
-  <a id="cardw" target="_blank" rel="noopener" hidden>Sitio web</a><a id="cardl" target="_blank" rel="noopener">Ver en OpenStreetMap</a><a id="carda" target="_blank" rel="noopener" hidden>Ver el vuelo en adsb.lol</a><button type="button" class="enl" id="cardc" hidden>Copiar enlace</button>
+  <a id="cardw" target="_blank" rel="noopener" hidden>Sitio web</a><a id="cardl" target="_blank" rel="noopener">Ver en OpenStreetMap</a><a id="carda" target="_blank" rel="noopener" hidden>Ver el vuelo en adsb.lol</a><button type="button" class="enl" id="cardc" hidden>Copiar enlace</button><button type="button" class="enl" id="cardp" hidden>Dejar postal</button><button type="button" class="enl" id="carde" hidden>Editar nota</button>
 </div>
 <div class="ui panel aviso" id="aviso" role="alert" hidden></div>
 <div class="ui panel viaje" id="viaje" role="status" hidden><span id="viajet"></span><button type="button" class="btn ico" id="viajex" aria-label="Bajarse" title="Bajarse (Esc)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
@@ -477,9 +554,12 @@ addEventListener("unhandledrejection", e => __errores.push("promesa: " + (e.reas
     <tr><td>Caminar por las calles</td><td>Botón de la persona; se la lleva con la palanca</td><td><kbd>P</kbd>, luego <kbd>←</kbd> <kbd>↑</kbd> <kbd>→</kbd> <kbd>↓</kbd> (con <kbd>Mayús</kbd> corre)</td></tr>
     <tr><td>Animación</td><td>Botón Animación</td><td><kbd>A</kbd></td></tr>
     <tr><td>Efecto maqueta</td><td>Botón Maqueta</td><td><kbd>M</kbd></td></tr>
+    <tr><td>Sonido ambiente</td><td>Botón Sonido</td><td><kbd>V</kbd></td></tr>
+    <tr><td>Modo Radiografía (alturas, tráfico, verde, rutas)</td><td>Botón Radiografía</td><td><kbd>X</kbd></td></tr>
     <tr><td>Día y noche</td><td>Botón de la hora</td><td><kbd>N</kbd></td></tr>
     <tr><td>Clima: real, sol o garúa</td><td>Botón de la hora</td><td><kbd>G</kbd></td></tr>
     <tr><td>Sacar una muestra (imagen para guardar o compartir; el formato se elige en su botón)</td><td>Botón de la muestra</td><td><kbd>S</kbd></td></tr>
+    <tr><td>Dejar una postal con mensaje en el mapa</td><td>Botón del pin o «Dejar postal» en una ficha</td><td><kbd>Esc</kbd> cancela</td></tr>
     <tr><td>Ver los cuadros del mapa</td><td>—</td><td><kbd>C</kbd></td></tr>
     <tr><td>Esta ayuda</td><td>Botón ?</td><td><kbd>?</kbd></td></tr>
   </table>
@@ -509,7 +589,7 @@ import { linDe, mul, invL, app, fwd, det } from "./visor/proyeccion.js";
 import { rgb } from "./visor/util.js";
 import { $, cv, ctx, fx, fctx } from "./visor/lienzos.js";
 import { dpr, setDpr, ISO_S, ISO_SZ, LOW_Z, TINY_PPM, setTinyPpm, animOn, setAnimOn, sel, TACTIL, LIVE_MS,
-  anim, setAnimGiro, vuelo, setVuelo, lastLive, setLastLive, shown, setShown, scene, cur, setCur } from "./visor/estado.js";
+  anim, setAnimGiro, vuelo, setVuelo, lastLive, setLastLive, shown, setShown, scene, cur, setCur, postalModo } from "./visor/estado.js";
 import { fountains } from "./visor/piletas.js";
 import { jugadores, partido, publico } from "./visor/partido.js";
 import { seaT, seaData, surfers, drawSea } from "./visor/mar.js";
@@ -523,7 +603,7 @@ import { conectarClima, iniciarClima, CLIMA_MODOS, climaModo, setClimaModo, clim
 import { drawGarua, cieloOver } from "./visor/garua.js";
 import { forzarFecha, fechaForzada, ahora } from "./visor/fechas.js";
 import { setupFiestas, drawFiestas, fiestas, pasoFiestas } from "./visor/fiestas.js";
-import { conectarMuestra, iniciarMuestras, muestra, muestras, muestrab, abrirMuestras, sacarMuestra } from "./visor/muestra.js";
+import { conectarMuestra, iniciarMuestras, muestra, muestras, muestrab, abrirMuestras, sacarMuestra, pasoMuestra, grabando, pararClip } from "./visor/muestra.js";
 import { conectarTransito, cars, walkers, cats, bbIn, BBS, viva, refrescarVivas, setupScene, simulate, trafico, semaforos, postes, luz, rutas } from "./visor/transito.js";
 import { drawMovers } from "./visor/moviles.js";
 import { conectarViaje, iniciarViaje, seguirViaje, pasoViaje, viajando, rutaViaje, marcaViaje, estadoViaje, viajarPorNombre, lineasViaje, relojViaje, parar as pararViaje } from "./visor/viaje.js";
@@ -532,6 +612,9 @@ import { conectarFicha, conectarCamara, drawRutaCombi, drawSelection, pickAt, ho
 import { lugares, sinLugares, setSinLugares, deItem, indexar, lugarDe, buscar } from "./visor/lugares.js";
 import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./visor/buscador.js";
 import { conectarFondo, iniciarFondo, fondoListo, drawFondo, recorte, ordenarFondo, fondoEstado, fondoCompleto } from "./visor/fondo.js";
+import { abrirEditorEn, codificarNota, conectarPostal, crearPostal, decodificarNota, iniciarPostal, modoMarcar, puntoEn, techoLugar } from "./visor/postal.js";
+import { conectarSonido, iniciarSonido, actualizarSonido, setSonido, setVolumen, sonidoEstado } from "./visor/sonido.js";
+import { XRAY_CAPAS, abrirRadiografia, conectarRadiografia, drawRadiografia, iniciarRadiografia, setGemOnly, setRadiografia, xrayCapa, xrayOn } from "./visor/radiografia.js";
 (async () => {
   // ---- idioma: el HTML va en castellano (es lo que escribe marca.py y lo que leen los buscadores) y en
   // ingles se reemplaza al abrir, antes del primer cuadro. Se elige con ?lang=es|en (se guarda y se quita de
@@ -559,6 +642,18 @@ import { conectarFondo, iniciarFondo, fondoListo, drawFondo, recorte, ordenarFon
       ["#arranque .barra", "aria-label", "Loading the map"],
       ["#vida", "aria-label", "Animation"], ["#vida", "title", "Cars, people and cats (A)"], ["#vida .lbl", "text", "Animation"],
       ["#maqueta", "aria-label", "Miniature"], ["#maqueta", "title", "Miniature effect (M)"], ["#maqueta .lbl", "text", "Miniature"],
+      ["#sonido", "aria-label", "Sound"], ["#sonido", "title", "Ambient sound (V)"], ["#sonido .lbl", "text", "Sound"],
+      ["#sonido", "parent:aria-label", "Sound"], ["#volb", "aria-label", "Volume"], ["#volb", "title", "Volume"],
+      ["#sonidos", "aria-label", "Volume"], ["#sonidos label", "lbl", "Volume "],
+      ["#radiob", "aria-label", "X-Ray"], ["#radiob", "title", "X-Ray mode: heights, traffic, green areas and routes (X)"], ["#radiob .lbl", "text", "X-Ray"],
+      ["#radiografias", "aria-label", "X-Ray mode"],
+      ['#radiografias .grp', "aria-label", "X-Ray layers"],
+      ['[data-rx="alturas"]', "text", "Heights"],
+      ['[data-rx="trafico"]', "text", "Traffic"],
+      ['[data-rx="verde"]', "text", "Green"],
+      ['[data-rx="rutas"]', "text", "Routes"],
+      ["#radiogem", "text", "GEM-15 only"],
+      ["#radiooff", "text", "Turn off"],
       ["#hora", "title", "Day, night and weather (N, G)"],
       ["#minic", "aria-label", "Minimap: click or drag to move the view there"],
       ["#horas", "aria-label", "Time and weather"],
@@ -577,6 +672,10 @@ import { conectarFondo, iniciarFondo, fondoListo, drawFondo, recorte, ordenarFon
       ['[data-fmt="vertical"]', "lbl", "Portrait"], ['[data-fmt="vertical"]', "title", "4:5, a vertical post"],
       ['[data-fmt="historia"]', "lbl", "Story"], ['[data-fmt="historia"]', "title", "9:16, a 1080 × 1920 story"],
       ["#muestragol", "text", "Download"],
+      ["#muestraclipl", "text", "Record clip (5–8 s)"],
+      ["#muestraclip", "title", "Record a 5 to 8 second animated WebM clip"],
+      ["#clipstop", "text", "Stop"],
+      ["#clipx", "aria-label", "Cancel"], ["#clipx", "title", "Cancel (Esc)"],
       ["#norte", "aria-label", "Put north up"], ["#norte", "title", "North up"],
       ["#rotl", "aria-label", "Rotate left"], ["#rotl", "title", "Rotate left (Q)"],
       ["#rotr", "aria-label", "Rotate right"], ["#rotr", "title", "Rotate right (E)"],
@@ -586,6 +685,7 @@ import { conectarFondo, iniciarFondo, fondoListo, drawFondo, recorte, ordenarFon
       ["#buscab", "aria-label", "Search for a place"], ["#buscab", "title", "Search for a place (/)"],
       ["#muestrab", "aria-label", "Take a snapshot"],
       ["#muestrab", "title", "Take a snapshot: pick the format and save or share it (S takes it right away)"],
+      ["#postalb", "aria-label", "Drop a postcard"], ["#postalb", "title", "Drop a postcard with a message on the map"],
       ["#caminar", "aria-label", "Walk"], ["#caminar", "title", "Steer a person through the streets (P)"],
       ["#modos", "aria-label", "Movement mode"],
       ['#modos [data-modo="pie"] span', "text", "Walk"], ['#modos [data-modo="pie"]', "title", "Walk (1)"],
@@ -597,7 +697,7 @@ import { conectarFondo, iniciarFondo, fondoListo, drawFondo, recorte, ordenarFon
       ["#cardx", "aria-label", "Close"], ["#cardx", "title", "Close (Esc)"],
       ["#cardv", "aria-label", "Ride the Metropolitano from this station"],
       ["#viajex", "aria-label", "Get off"], ["#viajex", "title", "Get off (Esc)"],
-      ["#cardw", "text", "Website"], ["#cardl", "text", "View on OpenStreetMap"], ["#carda", "text", "View the flight on adsb.lol"], ["#cardc", "text", "Copy link"], ["#cards", "text", "Follow"],
+      ["#cardw", "text", "Website"], ["#cardl", "text", "View on OpenStreetMap"], ["#carda", "text", "View the flight on adsb.lol"], ["#cardc", "text", "Copy link"], ["#cardp", "text", "Drop postcard"], ["#carde", "text", "Edit note"], ["#cardn", "text", "Cancel"], ["#cardg", "text", "Copy link"], ["#cardta", "aria-label", "Postcard note"], ["#cardta", "placeholder", "Write a short note…"], ["#cards", "text", "Follow"],
       ['.credit a[href^="about"]', "text", "Credits"],
       ['.credit a[href^="about"]', "title", "OpenStreetMap, GEM-15 (Google), Overture Maps Foundation, Open-Meteo, OpenSky and adsb.lol"],
       ["#ayudax", "aria-label", "Close"], ["#ayudax", "title", "Close (Esc)"],
@@ -617,9 +717,12 @@ import { conectarFondo, iniciarFondo, fondoListo, drawFondo, recorte, ordenarFon
     <tr><td>Walk the streets</td><td>Person button; steer with the stick</td><td><kbd>P</kbd>, then <kbd>←</kbd> <kbd>↑</kbd> <kbd>→</kbd> <kbd>↓</kbd> (hold <kbd>Shift</kbd> to run)</td></tr>
     <tr><td>Animation</td><td>Animation button</td><td><kbd>A</kbd></td></tr>
     <tr><td>Miniature effect</td><td>Miniature button</td><td><kbd>M</kbd></td></tr>
+    <tr><td>Ambient sound</td><td>Sound button</td><td><kbd>V</kbd></td></tr>
+    <tr><td>X-Ray mode (heights, traffic, green, routes)</td><td>X-Ray button</td><td><kbd>X</kbd></td></tr>
     <tr><td>Day and night</td><td>Time button</td><td><kbd>N</kbd></td></tr>
     <tr><td>Weather: live, sun or drizzle</td><td>Time button</td><td><kbd>G</kbd></td></tr>
     <tr><td>Take a snapshot (an image to save or share; pick the format from its button)</td><td>Snapshot button</td><td><kbd>S</kbd></td></tr>
+    <tr><td>Drop a postcard with a message on the map</td><td>Pin button or “Drop postcard” on an info card</td><td><kbd>Esc</kbd> cancels</td></tr>
     <tr><td>Show the map tiles</td><td>—</td><td><kbd>C</kbd></td></tr>
     <tr><td>This help</td><td>? button</td><td><kbd>?</kbd></td></tr>`],
       ["#ayuda table + p", "html", 'Map drawn from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> data (ODbL). Heights estimated with <a href="https://developers.google.com/earth-engine/datasets/catalog/projects_climate-and-sustainability_assets_gem-15_v1" target="_blank" rel="noopener">GEM-15</a> (CC-BY 4.0): “This dataset is produced by Google”. Building footprints missing from OSM come from Google Open Buildings via <a href="https://overturemaps.org" target="_blank" rel="noopener">Overture Maps Foundation</a> (CC BY 4.0). Weather and swell from <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0). Planes from <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a> (ODbL) and <a href="https://opensky-network.org" target="_blank" rel="noopener">The OpenSky Network</a>.'],
@@ -1029,8 +1132,10 @@ import { conectarFondo, iniciarFondo, fondoListo, drawFondo, recorte, ordenarFon
     // entera 60 o 120 veces por segundo, sin pausa, calentaba el telefono. Con el fondo cambiando (arrastre,
     // giro, zoom, vuelo) va con el, a todo lo que da la pantalla. El margen de 4 ms es para no perder un cuadro
     // por redondeo: a 60 Hz sale uno de cada dos, a 120 Hz uno de cada cuatro.
-    if (base || !TACTIL || now - lastLive >= LIVE_MS - 4) { setLastLive(now); live(now); }
-    if (scene && (animOn || andando() || viajando() || siguiendo())) schedule();
+    const didLive = base || !TACTIL || now - lastLive >= LIVE_MS - 4;
+    if (didLive) { setLastLive(now); live(now); }
+    if (base || didLive) pasoMuestra(now);
+    if (scene && (animOn || andando() || viajando() || siguiendo() || grabando())) schedule();
   }
 
   // vista quieta: cada cuadro en pixeles enteros, nitido, sin rayas entre vecinos
@@ -1292,34 +1397,48 @@ import { conectarFondo, iniciarFondo, fondoListo, drawFondo, recorte, ordenarFon
   }
 
   function leerDir() {
-    const d = { lugar: "", giro: 0, hora: "", clima: "", fecha: "", v: null };
+    const d = { lugar: "", giro: 0, hora: "", clima: "", fecha: "", rx: "", v: null, pin: null, nota: "" };
     try {
-      for (const parte of decodeURIComponent(location.hash.slice(1)).split("&")) {
-        const i = parte.indexOf("=");
-        if (i < 0) { if (!d.lugar) d.lugar = parte; continue; }
-        const k = parte.slice(0, i), val = parte.slice(i + 1);
+      for (const seg of location.hash.slice(1).split("&")) {
+        if (!seg) continue;
+        const i = seg.indexOf("=");
+        if (i < 0) { if (!d.lugar) d.lugar = decodeURIComponent(seg); continue; }
+        const k = decodeURIComponent(seg.slice(0, i)), val = decodeURIComponent(seg.slice(i + 1));
         if (k === "giro") d.giro = +val || 0;
         else if (k === "hora") d.hora = val;
         else if (k === "clima") d.clima = val;
         else if (k === "fecha") d.fecha = val;
+        else if (k === "rx") d.rx = val;
         else if (k === "v") { const n = val.split(",").map(Number); if (n.length === 3 && n.every(Number.isFinite)) d.v = n; }
+        else if (k === "pin") { const n = val.split(",").map(Number); if ((n.length === 2 || n.length === 3) && n.every(Number.isFinite)) d.pin = [limV(n[0]), limV(n[1]), n[2] || 0]; }
+        else if (k === "m") d.nota = decodificarNota(val);
       }
-    } catch (e) { return { lugar: "", giro: 0, hora: "", clima: "", fecha: "", v: null }; }  // un % suelto en la direccion: se abre el mapa sin mas
+    } catch (e) { return { lugar: "", giro: 0, hora: "", clima: "", fecha: "", rx: "", v: null, pin: null, nota: "" }; }  // un % suelto en la direccion: se abre el mapa sin mas
     return d;
   }
   function dirAhora(conLugar = true) {  // conLugar false: la vista aunque haya algo elegido (la muestra, si no se ve)
-    const out = [], l = conLugar && sel && deItem.get(sel.item);
+    const out = [], post = conLugar && sel?.kind === "m" ? sel.item : null;
+    const l = conLugar && sel && (post ? post.place : deItem.get(sel.item));
     if (l) out.push(l.slug);
-    else if (Math.hypot(view.wx - m.start[0], view.wy - m.start[1]) > 2 || Math.abs(view.z - 0.75) > 0.01)
-      out.push(`v=${Math.round(view.wx)},${Math.round(view.wy)},${+view.z.toFixed(2)}`);
+    else if (post && post.text) {
+      const pz = Math.round(post.z || 0);
+      out.push(`pin=${Math.round(post.x)},${Math.round(post.y)}${pz ? "," + pz : ""}`);
+    }
+    if (post && post.text) out.push("m=" + codificarNota(post.text));
+    if (!l && (Math.hypot(view.wx - (post ? post.x : m.start[0]), view.wy - (post ? post.y : m.start[1])) > 2
+      || Math.abs(view.z - (post ? 1 : 0.75)) > 0.01)) {
+      if (!post || Math.hypot(view.wx - post.x, view.wy - post.y) > 2 || Math.abs(view.z - 1) > 0.05)
+        out.push(`v=${Math.round(view.wx)},${Math.round(view.wy)},${+view.z.toFixed(2)}`);
+    }
     if (cur.heading) out.push("giro=" + cur.heading);
     if (nightMode !== "ahora") out.push("hora=" + (nightMode === "fija" ? fmtHour(hour) : nightMode === "auto" ? "ciclo" : nightMode));
     if (climaModo !== "real") out.push("clima=" + climaModo);
     if (fechaForzada()) out.push("fecha=" + fechaForzada());
+    if (xrayOn) out.push("rx=" + xrayCapa);
     return out.join("&");
   }
   // la direccion sigue a lo que se ve, sin sumar pasos al historial; se escribe cuando el mapa se queda quieto
-  let anotaT = 0, pendiente = "";  // pendiente: el lugar del enlace mientras scene.json no llega
+  let anotaT = 0, pendiente = "", pendienteNota = "";  // pendiente: el lugar del enlace mientras scene.json no llega
   function anotar() { clearTimeout(anotaT); anotaT = setTimeout(escribirDir, 300); }
   function escribirDir() {
     clearTimeout(anotaT);
@@ -1349,6 +1468,10 @@ import { conectarFondo, iniciarFondo, fondoListo, drawFondo, recorte, ordenarFon
   function ponerFecha(val) {  // lo que no se entiende queda en la fecha de verdad
     if (val !== fechaForzada()) forzarFecha(val);
   }
+  function ponerRx(val) {
+    if (XRAY_CAPAS.includes(val)) { if (!xrayOn || xrayCapa !== val) setRadiografia(true, val); }
+    else if (xrayOn) setRadiografia(false);
+  }
   // un #v= fuera de esto se corta: 60 km desde el origen alcanzan los 43 distritos de zonas.py
   // (la esquina mas lejana es la de Pucusana, a unos 41 km; Ancon empieza a 38 km al norte)
   const VLIM = 60000, limV = n => Math.min(VLIM, Math.max(-VLIM, n));
@@ -1358,24 +1481,34 @@ import { conectarFondo, iniciarFondo, fondoListo, drawFondo, recorte, ordenarFon
   }
   // con la escena ya cargada: el lugar que pedia la direccion
   function irPendiente(suave) {
-    const tok = pendiente;
-    pendiente = "";
+    const tok = pendiente, nota = pendienteNota;
+    pendiente = ""; pendienteNota = "";
     if (!tok) return;
     const l = lugarDe(tok);
-    if (l) irA(l, suave);
+    if (l) {
+      irA(l, suave);
+      if (nota) select({ kind: "m", item: crearPostal({ x: Math.round(l.x), y: Math.round(l.y), z: Math.round(techoLugar(l) * 10) / 10, place: l, text: nota }) }, true);
+    }
     else { aviso(T("Ese enlace no lleva a ningún lugar de este mapa.", "That link doesn't lead to any place on this map."), true, true); anotar(); }
   }
   addEventListener("hashchange", () => {  // alguien edito la direccion a mano o siguio un enlace a otro lugar
     const d = leerDir();
     corta();
-    ponerGiro(d.giro, true); ponerHora(d.hora); ponerClima(d.clima); ponerFecha(d.fecha);
-    if (d.lugar) { pendiente = sinLugares ? "" : d.lugar; if (scene) irPendiente(true); }
+    ponerGiro(d.giro, true); ponerHora(d.hora); ponerClima(d.clima); ponerFecha(d.fecha); ponerRx(d.rx);
+    if (d.lugar) { pendiente = sinLugares ? "" : d.lugar; pendienteNota = d.nota; if (scene) irPendiente(true); }
+    else if (d.pin && d.nota) {
+      const [px, py, pz] = d.pin;
+      const vx = d.v ? d.v[0] : px, vy = d.v ? d.v[1] : py, vz = d.v ? d.v[2] : 1;
+      if (matchMedia("(prefers-reduced-motion: reduce)").matches || !despegar(vx, vy, vz)) ponerVista([vx, vy, vz]);
+      select({ kind: "m", item: crearPostal({ x: px, y: py, z: pz, text: d.nota }) }, true);
+    }
     else { if (sel) select(null); if (d.v) ponerVista(d.v); anotar(); }  // anotar: lo que no se entendio se va de la direccion
   });
   function setAnim(on) {
     setAnimOn(on);
     $("vida").setAttribute("aria-pressed", on);
     lastNow = performance.now();
+    actualizarSonido();
     schedule();
   }
 
@@ -1434,6 +1567,7 @@ import { conectarFondo, iniciarFondo, fondoListo, drawFondo, recorte, ordenarFon
     lastNow = now;
     const P = projector();
     drawSea(P);
+    drawRadiografia(P, now);
     if (sel) drawSelection(P, now);
     rutaViaje(P);  // lo que falta del viaje en el Metropolitano, bajo los moviles (visor/viaje.js)
     drawRutaCombi(P);  // la ruta de la combi o micro elegida, bajo los moviles
@@ -1447,6 +1581,7 @@ import { conectarFondo, iniciarFondo, fondoListo, drawFondo, recorte, ordenarFon
     drawFiestas(P, now, advance);  // Navidad y Ano Nuevo segun la fecha (visor/fiestas.js)
     vivoMinimapa();  // el punto de Papa Noel en el minimapa, si se movio
     guia(P, now);  // la flecha de la persona que se maneja, encima de todo
+    actualizarSonido(now);
     if (debugOutlines) drawOutlines(P);
     if (gridOn) { fctx.setTransform(1, 0, 0, 1, 0, 0); drawGrid(); }
   }
@@ -1582,7 +1717,7 @@ import { conectarFondo, iniciarFondo, fondoListo, drawFondo, recorte, ordenarFon
   });
   cv.addEventListener("pointermove", e => {
     const p = pointers.get(e.pointerId);
-    if (!p) { if (e.pointerType === "mouse") hover(e.clientX, e.clientY); return; }
+    if (!p) { if (!postalModo && e.pointerType === "mouse") hover(e.clientX, e.clientY); return; }
     if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 5) press = null;
     if (pointers.size === 2) {
       const [a, b] = [...pointers.values()];
@@ -1613,7 +1748,10 @@ import { conectarFondo, iniciarFondo, fondoListo, drawFondo, recorte, ordenarFon
     const click = press && pointers.size === 1;
     press = null;
     up(e);
-    if (click) select(pickAt(e.clientX * dpr, e.clientY * dpr));
+    if (click) {
+      if (postalModo) abrirEditorEn(puntoEn(e.clientX * dpr, e.clientY * dpr));
+      else select(pickAt(e.clientX * dpr, e.clientY * dpr));
+    }
   });
   cv.addEventListener("pointercancel", e => { press = null; up(e); });
   cv.addEventListener("wheel", e => { e.preventDefault(); zoomAt(Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
@@ -1653,8 +1791,10 @@ import { conectarFondo, iniciarFondo, fondoListo, drawFondo, recorte, ordenarFon
     b.textContent = ok ? T("Enlace copiado", "Link copied") : T("No se pudo copiar", "Couldn't copy");
     setTimeout(() => { b.textContent = T("Copiar enlace", "Copy link"); }, 1800);
   };
-  // sacar una muestra vive en visor/muestra.js; lo que usa de aca (la camara, el pintado, la direccion) se le pasa una vez
-  conectarMuestra({ view, projector, paint, aviso, dirAhora });
+  // sacar una muestra vive en visor/muestra.js; lo que usa de aca (la camara, el pintado, el bucle, la direccion) se le pasa una vez
+  conectarMuestra({ view, projector, paint, aviso, dirAhora, schedule });
+  conectarPostal({ projector, anotar, escribirDir, dirAhora, schedule, redraw, select, aviso, avisoEl, corta });
+  iniciarPostal();
   // el minimapa (visor/minimapa.js) mueve la misma camara: se le pasa como y se lo arranca cuando llega la escena
   conectarMinimapa({ view, lin, heading, corta, redraw, idleSoon, anotar, zoomAt, despegar, zoomEnds });
   // el viaje en el Metropolitano (visor/viaje.js) tambien: la camara sigue al bus como a un avion elegido
@@ -1674,15 +1814,19 @@ import { conectarFondo, iniciarFondo, fondoListo, drawFondo, recorte, ordenarFon
   addEventListener("keydown", e => {
     if (e.ctrlKey || e.metaKey || e.altKey || ayuda.open || busca.open) return;  // con un dialogo abierto las teclas son suyas
     const k = e.key.toLowerCase();
-    if (e.key === "Escape") {  // primero un panel (la muestra o la hora), luego la ficha
-      const h = $("horas");
-      if (!muestras.hidden) { abrirMuestras(false); muestrab.focus(); }
+    if (e.key === "Escape") {  // primero un clip o un panel (la muestra, el volumen, la hora o radiografia), luego la ficha
+      const h = $("horas"), rx = $("radiografias"), so = $("sonidos");
+      if (grabando()) { pararClip(false); muestrab.focus(); }
+      else if (!muestras.hidden) { abrirMuestras(false); muestrab.focus(); }
+      else if (so && !so.hidden) { $("volb").click(); $("volb").focus(); }
+      else if (rx && !rx.hidden) { abrirRadiografia(false); $("radiob").focus(); }
       else if (!h.hidden) { $("hora").click(); $("hora").focus(); }
+      else if (postalModo) modoMarcar(false);
       else if (viajando()) pararViaje();  // bajarse del Metropolitano
       else if (sel || !yo.on) select(null); else setCaminar(false);  // y al final se deja de caminar
       return;
     }
-    if (e.target.tagName === "INPUT") return;  // el deslizador de la hora usa las flechas y las teclas de inicio
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable) return;  // el deslizador o la nota de postal usan las flechas y las teclas de escritura
     const PAN = { arrowleft: [1, 0], arrowright: [-1, 0], arrowup: [0, 1], arrowdown: [0, -1] }[k];
     if (PAN && yo.on) {  // caminando, las flechas llevan a la persona (y la camara la sigue)
       teclas.add(k); setCorre(e.shiftKey);
@@ -1704,6 +1848,7 @@ import { conectarFondo, iniciarFondo, fondoListo, drawFondo, recorte, ordenarFon
     else if (k === "q") rotate(1);
     else if (k === "e") rotate(-1);
     else if (k === "m") $("maqueta").click();
+    else if (k === "x" && !e.repeat) { setRadiografia(!xrayOn); if (!xrayOn) abrirRadiografia(false); }
     else if (k === "+" || k === "=") $("zin").click();
     else if (k === "-") $("zout").click();
     else if (k === "a") $("vida").click();
@@ -1828,6 +1973,11 @@ import { conectarFondo, iniciarFondo, fondoListo, drawFondo, recorte, ordenarFon
   iniciarClima();
   // los aviones de verdad (OpenSky o adsb.lol por api/aviones.py) viven en visor/aviones.js
   iniciarAviones();
+  // paisaje sonoro posicional opcional (visor/sonido.js)
+  conectarSonido({ view, heading, projector });
+  iniciarSonido();
+  conectarRadiografia({ schedule, anotar });
+  iniciarRadiografia();
   Object.defineProperties(window.tinyLima, {
     hour: { get: () => hour, set: setHour, enumerable: true },
     // pintan ya, salvo en medio de un giro (ahi el cuadro puede no estar todavia): entonces en el proximo cuadro
@@ -1846,6 +1996,14 @@ import { conectarFondo, iniciarFondo, fondoListo, drawFondo, recorte, ordenarFon
     // la de verdad) y lo que se ve: { fecha, ahora, activas: [claves], navidad: {...}, fuegos: {...} }
     setFecha: { value: f => { forzarFecha(f); anotar(); anim ? schedule() : paint(); return fechaForzada(); }, enumerable: true },
     fiestas: { get: () => ({ fecha: fechaForzada(), ahora: ahora().toString(), ...fiestas() }), enumerable: true },
+    radiografia: { get: () => ({ on: xrayOn, capa: xrayCapa }), enumerable: true },
+    setRadiografia: { value: (on, capa) => { setRadiografia(on, capa); anim ? schedule() : paint(); return { on: xrayOn, capa: xrayCapa }; }, enumerable: true },
+    setRadiografiaGem: { value: on => { setGemOnly(on); anim ? schedule() : paint(); return on; }, enumerable: true },
+    sonido: { value: Object.defineProperties({}, {
+      estado: { get: sonidoEstado, enumerable: true },
+      set: { value: setSonido, enumerable: true },
+      volumen: { value: setVolumen, enumerable: true },
+    }), enumerable: true },
   });
 
   // la escena (edificios, calles, senderos) llega despues del primer cuadro: no retrasa el mapa
@@ -1873,8 +2031,8 @@ import { conectarFondo, iniciarFondo, fondoListo, drawFondo, recorte, ordenarFon
   const dir0 = leerDir();
   if (dir0.lugar) {
     // se espera la escena (poco: 3 s) antes del primer cuadro, para no pedir los del Parque Kennedy y despues los del lugar
-    pendiente = dir0.lugar; quieto = true;
-    try { ponerGiro(dir0.giro, false); ponerHora(dir0.hora); ponerClima(dir0.clima); ponerFecha(dir0.fecha); } catch (e) { console.error("direccion", e); }
+    pendiente = dir0.lugar; pendienteNota = dir0.nota; quieto = true;
+    try { ponerGiro(dir0.giro, false); ponerHora(dir0.hora); ponerClima(dir0.clima); ponerFecha(dir0.fecha); ponerRx(dir0.rx); } catch (e) { console.error("direccion", e); }
     const sc = await Promise.race([escena.catch(() => null), new Promise(r => setTimeout(r, 3000, null))]);
     quieto = false;
     try {
@@ -1882,12 +2040,16 @@ import { conectarFondo, iniciarFondo, fondoListo, drawFondo, recorte, ordenarFon
     } catch (e) { console.error("lugares", e); }
   } else {
     try {
-      ponerGiro(dir0.giro, false); ponerHora(dir0.hora); ponerClima(dir0.clima); ponerFecha(dir0.fecha);
+      ponerGiro(dir0.giro, false); ponerHora(dir0.hora); ponerClima(dir0.clima); ponerFecha(dir0.fecha); ponerRx(dir0.rx);
       if (dir0.v) { view.wx = limV(dir0.v[0]); view.wy = limV(dir0.v[1]); view.z = Math.min(ZMAX, Math.max(ZMIN, dir0.v[2])); zoomEnds(); }
+      else if (dir0.pin && dir0.nota) { view.wx = dir0.pin[0]; view.wy = dir0.pin[1]; view.z = 1; zoomEnds(); }
     } catch (e) { console.error("direccion", e); }
   }
   resize();  // primero el tamano: load(cur) pide solo los cuadros que caen en pantalla
   load(cur);
+  if (!dir0.lugar && dir0.pin && dir0.nota) {
+    select({ kind: "m", item: crearPostal({ x: dir0.pin[0], y: dir0.pin[1], z: dir0.pin[2], text: dir0.nota }) }, true);
+  }
   anotar();  // la direccion queda como el visor la entendio (sin lo que sobraba)
   escena.then(sc => {
     try { indexar(sc, zonas); } catch (e) { setSinLugares(true); console.error("lugares", e); }  // sin indice no hay buscador, pero si autos y fichas

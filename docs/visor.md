@@ -18,6 +18,7 @@ El HTML, el CSS y el núcleo del JS están en `index.html`, en un `<script type=
 | `visor/caminar.js` | La persona que se maneja por las calles, con la cámara detrás. |
 | `visor/viaje.js` | [Viajar entre zonas](#viajar-entre-zonas) en el Metropolitano: el bus propio, la cámara que lo sigue, la lista del minimapa y de la ficha, el aviso de arriba. |
 | `visor/noche.js` | Día y noche: la hora y su modo, el tinte, las luces y los controles de la hora. |
+| `visor/sonido.js` | Paisaje sonoro posicional opcional (Web Audio API): olas en la Costa Verde, tráfico en avenidas grandes y turbinas del aeropuerto. |
 | `visor/clima.js` | El clima: lo pide a Open-Meteo (o lo simula según la fecha), el modo (real, sol o garúa) y su control. No dibuja. |
 | `visor/garua.js` | La garúa: el velo gris de la panza de burro (`#cielo`), la neblina del mar y la llovizna. |
 | `visor/fechas.js` | Las [fechas del calendario](#fechas-del-calendario): qué fiesta toca (`FIESTAS`, `fiestasEn()`) y la fecha forzada (`ahora()`, `forzarFecha()`). No dibuja ni importa nada. |

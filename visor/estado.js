@@ -26,6 +26,10 @@ export function setAnimOn(on) { animOn = on; }
 export let sel = null;
 export function setSel(s) { sel = s; }
 
+// modo de marcar un punto para dejar una postal en el mapa
+export let postalModo = false;
+export function setPostalModo(v) { postalModo = !!v; }
+
 // pantalla tactil: ahi la capa viva va a 30 cuadros por segundo (LIVE_MS entre uno y otro)
 export const TACTIL = matchMedia("(pointer: coarse)").matches, LIVE_MS = 1000 / 30;
 // cuando se pinto la capa viva por ultima vez (0: que se pinte en el proximo cuadro)

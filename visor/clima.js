@@ -165,7 +165,7 @@ function ponerEtiqueta() {
 export function iniciarClima() {
   for (const b of botones) b.onclick = () => setClimaModo(b.dataset.clima);
   addEventListener("keydown", e => {
-    if (e.ctrlKey || e.metaKey || e.altKey || e.target.tagName === "INPUT" || $("ayuda").open || $("busca").open || e.key.toLowerCase() !== "g") return;
+    if (e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable || $("ayuda").open || $("busca").open || e.key.toLowerCase() !== "g") return;
     setClimaModo(CLIMA_MODOS[(CLIMA_MODOS.indexOf(climaModo) + 1) % CLIMA_MODOS.length]);
   });
   // lo guardado, si es reciente, se usa tal cual y se pide recien cuando toque; si no, el simulado mientras llega

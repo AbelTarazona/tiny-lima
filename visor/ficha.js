@@ -16,6 +16,7 @@ import { estacionDe, ponerViajeFicha } from "./viaje.js";
 import { cars, cats, viva } from "./transito.js";
 import { hiddenTiny, moverBox, occluders } from "./moviles.js";
 import { enElAire, fichaParapente, parapentes } from "./parapentes.js";
+import { abrirEditorLugar, drawPostalPin, pickPostal, renderPostalCard } from "./postal.js";
 
 // lo que viene de index.html (la proyeccion del cuadro, la direccion de la pagina y el bucle): se conecta una vez, al cargar
 let projector, anotar, schedule;
@@ -74,6 +75,7 @@ function drawRing(P, o, rx, ry, now, out) {
 
 // seleccion
 export function drawSelection(P, now, out = fctx) {  // out: de noche tambien se copia encima del tinte
+  if (sel.kind === "m") return drawPostalPin(P, now, out);
   if (sel.kind === "s") return drawSurferSel(P, now, out);
   if (sel.kind === "a") return drawAvionSel(P, now, out);
   const u = ISO_S * P.unit;
@@ -190,6 +192,8 @@ function pickTransito(P, sx, sy) {
 export function pickAt(sx, sy) {
   const P = projector();
   if (!P) return null;
+  const pm = pickPostal(P, sx, sy);
+  if (pm) return pm;
   const av = pickAvion(P, sx, sy) || pickAeropuerto(P, sx, sy);  // vuelan por encima de todo: primero los de verdad, después los simulados
   if (av) return av;
   if (!scene) return null;
@@ -231,6 +235,16 @@ export function showCard(s) {
   const card = $("card");
   document.body.classList.toggle("ficha", !!s);
   if (!s) { card.hidden = true; return; }
+  if (s.kind === "m") {
+    renderPostalCard(s.item);
+    card.hidden = false;
+    document.body.style.setProperty("--credh", document.querySelector(".credit").offsetHeight + "px");
+    document.body.style.setProperty("--cardh", card.offsetHeight + "px");
+    return;
+  }
+  $("cardm").hidden = true;
+  $("carded").hidden = true;
+  $("carde").hidden = true;
   const t = s.item.t || {}, rows = [];
   let title, kind, avion = null, linea = null;
   if (s.kind === "a") {
@@ -338,6 +352,9 @@ export function showCard(s) {
   vuelo.hidden = !avion?.enlace;
   if (avion?.enlace) vuelo.href = avion.enlace;
   $("cardc").hidden = !navigator.clipboard || !deItem.has(s.item);  // un surfista no tiene dirección propia
+  const pBtn = $("cardp");
+  pBtn.hidden = !(s.kind === "b" || s.kind === "p");
+  pBtn.onclick = pBtn.hidden ? null : () => abrirEditorLugar(s);
   ponerViajeFicha(linea);  // una estacion: la lista para viajar a otra
   const seg = $("cards");
   if (seg) {

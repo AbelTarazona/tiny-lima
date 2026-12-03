@@ -31,13 +31,13 @@ function velo(gris, nivel) {
   veloCss = css; veloStops = stops.map(([p, al]) => [p, `rgba(${c},${al})`]);
   veloEl.style.backgroundImage = css;
 }
-// para snapshot() y la muestra (desde nightOver): el mismo velo, sobre el lienzo
-export function cieloOver(g) {
+// para snapshot(), la muestra y clips: el mismo velo, sobre el lienzo (o su recorte desde sy, con alto total vh)
+export function cieloOver(g, sy = 0, vh = g.canvas.height) {
   if (!veloStops) return;
-  const H = g.canvas.height, gr = g.createLinearGradient(0, 0, 0, H);
+  const gr = g.createLinearGradient(0, -sy, 0, vh - sy);
   for (const [p, c] of veloStops) gr.addColorStop(p, c);
   g.setTransform(1, 0, 0, 1, 0, 0);
-  g.fillStyle = gr; g.fillRect(0, 0, g.canvas.width, H);
+  g.fillStyle = gr; g.fillRect(0, 0, g.canvas.width, g.canvas.height);
 }
 
 // ======== la neblina del mar ========

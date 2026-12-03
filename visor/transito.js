@@ -26,6 +26,7 @@ export const cars = [], walkers = [], cats = [];
 export const trafico = { trabados: 0, salidas: 0, enRojo: 0 };
 // las rutas de combis y micros (simuladas, de rutas.js): cada vehiculo de ruta lleva o.rt y sus cuentas propias
 export const rutas = [];
+export let redVial = [];
 const SPEED = { motorway: 15, motorway_link: 9, trunk: 13, primary: 11, primary_link: 8, secondary: 10,
   secondary_link: 8, tertiary: 9, tertiary_link: 7, residential: 7, unclassified: 7, living_street: 4, busway: 15 };
 const RANK = { motorway: 4, trunk: 4, primary: 3.5, busway: 3, secondary: 3, tertiary: 2, primary_link: 1.5,
@@ -245,7 +246,8 @@ export function setupScene(sc) {
   kennedy = sc.parks.find(pk => /Kennedy/.test(pk.name));
 
   // trafico: autos por todas las calles, buses por las avenidas; el carril del Metropolitano es solo de sus articulados
-  const allRoads = graph(sc.roads, true), roads = allRoads.filter(e => e.L.hw !== "busway");
+  redVial = graph(sc.roads, true);
+  const roads = redVial.filter(e => e.L.hw !== "busway");
   armarCruces(roads);
   const total = roads.reduce((s, e) => s + e.len, 0);
   const anyRoad = sampler(roads, e => e.len * (RANK[e.L.hw] || 1));
@@ -260,7 +262,7 @@ export function setupScene(sc) {
     cars.push(spawn({ car: true, bus: true, len: 12, wid: 2.5, zp: 1.4, vf: rnd(0.9, 1.05), pick: anyBus, laneSign: 1 }));
   }
   setupRutas(roads, bbs);
-  setupMetro(sc, allRoads.filter(e => e.L.hw === "busway"));
+  setupMetro(sc, redVial.filter(e => e.L.hw === "busway"));
   // gente: casi toda en los senderos de los parques, algo en las veredas (sin invadir ciclovias)
   const walks = graph(sc.walks.filter(w => w.hw !== "cycleway"), false);
   const inPark = walks.filter(e => e.L.pk), other = walks.filter(e => !e.L.pk);

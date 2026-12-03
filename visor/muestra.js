@@ -1,16 +1,16 @@
-// Sacar una muestra: la tarjeta de lo que se ve, con la franja de la marca, y el menu para elegir su formato. Ver docs/visor.md.
+// Sacar una muestra: la tarjeta de lo que se ve, con la franja de la marca, el menu para elegir su formato y
+// la grabacion de clips cortos (5-8 s en WebM). Ver docs/visor.md.
 import { T } from "./idioma.js";
 import { $, cv, fx } from "./lienzos.js";
-import { LOW_Z, sel, anim, vuelo, shown } from "./estado.js";
-import { zDe } from "./aviones.js";
+import { LOW_Z, sel, anim, animOn, vuelo, shown } from "./estado.js";
+import { zDe, LAT0, LON0 } from "./aviones.js";
 import { hour, phaseName, fmtHour, nightOver } from "./noche.js";
 import { deItem } from "./lugares.js";
-import { LAT0, LON0 } from "./aviones.js";
 
-// lo que viene de index.html (la camara, el pintado y la direccion): se conecta una vez, al cargar
-let view, projector, paint, aviso, dirAhora;
+// lo que viene de index.html (la camara, el pintado, el bucle y la direccion): se conecta una vez, al cargar
+let view, projector, paint, aviso, dirAhora, schedule;
 export function conectarMuestra(d) {
-  ({ view, projector, paint, aviso, dirAhora } = d);
+  ({ view, projector, paint, aviso, dirAhora, schedule } = d);
 }
 
 // ======== sacar una muestra ========
@@ -82,46 +82,38 @@ function franja(W, d) {
 const MUESTRA_FUENTES = ["800 24px Anybody", "24px Tiny5", '500 12px "Martian Mono"', '600 12px "Martian Mono"'];
 // los formatos de la tarjeta: proporcion (ancho / alto) y el ancho al que tiene que llegar
 const FORMATOS = { apaisada: { r: 3 / 2, meta: 1200 }, vertical: { r: 4 / 5, meta: 1080 }, historia: { r: 9 / 16, meta: 1080 } };
-// la tarjeta de lo que se ve ahora: { blob, nombre, url, titulo, ancho, alto, formato }. formato: apaisada,
-// vertical, historia o auto (vertical si la pantalla es mas alta que ancha, si no apaisada)
-export async function muestra(formato = "auto") {
-  for (let t = 0; (anim || vuelo) && t < 80; t++) await new Promise(r => setTimeout(r, 50));  // que termine el giro o el vuelo
-  if (!shown) throw new Error("el mapa todavía no se ve");
-  await Promise.all(MUESTRA_FUENTES.map(f => document.fonts.load(f)));
-  paint();  // fondo, capa viva y luces del mismo instante
-  // 1) la vista entera en pixeles del lienzo, con las capas en el orden de la pantalla; el color de la
-  // maqueta va solo en el fondo y la capa viva, como en el CSS (el desenfoque no: tapa lo que se quiere mostrar)
-  const full = document.createElement("canvas"); full.width = cv.width; full.height = cv.height;
-  const fg = full.getContext("2d");
-  if (document.body.classList.contains("maqueta")) fg.filter = "saturate(1.35) contrast(1.06)";
-  fg.drawImage(cv, 0, 0); fg.drawImage(fx, 0, 0); fg.filter = "none";
-  nightOver(fg);
-  // 2) los datos: todo sale de la pagina (letrero, ficha, direccion), nada es propio de una ciudad
-  const sign = document.querySelector(".sign"), l = sel && deItem.get(sel.item);
-  // el punto de lo elegido (un surfista no tiene direccion propia pero si donde esta) y donde cae en pantalla;
-  // si quedo fuera de la vista, la tarjeta no lo nombra: solo muestra lo que se ve
+const limpio = t => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
+function focoElegido() {
+  const l = sel && deItem.get(sel.item);
   const P = projector(), pt = l ? [l.x, l.y, l.z || 0]
     : sel && typeof sel.item?.x === "number" ? [sel.item.x, sel.item.y, sel.kind === "s" ? LOW_Z : sel.kind === "a" ? zDe(sel.item) : (sel.item.z || 0)]
     : null;
   const en = pt && P && P.p(...pt), ve = en && en[0] >= 0 && en[1] >= 0 && en[0] <= cv.width && en[1] <= cv.height;
+  return { l, pt, en, ve };
+}
+function datosMuestra({ l, pt, ve }) {
+  const sign = document.querySelector(".sign");
   const titulo = ve && !$("card").hidden ? $("cardt").textContent.trim() : "";
   const [lat, lon] = ve ? aLatLon(pt[0], pt[1]) : aLatLon(view.wx, view.wy);
   const raiz = document.querySelector('link[rel="canonical"]')?.href || location.href.split("#")[0];
   const dir = dirAhora(ve), url = raiz + (dir ? "#" + dir : "");
   const css = getComputedStyle(document.documentElement), papel = getComputedStyle($("card"));
   const v = (s, n) => s.getPropertyValue(n).trim();
-  const d = {
-    tiny: sign.querySelector(".wm i").textContent, ciudad: sign.querySelector(".wm b").textContent.toUpperCase(),
-    sub: sign.querySelector(".tag")?.textContent.trim() || "", titulo,
-    datos: `${gms(lat, "N", "S")} · ${gms(lon, "E", T("O", "W"))} · ${phaseName(hour)} ${fmtHour(hour)}`,
-    enlace: url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, ""),
-    wk: +v(css, "--wm-k") || 1, ancho: anchoDe(+v(css, "--wm-wdth") || 100),
-    C: { bg: v(css, "--bg"), ink: v(css, "--ink"), dim: v(css, "--dim"), acc: v(css, "--accent"),
-      papel: v(papel, "--papel"), tinta: v(papel, "--tinta") },  // de noche la ficha trae su papel mas apagado
+  return {
+    url, titulo,
+    d: {
+      tiny: sign.querySelector(".wm i").textContent, ciudad: sign.querySelector(".wm b").textContent.toUpperCase(),
+      sub: sign.querySelector(".tag")?.textContent.trim() || "", titulo,
+      datos: `${gms(lat, "N", "S")} · ${gms(lon, "E", T("O", "W"))} · ${phaseName(hour)} ${fmtHour(hour)}`,
+      enlace: url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, ""),
+      wk: +v(css, "--wm-k") || 1, ancho: anchoDe(+v(css, "--wm-wdth") || 100),
+      C: { bg: v(css, "--bg"), ink: v(css, "--ink"), dim: v(css, "--dim"), acc: v(css, "--accent"),
+        papel: v(papel, "--papel"), tinta: v(papel, "--tinta") },  // de noche la ficha trae su papel mas apagado
+    },
   };
-  // 3) el recorte: la proporcion del formato, lo mas grande que entre en pantalla y centrado en lo elegido.
-  // s: cuantas veces se agranda cada pixel, el entero mas chico con el que la tarjeta llega al ancho del
-  // formato (1200 px la apaisada, 1080 las otras); asi una red social no la agranda despues con suavizado
+}
+function medirTarjeta(formato, d) {
   const VW = cv.width, VH = cv.height, tope = Math.min(VW, 2560);
   const fmt = FORMATOS[formato] ? formato : VH > VW ? "vertical" : "apaisada", { r, meta } = FORMATOS[fmt];
   let s, cw, ch, F, H, yF;
@@ -135,31 +127,217 @@ export async function muestra(formato = "auto") {
   } else {
     for (s = Math.max(1, Math.ceil(meta / tope)); ; s++) {
       cw = tope; F = franja(cw * s, d);
-      // pantalla baja para la proporcion: manda el alto (la franja depende del ancho, por eso se mide de nuevo)
       for (let i = 0; i < 8 && Math.round((cw * s / r - F.h) / s) > VH; i++) {
         cw = Math.min(tope, Math.floor((VH * s + F.h) * r / s)); F = franja(cw * s, d);
       }
       ch = Math.max(1, Math.min(VH, Math.round((cw * s / r - F.h) / s)));
-      if (cw * s >= meta || s >= 8) break;  // si al achicarse no llega, cada pixel se agranda una vez mas
+      if (cw * s >= meta || s >= 8) break;
     }
     H = ch * s + F.h; yF = ch * s;
   }
-  // lo elegido cae al centro de lo que se ve libre: en la historia, entre el borde de arriba y la franja
+  return { fmt, s, cw, ch, F, H, yF };
+}
+function origenRecorte(cw, ch, yF, s, fmt, en, ve) {
+  const VW = cv.width, VH = cv.height;
   const [cx, cy] = ve ? en : [VW / 2, VH / 2], yc = fmt === "historia" ? yF / 2 / s : ch / 2;
-  const sx = Math.round(Math.min(VW - cw, Math.max(0, cx - cw / 2))), sy = Math.round(Math.min(VH - ch, Math.max(0, cy - yc)));
+  return [
+    Math.round(Math.max(0, Math.min(Math.max(0, VW - cw), cx - cw / 2))),
+    Math.round(Math.max(0, Math.min(Math.max(0, VH - ch), cy - yc))),
+  ];
+}
+// compone unicamente el recorte (sx, sy, cw, ch) en el scratch `sg` con todas las capas en su orden
+function componerRecorte(sg, sx, sy, cw, ch) {
+  sg.setTransform(1, 0, 0, 1, 0, 0);
+  sg.globalCompositeOperation = "source-over";
+  sg.globalAlpha = 1;
+  sg.clearRect(0, 0, cw, ch);
+  if (document.body.classList.contains("maqueta")) sg.filter = "saturate(1.35) contrast(1.06)";
+  sg.drawImage(cv, -sx, -sy); sg.drawImage(fx, -sx, -sy); sg.filter = "none";
+  nightOver(sg, sx, sy, cv.height);
+}
+// la tarjeta de lo que se ve ahora: { blob, nombre, url, titulo, ancho, alto, formato }. formato: apaisada,
+// vertical, historia o auto (vertical si la pantalla es mas alta que ancha, si no apaisada)
+export async function muestra(formato = "auto") {
+  for (let t = 0; (anim || vuelo) && t < 80; t++) await new Promise(r => setTimeout(r, 50));  // que termine el giro o el vuelo
+  if (!shown) throw new Error("el mapa todavía no se ve");
+  await Promise.all(MUESTRA_FUENTES.map(f => document.fonts.load(f)));
+  paint();  // fondo, capa viva y luces del mismo instante
+  const foco = focoElegido(), { url, titulo, d } = datosMuestra(foco);
+  const { fmt, s, cw, ch, F, H, yF } = medirTarjeta(formato, d);
+  const [sx, sy] = origenRecorte(cw, ch, yF, s, fmt, foco.en, foco.ve);
+  const sc = document.createElement("canvas"); sc.width = cw; sc.height = ch;
+  componerRecorte(sc.getContext("2d"), sx, sy, cw, ch);
   const c = document.createElement("canvas"); c.width = cw * s; c.height = H;
   const g = c.getContext("2d");
   g.imageSmoothingEnabled = false;
-  g.drawImage(full, sx, sy, cw, ch, 0, 0, cw * s, ch * s);
+  g.drawImage(sc, 0, 0, cw, ch, 0, 0, cw * s, ch * s);
   F.pinta(g, yF);
   const blob = await new Promise((ok, mal) => c.toBlob(b => b ? ok(b) : mal(new Error("toBlob no devolvió nada")), "image/png"));
-  const limpio = t => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-  const nombre = `${limpio(d.tiny + " " + d.ciudad)}-${ve && l ? l.slug : "muestra"}${fmt === "historia" ? "-historia" : ""}.png`;
+  const nombre = `${limpio(d.tiny + " " + d.ciudad)}-${foco.ve && foco.l ? foco.l.slug : "muestra"}${fmt === "historia" ? "-historia" : ""}.png`;
   return { blob, nombre, url, titulo: titulo || `${d.tiny} ${d.ciudad}`, ancho: c.width, alto: c.height, formato: fmt };
 }
+
+// ======== clip animado en WebM (5-8 s) ========
+const CLIP_MIN = 5000, CLIP_MAX = 8000, CLIP_FPS = 30, CLIP_BPS = 6_000_000;
+const CLIP_MIMES = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"];
+const clipMime = () => typeof MediaRecorder !== "undefined" ? CLIP_MIMES.find(t => MediaRecorder.isTypeSupported(t)) || "" : "";
+export const clipSoportado = () => !!clipMime() && typeof HTMLCanvasElement.prototype.captureStream === "function";
+
+let rec = null;  // estado activo mientras se graba un clip
+export const grabando = () => !!rec;
+
+function bajarBlob(blob, nombre) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = nombre;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+}
+function actualizarClipUI(ms) {
+  const seg = Math.min(8, Math.floor(ms / 1000));
+  $("clipt").textContent = `0:0${seg} / 0:08`;
+  const stopBtn = $("clipstop");
+  const listo = ms >= CLIP_MIN;
+  stopBtn.disabled = !listo;
+  stopBtn.setAttribute("aria-disabled", !listo);
+  stopBtn.title = listo ? T("Detener y guardar el clip", "Stop and save the clip")
+    : T("Espera al menos 5 s para guardar", "Wait at least 5 s to save");
+}
+function pintarFranjaCache(r) {
+  const g = r.fc.getContext("2d");
+  g.clearRect(0, 0, r.fc.width, r.fc.height);
+  r.F.pinta(g, 0);
+}
+function volcarCuadro(r) {
+  const foco = focoElegido();
+  if (foco.ve) [r.sx, r.sy] = origenRecorte(r.cw, r.ch, r.yF, r.s, r.fmt, foco.en, true);
+  else {
+    r.sx = Math.max(0, Math.min(Math.max(0, cv.width - r.cw), r.sx));
+    r.sy = Math.max(0, Math.min(Math.max(0, cv.height - r.ch), r.sy));
+  }
+  const claveFranja = `${fmtHour(hour)}|${document.body.classList.contains("noche")}`;
+  if (claveFranja !== r.claveFranja) {
+    r.claveFranja = claveFranja;
+    const { d } = datosMuestra(foco);
+    r.F = franja(r.cw * r.s, d);
+    if (r.fc.height !== r.F.h) { r.fc.height = r.F.h; if (r.fmt === "historia") r.yF = r.ch * r.s - Math.round(r.ch * r.s * 250 / 1920) - r.F.h; }
+    pintarFranjaCache(r);
+  }
+  componerRecorte(r.sg, r.sx, r.sy, r.cw, r.ch);
+  r.g.imageSmoothingEnabled = false;
+  r.g.drawImage(r.sc, 0, 0, r.cw, r.ch, 0, 0, r.cw * r.s, r.ch * r.s);
+  r.g.drawImage(r.fc, 0, r.yF);
+  r.track?.requestFrame?.();
+}
+// llamado desde tick() en index.html despues de pintar un cuadro
+export function pasoMuestra(now) {
+  if (!rec) return;
+  const elapsed = now - rec.t0;
+  actualizarClipUI(elapsed);
+  if (elapsed >= CLIP_MAX) { pararClip(true); return; }
+  if (now - rec.lastFrame >= 1000 / CLIP_FPS - 2) {
+    rec.lastFrame = now;
+    volcarCuadro(rec);
+  }
+}
+export function pararClip(guardar = true) {
+  if (!rec) return;
+  const r = rec;
+  rec = null;
+  clearInterval(r.tickId);
+  $("clipbar").hidden = true;
+  for (const b of [muestrab, muestrago, muestraclip]) b.removeAttribute("aria-busy");
+  if (!guardar) {
+    r.cancelado = true;
+    try { if (r.mr.state !== "inactive") r.mr.stop(); } catch {}
+    for (const t of r.stream.getTracks()) t.stop();
+    return;
+  }
+  try { if (r.mr.state !== "inactive") r.mr.stop(); } catch {}
+}
+export async function grabarClip() {
+  if (rec || sacando) return;
+  if (!shown) { aviso(T("El mapa todavía no se ve.", "The map isn't visible yet."), true, true); return; }
+  const mime = clipMime();
+  if (!mime || typeof HTMLCanvasElement.prototype.captureStream !== "function") {
+    aviso(T("Tu navegador no permite grabar clips WebM.", "Your browser can't record WebM clips."), true, true);
+    return;
+  }
+  sacando = true;
+  for (const b of [muestrab, muestrago, muestraclip]) b.setAttribute("aria-busy", "true");
+  try {
+    for (let t = 0; (anim || vuelo) && t < 80; t++) await new Promise(r => setTimeout(r, 50));
+    await Promise.all(MUESTRA_FUENTES.map(f => document.fonts.load(f)));
+    paint();
+    const foco = focoElegido(), { d } = datosMuestra(foco);
+    const { fmt, s, cw, ch, F, H, yF } = medirTarjeta(formato || "auto", d);
+    const [sx, sy] = origenRecorte(cw, ch, yF, s, fmt, foco.en, foco.ve);
+    const sc = document.createElement("canvas"); sc.width = cw; sc.height = ch;
+    const fc = document.createElement("canvas"); fc.width = cw * s; fc.height = F.h;
+    const c = document.createElement("canvas"); c.width = cw * s; c.height = H;
+    const nombre = `${limpio(d.tiny + " " + d.ciudad)}-${foco.ve && foco.l ? foco.l.slug : "muestra"}${fmt === "historia" ? "-historia" : ""}.webm`;
+
+    // probar captureStream(0) con requestFrame(); si no existe requestFrame, usar captureStream(CLIP_FPS)
+    let stream = c.captureStream(0), track = stream.getVideoTracks()[0];
+    if (!track || typeof track.requestFrame !== "function") {
+      for (const t of stream.getTracks()) t.stop();
+      stream = c.captureStream(CLIP_FPS);
+      track = null;
+    }
+    const mr = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: CLIP_BPS });
+    const chunks = [];
+    mr.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+
+    const now = performance.now();
+    const r = rec = {
+      fmt, s, cw, ch, F, yF, sx, sy,
+      sc, sg: sc.getContext("2d"), fc, c, g: c.getContext("2d"),
+      claveFranja: `${fmtHour(hour)}|${document.body.classList.contains("noche")}`,
+      stream, track, mr, chunks, nombre, cancelado: false,
+      t0: now, lastFrame: now, tickId: 0,
+    };
+    pintarFranjaCache(r);
+    volcarCuadro(r);
+
+    mr.onstop = () => {
+      for (const t of r.stream.getTracks()) t.stop();
+      if (r.cancelado || !r.chunks.length) return;
+      const blob = new Blob(r.chunks, { type: r.mr.mimeType || mime });
+      bajarBlob(blob, r.nombre);
+      aviso(`${T("Clip guardado", "Clip saved")}: <code>${r.nombre}</code>`, true, true);
+    };
+    mr.onerror = () => {
+      pararClip(false);
+      aviso(T("No se pudo grabar el clip.", "Couldn't record the clip."), true, true);
+    };
+
+    if (!muestras.hidden) abrirMuestras(false);
+    $("clipbar").hidden = false;
+    actualizarClipUI(0);
+    mr.start(250);
+    // respaldo por si la escena esta quieta (!animOn): mantiene el reloj de la barra y el tope de 8 s
+    r.tickId = setInterval(() => {
+      if (!rec) return;
+      const el = performance.now() - rec.t0;
+      actualizarClipUI(el);
+      if (el >= CLIP_MAX) pararClip(true);
+    }, 200);
+    if (!animOn) aviso(T("La animación está pausada: puedes mover o girar el mapa durante el clip.",
+      "Animation is paused: you can pan or rotate the map during the clip."), true, true);
+    schedule?.();
+  } catch (e) {
+    console.warn("clip:", e);
+    pararClip(false);
+    aviso(T("No se pudo grabar el clip.", "Couldn't record the clip."), true, true);
+  } finally {
+    sacando = false;
+    if (!rec) for (const b of [muestrab, muestrago, muestraclip]) b.removeAttribute("aria-busy");
+  }
+}
+
 // el panel: el boton de la muestra lo abre; ahi se elige el formato y se saca. El formato elegido queda para
 // la proxima vez y para la tecla S; sin elegir, va segun la pantalla
-export const FMTS = Object.keys(FORMATOS), muestras = $("muestras"), muestrab = $("muestrab"), muestrago = $("muestrago");
+export const FMTS = Object.keys(FORMATOS), muestras = $("muestras"), muestrab = $("muestrab"),
+  muestrago = $("muestrago"), muestraclip = $("muestraclip");
 const fmtBtns = [...muestras.querySelectorAll("[data-fmt]")];
 let formato = null;
 try { const f = localStorage.getItem("tinyLima.muestra"); if (FMTS.includes(f)) formato = f; } catch {}
@@ -190,17 +368,21 @@ export function iniciarMuestras() {
     for (const o of fmtBtns) o.setAttribute("aria-pressed", o === b);
     try { localStorage.setItem("tinyLima.muestra", formato); } catch {}
   };
-  muestrab.onclick = () => abrirMuestras(muestras.hidden);
+  muestrab.onclick = () => { if (!rec) abrirMuestras(muestras.hidden); };
   muestrago.onclick = () => sacarMuestra();  // sin nada antes: el menu de compartir necesita el toque reciente
+  muestraclip.onclick = () => grabarClip();
+  $("clipstop").onclick = () => { if (rec && performance.now() - rec.t0 >= CLIP_MIN) pararClip(true); };
+  $("clipx").onclick = () => pararClip(false);
   $("hora").addEventListener("click", () => { if (!muestras.hidden) abrirMuestras(false); });
   addEventListener("resize", () => { if (!muestras.hidden) ubicarMuestras(); });
+  document.addEventListener("visibilitychange", () => { if (document.hidden && rec) pararClip(false); });
 }
 // sacarla: en un telefono, al menu de compartir; si no se puede (o en una computadora), se descarga el PNG
 let sacando = false;
 export async function sacarMuestra() {
-  if (sacando) return;
+  if (sacando || rec) return;
   sacando = true;
-  for (const b of [muestrab, muestrago]) b.setAttribute("aria-busy", "true");
+  for (const b of [muestrab, muestrago, muestraclip]) b.setAttribute("aria-busy", "true");
   const listo = () => { if (muestras.hidden) return; abrirMuestras(false); if (muestras.contains(document.activeElement)) muestrab.focus(); };
   try {
     const t = await muestra(formato || "auto"), file = new File([t.blob], t.nombre, { type: "image/png" });
@@ -208,14 +390,11 @@ export async function sacarMuestra() {
       try { await navigator.share({ files: [file], title: t.titulo, text: t.url }); listo(); return; }
       catch (e) { if (e.name === "AbortError") return; }  // otro error (p. ej. se vencio el gesto): se descarga
     }
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(t.blob); a.download = t.nombre;
-    document.body.append(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    bajarBlob(t.blob, t.nombre);
     listo();
     aviso(`${T("Muestra guardada", "Snapshot saved")}: <code>${t.nombre}</code>`, true, true);
   } catch (e) {
     console.warn("muestra:", e);
     aviso(T("No se pudo sacar la muestra.", "Couldn't take the snapshot."), true, true);
-  } finally { sacando = false; for (const b of [muestrab, muestrago]) b.removeAttribute("aria-busy"); }
+  } finally { sacando = false; for (const b of [muestrab, muestrago, muestraclip]) b.removeAttribute("aria-busy"); }
 }

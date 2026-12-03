@@ -707,6 +707,64 @@ prueba("modos", "Caminar, bici, tabla y parapente se mueven sin errores", async 
   return det.join("; ");
 });
 
+prueba("postal", "Postales con mensaje en la URL: crear, abrir por hash, mover sin perder y cerrar", async () => {
+  const doc = W.document;
+  const origHash = W.location.hash;
+  try {
+    // 1. Abrir lugar y dejar postal desde su ficha
+    if (!TL.ir("huaca-pucllana")) falla("no encontró huaca-pucllana");
+    await fijar();
+    const btnP = doc.getElementById("cardp");
+    if (btnP.hidden) falla(`no apareció 'Dejar postal' (sel=${TL.sel?.kind})`);
+    btnP.click();
+    const ta = doc.getElementById("cardta"), save = doc.getElementById("cardg");
+    if (doc.getElementById("carded").hidden) falla("no abrió el editor de postal");
+
+    // Escribir texto con tildes, saltos, & y = (también teclas que son atajos: a, n, g, m)
+    const msg = "Café en Kennedy & sol = alegría ☀️\nSegunda línea";
+    ta.focus();
+    ta.value = msg;
+    ta.dispatchEvent(new W.Event("input", { bubbles: true }));
+    ta.dispatchEvent(new W.KeyboardEvent("keydown", { key: "a", bubbles: true }));
+    ta.dispatchEvent(new W.KeyboardEvent("keydown", { key: "n", bubbles: true }));
+    save.click();
+
+    const dirLugar = TL.dir();
+    if (!dirLugar.startsWith("huaca-pucllana&m=")) falla(`hash inesperado para lugar: ${dirLugar}`);
+    if (doc.getElementById("cardm").textContent !== msg) falla("el texto mostrado no coincide con lo escrito");
+
+    // 2. Abrir una postal de punto libre por hashchange
+    const b64 = dirLugar.split("m=")[1].split("&")[0];
+    W.location.hash = `#pin=140,-90,12&m=${b64}`;
+    await new Promise(r => setTimeout(r, 120));
+    TL.paint();
+    if (TL.sel?.kind !== "m" || TL.sel.item.x !== 140 || TL.sel.item.y !== -90 || TL.sel.item.z !== 12) {
+      falla(`no cargó el pin desde el hash: ${JSON.stringify(TL.sel)}`);
+    }
+    if (doc.getElementById("cardm").textContent !== msg) falla("no decodificó el mensaje del hash");
+
+    // 3. Mover la vista conserva la postal en la dirección
+    TL.view.wx += 25;
+    TL.paint();
+    const dirMov = TL.dir();
+    if (!dirMov.includes("pin=140,-90,12") || !dirMov.includes(`m=${b64}`)) {
+      falla(`se perdió la postal al mover la cámara: ${dirMov}`);
+    }
+
+    // 4. Cerrar limpia la selección y la postal del hash
+    doc.getElementById("cardx").click();
+    if (TL.sel) falla("no se limpió sel al cerrar la postal");
+    if (TL.dir().includes("m=")) falla(`el hash conservó m= tras cerrar: ${TL.dir()}`);
+    return "lugar + punto libre + UTF-8/Base64url + cierre";
+  } finally {
+    W.location.hash = origHash || "#parque-kennedy";
+    await new Promise(r => setTimeout(r, 80));
+    doc.getElementById("cardx")?.click();
+    TL.ir("parque-kennedy");
+    await fijar();
+  }
+});
+
 prueba("sinerrores", "Sin errores en la consola durante las pruebas", async () => {
   if (TL.errores.length) falla(TL.errores.slice(0, 5).join("\n"));
   return "ninguno";
