@@ -371,7 +371,7 @@ function empezar(P) {
   }
   const tr = cruce(zonas[i] || [cx, cy, cx, cy], [cx, cy], rnd(0, TAU), r);
   // con la animacion, entra por el borde de la pantalla; sin ella, quieto al medio
-  santa = { tr, s: animOn ? Math.max(0, tr.s0 - r) : tr.s0, tau: 0, k: Math.max(0, orden.indexOf(i)), t: 0, saludo: !saludoHecho, visto: false };
+  santa = { tr, s: animOn ? Math.max(0, tr.s0 - r) : tr.s0, tau: 0, k: Math.max(0, orden.indexOf(i)), t: 0, saludo: !saludoHecho, saludoR: r };
   ubicar();
 }
 function ubicar() {
@@ -404,9 +404,9 @@ function moverSanta(P, dt) {
 // solo en la primera pasada por la pantalla se dirige hacia la camara (gira un poco hacia ti, sube y crece) y luego se aleja
 function santaVista(P) {
   const o = santa, zBase = o.z + 1.5 * Math.sin(o.t * 1.7);
-  if (!o.saludo) return { esc: ESC, z: zBase, ang: o.ang };
-  const [sx, sy] = P.p(o.x, o.y, o.z);
-  const d = Math.hypot((sx - fx.width / 2) / (fx.width * 0.65 || 1), (sy - fx.height / 2) / (fx.height * 0.65 || 1));
+  if (!o.saludo || !animOn) return { esc: ESC, z: zBase, ang: o.ang };
+  const d = Math.abs(o.s - o.tr.s0) / (o.saludoR || 1);
+  if (o.s > o.tr.s0 && d >= 1) { o.saludo = false; saludoHecho = true; return { esc: ESC, z: zBase, ang: o.ang }; }
   const c = Math.max(0, 1 - d), k = c * c * (3 - 2 * c);
   let diff = Math.atan2(P.dir[1], P.dir[0]) - o.ang;
   while (diff > Math.PI) diff -= TAU;
@@ -419,11 +419,8 @@ function drawSanta(g, P, col, noche) {
   const at = (f, l) => [o.x + (ca * f - sa * l) * esc, o.y + (sa * f + ca * l) * esc];
   const Z = h => z + h * esc;
   const [sx, sy] = P.p(o.x, o.y, z), m = 40 * esc * u;
-  if (sx < -m || sx > fx.width + m || sy < -m || sy > fx.height + m) {
-    if (o.saludo && o.visto) { o.saludo = false; saludoHecho = true; }
-    santaVisto = false; return;
-  }
-  santaVisto = true; o.visto = true;
+  if (sx < -m || sx > fx.width + m || sy < -m || sy > fx.height + m) { santaVisto = false; return; }
+  santaVisto = true;
   // renos: dos por pareja; Rudolph solo, adelante
   const renos = [];
   for (const f of [3.4, 5.2, 7.0, 8.8]) for (const l of [-0.5, 0.5]) renos.push([f, l, false]);
