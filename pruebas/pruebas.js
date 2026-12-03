@@ -363,9 +363,16 @@ prueba("avion", "Un avión se toca en las 8 vistas y su ficha se cierra cuando s
       if (i < 7) TL.select(null);
     }
     det.push("elegido y con ficha en las 8 vistas");
-    // la cámara lo sigue: se elige con la vista corrida 180 m y, al simular, la vista va detrás hasta tenerlo al
-    // centro (en pantalla angosta un 10 % más arriba, por la ficha); mover el mapa a mano la suelta
+    // la cámara lo sigue al pulsar «Seguir»: se elige con la vista corrida 180 m; sin pulsar «Seguir» no se mueve,
+    // y al pulsarlo va detrás hasta tenerlo al centro; mover el mapa a mano la suelta
     TL.select(null); TL.view.wx -= 150; TL.view.wy += 100; TL.select({ kind: "a", item: o }, true);
+    const seg = W.document.getElementById("cards");
+    if (seg.hidden || seg.getAttribute("aria-pressed") !== "false") falla("el botón Seguir no apareció apagado en la ficha del avión");
+    const antes = [TL.view.wx, TL.view.wy];
+    TL.step(0.5);
+    if (TL.view.wx !== antes[0] || TL.view.wy !== antes[1]) falla("la cámara siguió al avión antes de pulsar Seguir");
+    seg.click();
+    if (seg.getAttribute("aria-pressed") !== "true") falla("al pulsar Seguir no quedó activo");
     const lejos = Math.round(Math.hypot(o.x - TL.view.wx, o.y - TL.view.wy));
     TL.step(3);
     const [ax, ay] = TL.proj().p(o.x, o.y, zd(o.z)), cx = W.innerWidth / 2, cy = W.innerHeight / 2 - (W.innerWidth <= 600 ? 0.1 * W.innerHeight : 0);
@@ -375,6 +382,7 @@ prueba("avion", "Un avión se toca en las 8 vistas y su ficha se cierra cuando s
     const v0 = [TL.view.wx, TL.view.wy];
     TL.step(1);
     if (TL.view.wx !== v0[0] || TL.view.wy !== v0[1]) falla("después de mover el mapa a mano la cámara sigue yendo detrás del avión");
+    if (seg.getAttribute("aria-pressed") !== "false") falla("al soltar la cámara el botón Seguir no volvió a apagado");
     det.push(`la cámara lo siguió ${lejos} m hasta ${off} px del centro y se soltó al mover el mapa`);
     // se va: una respuesta sin él, y el reloj de verdad (step llama a simAviones) hasta que se desvanece
     TL.cargarAviones({ t: t + 1, fuente: "muestra", aviones: [] });
@@ -584,6 +592,119 @@ prueba("viaje", "El Metropolitano lleva de Domingo Orué (Miraflores) a México 
     [v.wx, v.wy, v.z] = antes;
     await quieta();
   }
+});
+
+// Cámara a bordo: elegir cualquier entidad móvil (auto, combi, gato del Kennedy, parapente) y seguirla;
+// en las combis, además se dibuja su ruta sobre el mapa en #fx.
+prueba("abordo", "Cámara a bordo: elegir móviles, seguirlos y dibujar la ruta de las combis en #fx", async () => {
+  await fijar();
+  TL.setHour(12);
+  await quieta();
+  const dpr = W.devicePixelRatio || 1, det = [];
+  const seg = W.document.getElementById("cards"), card = W.document.getElementById("card");
+  try {
+    const probar = async (nombre, o, zOff) => {
+      TL.select(null);
+      TL.view.wx = o.x; TL.view.wy = o.y; TL.view.z = 2;
+      await quieta();
+      await pintar(1);
+      const [sx, sy] = TL.proj().p(o.x, o.y, (o.z || 0) + zOff);
+      TL.pick(sx / dpr, sy / dpr);
+      if (!TL.sel || TL.sel.item !== o) falla(`${nombre}: pick no lo eligió (eligió ${TL.sel?.kind || "nada"})`);
+      if (card.hidden || seg.hidden) falla(`${nombre}: la ficha o el botón Seguir quedaron ocultos`);
+      TL.view.wx -= 100; TL.view.wy += 80;
+      seg.click();
+      TL.step(2.5);
+      const [ax, ay] = TL.proj().p(o.x, o.y, (o.z || 0) + zOff);
+      const cx = W.innerWidth / 2, cy = W.innerHeight / 2 - (W.innerWidth <= 600 ? 0.1 * W.innerHeight : 0);
+      const off = Math.round(Math.hypot(ax / dpr - cx, ay / dpr - cy));
+      if (off > 20) falla(`${nombre}: la cámara no lo siguió (quedó a ${off} px del centro)`);
+      TL.view.wx += 200;
+      TL.step(0.5);
+      if (seg.getAttribute("aria-pressed") !== "false") falla(`${nombre}: al arrastrar el mapa no se soltó Seguir`);
+      det.push(nombre);
+    };
+
+    const combi = TL.cars.find(c => c.rt && TL.viva(c));
+    if (!combi) falla("no hay ninguna combi viva");
+    await probar("combi", combi, combi.zp || 1.1);
+
+    // comprobar que la ruta de la combi se dibuja en #fx
+    TL.select({ kind: "c", item: combi }, true);
+    const fxCtx = W.document.getElementById("fx").getContext("2d");
+    const origStroke = fxCtx.stroke;
+    let trazos = 0;
+    fxCtx.stroke = function () { if (this.lineWidth >= 2 * dpr) trazos++; return origStroke.apply(this, arguments); };
+    try { TL.paint(); } finally { fxCtx.stroke = origStroke; }
+    if (trazos < 2) falla(`la ruta de la combi no se dibujó en #fx (${trazos} trazos)`);
+    det.push("ruta de combi en #fx");
+
+    const auto = TL.cars.find(c => !c.bus && TL.viva(c));
+    if (!auto) falla("no hay ningún auto vivo");
+    await probar("auto", auto, auto.zp || 0.6);
+
+    const gato = TL.cats[0];
+    if (!gato) falla("no hay gatos en el Parque Kennedy");
+    await probar("gato", gato, gato.zp || 0.25);
+
+    const para = TL.parapentes.find(p => p.z > 0);
+    if (!para) falla("no hay parapentes");
+    await probar("parapente", para, 3);
+  } finally {
+    TL.select(null);
+    TL.setNight("ahora");
+    await fijar();
+  }
+  return det.join("; ");
+});
+
+prueba("modos", "Caminar, bici, tabla y parapente se mueven sin errores", async () => {
+  const det = [];
+  try {
+    TL.caminar(true, "pie");
+    if (!TL.persona || TL.persona.modo !== "pie") falla("no entró a pie");
+    const p0 = [TL.persona.x, TL.persona.y];
+    TL.mando(1, 0, false); TL.step(1);
+    const dPie = Math.hypot(TL.persona.x - p0[0], TL.persona.y - p0[1]);
+    if (dPie < 1) falla("a pie no avanzó");
+    det.push(`pie ${dPie.toFixed(1)} m/s`);
+
+    if (!TL.setModo("bici") || TL.persona.modo !== "bici") falla("no cambió a bici");
+    const b0 = [TL.persona.x, TL.persona.y];
+    TL.mando(1, 0, false); TL.step(1);
+    const dBici = Math.hypot(TL.persona.x - b0[0], TL.persona.y - b0[1]);
+    if (dBici <= dPie) falla(`bici (${dBici.toFixed(1)}) no fue más rápida que pie (${dPie.toFixed(1)})`);
+    det.push(`bici ${dBici.toFixed(1)} m/s`);
+
+    // Costa Verde: tabla y parapente (buscamos una playa o vamos al malecón)
+    const surfista = TL.surfers[0];
+    if (surfista) {
+      TL.encuadre(surfista.x, surfista.y, 2);
+      if (!TL.setModo("tabla") || TL.persona.modo !== "tabla") falla("no cambió a tabla");
+      const t0 = [TL.persona.x, TL.persona.y];
+      TL.mando(0, -1, false); TL.step(1);
+      const dTabla = Math.hypot(TL.persona.x - t0[0], TL.persona.y - t0[1]);
+      if (dTabla < 0.5) falla("en tabla no remó");
+      det.push(`tabla ${dTabla.toFixed(1)} m/s`);
+    }
+
+    const para = TL.parapentes[0];
+    if (para) {
+      TL.encuadre(para.x, para.y, 1.5);
+      if (!TL.setModo("parapente") || TL.persona.modo !== "parapente") falla("no cambió a parapente");
+      const g0 = [TL.persona.x, TL.persona.y, TL.persona.z];
+      TL.mando(1, 0, false); TL.step(1.5);
+      const dPara = Math.hypot(TL.persona.x - g0[0], TL.persona.y - g0[1]);
+      if (dPara < 2 || TL.persona.z <= 0) falla("en parapente no planeó");
+      det.push(`parapente ${dPara.toFixed(1)} m (z=${TL.persona.z.toFixed(1)})`);
+    }
+  } finally {
+    TL.mando(0, 0, false);
+    TL.caminar(false);
+    TL.ir("parque-kennedy");
+    await fijar();
+  }
+  return det.join("; ");
 });
 
 prueba("sinerrores", "Sin errores en la consola durante las pruebas", async () => {

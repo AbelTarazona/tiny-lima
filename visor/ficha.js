@@ -1,18 +1,21 @@
 // La seleccion y la ficha: que hay bajo el cursor, su contorno encendido y la tarjeta con sus datos. Ver docs/visor.md.
 import { T } from "./idioma.js";
 import { $, NEON, cv, fctx, filo, fx } from "./lienzos.js";
-import { LIVE_MS, LOW_Z, PLAT, TACTIL, animOn, dpr, metroSt, scene, sel, setSel, vuelo } from "./estado.js";
-import { PLATO, maxTop, onPlat } from "./terreno.js";
-import { SURF_STATE, drawSurferSel, pickSurfer } from "./mar.js";
+import { ISO_S, LIVE_MS, LOW_Z, PLAT, TACTIL, animOn, dpr, metroSt, scene, sel, setSel, vuelo } from "./estado.js";
+import { PLATO, maxTop, onGround, onPlat } from "./terreno.js";
+import { SURF_STATE, drawSurferSel, pickSurfer, surfers } from "./mar.js";
 import { TYPE, tipoParque, useOf } from "./etiquetas.js";
 import { app, invL } from "./proyeccion.js";
 import { area2, drawOccluded, gridQuery, overlap, prismPts, rayPrism, sbox, treeBox } from "./siluetas.js";
 import { deItem } from "./lugares.js";
-import { inPoly } from "./util.js";
+import { inPoly, lift, rgb } from "./util.js";
 import { ubicarMuestras } from "./muestra.js";
 import { aviones, drawAvionSel, fichaAvion, pickAvion, zDe } from "./aviones.js";
 import { fichaSimulado, pickAeropuerto, simulados } from "./aeropuerto.js";
 import { estacionDe, ponerViajeFicha } from "./viaje.js";
+import { cars, cats, viva } from "./transito.js";
+import { hiddenTiny, moverBox, occluders } from "./moviles.js";
+import { enElAire, parapentes } from "./parapentes.js";
 
 // lo que viene de index.html (la proyeccion del cuadro, la direccion de la pagina y el bucle): se conecta una vez, al cargar
 let projector, anotar, schedule;
@@ -20,10 +23,85 @@ export function conectarFicha(d) {
   ({ projector, anotar, schedule } = d);
 }
 
+export const esMovil = s => !!s && (s.kind === "a" || s.kind === "v" || s.kind === "s" || s.kind === "c" || s.kind === "g");
+
+export function drawRutaCombi(P) {
+  if (sel?.kind !== "c" || !sel.item?.rt?.tramos?.length) return;
+  const o = sel.item, tr = o.rt.tramos, col = rgb(o.rt.librea.franjas[0]), g = fctx;
+  const idx = Math.max(0, tr.indexOf(o.e));
+  const trazar = (segs, alpha) => {
+    if (!segs.length) return;
+    g.beginPath();
+    let prev = null;
+    for (const e of segs) {
+      if (e.a !== prev) g.moveTo(...P.p(e.a.x, e.a.y, e.a.z || 0));
+      g.lineTo(...P.p(e.b.x, e.b.y, e.b.z || 0));
+      prev = e.b;
+    }
+    g.globalAlpha = alpha;
+    g.lineWidth = 5 * dpr; g.strokeStyle = "rgba(14, 13, 19, .75)"; g.stroke();
+    g.lineWidth = 2.4 * dpr; g.strokeStyle = col; g.stroke();
+  };
+  g.save();
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.lineJoin = g.lineCap = "round";
+  trazar(tr.slice(0, idx), 0.38);
+  trazar(tr.slice(idx), 0.88);
+  for (const [nd, r] of [[tr[0].a, 3.2 * dpr], [tr[tr.length - 1].b, 4.5 * dpr]]) {
+    const [x, y] = P.p(nd.x, nd.y, nd.z || 0);
+    g.globalAlpha = 0.95;
+    g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2);
+    g.fillStyle = "#f4f1e8"; g.fill();
+    g.lineWidth = 1.6 * dpr; g.strokeStyle = col; g.stroke();
+  }
+  g.restore();
+}
+
+function drawRing(P, o, rx, ry, now, out) {
+  const pulse = animOn ? 0.82 + 0.18 * Math.sin(now / 280) : 1;
+  const Q = lift(P, o.z || 0), glow = 10 * dpr;
+  const bb = moverBox(P, o), occ = occluders(P, o, bb, P.depth(o.x, o.y));
+  const ring = g => {
+    const [cx, cy] = Q.p(o.x, o.y, 0);
+    g.beginPath(); g.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+    filo(g, 2 * dpr);
+    g.lineWidth = 2 * dpr; g.strokeStyle = `rgba(${NEON},${0.95 * pulse})`; g.shadowColor = `rgba(${NEON},.9)`; g.shadowBlur = glow; g.stroke();
+  };
+  const W = fx.width, H = fx.height, ob = [Math.max(0, bb[0] - 4 * glow), Math.max(0, bb[1] - 4 * glow), Math.min(W, bb[2] + 4 * glow), Math.min(H, bb[3] + 4 * glow)];
+  if (ob[2] <= ob[0] || ob[3] <= ob[1]) return;
+  if (occ.length) drawOccluded(P, ob, occ, ring, out); else { out.save(); ring(out); out.restore(); }
+}
+
 // seleccion
 export function drawSelection(P, now, out = fctx) {  // out: de noche tambien se copia encima del tinte
   if (sel.kind === "s") return drawSurferSel(P, now, out);
   if (sel.kind === "a") return drawAvionSel(P, now, out);
+  const u = ISO_S * P.unit;
+  if (sel.kind === "c") {
+    const o = sel.item, l = (o.len || 4) * 0.65;
+    return drawRing(P, o, Math.max(6 * dpr, l * u), Math.max(3 * dpr, l * 0.5 * u), now, out);
+  }
+  if (sel.kind === "g") {
+    return drawRing(P, sel.item, Math.max(5 * dpr, 1.4 * u), Math.max(2.5 * dpr, 0.7 * u), now, out);
+  }
+  if (sel.kind === "v") {
+    const o = sel.item, pulse = animOn ? 0.82 + 0.18 * Math.sin(now / 280) : 1;
+    const [cx, cy] = P.p(o.x, o.y, (o.z || 0) + 3);
+    const [px, py] = P.p(o.x, o.y, onGround(o.x, o.y) ? 0 : LOW_Z);
+    const r = Math.max(10 * dpr, 6.5 * u);
+    const fn = g => {
+      g.beginPath(); g.moveTo(cx, cy + r * 0.62); g.lineTo(px, py);
+      g.setLineDash([3 * dpr, 4 * dpr]); g.lineWidth = 1.2 * dpr; g.strokeStyle = `rgba(${NEON},${0.55 * pulse})`; g.stroke();
+      g.setLineDash([]);
+      g.beginPath(); g.ellipse(cx, cy, r, r * 0.62, 0, 0, Math.PI * 2);
+      filo(g, 2 * dpr);
+      g.lineWidth = 2 * dpr; g.strokeStyle = `rgba(${NEON},${0.95 * pulse})`; g.shadowColor = `rgba(${NEON},.9)`; g.shadowBlur = 10 * dpr; g.stroke();
+    };
+    const bb = moverBox(P, o), occ = occluders(P, o, bb, P.depth(o.x, o.y));
+    if (occ.length) drawOccluded(P, [Math.max(0, bb[0] - 20 * dpr), Math.max(0, bb[1] - 20 * dpr), Math.min(fx.width, bb[2] + 20 * dpr), Math.min(fx.height, bb[3] + 20 * dpr)], occ, fn, out);
+    else { out.save(); fn(out); out.restore(); }
+    return;
+  }
   const pulse = animOn ? 0.82 + 0.18 * Math.sin(now / 280) : 1;
   const W = fx.width, H = fx.height, glow = 10 * dpr;
   if (sel.kind === "p") {
@@ -78,6 +156,36 @@ export function drawSelection(P, now, out = fctx) {  // out: de noche tambien se
   }, out);
 }
 
+function pickParapente(P, sx, sy) {
+  let best = null, bd = Infinity;
+  for (const o of parapentes) {
+    if (!enElAire(o) || !viva(o)) continue;
+    const [x, y] = P.p(o.x, o.y, (o.z || 0) + 3), d = Math.hypot(x - sx, y - sy);
+    const r = Math.max((TACTIL ? 20 : 12) * dpr, 7 * ISO_S * P.unit);
+    if (d < r && d / r < bd && !hiddenTiny(P, { ...o, zp: 3 }, P.depth(o.x, o.y))) { bd = d / r; best = o; }
+  }
+  return best && { kind: "v", item: best };
+}
+function pickTransito(P, sx, sy) {
+  let best = null, bd = Infinity, bk = null;
+  const u = ISO_S * P.unit;
+  for (const o of cars) {
+    if (!viva(o) || o.fuera) continue;
+    const ca = Math.cos(o.ang) * (o.len || 4) * 0.45, sa = Math.sin(o.ang) * (o.len || 4) * 0.45, z = (o.z || 0) + (o.zp || 0.6);
+    const [ax, ay] = P.p(o.x + ca, o.y + sa, z), [bx, by] = P.p(o.x - ca, o.y - sa, z);
+    const dx = bx - ax, dy = by - ay, k = Math.max(0, Math.min(1, ((sx - ax) * dx + (sy - ay) * dy) / (dx * dx + dy * dy || 1)));
+    const d = Math.hypot(sx - ax - dx * k, sy - ay - dy * k), r = Math.max((TACTIL ? 18 : 10) * dpr, (o.wid || 2) * 0.7 * u);
+    if (d < r && d / r < bd && !hiddenTiny(P, o, P.depth(o.x, o.y))) { bd = d / r; best = o; bk = "c"; }
+  }
+  for (const o of cats) {
+    if (!viva(o) || o.fuera) continue;
+    const [x, y] = P.p(o.x, o.y, (o.z || 0) + o.zp), d = Math.hypot(x - sx, y - sy);
+    const r = Math.max((TACTIL ? 16 : 9) * dpr, 1.5 * u);
+    if (d < r && d / r < bd && !hiddenTiny(P, o, P.depth(o.x, o.y))) { bd = d / r; best = o; bk = "g"; }
+  }
+  return best && { kind: bk, item: best };
+}
+
 // que hay bajo un punto de la pantalla: el edificio que el rayo de vista toca primero, si no, el parque
 export function pickAt(sx, sy) {
   const P = projector();
@@ -85,8 +193,12 @@ export function pickAt(sx, sy) {
   const av = pickAvion(P, sx, sy) || pickAeropuerto(P, sx, sy);  // vuelan por encima de todo: primero los de verdad, después los simulados
   if (av) return av;
   if (!scene) return null;
+  const pp = pickParapente(P, sx, sy);
+  if (pp) return pp;
   const sf = pickSurfer(P, sx, sy);
   if (sf) return sf;
+  const tr = pickTransito(P, sx, sy);
+  if (tr) return tr;
   const [gx, gy] = app(invL(P.G), sx - P.ex, sy - P.ey), [dx, dy] = P.dir;
   // el rayo de vista sale del suelo de abajo (LOW_Z) y sube hacia la camara; (gx,gy) es donde cruza z = 0
   const t0 = LOW_Z / 1.2, lx = gx + dx * t0, ly = gy + dy * t0, T = (maxTop - LOW_Z) / 1.2;
@@ -129,6 +241,35 @@ export function showCard(s) {
     title = T("Surfista", "Surfer"); kind = "Costa Verde";
     rows.push([T("Ahora", "Now"), SURF_STATE[s.item.state]], [T("Playa", "Beach"), s.item.spot],
       [T("Tabla", "Board"), `${(2.1 * 3.28).toFixed(0)} ${T("pies", "ft")}`]);
+  } else if (s.kind === "v") {
+    const o = s.item;
+    title = T("Parapente", "Paraglider"); kind = T("Malecón de Miraflores", "Miraflores Cliff");
+    rows.push([T("Altura", "Altitude"), `${Math.round(o.z || 0)} m`],
+      [T("Ahora", "Now"), o.turn >= 0 ? T("Virando hacia el mar", "Turning toward the sea") : T("Planeando sobre el malecón", "Soaring along the cliff")]);
+  } else if (s.kind === "g") {
+    const o = s.item;
+    title = T("Gato", "Cat"); kind = "Parque Kennedy";
+    rows.push([T("Ahora", "Now"), o.wait > 0 ? T("Descansando", "Resting") : T("Caminando por el parque", "Walking in the park")]);
+  } else if (s.kind === "c") {
+    const o = s.item, via = o.e?.L?.n || T("Calle", "Street"), vel = `${Math.round((o.v || 0) * 3.6)} km/h`;
+    const est = o.wait > 0 ? (o.metro ? T("En estación", "At station") : T("Recogiendo pasajeros", "Picking up passengers"))
+      : o.pare > 0 ? T("En el pare", "At stop sign")
+      : (o.v || 0) < 0.3 ? T("Detenido", "Stopped") : T("En marcha", "Moving");
+    if (o.rt) {
+      const tp = { combi: "Combi", coaster: "Coaster", micro: "Micro" }[o.rt.tipo] || T("Ruta", "Route");
+      kind = `${tp} · ${o.rt.codigo}`;
+      title = o.rt.nombre;
+      rows.push([T("Vía", "Street"), via], [T("Velocidad", "Speed"), vel], [T("Ahora", "Now"), est]);
+      if (o.rt.avenidas?.length) rows.push([T("Recorrido", "Route"), o.rt.avenidas.join(" → ")]);
+    } else if (o.metro) {
+      kind = "Metropolitano";
+      title = T("Bus articulado", "Articulated bus");
+      rows.push([T("Vía", "Street"), "Vía Expresa"], [T("Velocidad", "Speed"), vel], [T("Ahora", "Now"), est]);
+    } else {
+      kind = o.bus ? T("Transporte", "Transit") : T("Tránsito", "Traffic");
+      title = o.bus ? T("Bus urbano", "City bus") : T("Auto", "Car");
+      rows.push([T("Vía", "Street"), via], [T("Velocidad", "Speed"), vel], [T("Ahora", "Now"), est]);
+    }
   } else if (s.kind === "p") {
     title = s.item.name || t.name || T("Parque", "Park");
     kind = tipoParque(t);
@@ -197,56 +338,103 @@ export function showCard(s) {
   if (avion?.enlace) vuelo.href = avion.enlace;
   $("cardc").hidden = !navigator.clipboard || !deItem.has(s.item);  // un surfista no tiene dirección propia
   ponerViajeFicha(linea);  // una estacion: la lista para viajar a otra
+  const seg = $("cards");
+  if (seg) {
+    seg.hidden = !esMovil(s);
+    if (!seg.hidden) {
+      const on = siguiendo(s.item);
+      seg.setAttribute("aria-pressed", on);
+      seg.textContent = on ? T("Siguiendo", "Following") : T("Seguir", "Follow");
+      seg.onclick = () => seguir(!siguiendo());
+    } else seg.onclick = null;
+  }
   card.hidden = false;
   document.body.style.setProperty("--credh", document.querySelector(".credit").offsetHeight + "px");  // la etiqueta va encima del crédito, que en pantallas angostas ocupa dos o tres líneas
   document.body.style.setProperty("--cardh", card.offsetHeight + "px");  // en pantallas angostas las herramientas suben
 }
-// un avión elegido se mueve: su ficha se rehace cada segundo si cambió lo que dice, y se cierra cuando ya no está
+// una entidad elegida se mueve: su ficha se rehace cada segundo si cambió lo que dice, y se cierra cuando ya no está
 let fichaT = 0, fichaTxt = "";
+function movilVivo(s) {
+  if (!s) return false;
+  if (s.kind === "a") return (s.item.sim ? simulados : aviones).includes(s.item);
+  if (s.kind === "v") return enElAire(s.item);
+  if (s.kind === "s") return !s.item.fuera;
+  if (s.kind === "c") return cars.includes(s.item);
+  if (s.kind === "g") return cats.includes(s.item);
+  return true;
+}
 export function seguirFicha(now) {
-  if (sel?.kind !== "a") return;
-  if (!(sel.item.sim ? simulados : aviones).includes(sel.item)) return select(null);
+  if (!esMovil(sel)) return;
+  if (!movilVivo(sel)) return select(null);
   if (now - fichaT < 1000) return;
   fichaT = now;
-  const txt = JSON.stringify(sel.item.sim ? fichaSimulado(sel.item) : fichaAvion(sel.item));
+  let txt;
+  if (sel.kind === "a") txt = JSON.stringify(sel.item.sim ? fichaSimulado(sel.item) : fichaAvion(sel.item));
+  else if (sel.kind === "v") txt = `${Math.round(sel.item.z || 0)}|${sel.item.turn >= 0}`;
+  else if (sel.kind === "s") txt = sel.item.state;
+  else if (sel.kind === "g") txt = `${sel.item.wait > 0}`;
+  else txt = `${sel.item.e?.L?.n || ""}|${Math.round((sel.item.v || 0) * 3.6)}|${sel.item.wait > 0}|${sel.item.pare > 0}`;
   if (txt !== fichaTxt) { fichaTxt = txt; showCard(sel); }
 }
-// ---- la cámara sigue al avión elegido ----
-// Va con él (lo que se movió desde el paso anterior) y además, de a poco, lo trae al centro de la pantalla a la altura
-// a la que se dibuja; en una pantalla angosta un poco más arriba, que abajo está la ficha. Lo que mueva la cámara sin
-// cambiar el zoom (arrastrar, las flechas, el minimapa, el botón de inicio, caminar) la suelta hasta que se elija otro
-// avión; acercar o alejar no. Con dedos en la pantalla o durante un vuelo de la cámara, espera.
-let view, pointers, screenToWorld, redraw, tidy;
+// ---- «Cámara a bordo»: la cámara sigue a la entidad móvil elegida cuando se pulsa «Seguir» ----
+// Va con ella (lo que se movió desde el paso anterior) y de a poco la trae al centro de la pantalla a la altura
+// a la que se dibuja; en pantalla angosta un poco más arriba para no taparla con la ficha. Mover el mapa a mano sin
+// cambiar el zoom la suelta; acercar o alejar y girar no.
+let view, pointers, screenToWorld, redraw, tidy, corta, soltar, pararViaje;
 export function conectarCamara(d) {
-  ({ view, pointers, screenToWorld, redraw, tidy } = d);
+  ({ view, pointers, screenToWorld, redraw, tidy, corta, soltar, pararViaje } = d);
 }
-let cam = null, camT = 0, camLimpia = 0;
-// desde el bucle, con su propio reloj (en celular a 30 por segundo, como caminar: seguirlo repinta el fondo)
+let cam = null, camT = 0, camLimpia = 0, camOn = false;
+export const siguiendo = (o = sel?.item) => camOn && esMovil(sel) && sel.item === o;
+export function seguir(on = !camOn) {
+  if (!esMovil(sel)) on = false;
+  camOn = !!on;
+  cam = null;
+  if (camOn) {
+    camT = 0;
+    corta?.();
+    soltar?.();
+    pararViaje?.();
+  }
+  const seg = $("cards");
+  if (seg && !seg.hidden) {
+    seg.setAttribute("aria-pressed", camOn);
+    seg.textContent = camOn ? T("Siguiendo", "Following") : T("Seguir", "Follow");
+  }
+  redraw?.();
+  schedule?.();
+}
+function zDeSel(s) {
+  if (s.kind === "a") return zDe(s.item);
+  if (s.kind === "v") return (s.item.z || 0) + 3;
+  if (s.kind === "s") return LOW_Z;
+  return s.item.z || 0;
+}
+// desde el bucle, con su propio reloj (en celular a 30 por segundo, como caminar: seguirla repinta el fondo)
 export function seguirCamara(now) {
-  if (sel?.kind !== "a") { cam = null; camT = 0; return; }
+  if (!camOn || !esMovil(sel)) { cam = null; camT = 0; return; }
   if (TACTIL && camT && now - camT < LIVE_MS - 4) return;
   const dt = camT ? Math.min(0.1, Math.max(0, (now - camT) / 1000)) : 0;
   camT = now;
   pasoCamara(dt);
 }
 export function pasoCamara(dt) {
-  const o = sel?.kind === "a" ? sel.item : null;
+  const o = camOn && esMovil(sel) ? sel.item : null;
   if (!o || !view) { cam = null; return; }
   if (cam?.o !== o) cam = { o };
   if (cam.suelta) return;
   const guarda = () => { cam.wx = view.wx; cam.wy = view.wy; cam.z = view.z; };
   // movida a mano más de 8 px desde el último paso (o desde antes de poner los dedos) sin cambiar el zoom: se suelta.
-  // Lo poco que corre un dedo al tocar o antes de que llegue el segundo de un pellizco no cuenta
   const mpp = Math.hypot(...screenToWorld(1, 0));  // metros por px
-  if (cam.z === view.z && Math.hypot(view.wx - cam.wx, view.wy - cam.wy) > 8 * mpp) { cam.suelta = true; return; }
+  if (cam.z === view.z && Math.hypot(view.wx - cam.wx, view.wy - cam.wy) > 8 * mpp) { seguir(false); return; }
   if (pointers.size) { cam.tx = undefined; return; }  // con dedos en la pantalla no se guarda: se compara con lo de antes
   const P = projector();
   if (!P || vuelo) { cam.tx = undefined; return guarda(); }
-  const [dx, dy] = P.dir, h = zDe(o) / 1.2;  // dir: hacia la cámara por cada 1.2 m de altura
+  const [dx, dy] = P.dir, h = zDeSel(sel) / 1.2;  // dir: hacia la cámara por cada 1.2 m de altura
   const [ox, oy] = screenToWorld(0, innerWidth <= 600 ? -0.1 * innerHeight : 0);  // como encuadre()
   const tx = o.x - dx * h - ox, ty = o.y - dy * h - oy, x0 = view.wx, y0 = view.wy;
-  if (cam.tx !== undefined) { view.wx += tx - cam.tx; view.wy += ty - cam.ty; }
-  const f = matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : 1 - Math.exp(-dt * 3);
+  if (cam.tx !== undefined && Math.hypot(tx - cam.tx, ty - cam.ty) < 80) { view.wx += tx - cam.tx; view.wy += ty - cam.ty; }
+  const f = matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : 1 - Math.exp(-dt * 4);
   view.wx += (tx - view.wx) * f; view.wy += (ty - view.wy) * f;
   const lim = v => Math.min(60000, Math.max(-60000, v));  // el mismo tope que la dirección de la página (VLIM en index.html)
   view.wx = lim(view.wx); view.wy = lim(view.wy);
@@ -254,13 +442,14 @@ export function pasoCamara(dt) {
   guarda();
   if (Math.hypot(view.wx - x0, view.wy - y0) < 0.005) return;
   redraw();
-  // frame() posterga tidy en cada cuadro: siguiendo un avión largo rato se llama cada tanto, como al caminar
+  // frame() posterga tidy en cada cuadro: siguiendo largo rato se llama cada tanto, como al caminar
   if ((camLimpia += dt) > 2.5) { camLimpia = 0; tidy(false); }
 }
 export function select(s, fijo) {
   if (!fijo && s && sel && s.item === sel.item) s = null;  // otro clic en lo mismo lo suelta (fijo: llegar por el buscador o por un enlace no)
+  if (!s || s.item !== sel?.item) { camOn = false; cam = null; }
+  fichaTxt = "";
   setSel(s);
-  cam = null;  // elegir (aunque sea el mismo avión otra vez) vuelve a seguir con la cámara
   showCard(s);
   if (!$("muestras").hidden) ubicarMuestras();  // en un telefono la ficha sube las herramientas
   anotar();

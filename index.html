@@ -177,6 +177,13 @@ addEventListener("unhandledrejection", e => __errores.push("promesa: " + (e.reas
   .card select { display: block; width: 100%; margin: 2px 0 4px; padding: 6px 8px; border: 1px solid var(--tinta-2);
     border-radius: var(--r-s); background: transparent; color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
   .card select[hidden] { display: none; }
+  .card .seguir { display: inline-flex; align-items: center; gap: 6px; margin: 2px 0 6px; padding: 6px 12px;
+    border: 1px solid var(--tinta-2); border-radius: var(--r-s); background: transparent; color: var(--ink);
+    font: 600 var(--fs-xs)/1 var(--f-mono); text-transform: uppercase; letter-spacing: .04em; cursor: pointer; }
+  @media (hover: hover) { .card .seguir:hover { background: var(--hover); border-color: var(--ink); } }
+  .card .seguir:active { background: var(--press); }
+  .card .seguir[aria-pressed="true"] { background: var(--ink); color: var(--papel); border-color: var(--ink); }
+  .card .seguir[hidden] { display: none; }
   .card #cardx { position: absolute; top: 2px; right: 2px; border: 0; background: transparent; box-shadow: none; color: var(--dim); }
   .card #cardx:hover, .card #cardx:focus-visible { color: var(--ink); }
 
@@ -226,6 +233,12 @@ addEventListener("unhandledrejection", e => __errores.push("promesa: " + (e.reas
   /* caminar: el botón queda con tinta aunque esté apagado (no es un interruptor de la vista, es una herramienta)
      y en pantallas táctiles aparece la palanca, encima del crédito (y de la ficha, si hay una abierta) */
   .tools .btn[aria-pressed="false"]:not([aria-disabled="true"]) { color: var(--ink); }
+  .modos { left: 50%; top: calc(var(--et) + var(--tap) + var(--s2)); transform: translateX(-50%); display: flex; align-items: center; gap: 4px;
+    padding: 4px; max-width: calc(100vw - var(--el) - var(--er)); }
+  .modos[hidden] { display: none; }
+  .modos .btn { height: 32px; padding: 0 10px; gap: 6px; font-size: var(--fs-s); box-shadow: none; white-space: nowrap; }
+  .modos .btn svg.ic { width: 16px; height: 16px; }
+  @media (max-width: 600px) { .modos .btn span { display: none; } .modos .btn { padding: 0 10px; } }
   .joy { display: none; left: var(--el); bottom: calc(var(--eb) + var(--credh, 40px) + 16px); width: 112px; height: 112px;
     border: 2px solid var(--border); border-radius: 50%; background: var(--panel); opacity: .9;
     touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
@@ -433,10 +446,17 @@ addEventListener("unhandledrejection", e => __errores.push("promesa: " + (e.reas
   <h2 id="cardt"></h2>
   <dl id="cardd"></dl>
   <select id="cardv" aria-label="Viajar en el Metropolitano desde esta estación" hidden></select>
+  <button type="button" class="seguir" id="cards" aria-pressed="false" hidden>Seguir</button>
   <a id="cardw" target="_blank" rel="noopener" hidden>Sitio web</a><a id="cardl" target="_blank" rel="noopener">Ver en OpenStreetMap</a><a id="carda" target="_blank" rel="noopener" hidden>Ver el vuelo en adsb.lol</a><button type="button" class="enl" id="cardc" hidden>Copiar enlace</button>
 </div>
 <div class="ui panel aviso" id="aviso" role="alert" hidden></div>
 <div class="ui panel viaje" id="viaje" role="status" hidden><span id="viajet"></span><button type="button" class="btn ico" id="viajex" aria-label="Bajarse" title="Bajarse (Esc)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<div class="ui panel modos" id="modos" role="group" aria-label="Modo de desplazamiento" hidden>
+  <button type="button" class="btn" data-modo="pie" aria-pressed="true" title="A pie (1)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="13" cy="4.5" r="1.8"/><path d="M12.5 8.5L11 14l3 3 .5 4M11 14l-1.5 3.5L7 21M12.5 9L9 11.5 8 14M12.5 9l3 2.5 2.5.5"/></svg><span>A pie</span></button>
+  <button type="button" class="btn" data-modo="bici" aria-pressed="false" title="Bicicleta (2)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6.5" cy="17" r="3.5"/><circle cx="17.5" cy="17" r="3.5"/><path d="M6.5 17l4-7h4l3 7M10.5 10l-1.5-3h2.5M14.5 10l-2 7"/></svg><span>Bici</span></button>
+  <button type="button" class="btn" data-modo="tabla" aria-pressed="false" title="Tabla en la Costa Verde (3)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17c3-6 9-11 15-12-1 6-6 12-12 15-1.5.7-3.5-1.5-3-3z"/><path d="M3 20c2.5-1 4.5 1 7 0s4.5-1 7 0 3 .5 4 0" opacity=".6"/></svg><span>Tabla</span></button>
+  <button type="button" class="btn" data-modo="parapente" aria-pressed="false" title="Parapente sobre el acantilado (4)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10c4-5 14-5 18 0-3-1.5-6-1.5-9 0-3-1.5-6-1.5-9 0z"/><path d="M5 10l7 8 7-8" opacity=".6"/><circle cx="12" cy="19.5" r="1.3"/></svg><span>Parapente</span></button>
+</div>
 <div class="ui joy" id="joy" aria-hidden="true"><i></i></div>
 <div class="ui credit">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · <a href="about/#creditos" title="OpenStreetMap, GEM-15 (Google), Overture Maps Foundation, Open-Meteo, OpenSky y adsb.lol">Créditos</a> · <a id="idioma" href="?lang=en" hreflang="en" lang="en">English</a></div>
 <dialog class="ayuda" id="ayuda" aria-labelledby="ayudat">
@@ -496,7 +516,7 @@ import { seaT, seaData, surfers, drawSea } from "./visor/mar.js";
 import { parapentes, enElAire } from "./visor/parapentes.js";
 import { aviones, cargarAviones, drawAviones, iniciarAviones } from "./visor/aviones.js";
 import { drawAeropuerto, forzarLlegada, forzarSalida, iniciarAeropuerto, simAeropuerto, simulados } from "./visor/aeropuerto.js";
-import { conectarCaminar, yo, teclas, sueltaTeclas, andando, setCaminar, pasear, caminar, guia, setCorre, setPalanca, setMandoFijo } from "./visor/caminar.js";
+import { conectarCaminar, yo, teclas, sueltaTeclas, andando, setCaminar, setModo, pasear, caminar, guia, setCorre, setPalanca, setMandoFijo } from "./visor/caminar.js";
 import { conectarNoche, iniciarNoche, NIGHT_FIX, nightMode, hour, fijarHora, setNightMode,
   setHour, lightAt, fmtHour, drawNight, nightOver, lamps, gk } from "./visor/noche.js";
 import { conectarClima, iniciarClima, CLIMA_MODOS, climaModo, setClimaModo, clima, cielo, cieloVisto, simular, actualizarClima } from "./visor/clima.js";
@@ -508,7 +528,7 @@ import { conectarTransito, cars, walkers, cats, bbIn, BBS, viva, refrescarVivas,
 import { drawMovers } from "./visor/moviles.js";
 import { conectarViaje, iniciarViaje, seguirViaje, pasoViaje, viajando, rutaViaje, marcaViaje, estadoViaje, viajarPorNombre, lineasViaje, relojViaje, parar as pararViaje } from "./visor/viaje.js";
 import { conectarMinimapa, iniciarMinimapa, pintarMinimapa, vivoMinimapa } from "./visor/minimapa.js";
-import { conectarFicha, conectarCamara, drawSelection, pickAt, hover, seguirFicha, seguirCamara, pasoCamara, setHoverOn, select } from "./visor/ficha.js";
+import { conectarFicha, conectarCamara, drawRutaCombi, drawSelection, pickAt, hover, seguirFicha, seguirCamara, pasoCamara, siguiendo, seguir, setHoverOn, select } from "./visor/ficha.js";
 import { lugares, sinLugares, setSinLugares, deItem, indexar, lugarDe, buscar } from "./visor/lugares.js";
 import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./visor/buscador.js";
 import { conectarFondo, iniciarFondo, fondoListo, drawFondo, recorte, ordenarFondo, fondoEstado, fondoCompleto } from "./visor/fondo.js";
@@ -567,12 +587,17 @@ import { conectarFondo, iniciarFondo, fondoListo, drawFondo, recorte, ordenarFon
       ["#muestrab", "aria-label", "Take a snapshot"],
       ["#muestrab", "title", "Take a snapshot: pick the format and save or share it (S takes it right away)"],
       ["#caminar", "aria-label", "Walk"], ["#caminar", "title", "Steer a person through the streets (P)"],
+      ["#modos", "aria-label", "Movement mode"],
+      ['#modos [data-modo="pie"] span', "text", "Walk"], ['#modos [data-modo="pie"]', "title", "Walk (1)"],
+      ['#modos [data-modo="bici"] span', "text", "Bike"], ['#modos [data-modo="bici"]', "title", "Bike (2)"],
+      ['#modos [data-modo="tabla"] span', "text", "Surf"], ['#modos [data-modo="tabla"]', "title", "Surf at Costa Verde (3)"],
+      ['#modos [data-modo="parapente"] span', "text", "Paraglide"], ['#modos [data-modo="parapente"]', "title", "Paraglide along the cliff (4)"],
       ["#home", "aria-label", "Back to Parque Kennedy"], ["#home", "title", "Back to Parque Kennedy (H)"],
       ["#ayudab", "aria-label", "Help and shortcuts"], ["#ayudab", "title", "Help and shortcuts (?)"],
       ["#cardx", "aria-label", "Close"], ["#cardx", "title", "Close (Esc)"],
       ["#cardv", "aria-label", "Ride the Metropolitano from this station"],
       ["#viajex", "aria-label", "Get off"], ["#viajex", "title", "Get off (Esc)"],
-      ["#cardw", "text", "Website"], ["#cardl", "text", "View on OpenStreetMap"], ["#carda", "text", "View the flight on adsb.lol"], ["#cardc", "text", "Copy link"],
+      ["#cardw", "text", "Website"], ["#cardl", "text", "View on OpenStreetMap"], ["#carda", "text", "View the flight on adsb.lol"], ["#cardc", "text", "Copy link"], ["#cards", "text", "Follow"],
       ['.credit a[href^="about"]', "text", "Credits"],
       ['.credit a[href^="about"]', "title", "OpenStreetMap, GEM-15 (Google), Overture Maps Foundation, Open-Meteo, OpenSky and adsb.lol"],
       ["#ayudax", "aria-label", "Close"], ["#ayudax", "title", "Close (Esc)"],
@@ -1005,7 +1030,7 @@ import { conectarFondo, iniciarFondo, fondoListo, drawFondo, recorte, ordenarFon
     // giro, zoom, vuelo) va con el, a todo lo que da la pantalla. El margen de 4 ms es para no perder un cuadro
     // por redondeo: a 60 Hz sale uno de cada dos, a 120 Hz uno de cada cuatro.
     if (base || !TACTIL || now - lastLive >= LIVE_MS - 4) { setLastLive(now); live(now); }
-    if (scene && (animOn || andando() || viajando())) schedule();
+    if (scene && (animOn || andando() || viajando() || siguiendo())) schedule();
   }
 
   // vista quieta: cada cuadro en pixeles enteros, nitido, sin rayas entre vecinos
@@ -1411,6 +1436,7 @@ import { conectarFondo, iniciarFondo, fondoListo, drawFondo, recorte, ordenarFon
     drawSea(P);
     if (sel) drawSelection(P, now);
     rutaViaje(P);  // lo que falta del viaje en el Metropolitano, bajo los moviles (visor/viaje.js)
+    drawRutaCombi(P);  // la ruta de la combi o micro elegida, bajo los moviles
     drawMovers(P);
     marcaViaje(P);  // y el destino y, de lejos, un anillo en el bus
     drawAeropuerto(fctx, P, now);  // los simulados del aeropuerto, ámbar (visor/aeropuerto.js)
@@ -1618,7 +1644,7 @@ import { conectarFondo, iniciarFondo, fondoListo, drawFondo, recorte, ordenarFon
   iniciarBuscador();
   // caminar vive en visor/caminar.js: lo que usa de aca (la camara, los avisos, el dialogo de ayuda) se le pasa una vez
   conectarCaminar({ view, projector, screenToWorld, pointers, despegar, zoomEnds, idleSoon, tidy, redraw, anotar, aviso, avisoEl, ayuda });
-  conectarCamara({ view, pointers, screenToWorld, redraw, tidy });
+  conectarCamara({ view, pointers, screenToWorld, redraw, tidy, corta, soltar: () => { if (yo.on) setCaminar(false); }, pararViaje: () => pararViaje(false) });
   // la direccion de lo elegido, para quien no tiene la barra a la vista (telefono, app instalada)
   $("cardc").onclick = async () => {
     const b = $("cardc");
@@ -1670,6 +1696,9 @@ import { conectarFondo, iniciarFondo, fondoListo, drawFondo, recorte, ordenarFon
     }
     else if (k === "h" || k === "0") $("home").click();
     else if (k === "p" && !e.repeat) $("caminar").click();
+    else if (yo.on && !e.repeat && (k === "1" || k === "2" || k === "3" || k === "4")) {
+      setModo(["pie", "bici", "tabla", "parapente"][+k - 1]);
+    }
     else if (e.key === "?") $("ayudab").click();
     else if (e.key === "/") { e.preventDefault(); abrirBusca(); }  // sin esto Firefox abre su busqueda rapida
     else if (k === "q") rotate(1);
@@ -1690,6 +1719,7 @@ import { conectarFondo, iniciarFondo, fondoListo, drawFondo, recorte, ordenarFon
   for (const ev of ["blur", "pagehide"]) addEventListener(ev, () => { sueltaTeclas(); soltarPalanca(); });
   document.addEventListener("visibilitychange", () => { if (document.hidden) { sueltaTeclas(); soltarPalanca(); } });
   $("caminar").onclick = () => setCaminar(!yo.on);
+  for (const b of document.querySelectorAll("#modos [data-modo]")) b.onclick = () => setModo(b.dataset.modo);
   // la palanca del celular: un circulo abajo a la izquierda; el pulgar la empuja hacia donde va la persona en la pantalla
   const joy = $("joy"), perilla = joy.firstElementChild;
   let joyId = null;
@@ -1756,10 +1786,10 @@ import { conectarFondo, iniciarFondo, fondoListo, drawFondo, recorte, ordenarFon
     // si no se dice), el viaje en curso, bajarse y avanzarlo solo con step() (reloj(false)) en vez de con el tiempo
     viaje: { lineas: lineasViaje, ir: (hasta, desde) => viajarPorNombre(desde, hasta), get estado() { return estadoViaje(); }, parar: () => pararViaje(),
       reloj: relojViaje },
-    // caminar: la persona que se maneja, entrar y salir del modo, y un mando fijo (en pantalla) para las pruebas
-    get persona() { return yo.on ? yo : null; }, caminar: setCaminar,
+    // caminar: la persona que se maneja, entrar y salir del modo, cambiar de vehiculo, y un mando fijo (en pantalla) para las pruebas
+    get persona() { return yo.on ? yo : null; }, caminar: setCaminar, setModo,
     mando(dx = 0, dy = 0, run = false) { setMandoFijo(dx || dy ? [dx, dy, !!run] : null); schedule(); },
-    paint, setAnim, select, proj: () => projector(),
+    paint, setAnim, select, seguir, proj: () => projector(),
     // lugares: el indice, la busqueda, ir a uno por su direccion y la direccion de lo que se ve
     get lugares() { return lugares; }, buscar, encuadre, dir: () => dirAhora(),
     ir(dir) { const l = lugarDe(dir); if (l) { irA(l, false); paint(); } return l && l.slug; },

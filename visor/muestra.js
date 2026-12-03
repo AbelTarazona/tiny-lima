@@ -2,6 +2,7 @@
 import { T } from "./idioma.js";
 import { $, cv, fx } from "./lienzos.js";
 import { LOW_Z, sel, anim, vuelo, shown } from "./estado.js";
+import { zDe } from "./aviones.js";
 import { hour, phaseName, fmtHour, nightOver } from "./noche.js";
 import { deItem } from "./lugares.js";
 import { LAT0, LON0 } from "./aviones.js";
@@ -99,7 +100,9 @@ export async function muestra(formato = "auto") {
   const sign = document.querySelector(".sign"), l = sel && deItem.get(sel.item);
   // el punto de lo elegido (un surfista no tiene direccion propia pero si donde esta) y donde cae en pantalla;
   // si quedo fuera de la vista, la tarjeta no lo nombra: solo muestra lo que se ve
-  const P = projector(), pt = l ? [l.x, l.y, l.z || 0] : sel && sel.kind === "s" ? [sel.item.x, sel.item.y, LOW_Z] : null;
+  const P = projector(), pt = l ? [l.x, l.y, l.z || 0]
+    : sel && typeof sel.item?.x === "number" ? [sel.item.x, sel.item.y, sel.kind === "s" ? LOW_Z : sel.kind === "a" ? zDe(sel.item) : (sel.item.z || 0)]
+    : null;
   const en = pt && P && P.p(...pt), ve = en && en[0] >= 0 && en[1] >= 0 && en[0] <= cv.width && en[1] <= cv.height;
   const titulo = ve && !$("card").hidden ? $("cardt").textContent.trim() : "";
   const [lat, lon] = ve ? aLatLon(pt[0], pt[1]) : aLatLon(view.wx, view.wy);
