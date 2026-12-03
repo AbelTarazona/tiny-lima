@@ -270,7 +270,7 @@ function lucesParques(P, g, now) {
 // medio de la pantalla). De noche se dibuja en #beam, con los colores multiplicados por el tinte, para que
 // las ventanas prendidas de #glow no se le pinten encima.
 const ESC = 2.2, CRUCERO = 45, MARGEN = 150;
-let santa = null, espera = 1.5, santaVisto = false;
+let santa = null, espera = 1.5, santaVisto = false, saludoHecho = false;
 let zonas = [], orden = [];  // los recuadros de las zonas (en metros) y la vuelta: sus indices, en orden
 const ROJO = [198, 32, 38], ROJO_O = [150, 22, 28], CAFE = [136, 92, 58], CAFE_O = [112, 74, 46], PIEL = [232, 190, 160];
 const altura = () => Math.max(110, maxTop + 25);  // maxTop crece a medida que llegan las zonas
@@ -371,7 +371,7 @@ function empezar(P) {
   }
   const tr = cruce(zonas[i] || [cx, cy, cx, cy], [cx, cy], rnd(0, TAU), r);
   // con la animacion, entra por el borde de la pantalla; sin ella, quieto al medio
-  santa = { tr, s: animOn ? Math.max(0, tr.s0 - r) : tr.s0, tau: 0, k: Math.max(0, orden.indexOf(i)), t: 0 };
+  santa = { tr, s: animOn ? Math.max(0, tr.s0 - r) : tr.s0, tau: 0, k: Math.max(0, orden.indexOf(i)), t: 0, saludo: !saludoHecho, visto: false };
   ubicar();
 }
 function ubicar() {
@@ -382,6 +382,7 @@ function ubicar() {
 // termino un tramo: despues de un cruce, el viaje a la zona que sigue en la vuelta; despues del viaje, su cruce
 function siguiente() {
   const o = santa;
+  if (o.saludo) { o.saludo = false; saludoHecho = true; }
   if (o.tr.T) { o.tr = o.prox; o.s = 0; o.prox = null; return; }
   if (!orden.length) { santa = null; espera = rnd(5, 12); return; }
   o.k = (o.k + 1) % orden.length;
@@ -400,19 +401,34 @@ function moverSanta(P, dt) {
   if (o.tr.T ? o.tau >= o.tr.T : o.s >= o.tr.L) siguiente();
   if (santa) ubicar();
 }
+// solo en la primera pasada por la pantalla se dirige hacia la camara (gira un poco hacia ti, sube y crece) y luego se aleja
+function santaVista(P) {
+  const o = santa, zBase = o.z + 1.5 * Math.sin(o.t * 1.7);
+  if (!o.saludo) return { esc: ESC, z: zBase, ang: o.ang };
+  const [sx, sy] = P.p(o.x, o.y, o.z);
+  const d = Math.hypot((sx - fx.width / 2) / (fx.width * 0.65 || 1), (sy - fx.height / 2) / (fx.height * 0.65 || 1));
+  const c = Math.max(0, 1 - d), k = c * c * (3 - 2 * c);
+  let diff = Math.atan2(P.dir[1], P.dir[0]) - o.ang;
+  while (diff > Math.PI) diff -= TAU;
+  while (diff < -Math.PI) diff += TAU;
+  return { esc: ESC * (1 + 3.8 * k), z: zBase + 45 * k, ang: o.ang + diff * 0.4 * k };
+}
 function drawSanta(g, P, col, noche) {
-  const o = santa, ca = Math.cos(o.ang), sa = Math.sin(o.ang), u = ISO_S * P.unit;
-  const z = o.z + 1.5 * Math.sin(o.t * 1.7);
-  const at = (f, l) => [o.x + (ca * f - sa * l) * ESC, o.y + (sa * f + ca * l) * ESC];
-  const Z = h => z + h * ESC;
-  const [sx, sy] = P.p(o.x, o.y, z), m = 40 * ESC * u;
-  if (sx < -m || sx > fx.width + m || sy < -m || sy > fx.height + m) { santaVisto = false; return; }
-  santaVisto = true;
+  const o = santa, u = ISO_S * P.unit;
+  const { esc, z, ang } = santaVista(P), ca = Math.cos(ang), sa = Math.sin(ang);
+  const at = (f, l) => [o.x + (ca * f - sa * l) * esc, o.y + (sa * f + ca * l) * esc];
+  const Z = h => z + h * esc;
+  const [sx, sy] = P.p(o.x, o.y, z), m = 40 * esc * u;
+  if (sx < -m || sx > fx.width + m || sy < -m || sy > fx.height + m) {
+    if (o.saludo && o.visto) { o.saludo = false; saludoHecho = true; }
+    santaVisto = false; return;
+  }
+  santaVisto = true; o.visto = true;
   // renos: dos por pareja; Rudolph solo, adelante
   const renos = [];
   for (const f of [3.4, 5.2, 7.0, 8.8]) for (const l of [-0.5, 0.5]) renos.push([f, l, false]);
   renos.push([10.6, 0, true]);
-  if (u < TINY_PPM) {
+  if (u * (esc / ESC) < TINY_PPM) {
     const px = (f, l, h, c, w = 1) => { const [x, y] = P.p(...at(f, l), Z(h)); g.fillStyle = rgb(col(c)); g.fillRect(Math.round(x - w / 2), Math.round(y - 0.5), w, 1); };
     for (const [f, l] of renos) px(f, l, 1.2, CAFE);
     px(0, 0, 0.9, ROJO, 2);
@@ -422,7 +438,7 @@ function drawSanta(g, P, col, noche) {
   const items = [];
   const caja = (f, l, L, W, z0, z1, top, side, bands) => {
     const [x, y] = at(f, l);
-    items.push({ d: P.depth(x, y), f: gg => drawBox(gg, P, boxPts(x, y, ca, sa, L * ESC, W * ESC), Z(z0), Z(z1), col(top), col(side), bands) });
+    items.push({ d: P.depth(x, y), f: gg => drawBox(gg, P, boxPts(x, y, ca, sa, L * esc, W * esc), Z(z0), Z(z1), col(top), col(side), bands) });
   };
   // el trineo: patines dorados, la caja roja con su franja, el respaldo, el saco y Papa Noel
   for (const l of [-0.62, 0.62]) {
@@ -436,7 +452,7 @@ function drawSanta(g, P, col, noche) {
   {
     const [x, y] = at(0.02, 0);
     items.push({ d: P.depth(x, y) - 0.01, f: gg => {  // la cabeza: barba, cara y gorro con pompon
-      const r = Math.max(0.8, 0.3 * ESC * u), [hx, hy] = P.p(x, y, Z(2.32)), [bx, by] = P.p(...at(0.12, 0), Z(2.18));
+      const r = Math.max(0.8, 0.3 * esc * u), [hx, hy] = P.p(x, y, Z(2.32)), [bx, by] = P.p(...at(0.12, 0), Z(2.18));
       gg.fillStyle = rgb(col([244, 244, 240])); gg.beginPath(); gg.arc(bx, by, r * 1.05, 0, TAU); gg.fill();
       gg.fillStyle = rgb(col(PIEL)); gg.beginPath(); gg.arc(hx, hy, r * 0.8, 0, TAU); gg.fill();
       const [tx, ty] = P.p(...at(-0.25, 0), Z(2.95));
@@ -448,7 +464,7 @@ function drawSanta(g, P, col, noche) {
   {
     const [x, y] = at(5, 0);
     items.push({ d: P.depth(x, y) + 40, f: gg => {
-      gg.strokeStyle = rgb(col([214, 172, 70])); gg.lineWidth = Math.max(0.6, 0.06 * ESC * u);
+      gg.strokeStyle = rgb(col([214, 172, 70])); gg.lineWidth = Math.max(0.6, 0.06 * esc * u);
       gg.beginPath();
       for (const l of [-0.5, 0.5]) { gg.moveTo(...P.p(...at(1.4, l * 1.2), Z(0.9))); gg.lineTo(...P.p(...at(10.6, 0), Z(1.25))); }
       gg.stroke();
@@ -461,7 +477,7 @@ function drawSanta(g, P, col, noche) {
     caja(f + 0.72, l, 0.42, 0.34, 1.32, 1.78, CAFE_O, CAFE);
     const [x, y] = at(f + 0.72, l);
     items.push({ d: P.depth(x, y) - 0.02, f: gg => {  // cuernos y, en Rudolph, la nariz roja
-      gg.strokeStyle = rgb(col([226, 204, 170])); gg.lineWidth = Math.max(0.6, 0.07 * ESC * u);
+      gg.strokeStyle = rgb(col([226, 204, 170])); gg.lineWidth = Math.max(0.6, 0.07 * esc * u);
       gg.beginPath();
       for (const s of [-1, 1]) {
         const [ax, ay] = P.p(...at(f + 0.7, l + 0.1 * s), Z(1.78)), [bx, by] = P.p(...at(f + 0.45, l + 0.34 * s), Z(2.35));
@@ -469,7 +485,7 @@ function drawSanta(g, P, col, noche) {
       }
       gg.stroke();
       if (rudolph) {
-        const [nx, ny] = P.p(...at(f + 0.98, l), Z(1.55)), w = Math.max(1, Math.round(0.2 * ESC * u));
+        const [nx, ny] = P.p(...at(f + 0.98, l), Z(1.55)), w = Math.max(1, Math.round(0.2 * esc * u));
         gg.fillStyle = noche ? "#ff4a3c" : rgb([214, 34, 30]); gg.fillRect(Math.round(nx - w / 2), Math.round(ny - w / 2), w, w);
       }
     } });
@@ -478,8 +494,9 @@ function drawSanta(g, P, col, noche) {
   for (const it of items) it.f(g);
 }
 function narizSanta(P, g) {
-  const o = santa, ca = Math.cos(o.ang), sa = Math.sin(o.ang), u = ISO_S * P.unit, f = 11.58 * ESC;
-  const [nx, ny] = P.p(o.x + ca * f, o.y + sa * f, o.z + 1.5 * Math.sin(o.t * 1.7) + 1.55 * ESC), s = Math.max(12, 5 * ESC * u);
+  const o = santa, u = ISO_S * P.unit;
+  const { esc, z, ang } = santaVista(P), ca = Math.cos(ang), sa = Math.sin(ang), f = 11.58 * esc;
+  const [nx, ny] = P.p(o.x + ca * f, o.y + sa * f, z + 1.55 * esc), s = Math.max(12, 5 * esc * u);
   g.drawImage(HALO_NARIZ, nx - s / 2, ny - s / 2, s, s);
 }
 
@@ -495,7 +512,7 @@ export function setupNavidad(sc) {
 // cada cuadro, despues de las luces de la noche. c = { P, now, dt, noche, tint, fctx, bctx }
 let cuenta = { arbol: 0, luces: 0, santa: false };
 export function drawNavidad(c, activa) {
-  if (activa == null) { santa = null; espera = 1.5; santaVisto = false; cuenta = { arbol: 0, luces: 0, santa: false }; return; }
+  if (activa == null) { santa = null; espera = 1.5; santaVisto = false; saludoHecho = false; cuenta = { arbol: 0, luces: 0, santa: false }; return; }
   const { P, now, dt, noche } = c;
   let luces = 0;
   moverSanta(P, dt);
