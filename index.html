@@ -67,6 +67,7 @@ addEventListener("unhandledrejection", e => __errores.push("promesa: " + (e.reas
     --m: 16px;  /* margen al borde de la pantalla; con muesca manda el area segura */
     --et: max(var(--m), env(safe-area-inset-top)); --er: max(var(--m), env(safe-area-inset-right));
     --eb: max(var(--m), env(safe-area-inset-bottom)); --el: max(var(--m), env(safe-area-inset-left));
+    --top2: var(--et);
   }
   /* marca:ciudad */
   /* Lima · 83 m · piso Chala. Lo escribe marca.py desde marca/ciudades.json: no editar a mano */
@@ -74,7 +75,7 @@ addEventListener("unhandledrejection", e => __errores.push("promesa: " + (e.reas
     --wm-wdth: 147.9; --wm-k: 1.031; --f-marca: Anybody, "Arial Black", "Segoe UI Black", system-ui, sans-serif; }
   /* /marca:ciudad */
   body.noche { --panel: rgba(16, 15, 22, .95); --panel-solid: #100f16; }
-  @media (max-width: 600px) { :root { --m: 12px; } }
+  @media (max-width: 600px) { :root { --m: 12px; --top2: calc(var(--et) + 44px); } }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink);
     font: var(--fs-m)/1.4 var(--f-ui); overflow: hidden; }
@@ -139,11 +140,11 @@ addEventListener("unhandledrejection", e => __errores.push("promesa: " + (e.reas
     font-variation-settings: "wdth" var(--wm-wdth), "wght" 800; text-transform: uppercase; letter-spacing: -.005em; }
   .sign { --u: 24px; top: var(--et); left: var(--el); display: grid; justify-items: start; gap: 9px; padding: 12px 14px 11px; }
   .sign.corto .tag { display: none; }  /* la pone letrero() cuando el subtítulo llegaría a los botones de arriba */
-  .toggles { top: var(--et); right: var(--er); display: flex; gap: var(--s2); }
+  .toggles { top: var(--top2); right: var(--er); display: flex; gap: var(--s2); max-width: calc(100vw - var(--el) - var(--er)); }
   .tools { right: var(--er); bottom: var(--eb); display: flex; flex-direction: column; flex-wrap: wrap-reverse;
     gap: var(--s2); align-items: center; align-content: flex-start;
-    max-height: calc(100vh - var(--et) - var(--eb) - var(--tap) - 16px);
-    max-height: calc(100dvh - var(--et) - var(--eb) - var(--tap) - 16px); }
+    max-height: calc(100vh - var(--top2) - var(--eb) - var(--tap) - 16px);
+    max-height: calc(100dvh - var(--top2) - var(--eb) - var(--tap) - 16px); }
   .compass { border-radius: 50%; }
   .btn[aria-busy="true"] { cursor: progress; }
   .btn[aria-busy="true"] svg { opacity: .45; }
@@ -210,7 +211,7 @@ addEventListener("unhandledrejection", e => __errores.push("promesa: " + (e.reas
   body.maqueta #glow, body.maqueta #beam { filter: none; }
   #hora { min-width: 10.6em; font-variant-numeric: tabular-nums; }
   body.noche #hora .sol, body:not(.noche) #hora .luna { display: none; }
-  .horas { z-index: 3; top: calc(var(--et) + var(--tap) + var(--s2)); right: var(--er); padding: 12px;
+  .horas { z-index: 3; top: calc(var(--top2) + var(--tap) + var(--s2)); right: var(--er); padding: 12px;
     max-width: calc(100vw - var(--el) - var(--er)); display: flex; flex-direction: column; gap: var(--s2); }
   .horas[hidden] { display: none; }
   .horas .grp { box-shadow: none; }
@@ -219,13 +220,13 @@ addEventListener("unhandledrejection", e => __errores.push("promesa: " + (e.reas
   .horas input { flex: 1; min-width: 0; height: var(--tap); margin: 0; accent-color: var(--accent); cursor: pointer; }
   .horas .tag { margin: 0; }
   #sonido.mudo .voz, #sonido:not(.mudo) .mudo { display: none; }
-  .sonidos { z-index: 3; top: calc(var(--et) + var(--tap) + var(--s2)); right: var(--er); padding: 12px;
+  .sonidos { z-index: 3; top: calc(var(--top2) + var(--tap) + var(--s2)); right: var(--er); padding: 12px;
     width: min(17rem, calc(100vw - var(--el) - var(--er))); display: flex; flex-direction: column; gap: var(--s2); }
   .sonidos[hidden] { display: none; }
   .sonidos label { display: flex; align-items: center; gap: var(--s2); color: var(--dim); font-size: var(--fs-s); }
   .sonidos input { flex: 1; min-width: 0; height: var(--tap); margin: 0; accent-color: var(--accent); cursor: pointer; }
   .sonidos .tag { min-width: 3.2em; text-align: right; font-variant-numeric: tabular-nums; }
-  .radiografias { z-index: 3; top: calc(var(--et) + var(--tap) + var(--s2)); right: var(--er); padding: 12px;
+  .radiografias { z-index: 3; top: calc(var(--top2) + var(--tap) + var(--s2)); right: var(--er); padding: 12px;
     max-width: calc(100vw - var(--el) - var(--er)); display: flex; flex-direction: column; gap: var(--s2); }
   .radiografias[hidden] { display: none; }
   .radiografias .grp { box-shadow: none; }
@@ -271,12 +272,12 @@ addEventListener("unhandledrejection", e => __errores.push("promesa: " + (e.reas
   /* caminar: el botón queda con tinta aunque esté apagado (no es un interruptor de la vista, es una herramienta)
      y en pantallas táctiles aparece la palanca, encima del crédito (y de la ficha, si hay una abierta) */
   .tools .btn[aria-pressed="false"]:not([aria-disabled="true"]) { color: var(--ink); }
-  .modos { left: 50%; top: calc(var(--et) + var(--tap) + var(--s2)); transform: translateX(-50%); display: flex; align-items: center; gap: 4px;
+  #modos { left: 50%; top: calc(var(--top2) + var(--tap) + var(--s2)); transform: translateX(-50%); display: flex; align-items: center; gap: 4px;
     padding: 4px; max-width: calc(100vw - var(--el) - var(--er)); }
-  .modos[hidden] { display: none; }
-  .modos .btn { height: 32px; padding: 0 10px; gap: 6px; font-size: var(--fs-s); box-shadow: none; white-space: nowrap; }
-  .modos .btn svg.ic { width: 16px; height: 16px; }
-  @media (max-width: 600px) { .modos .btn span { display: none; } .modos .btn { padding: 0 10px; } }
+  #modos[hidden] { display: none; }
+  #modos .btn { height: 32px; padding: 0 10px; gap: 6px; font-size: var(--fs-s); box-shadow: none; white-space: nowrap; }
+  #modos .btn svg.ic { width: 16px; height: 16px; }
+  @media (max-width: 600px) { #modos .btn span { display: none; } #modos .btn { padding: 0 10px; } }
   .joy { display: none; left: var(--el); bottom: calc(var(--eb) + var(--credh, 40px) + 16px); width: 112px; height: 112px;
     border: 2px solid var(--border); border-radius: 50%; background: var(--panel); opacity: .9;
     touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
@@ -388,7 +389,7 @@ addEventListener("unhandledrejection", e => __errores.push("promesa: " + (e.reas
     #hora { min-width: 0; padding: 0 10px; }
     .card { right: var(--er); width: auto; max-width: none; }
     body.ficha .tools { bottom: calc(var(--eb) + var(--credh, 40px) + 16px + var(--cardh, 170px));
-      max-height: calc(100dvh - var(--et) - var(--eb) - var(--tap) - var(--credh, 40px) - 32px - var(--cardh, 170px)); }
+      max-height: calc(100dvh - var(--top2) - var(--eb) - var(--tap) - var(--credh, 40px) - 32px - var(--cardh, 170px)); }
     body.ficha .aviso.leve { bottom: calc(var(--eb) + var(--credh, 40px) + 16px + var(--cardh, 170px)); }
     .arranque { --u: 32px; --tiny: 24px; }
     .mini { bottom: calc(var(--eb) + var(--credh, 40px) + var(--s2)); }
@@ -401,6 +402,7 @@ addEventListener("unhandledrejection", e => __errores.push("promesa: " + (e.reas
   /* la ayuda angosta deja dos columnas: sin teclado en pantallas tactiles, sin la del mouse en las demas */
   @media (max-width: 600px) and (hover: hover) { .ayuda th:nth-child(2), .ayuda td:nth-child(2) { display: none; } }
   @media (max-width: 600px) and (hover: none) { .ayuda th:nth-child(3), .ayuda td:nth-child(3) { display: none; } }
+  @media (max-width: 400px) { .toggles { gap: 6px; } #hora { padding: 0 8px; } }
   @media (max-width: 350px) { .sign { --u: 15px; padding: 13px 8px 12px; } #hora { padding: 0 6px; } }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
 </style>
