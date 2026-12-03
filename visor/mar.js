@@ -2,7 +2,7 @@
 import { EN, T } from "./idioma.js";
 import { rgb, rnd, hash01, lift, SKIN, clamp01 } from "./util.js";
 import { fx, fctx, NEON, filo } from "./lienzos.js";
-import { dpr, ISO_S, LOW_Z, TINY_PPM, animOn, sel } from "./estado.js";
+import { dpr, ISO_S, LOW_Z, TACTIL, TINY_PPM, animOn, sel } from "./estado.js";
 import { boxPts, drawBox, hiddenTiny, moverBox, occluders } from "./moviles.js";
 import { drawOccluded } from "./siluetas.js";
 import { turnTo } from "./transito.js";
@@ -265,7 +265,7 @@ export function drawSurferTiny(g, P, o) {
 }
 // el surfista bajo un punto de la pantalla (si se ve): para la ficha
 export function pickSurfer(P, sx, sy) {
-  let best = null, bd = Math.max(9 * dpr, 2 * ISO_S * P.unit);
+  let best = null, bd = Math.max((TACTIL ? 18 : 9) * dpr, 2 * ISO_S * P.unit);
   for (const o of surfers) {
     if (o.fuera) continue;
     const [x, y] = P.p(o.x, o.y, LOW_Z + 0.6), d = Math.hypot(x - sx, y - sy);
@@ -274,7 +274,9 @@ export function pickSurfer(P, sx, sy) {
   return best && { kind: "s", item: best };
 }
 export function drawSurferSel(P, now, out = fctx) {
-  const o = sel.item, pulse = animOn ? 0.82 + 0.18 * Math.sin(now / 280) : 1, Q = lift(P, LOW_Z), u = ISO_S * P.unit;
+  const o = sel.item;
+  if (o.fuera) return;
+  const pulse = animOn ? 0.82 + 0.18 * Math.sin(now / 280) : 1, Q = lift(P, LOW_Z), u = ISO_S * P.unit;
   const bb = moverBox(P, o), occ = occluders(P, o, bb, P.depth(o.x, o.y)), glow = 10 * dpr;
   const ring = g => {
     const [cx, cy] = Q.p(o.x, o.y, 0);
@@ -285,4 +287,15 @@ export function drawSurferSel(P, now, out = fctx) {
   const W = fx.width, H = fx.height, ob = [Math.max(0, bb[0] - 4 * glow), Math.max(0, bb[1] - 4 * glow), Math.min(W, bb[2] + 4 * glow), Math.min(H, bb[3] + 4 * glow)];
   if (ob[2] <= ob[0] || ob[3] <= ob[1]) return;
   if (occ.length) drawOccluded(P, ob, occ, ring, out); else { out.save(); ring(out); out.restore(); }
+}
+export function fichaSurfer(o) {
+  return {
+    titulo: o.name,
+    tipo: "Costa Verde",
+    filas: [
+      [T("Ahora", "Now"), SURF_STATE[o.state]],
+      [T("Playa", "Beach"), o.spot],
+      [T("Tabla", "Board"), `${(2.1 * 3.28).toFixed(0)} ${T("pies", "ft")}`],
+    ],
+  };
 }

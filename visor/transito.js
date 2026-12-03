@@ -37,6 +37,8 @@ const SHIRTS = [[220, 70, 70], [60, 110, 190], [240, 240, 236], [250, 200, 60], 
   [230, 120, 170], [150, 90, 180], [240, 140, 60]];
 const PANTS = [[40, 46, 70], [34, 34, 38], [70, 80, 110], [150, 130, 100], [60, 60, 66]];
 const CAT_COLORS = [[214, 130, 52], [214, 130, 52], [34, 32, 36], [236, 232, 226], [128, 128, 136]];
+const CAT_COAT_IDX = [0, 0, 1, 2, 3];
+const CAT_NAMES = ["Michi", "Pancho", "Canela", "Pelusa", "Oreo", "Nube", "Tigre", "Luna", "Bigotes", "Sol"];
 let kennedy = null;
 export let bbIn = null;
 // con zonas: el recuadro de cada una (0 = Miraflores) y cuales caen ahora en pantalla. Los autos, buses y gente
@@ -272,8 +274,9 @@ export function setupScene(sc) {
   // los gatos del Parque Kennedy
   if (kennedy) for (let i = 0; i < 10; i++) {
     const [x, y] = parkPoint(kennedy);
-    const c = { cat: true, x, y, ang: rnd(-Math.PI, Math.PI), v: rnd(0.4, 0.8), zp: 0.25, len: 0.9,
-                color: CAT_COLORS[i % CAT_COLORS.length], wait: rnd(0, 8) };
+    const ci = i % CAT_COLORS.length;
+    const c = { cat: true, name: CAT_NAMES[i % CAT_NAMES.length], x, y, ang: rnd(-Math.PI, Math.PI), v: rnd(0.4, 0.8),
+                zp: 0.25, len: 0.9, color: CAT_COLORS[ci], coat: CAT_COAT_IDX[ci], wait: rnd(0, 8) };
     [c.tx, c.ty] = parkPoint(kennedy, c);
     cats.push(c);
   }

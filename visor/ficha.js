@@ -3,7 +3,7 @@ import { T } from "./idioma.js";
 import { $, NEON, cv, fctx, filo, fx } from "./lienzos.js";
 import { ISO_S, LIVE_MS, LOW_Z, PLAT, TACTIL, animOn, dpr, metroSt, scene, sel, setSel, vuelo } from "./estado.js";
 import { PLATO, maxTop, onGround, onPlat } from "./terreno.js";
-import { SURF_STATE, drawSurferSel, pickSurfer, surfers } from "./mar.js";
+import { drawSurferSel, fichaSurfer, pickSurfer } from "./mar.js";
 import { TYPE, tipoParque, useOf } from "./etiquetas.js";
 import { app, invL } from "./proyeccion.js";
 import { area2, drawOccluded, gridQuery, overlap, prismPts, rayPrism, sbox, treeBox } from "./siluetas.js";
@@ -15,7 +15,7 @@ import { fichaSimulado, pickAeropuerto, simulados } from "./aeropuerto.js";
 import { estacionDe, ponerViajeFicha } from "./viaje.js";
 import { cars, cats, viva } from "./transito.js";
 import { hiddenTiny, moverBox, occluders } from "./moviles.js";
-import { enElAire, parapentes } from "./parapentes.js";
+import { enElAire, fichaParapente, parapentes } from "./parapentes.js";
 
 // lo que viene de index.html (la proyeccion del cuadro, la direccion de la pagina y el bucle): se conecta una vez, al cargar
 let projector, anotar, schedule;
@@ -238,18 +238,19 @@ export function showCard(s) {
     title = avion.titulo; kind = avion.tipo;
     rows.push(...avion.filas);
   } else if (s.kind === "s") {
-    title = T("Surfista", "Surfer"); kind = "Costa Verde";
-    rows.push([T("Ahora", "Now"), SURF_STATE[s.item.state]], [T("Playa", "Beach"), s.item.spot],
-      [T("Tabla", "Board"), `${(2.1 * 3.28).toFixed(0)} ${T("pies", "ft")}`]);
+    const f = fichaSurfer(s.item);
+    title = f.titulo; kind = f.tipo;
+    rows.push(...f.filas);
   } else if (s.kind === "v") {
-    const o = s.item;
-    title = T("Parapente", "Paraglider"); kind = T("Malecón de Miraflores", "Miraflores Cliff");
-    rows.push([T("Altura", "Altitude"), `${Math.round(o.z || 0)} m`],
-      [T("Ahora", "Now"), o.turn >= 0 ? T("Virando hacia el mar", "Turning toward the sea") : T("Planeando sobre el malecón", "Soaring along the cliff")]);
+    const f = fichaParapente(s.item);
+    title = f.titulo; kind = f.tipo;
+    rows.push(...f.filas);
   } else if (s.kind === "g") {
     const o = s.item;
-    title = T("Gato", "Cat"); kind = "Parque Kennedy";
+    const pelajes = [T("Naranja", "Orange"), T("Negro", "Black"), T("Blanco", "White"), T("Gris", "Gray")];
+    title = o.name || T("Gato", "Cat"); kind = "Parque Kennedy";
     rows.push([T("Ahora", "Now"), o.wait > 0 ? T("Descansando", "Resting") : T("Caminando por el parque", "Walking in the park")]);
+    if (o.coat != null) rows.push([T("Pelaje", "Coat"), pelajes[o.coat]]);
   } else if (s.kind === "c") {
     const o = s.item, via = o.e?.L?.n || T("Calle", "Street"), vel = `${Math.round((o.v || 0) * 3.6)} km/h`;
     const est = o.wait > 0 ? (o.metro ? T("En estación", "At station") : T("Recogiendo pasajeros", "Picking up passengers"))
@@ -370,7 +371,7 @@ export function seguirFicha(now) {
   fichaT = now;
   let txt;
   if (sel.kind === "a") txt = JSON.stringify(sel.item.sim ? fichaSimulado(sel.item) : fichaAvion(sel.item));
-  else if (sel.kind === "v") txt = `${Math.round(sel.item.z || 0)}|${sel.item.turn >= 0}`;
+  else if (sel.kind === "v") txt = `${Math.round(sel.item.z || 0)}|${Math.round(sel.item.d || 0)}|${sel.item.turn >= 0}`;
   else if (sel.kind === "s") txt = sel.item.state;
   else if (sel.kind === "g") txt = `${sel.item.wait > 0}`;
   else txt = `${sel.item.e?.L?.n || ""}|${Math.round((sel.item.v || 0) * 3.6)}|${sel.item.wait > 0}|${sel.item.pare > 0}`;

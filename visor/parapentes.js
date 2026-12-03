@@ -201,3 +201,16 @@ export function drawParapenteTiny(g, P, o) {
   const [px, py] = P.p(o.x, o.y, 0.5);
   if (py - cy >= 2.5) { g.fillStyle = rgb(o.suit); g.fillRect(Math.round(px - 0.5), Math.round(py - 0.5), 1, 1); }
 }
+
+export function fichaParapente(o) {
+  return {
+    titulo: o.name,
+    tipo: T("Malecón de Miraflores", "Miraflores Cliff"),
+    filas: [
+      [T("Ahora", "Now"), o.turn >= 0 ? T("Virando hacia el mar", "Turning toward the sea") : T("Planeando sobre el malecón", "Soaring along the cliff")],
+      [T("Altura", "Altitude"), `${Math.round(o.z || 0)} m`],
+      [T("Sobre el mar", "Offshore"), `${Math.round(o.d || 0)} m`],
+      [T("Velocidad", "Speed"), `${Math.round(V * 3.6)} km/h`],
+    ],
+  };
+}
