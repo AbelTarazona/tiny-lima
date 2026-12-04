@@ -97,103 +97,30 @@ Las filas simuladas salen de un servidor local que reparte el ancho de banda ent
 
 ## Giro fluido
 
-Girar 45° pasa por los 8 cuadros intermedios (cada 5°), así que no se nota un cambio brusco de imagen.
+Girar 45° pasa suavemente de una vista fija a la siguiente usando **WebGL 2** sobre una malla 3D de alturas (`mesh.bin`, formato `TL3M`), sin cuadros intermedios pre-renderizados.
 
 | Constante | Valor | Uso |
 |---|---|---|
 | `DUR` | 520 ms | duración de la animación de giro |
-| `WAIT` | 400 ms | espera máxima a que carguen los cuadros del arco antes de arrancar el giro igual |
-| `FADE` | 180 ms | fundido de la vista final si llega tarde, sobre el último cuadro de giro |
-| `MAXW` | 5° | lo más que se deforma un cuadro de giro; más que eso y los edificios se ven inclinados y estirados |
-| `SKIP` | 250 ms | si el giro lleva este tiempo detenido esperando cuadros y la vista final ya está, se salta a ella con un fundido |
-| `STUCK` | 8 s | si el giro lleva este tiempo detenido, sigue igual aunque falten cuadros |
+| `FADE` | 180 ms | fundido de la vista final si llega tarde |
 | `ZMIN` / `ZMAX` | 0.15 / 8 | límites de zoom |
 
-- El giro no arranca de inmediato: espera a que carguen los cuadros del arco, hasta `WAIT` ms como máximo, para no saltarse cuadros. Si hubo ~1 s de reposo antes (lo normal, también al abrir y tras mover el mapa) el arco ya está adelantado y arranca en el acto. Con el mapa alejado (cuadros chicos) solo está bajado, no decodificado (`readyAt` se pone recién cuando `decode()` termina, y un cuadro chico tarda ~180 ms, medido de a uno): los 8 o 9 del arco no llegan antes de `WAIT` y arranca a los ~0.6 s.
-- Mientras gira se muestra el cuadro de 5° más cercano, **deformado** (`drawWarped`) hasta el ángulo exacto del momento. Así el movimiento es continuo y no va a saltos de 5°.
-- Se pide **una** de las dos versiones de cada cuadro de giro. Si con el zoom actual el cuadro chico se vería estirado más de 1.5× (`wantHi()`), se piden solo las partes nítidas `m{h}_{r}_{c}.webp` que están en pantalla y el `m{h}.webp` chico no se baja. Si no, se baja solo el chico. Con el mapa ampliado, `wantHi()` ya es verdadero con el zoom inicial (depende del `dpr`).
-- Un cuadro de giro cuenta como listo (`frameOk`) si tiene su versión chica o si llegaron todas sus partes nítidas en pantalla. Si se tiene algo de la otra versión (por ejemplo, la chica de un giro anterior con zoom bajo), se usa de relleno.
-- Al llegar se muestra la vista fija, ampliada ×2 sin suavizar (`scale` en `view.json`). Si esa vista todavía no estaba cargada, aparece con un fundido de `FADE` ms.
-
-### Cuando los cuadros no llegan a tiempo
-
-Antes, si un cuadro del arco no había llegado al pasar su ángulo, el reloj del giro seguía igual y se dibujaba el cuadro listo más cercano deformado lo que hiciera falta: hasta 45° en un giro con botón y hasta 134° con dos dedos. Era lo que se veía como un edificio «pegado en diagonal, como alargado» que luego se acomodaba. Pasaba con red lenta, con varios giros seguidos (el tercero llega antes que sus cuadros) y en giros rápidos con dos dedos. Ahora:
-
-- **Nunca se deforma más de `MAXW`** (`pickBase()`). Si el cuadro más cercano listo está más lejos, se sigue dibujando el último que estaba bien (`good`), y si no hay ninguno, la vista fija con lo que tenga.
-- **El giro se detiene** mientras no haya un cuadro a menos de `MAXW` del rumbo: el reloj (`anim.t0`) se corre para que la animación no avance. Si a los `SKIP` ms sigue detenido y la vista final ya está, se funde directo a ella; si el giro ya se detuvo alguna vez y se pasó de `WAIT + DUR`, también. A los `STUCK` ms sigue igual, para no quedar trabado si algo no carga nunca.
-- **Los cuadros se piden en el orden del recorrido.** Antes el arco se pedía siempre de menor a mayor ángulo, así que en un giro a la derecha el primer cuadro que hacía falta era el último en llegar.
-- El cuadro de fondo con que `drawSteady` tapa los huecos de la vista también tiene el tope de `MAXW`.
-
-Con red lenta el giro puede tardar un poco más (medido con 1.5 s por imagen: ~1.72 s en vez de ~1.54 s en escritorio; a 375 px, dos giros seguidos sin nada adelantado, 1.75 s), a cambio de no mostrar nada deformado. El peor caso es peor que antes: si no llegan ni los cuadros ni la vista final, el mapa se queda quieto en la vista de partida hasta `STUCK` (8 s) y recién ahí sigue deformado; antes terminaba en ~0.9 s, deformado.
-
-Medido con cada imagen retrasada 300 ms (salvo donde dice otra cosa), contando la deformación máxima de lo dibujado y el tiempo con más de 5°:
-
-| Caso | Antes | Ahora |
-|---|---|---|
-| Un giro con botón | 3.7° | ≤ 5°, 0 ms |
-| Tres giros seguidos cada 450 ms | 90°, ~1.8 s deformado (~1.3 s a 375 px) | ≤ 5°, 0 ms |
-| Dos dedos, 60° en 0.5 s | 49° (50° a 375 px), ~0.46 s | ≤ 5°, 0 ms |
-| Dos dedos, 200° en 1.5 s | 81° (134° a 375 px), ~1.2 s (~1.7 s) | ≤ 5°, 0 ms |
-| Un giro con red lenta (1.5 s por imagen) | 45°, ~0.5 a 0.95 s | ≤ 5°, 0 ms |
-| Sin retraso, o con lo vecino ya adelantado | ≤ 5° | ≤ 5° |
-
-Probado en el navegador de escritorio y en la emulación de 375 × 812 con toque (`dpr` 2), con eventos de puntero sintéticos y un reloj de prueba porque el panel del navegador estaba oculto; sin errores de consola. **No se probó en un teléfono real.**
-
-Medido en una ventana de 1024×768 con el zoom inicial (`dpr` 1.25 al abrir y 1 en el giro; en ambos casos son 30 partes nítidas):
-
-| Qué | Antes (36 cuadros por vista) | Ahora |
-|---|---|---|
-| Al abrir | ~6.3 MB | **~2.5 MB** (4 cuadros, 1.5 MB, más `manifest.json` y `scene.json`) |
-| Un giro de 45° | ~10.8 MB | **~3.3 MB**: 30 partes nítidas (~2.6 MB) y 6 cuadros de la vista nueva (~0.8 MB); ningún cuadro chico |
-| Arrastrar media pantalla | 0 | ~0.7 MB (5 cuadros nuevos) |
-
-Esa tabla es de cuando las vistas fijas eran PNG ya ampliados. Con las vistas en WebP sin pérdida y el dibujo base solo cambia el peso de los cuadros de vista; las partes nítidas del giro son las mismas. Medido en otra ventana (1024 × 768, `dpr` 1.25), así que los totales no se comparan con la tabla: al abrir **~2.2 MB** (6 cuadros, 0.7 MB, más `manifest.json` y `scene.json`) y un giro de 45° **~2.3 MB** (20 partes nítidas, ~2.0 MB, y 6 cuadros de la vista nueva, ~0.3 MB). Lo comparable: esos mismos 6 cuadros de `h0` pesaban 2.3 MB en PNG, y la vista `h45` entera pasó de 5.6 MB a 2.1 MB. Cada cuadro de vista decodificado ocupa ~3.5 MB de memoria en vez de ~14 MB (calculado por sus dimensiones, no medido en el navegador).
-
-Con el zoom alejado (`wantHi()` falso) un giro baja los 8 cuadros chicos (**~5.5 MB**, 0.7 MB cada uno) y ninguna parte nítida. Solo pasa en pantallas de `dpr` bajo: `wantHi()` es verdadero cuando `zoom × dpr > 0.375`, o sea siempre que `dpr` ≥ 2.5 (el zoom mínimo es 0.15). En celular el `dpr` se topa en 2 (ver [Capa viva](#capa-viva-animación)), así que ahí pasa con zoom menor a 0.19.
+- **Con WebGL 2 (`visor/giro3d.js`)**: al girar, la GPU proyecta en 3D la vista de partida y la vista destino sobre la malla de alturas (`mesh.bin`) y las mezcla según el avance del giro, respetando la oclusión de los edificios mediante un mapa de profundidad. Cada zona descarga su `mesh.bin` bajo demanda la primera vez que entra en pantalla y sube sus buffers a la GPU en tandas de hasta 4 ms por cuadro para no congelar el arranque.
+- **Respaldo en Canvas 2D**: si el navegador no soporta WebGL 2, falta `mesh.bin` o se fuerza con `?sinwebgl` / `?2d` (o `tinyLima.setWebGL(false)`), el giro deforma y mezcla en 2D las dos vistas vecinas (`drawWarped`).
+- **En reposo**: al llegar a un múltiplo de 45° se muestra la vista fija (`h0`–`h315`), ampliada ×2 sin suavizar (`scale` en `view.json`). Si todavía faltan cuadros por decodificar, aparece con un fundido de `FADE` ms.
 
 ### Sin giro con dos dedos
 
-Hasta noviembre de 2026, en pantallas táctiles se podía girar el mapa girando dos dedos sobre él: seguía a los dedos con los cuadros de giro deformados y al soltar se acomodaba en una de las 8 vistas. Se quitó a pedido: ahora girar es solo con los botones de giro o con `Q` / `E`. Dos dedos siguen acercando y alejando, y el mapa se mueve con el centro de los dos dedos. Las mediciones de «Dos dedos» de la tabla de arriba son de cuando existía el gesto.
-
-### Por qué siguen las partes nítidas
-
-Se midió si valía la pena dejar de generarlas (1024 × 768, `dpr` 1.25, zoom inicial, giro 0° → 45°):
-
-- Se usan: las 20 partes que baja el giro se dibujan todas. Cada cuadro de giro está en pantalla solo 1 a 3 cuadros de animación (calculado de la curva de `ease` y `DUR`, no cronometrado: los 8 se reparten ~270 ms; el resto del giro es la vista fija deformada).
-- Sin ellas se nota: con el cuadro chico (mitad de resolución, con pérdida) el mapa se ve borroso a mitad del giro y, sobre todo, hay un salto de borroso a nítido al pasar del último cuadro de giro a la vista fija (2.5° antes de llegar). Comparado en el mismo instante con `tinyLima.at(0.5)`, `at(0.755)` y `at(0.77)`.
-- Quitarlas no ahorra descarga: el giro pasaría a bajar los 8 cuadros chicos enteros (~5.5 MB en vez de ~2.3 MB). Las mismas 20 zonas recodificadas pesan: sin pérdida 1× (hoy) 2.08 MB; con pérdida q75 a 0.5× 0.89 MB (borroso), a 0.75× 1.90 MB y a 1× 3.28 MB. En este dibujo de colores planos el WebP sin pérdida a tamaño completo pesa menos que el con pérdida.
-
-Así que `render.py` las sigue generando y `tiles/` no cambia de peso.
+Hasta noviembre de 2026, en pantallas táctiles se podía girar el mapa girando dos dedos sobre él. Se quitó a pedido: ahora girar es solo con los botones de giro o con `Q` / `E`. Dos dedos siguen acercando y alejando, y el mapa se mueve con el centro de los dos dedos.
 
 ## Memoria y precarga en reposo
 
-Antes nada se soltaba: cada vista y cada cuadro de giro visitado se quedaba en memoria. Ahora, 400 ms (`IDLE`) después del último repintado, sin giro ni vuelo en curso ni dedo o botón apretado, `tidy()`:
+Antes nada se soltaba: cada vista visitada se quedaba en memoria. Ahora, 400 ms (`IDLE`) después del último repintado, sin giro ni vuelo en curso ni dedo o botón apretado, `tidy()`:
 
-- **Suelta** los cuadros de las vistas que no son la actual ni sus dos vecinas; de esas tres, los que quedan lejos de la pantalla (margen `KEEP_PAD = 0.6`, más ancho que el de carga para que no entren y salgan); las partes nítidas de los giros que no son los dos vecinos; y los cuadros chicos que no son del último giro hecho. A lo que seguía bajando se le corta la descarga.
-- **Adelanta**, si la vista actual ya está completa y el navegador no pide ahorro de datos (`navigator.connection.saveData`): las partes nítidas en pantalla de los dos giros vecinos (±45°) y los cuadros en pantalla de las dos vistas vecinas. Desde el arranque, sin esperar a un primer giro (antes se esperaba, y el primer giro en cada lugar salía en frío). Con el mapa alejado, donde el giro usa los cuadros chicos, estos no se guardan decodificados (~30 MB de memoria cada uno): `warm()` solo los baja con `fetch` para que queden en la caché HTTP, una vez por sesión cada uno.
-- Además, durante un giro, cuando su arco ya está completo `frame()` pide el arco que sigue hacia el mismo lado (`anim.sig`), por si se aprieta otra vez antes de quedar quieto. No se pide al apretar: a la vez que el arco en curso le quita las conexiones (medido con el mapa alejado: los cuadros ya bajados esperaban ~0.5 s detrás de esas descargas).
+- **Suelta** los cuadros de las vistas que no son la actual ni sus dos vecinas; de esas tres, los que quedan lejos de la pantalla (margen `KEEP_PAD = 0.6`, más ancho que el de carga para que no entren y salgan). A lo que seguía bajando se le corta la descarga. En WebGL 2 también libera las texturas GPU correspondientes (`dropTileTex`).
+- **Adelanta**, si la vista actual ya está completa y el navegador no pide ahorro de datos (`navigator.connection.saveData`): los cuadros en pantalla de las dos vistas vecinas (±45°), y si WebGL 2 está activo los sube como texturas (`warmTileTex`) para que el siguiente giro arranque al instante.
 
 Lo soltado se vuelve a pedir si hace falta y sale de la caché HTTP, sin pasar por la red (el bucket responde `Cache-Control: public, max-age=31536000, immutable`, comprobado con `curl -I`).
-
-Medido en 1024 × 768, `dpr` 1.25 (canvas de 1280 px), zoom inicial. La memoria es la de las imágenes decodificadas, calculada por sus dimensiones (ancho × alto × 4), no medida en el navegador:
-
-| Qué | Antes | Ahora |
-|---|---|---|
-| Imágenes retenidas tras girar por las 8 vistas | 245 (~653 MB), y sigue creciendo | **63 a 69 (~167 a 189 MB)**, estable |
-| Lo mismo más 4 arrastres de media pantalla | 247 (~660 MB) | 84 a 99 (~218 a 264 MB); vuelve a ~170 MB al seguir girando |
-| Con zoom alejado (0.3), tras 2 giros | 16 cuadros chicos (~401 MB) más las vistas | 8 cuadros chicos (~200 MB) más ~100 MB de vistas |
-| Al abrir sin girar nunca | ~2.2 MB | lo mismo de la vista inicial, más lo adelantado en reposo (medido en local, a ~0.8 s de abrir): 58 partes nítidas de los dos giros vecinos (7.3 MB) y 17 cuadros de las dos vistas vecinas (1.1 MB), **~8.4 MB**. Con ahorro de datos, nada |
-| Primer giro | ~2.3 MB mientras espera | 0 MB durante el giro si hubo reposo antes; después adelanta el giro siguiente: 20 a 30 partes (2.0 a 3.2 MB) y 2 a 6 cuadros de vista (0.2 a 0.7 MB) |
-| Giros siguientes | 2.2 a 3.9 MB bajados durante la espera del giro | **0 MB durante el giro**: el arco ya está cargado y arranca sin esperar; lo del giro siguiente se baja después, en reposo |
-| Volver a la vista anterior | 0 MB | 0 MB, y tampoco adelanta nada (los dos vecinos ya están) |
-| Volver 2 o 3 vistas atrás | 0 MB | 0 MB de red: 32 a 34 imágenes salen de la caché HTTP en reposo, antes de que se pidan |
-| Arrastrar media pantalla | 0 a 2 cuadros de vista (hasta 0.3 MB) | lo mismo más, en reposo, 6 a 15 partes nítidas de los giros vecinos (0.8 a 1.1 MB) |
-
-El costo: quien nunca gira baja al abrir ~8.4 MB que no usa (los dos giros y las dos vistas vecinas), y cada arrastre ~1 MB más; al alejar el mapa a 0.3 son 16 cuadros chicos y los cuadros de las vistas vecinas, ~14.5 MB medidos, los chicos una sola vez por sesión. Quien gira baja lo mismo que antes, solo que antes de pedirlo. Hasta noviembre de 2026 no se adelantaba a quien nunca había girado, por ese costo; se cambió porque el primer giro en cada lugar esperaba, se detenía y acababa fundiendo a la vista final en vez de girar.
-
-Medido contra el bucket publicado (`?publicado`, 1024 × 768, `dpr` 1.25, una sola máquina y pocas repeticiones), tiempo desde apretar hasta quedar en la vista nueva: primer giro al abrir o tras mover el mapa, de ~1.4 s (con pausa y fundido) a ~0.55 s; con zoom 0.3, de ~2.1 s a ~1.25 s (ya sin fundido; lo que queda es decodificar los cuadros chicos). Dos toques seguidos (150 ms entre uno y otro) siguen saliendo lentos: 1.8 a 2.6 s en cuatro pruebas, a veces con fundido (antes ~3.5 s, una sola prueba); el segundo arco y la vista a 90° no están adelantados.
-
-Si se gira justo después de arrastrar y todavía no hay ningún cuadro completo cerca del rumbo, el giro espera (ver [Cuando los cuadros no llegan a tiempo](#cuando-los-cuadros-no-llegan-a-tiempo)) mostrando la vista de partida con lo que tenga, en vez de un cuadro lejano deformado.
 
 ## Maqueta de fondo
 
@@ -201,11 +128,11 @@ Entre zona y zona, y alrededor de todas, el mapa era negro con la malla encima. 
 
 - **Qué tiene**: el mar y la costa, los ríos (Rímac, Chillón y Lurín) y canales, los parques, cementerios y chacras, las vías grandes (`motorway` a `secondary`), las pistas del aeropuerto, los cerros con su relieve y las manzanas como bloques bajos, con alturas de la grilla de GEM-15 (ver [datos-osm.md](datos-osm.md#alturas-de-la-maqueta-de-fondo)). No tiene edificios sueltos, nombres, ficha ni capa viva: no se puede seleccionar nada y no hay autos.
 - **Cómo se dibuja**: `maqueta.py` usa la proyección de `motor.py` con el mismo origen (`ORIGEN_BBOX`), así que un metro de la maqueta cae donde caería en una zona. Va a 1/8 de la densidad de las vistas (1 px de la maqueta = 16 px de una vista fija), con las 8 vistas, y en colores apagados (saturación al 42 %) para que se note que no es una zona. Su suelo está a la altura del fondo del canto de las zonas (`BASE_Z`): las zonas se ven como bloques parados sobre ella. Dentro del recuadro de cada zona ya dibujada se aplana (sin cerros ni manzanas, que asomarían sobre la zona).
-- **Debajo de todo, y solo donde no hay zona**: los cuadros de las zonas son RGB y traen negro en las esquinas; sin más, ese negro taparía la maqueta. `contornos.py` saca de cada cuadro ya dibujado (vistas fijas y cuadros de giro, nítidos y chicos) el polígono de lo dibujado y lo deja en `tiles/contornos.json`; el visor recorta cada cuadro con el suyo (`recorte`, en `drawSteady` y `drawWarped`). El orden de pintado pasa a ser: la malla (que queda solo fuera de Lima), la maqueta y las zonas recortadas. Una zona sin contorno, o cuyo contorno es de otro build, se dibuja sin recortar, como antes.
+- **Debajo de todo, y solo donde no hay zona**: los cuadros de las zonas son RGB y traen negro en las esquinas; sin más, ese negro taparía la maqueta. `contornos.py` saca de cada cuadro ya dibujado (las 8 vistas fijas) el polígono de lo dibujado y lo deja en `tiles/contornos.json`; el visor recorta cada cuadro con el suyo (`recorte`, en `drawSteady` y `drawWarped`). El orden de pintado pasa a ser: la malla (que queda solo fuera de Lima), la maqueta y las zonas recortadas. Una zona sin contorno, o cuyo contorno es de otro build, se dibuja sin recortar, como antes.
 - **Al girar**: la maqueta no tiene cuadros de giro. Se dibuja la vista de antes deformada al rumbo, como un cuadro de [warpedOne](#giro-fluido), y encima la siguiente, más opaca mientras más cerca del rumbo: a mitad del giro las dos se ven algo estiradas y una sobre la otra, sobre todo en los cerros.
 - **Carga**: no pesa en el arranque. El índice (`maqueta.json`, 3 KB) y los contornos (197 KB, 77 KB con gzip) se piden recién cuando se quita la pantalla de arranque, y de la maqueta solo los cuadros de 512 px que caen en pantalla (24 KB de promedio; los de ciudad, 40 a 60 KB). Mientras no llegan los dos, el visor dibuja como antes: zonas sin recortar y la malla encima. Un cuadro de la maqueta que no llega no avisa ni se reintenta como los de las zonas: a los 8 s se vuelve a pedir si sigue haciendo falta. Con `?sinfondo` no se pide nada (para comparar, o si algo sale mal).
 - **Memoria**: en reposo `tidy()` hace con la maqueta lo mismo que con las vistas (`ordenarFondo`): se quedan la vista del rumbo actual y sus dos vecinas, de cada una solo los cuadros cerca de la pantalla (`KEEP_PAD`), y se adelantan los que caen en pantalla de las dos vecinas. Cada cuadro decodificado ocupa 1 MB (512 × 512 × 4): en reposo son 4 MB con el zoom inicial y 12 a 16 MB con el más alejado, contra los ~170 a 190 MB que retienen las zonas tras girar (ver la tabla de abajo).
-- **En el minimapa**: el recuadro de la zona, girado, no llena el minimapa; sus esquinas eran negras. Ahora debajo va la maqueta (`fondoEnMini`), con la vista más cercana al rumbo deformada al rumbo exacto, como al girar. Solo se piden los cuadros que asoman fuera del recuadro (unos 10 con Miraflores); los que quedan enteros bajo la zona no. `ordenarFondo` no los suelta y el minimapa se rehace cada vez que llega uno. Mientras no llegan, o con `?sinfondo`, las esquinas siguen negras.
+- **En el minimapa**: el recuadro de la zona, girado, no llena el minimapa; sus esquinas eran negras. Ahora debajo va la maqueta (`fondoEnMini`), con la vista más cercana al rumbo deformada al rumbo exacto, como al girar. Solo se piden los cuadros que asoman fuera del recuadro (unos 10 con Miraflores); los que quedan enteros bajo la zona no. `ordenarFondo` no los suelta y el minimapa se rehace cada vez que llega uno. Las capas vectoriales de las demás zonas (`visor/minimapa.js`) se calculan bajo demanda la primera vez que cada zona entra en el minimapa (`capasDe(z)`). Mientras no llegan, o con `?sinfondo`, las esquinas siguen negras.
 - **Pruebas**: `listo()` espera también los cuadros de la maqueta en pantalla y los del minimapa (`fondoCompleto`), para que `giro` no compare una imagen a medio llegar. La prueba `fondo` mira el hueco entre Surquillo, Barranco y San Juan de Miraflores.
 
 Lo que pesa y cuánto tarda (medido en local, en Chrome sin ventana con un perfil nuevo, 1024 × 768, `dpr` 1.25, contra un servidor en `127.0.0.1`: los tiempos no incluyen la red de verdad):
@@ -660,7 +587,7 @@ La tabla de la ayuda (`#ayuda`) tiene tres columnas: acción, «Mouse o dedo» y
 
 Con el foco en el deslizador de la hora los atajos no corren (las flechas mueven el deslizador), salvo `Esc`.
 
-**Cuadrantes** (`C`, o `tinyLima.grid()`): `drawGrid()` dibuja en `#fx` la grilla de imágenes de lo que se está viendo, con el archivo y la fila y columna de cada cuadro (por ejemplo `h0/2_3.webp`, fila 2 · col 3). El borde dice su estado: verde si ya cargó, amarillo si se está bajando y gris punteado si aún no se pidió porque cae fuera de pantalla. En pleno giro muestra las imágenes del cuadro de giro que se está dibujando (`motion/…`). Sirve para encontrar el archivo de un cuadro que se ve mal y revisarlo, o volver a generarlo. Va debajo del tinte de la noche y del desenfoque de la maqueta, así que se lee mejor de día y sin maqueta.
+**Cuadrantes** (`C`, o `tinyLima.grid()`): `drawGrid()` dibuja en `#fx` la grilla de imágenes de lo que se está viendo, con el archivo y la fila y columna de cada cuadro (por ejemplo `h0/2_3.webp`, fila 2 · col 3). El borde dice su estado: verde si ya cargó, amarillo si se está bajando y gris punteado si aún no se pidió porque cae fuera de pantalla. En pleno giro muestra los cuadros de las vistas vecinas que se están mezclando (`h{v}/…`). Sirve para encontrar el archivo de un cuadro que se ve mal y revisarlo, o volver a generarlo. Va debajo del tinte de la noche y del desenfoque de la maqueta, así que se lee mejor de día y sin maqueta.
 
 ## Idioma
 
@@ -677,13 +604,14 @@ Sirven para probar desde la consola o con automatización:
 
 | Gancho | Para qué |
 |---|---|
-| `views`, `frames`, `view` | vistas fijas, cuadros de giro, vista actual |
+| `views`, `frames`, `view` | vistas fijas, cuadros de giro (vacío sin `motion/`), vista actual |
+| `webgl`, `setWebGL(on)` | estado del motor WebGL 2 (`visor/giro3d.js`) y activar o desactivar el giro 3D (con `false` cae al respaldo 2D) |
 | `rotate(dir)` | girar 45° (como Q/E) |
 | `anim` | el giro en curso (`null` si está quieto) |
 | `heading` | rumbo que se está dibujando, en grados |
 | `drawnOff` | cuántos grados se deformó el último cuadro dibujado (0 si fue la vista fija); durante un giro no debería pasar de `MAXW` |
 | `at(t)`, `finish()` | saltar a la fracción `t` (0–1) del giro; terminarlo ya |
-| `wantHi()` | si con el zoom actual se piden las partes nítidas (y no el cuadro chico) |
+| `wantHi()` | si con el zoom actual se pediría detalle nítido (legado de los cuadros de giro; ya no se usa con `mesh.bin`) |
 | `tidy()` | soltar lo que ya no hace falta y adelantar los giros vecinos ahora, sin esperar los 400 ms de reposo |
 | `setAnim(on)`, `step(seg)` | prender o apagar la capa viva; avanzar la simulación `seg` segundos a mano (también camina la persona, si hay un mando puesto, y avanzan Papá Noel y los fuegos de Año Nuevo) |
 | `caminar(on)`, `persona`, `mando(dx, dy, corre)` | entrar o salir de [caminar](#caminar); la persona que se maneja (`null` si no se camina; `x`, `y`, `z` en metros y `st`, su estado en la red de calles); dejar puesto un mando en pantalla (`dx` a la derecha, `dy` hacia abajo, `mando()` lo suelta) |

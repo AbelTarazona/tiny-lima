@@ -9,7 +9,7 @@ Esto es lo que se usó para generar el mapa:
 - Solo para `gem15.py`: rasterio (`pip install rasterio`).
 - Solo para `overture.py`: duckdb y shapely (`pip install duckdb shapely`).
 - Para ver el mapa, cualquier navegador moderno.
-- `render.py --all` usa hasta 8 procesos (núcleos − 2) y cada uno ocupa ~1 GB de memoria (pico medido en la vista 0 con el mapa hasta la Huaca Pucllana). Con el mapa ampliado al sur (20 nov 2026), la suma de todos los procesos de Python, muestreada cada 5 s, llegó a 8.8 GB en un `--all`: hacen falta unos 10 GB libres. Con menos RAM, baja los procesos con `--par` (por ejemplo `python render.py --all --par 4`). En una máquina con más núcleos y RAM, súbelos igual: con `--par 36` en 36 núcleos físicos y ~55 GB libres, los 72 procesos van en dos tandas (estimado, no medido). Conviene contar núcleos físicos, no hilos: con más procesos que núcleos cada uno se hace más lento (~2.2× con 8 en 6 núcleos).
+- `render.py --all` usa hasta 8 procesos (núcleos − 2) para las 8 vistas fijas, y cada uno ocupa ~1 GB de memoria (pico medido en la vista 0 con el mapa hasta la Huaca Pucllana). Con el mapa ampliado al sur (20 nov 2026), la suma de todos los procesos de Python, muestreada cada 5 s, llegó a 8.8 GB en un `--all`: hacen falta unos 10 GB libres. Con menos RAM, baja los procesos con `--par` (por ejemplo `python render.py --all --par 4`). Conviene contar núcleos físicos, no hilos: con más procesos que núcleos cada uno se hace más lento (~2.2× con 8 en 6 núcleos).
 
 ## Comandos
 
@@ -17,9 +17,9 @@ Esto es lo que se usó para generar el mapa:
 |---|---|---|
 | `python servidor.py 8642` | sirve el visor en http://127.0.0.1:8642, con `/api/aviones` (ver [visor.md](visor.md#aviones)). Con `--muestra pruebas/aviones_muestra.json` los aviones salen de ese archivo y no se consulta afuera | — |
 | `python -m http.server 8642 --bind 127.0.0.1` | lo mismo, sin aviones (`/api/aviones` da 404 y el visor vuelve a preguntar cada 10 min) | — |
-| `python render.py --all` | genera las 8 vistas, los 64 cuadros de giro, `scene.json` y `manifest.json` | ~49 min con `--par 4` y ~7 min más de contornos (medido el 1 dic 2026 con el mapa ampliado al noreste, 1376 ha, mientras corría otra descarga). Con 812 ha eran ~11 min con 8 procesos en 6 núcleos/12 hilos, y ~7 min antes de ampliar el mapa al sur |
+| `python render.py --all` | genera las 8 vistas fijas, la malla 3D (`mesh.bin`), `scene.json` y `manifest.json` | ~3 min con 8 procesos (Ryzen 5 5600X) para una zona; luego `contornos.py` |
 | `python render.py --heading 90` | genera solo una vista fija | ~22 s |
-| `python render.py --heading 15 --motion` | genera solo un cuadro de giro | ~22 s |
+| `python render.py --mesh` | regenera solo `mesh.bin` para esa zona y actualiza `manifest.json` | unos segundos |
 | `python render.py` | genera solo la vista 0 y `scene.json`, **sin** actualizar el manifiesto | ~18 s |
 | `python render.py --preview 384435929 [--heading 90] [--radius 100]` | dibuja solo un recorte alrededor de ese way (radio en metros) en `out/preview_<id>_h<rumbo>.png`; no toca `tiles/`. Sirve para probar cambios en un edificio | ~10 s |
 | `python render.py --all --par N` | igual que `--all`, con `N` procesos a la vez en vez de núcleos − 2 (tope 8). Cada uno ocupa ~1–1.5 GB (hasta 2.2 GB en zonas grandes) | según `N` y la máquina |
@@ -57,8 +57,8 @@ En el app de Claude, `.claude/launch.json` tiene la configuración `tiny-lima` q
 
 | Carpeta | Tamaño |
 |---|---|
-| `tiles/` en total | ~457 MB (sin las otras zonas ni la maqueta) |
-| `tiles/motion/` | ~416 MB: 64 cuadros chicos (~98 MB) y 2 304 partes nítidas (~318 MB) que casi nunca se bajan todas. Se midió quitarlas y no conviene (ver [visor.md](visor.md#por-qué-siguen-las-partes-nítidas)) |
+| `tiles/` en total | ~40–45 MB por zona (sin las otras zonas ni la maqueta) |
+| `tiles/mesh.bin` | malla 3D de alturas (`malla3d.py`, formato `TL3M`) usada por WebGL 2 al girar |
 | una vista fija (`tiles/h0`) | 4.3 a 5.1 MB en WebP sin pérdida con el dibujo base; las 8 suman ~38 MB (con 812 ha eran 2.3 a 3.0 MB y ~22 MB) (en PNG ya ampliado eran 5.3 a 6.9 MB y ~49 MB). El visor solo baja los cuadros en pantalla |
 | `tiles/scene.json` | ~3.2 MB |
 | `data/osm_miraflores.json` | ~7.4 MB |
@@ -133,7 +133,7 @@ Cada build tiene su carpeta, así que el sitio publicado no cambia hasta que se 
 
 ### Publicación por contenido
 
-Cada imagen se guarda una sola vez en el bucket, con su contenido como nombre: `c/<sha256>.webp`. Todos los builds la comparten. La carpeta de un build tiene solo dos archivos, `scene.json` y `manifest.json`. El manifiesto es el de `tiles/` con un campo `blob` en cada imagen (cuadros de las vistas, cuadros de giro y sus partes nítidas) que dice qué archivo de `c/` usar. `file` queda igual porque el visor lo usa como clave del cuadro: hay cuadros idénticos dentro de una vista (las esquinas vacías de `h0`, `h90`, `h180` y `h270`) que comparten el mismo `blob`.
+Cada imagen se guarda una sola vez en el bucket, con su contenido como nombre: `c/<sha256>.webp`, y cada malla 3D como `c/<sha256>.bin`. Todos los builds la comparten. La carpeta de un build tiene solo dos archivos, `scene.json` y `manifest.json`. El manifiesto es el de `tiles/` con un campo `blob` en cada imagen de las vistas (y `mesh_blob` para `mesh.bin`) que dice qué archivo de `c/` usar. `file` queda igual porque el visor lo usa como clave del cuadro: hay cuadros idénticos dentro de una vista (las esquinas vacías de `h0`, `h90`, `h180` y `h270`) que comparten el mismo `blob`.
 
 Como un render da los mismos bytes con los mismos datos, un build nuevo sube solo las imágenes que cambiaron, más esos dos archivos (~1.6 MB). Un cuadro de `c/` no cambia nunca: el visor lo pide sin `?b=` y el navegador lo reusa de un build a otro. Las imágenes de las zonas (`"zones"` del manifiesto) van igual a `c/`, y también su `scene.json`, como `c/<sha256>.json`. El manifiesto lo nombra en `"scene": {"file", "blob"}` de cada zona. `tiles/` en local no cambia de forma. Sigue teniendo una carpeta por vista; el visor usa `blob` solo cuando lee del bucket.
 
@@ -145,7 +145,7 @@ Como un render da los mismos bytes con los mismos datos, un build nuevo sube sol
 
 `publish.py` compara con lo que ya está en el bucket: las imágenes de `c/` por nombre y tamaño, y `manifest.json` y `scene.json` por tamaño y MD5. Tiene tres seguros:
 
-- **Revisa `tiles/` antes de subir nada** (también con `--dry-run`, y solo eso con `--check`). Tienen que estar todos los archivos que pide `manifest.json` (los cuadros de las 8 vistas y los de giro) y `scene.json` tiene que leerse. Cada imagen tiene que abrirse entera y medir lo que dice el manifiesto (con unos píxeles de holgura por el sangrado). Además, ninguna puede tener más de un 10 % de píxeles negros ni ser de un solo color. Hay dos excepciones. Un cuadro solo de mar profundo (`SEA_DEEP`, `(44, 96, 128)`) vale siempre: es mar abierto, lejos de la costa. Un cuadro solo de fondo (`(14, 13, 19)`) vale si llega a la orilla de su grilla pasando solo por cuadros de fondo: son las esquinas fuera del mapa, que con el mapa alargado hasta Barranco entran también a cuadros que no son de la orilla. Uno de fondo encerrado por cuadros con dibujo es un hueco y frena la subida. Si algo falla, lista los problemas y no toca el bucket ni `publish.json`.
+- **Revisa `tiles/` antes de subir nada** (también con `--dry-run`, y solo eso con `--check`). Tienen que estar todos los archivos que pide `manifest.json` (los cuadros de las 8 vistas y `mesh.bin` si figura en el manifiesto) y `scene.json` tiene que leerse. Cada imagen tiene que abrirse entera y medir lo que dice el manifiesto (con unos píxeles de holgura por el sangrado). Además, ninguna puede tener más de un 10 % de píxeles negros ni ser de un solo color. Hay dos excepciones. Un cuadro solo de mar profundo (`SEA_DEEP`, `(44, 96, 128)`) vale siempre: es mar abierto, lejos de la costa. Un cuadro solo de fondo (`(14, 13, 19)`) vale si llega a la orilla de su grilla pasando solo por cuadros de fondo: son las esquinas fuera del mapa, que con el mapa alargado hasta Barranco entran también a cuadros que no son de la orilla. Uno de fondo encerrado por cuadros con dibujo es un hueco y frena la subida. Si algo falla, lista los problemas y no toca el bucket ni `publish.json`.
 
 - **No pisa un build ya publicado.** Si `tiles/` se regeneró sin `--all`, el `build` es el mismo y el `manifest.json` o el `scene.json` nuevos caerían en una carpeta que los navegadores guardan un año como inmutable: los visitantes verían una mezcla. El script lo dice y no sube nada; lo normal es correr `python render.py --all`, y `--force` queda para cuando de verdad se quiera pisar.
 - **Lee la dirección pública antes de escribir `publish.json`**: `manifest.json` tiene que responder, con CORS y con el build correcto (si la caché no es la esperada solo avisa), y una imagen de `c/` también, con CORS. Si no, la subida queda hecha pero `publish.json` no se toca. `--dry-run` hace la misma comprobación (solo lee) cuando el build ya está completo en el bucket, y dice a qué base apunta hoy `publish.json`.

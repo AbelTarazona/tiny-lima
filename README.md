@@ -51,7 +51,7 @@ pip install pillow numpy scipy
 python render.py --all
 ```
 
-Este comando genera las 8 vistas, los 64 cuadros intermedios del giro, `tiles/scene.json` y el manifiesto. Tarda ~3 min con 8 procesos en paralelo (un Ryzen 5 5600X). Si solo corres `python render.py`, se genera únicamente la vista 0 y el manifiesto **no** se actualiza.
+Este comando genera las 8 vistas, la malla 3D de giro (`tiles/mesh.bin`), `tiles/scene.json` y el manifiesto. Tarda ~3 min con 8 procesos en paralelo (un Ryzen 5 5600X). Si solo corres `python render.py`, se genera únicamente la vista 0 y el manifiesto **no** se actualiza.
 
 Las alturas de los edificios que no tienen altura en OSM salen de `data/gem15_heights.json`, que ya está incluido. Solo hace falta regenerarlo con `python gem15.py` (necesita `pip install rasterio`) si cambian los edificios o el recuadro del mapa. Lo mismo con `data/overture_buildings.json`, las construcciones que OSM no tiene: se rehace con `python overture.py` (necesita `pip install duckdb shapely`) antes de `gem15.py`. Si quieres bajar datos nuevos de OpenStreetMap, revisa [docs/datos-osm.md](docs/datos-osm.md).
 
@@ -62,10 +62,11 @@ La marca (iconos, logotipo, portada para redes y los bloques `marca:…` de `ind
 ```
 tiny-lima/
 ├── index.html          el visor: HTML, CSS y el núcleo del JS (sin dependencias ni compilación)
-├── visor/              módulos JS que carga index.html: proyección, estado compartido, escena viva, ficha, lugares y buscador, mar, piletas, partido, caminar, día y noche y muestras
+├── visor/              módulos JS que carga index.html: proyección, giro 3D (WebGL 2), estado compartido, escena viva, ficha, lugares y buscador, mar, piletas, partido, caminar, día y noche y muestras
 ├── render.py           genera todas las imágenes y la escena a partir de OSM (la entrada; reparte las vistas en procesos)
 ├── opciones.py         los argumentos de render.py: zona, carpeta de salida y rumbos
 ├── motor.py            el motor: dibuja una vista de la zona elegida (lo importa render.py)
+├── malla3d.py          genera la malla 3D de alturas (`mesh.bin`) para girar entre vistas en WebGL 2
 ├── zonas.py            las zonas del mapa: recuadro, carpetas, costa y datos propios de cada una
 ├── lugares/            los edificios dibujados a mano, un módulo por lugar (ver docs/arquitectura.md)
 ├── gem15.py            calcula una vez las alturas de GEM-15 (Google) por edificio
@@ -78,11 +79,11 @@ tiny-lima/
 │   ├── overture_buildings.json  huellas de Google Open Buildings vía Overture (la escribe overture.py)
 │   └── gem15_heights.json   altura de GEM-15 por id de edificio (la escribe gem15.py)
 ├── publish.json        qué build publicado lee el visor y desde qué dirección del bucket
-├── tiles/              lo que genera render.py y lee el visor (~202 MB); no se versiona, se sube a R2
-│   ├── manifest.json      vistas, cuadros de giro, versión (build)
+├── tiles/              lo que genera render.py y lee el visor (~45 MB por zona); no se versiona, se sube a R2
+│   ├── manifest.json      vistas, malla 3D, versión (build)
 │   ├── scene.json         edificios, parques, calles, senderos y árboles en metros
-│   ├── h0 … h315/         una carpeta por vista: 6×6 WebP sin pérdida + view.json
-│   └── motion/            cuadros de giro cada 5° (versión chica + versión nítida por zonas)
+│   ├── mesh.bin           malla 3D de alturas (`TL3M`) para girar en WebGL 2
+│   └── h0 … h315/         una carpeta por vista: 6×6 WebP sin pérdida + view.json
 ├── marca.py            saca la marca de cada ciudad (acento, forma del nombre, iconos, logotipo y portada) y la escribe en index.html
 ├── marca/              la marca «Testigo» (ver docs/design-system.md)
 │   ├── ciudades.json      cota, dominio y datos de cada ciudad

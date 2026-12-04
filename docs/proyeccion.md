@@ -20,7 +20,7 @@ La cámara no se mueve: se rota el mundo. Para un ángulo `h` (heading), con `C 
 rot(x, y) = (C·x − S·y,  S·x + C·y)
 ```
 
-Hay 8 vistas fijas, `h ∈ {0, 45, …, 315}`, y 64 cuadros intermedios cada 5°.
+Hay 8 vistas fijas, `h ∈ {0, 45, …, 315}`; entre ellas el giro se interpola en WebGL 2 sobre la malla 3D (`mesh.bin`).
 
 ## Isometría
 

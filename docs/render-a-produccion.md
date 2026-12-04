@@ -25,7 +25,7 @@ flowchart LR
 |---|---|---|---|
 | 1. Datos | consultas de Overpass ([CONTRIBUTING.md](../CONTRIBUTING.md#2-baja-los-datos-de-openstreetmap)) o `python lote.py <zona> --bajar`; después `python overture.py` | `osm.json`, `osm_parts.json`, `osm_relations.json` y `overture_buildings.json` de la zona | ~1 min Overture, más la descarga |
 | 2. Alturas | `python gem15.py` | `gem15_heights.json` de la zona | ~10 s |
-| 3. Render | `python render.py --all [--par N]` | `tiles/` (o `tiles/z/<zona>/`): vistas, cuadros de giro, `scene.json`, `manifest.json`, `contornos.json`; también `visor/distritos.json` | ~49 min con `--par 4`, más ~7 min de contornos (Miraflores, 1376 ha) |
+| 3. Render | `python render.py --all [--par N]` | `tiles/` (o `tiles/z/<zona>/`): las 8 vistas fijas, `mesh.bin`, `scene.json`, `manifest.json`, `contornos.json`; también `visor/distritos.json` | ~3 min con 8 procesos en una zona |
 | 4. Revisión | `python pruebas/revisar_pr.py --base main`, `python pruebas/correr.py`, `python publish.py --check` | nada: pasa o falla | segundos; ~20 s las otras dos |
 | 5. Subida | `python publish.py --dry-run` y `python publish.py` | `c/…`, `m/…` y `<build>/…` en el bucket, y `publish.json` en local | según lo que cambió |
 | 6. Publicación | commit y push de `publish.json`, o `python publish.py --deploy` | `publish.json` en `main`; Vercel lo publica | lo que tarde Vercel |
@@ -47,12 +47,11 @@ flowchart TD
     OVJ --> R
     GJ --> R
     R -->|"8 procesos"| MV["render.py datos --heading h<br/>h = 0, 45 … 315<br/>dibuja motor.py, con lugares/"]
-    R -->|"64 procesos"| MM["render.py datos --heading h --motion<br/>cada 5°, sin los múltiplos de 45"]
+    R -->|"malla 3D"| MM["malla3d.py<br/>malla de alturas TL3M"]
     MV --> TV[("tiles/h&lt;rumbo&gt;/<br/>fila_col.webp + view.json")]
     MV -->|"solo h = 0"| TS[("tiles/scene.json")]
-    MM --> TM[("tiles/motion/<br/>m&lt;h&gt;.webp · m&lt;h&gt;_f_c.webp · m&lt;h&gt;.json")]
+    MM --> TM[("tiles/mesh.bin")]
     TV --> MF{"¿las vistas tienen<br/>los mismos objetos?"}
-    TM --> MF
     MF -->|"no"| X["render.py se detiene<br/>sin manifiesto"]
     MF -->|"sí"| MAN[("tiles/manifest.json<br/>build nuevo + zones")]
     MAN --> CT["contornos.py y maqueta.colgar()"]
@@ -82,10 +81,10 @@ flowchart TD
 
 ### 3. Render
 
-- `python render.py [datos] --all` lanza un proceso por cada rumbo (`render.py [datos] --heading h`, con `--motion` en los cuadros de giro), y cada uno dibuja con `motor.py`: 8 vistas fijas (cada 45°) y 64 cuadros de giro (cada 5°). Corren `--par N` a la vez (sin `--par`, núcleos − 2, entre 2 y 8). Cada proceso ocupa ~1–1.5 GB de memoria, y hasta 2.2 GB en zonas grandes. Una vista se puede generar sola con `--heading`, pero eso no cambia el `build`.
+- `python render.py [datos] --all` lanza un proceso por cada una de las 8 vistas fijas (`render.py [datos] --heading h`, h = 0, 45 … 315) usando `motor.py`, y genera además `mesh.bin` con `malla3d.py` (también se puede regenerar solo la malla con `python render.py [datos] --mesh`). Corren `--par N` a la vez (sin `--par`, núcleos − 2, entre 2 y 8). Cada proceso ocupa ~1–1.5 GB de memoria, y hasta 2.2 GB en zonas grandes. Una vista se puede generar sola con `--heading`, pero eso no cambia el `build`.
 - `motor.py` lee los datos de OSM, `overture_buildings.json` y `gem15_heights.json` de la carpeta del archivo de datos. Los edificios dibujados a mano salen de los módulos de `lugares/`.
-- Cada vista fija deja `tiles/h<rumbo>/` con sus cuadros (`<fila>_<col>.webp`) y `view.json`. Cada cuadro de giro deja en `tiles/motion/` una imagen chica (`m<h>.webp`), sus partes nítidas (`m<h>_<f>_<c>.webp`) y `m<h>.json`. La vista 0 escribe además `tiles/scene.json` (la escena en metros, para clic y animación) y `out/full.png`.
-- **Aquí se decide algo:** al terminar, `render.py` comprueba que las 8 vistas y los 64 cuadros vieron los mismos objetos y que el mismo punto cae donde dice cada vista. Si no, sale con error y no escribe el manifiesto. Si todo cuadra, escribe `manifest.json` con un `build` nuevo (un timestamp). Ese `build` es el que se publica después.
+- Cada vista fija deja `tiles/h<rumbo>/` con sus cuadros (`<fila>_<col>.webp`) y `view.json`, y `malla3d.py` deja `tiles/mesh.bin` para el giro en WebGL 2. La vista 0 escribe además `tiles/scene.json` (la escena en metros, para clic y animación) y `out/full.png`.
+- **Aquí se decide algo:** al terminar, `render.py` comprueba que las 8 vistas vieron los mismos objetos y que el mismo punto cae donde dice cada vista. Si no, sale con error y no escribe el manifiesto. Si todo cuadra, escribe `manifest.json` con un `build` nuevo (un timestamp). Ese `build` es el que se publica después.
 - Después, con cualquier zona, `render.py` reescribe `visor/distritos.json` si cambió un recuadro (va en git). Si ya existe el manifiesto principal (`tiles/manifest.json`), le vuelve a sumar las otras zonas ya dibujadas (`"zones"`), cuelga la maqueta de fondo que haya (`maqueta.colgar()`) y rehace `tiles/contornos.json` (`contornos.py`). Así da igual en qué orden se dibujen las zonas.
 - **Aparte.** La maqueta de fondo (`python maqueta_datos.py` y después `python maqueta.py`, ~10 min) no se rehace con `render.py --all`: hay que correrla a mano cuando se suma una zona. `python lineas.py` rehace `visor/lineas.json` (el Metropolitano) desde `data/lineas/`, sin red.
 - `python lote.py` hace las etapas 1 a 3 zona por zona y salta lo que ya está al día. Corre una zona a la vez, porque cada `render.py --all` reescribe el manifiesto principal ([operacion.md](operacion.md#varias-zonas-seguidas)).

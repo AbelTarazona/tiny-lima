@@ -13,16 +13,12 @@ render.py → motor.py + lugares/  (Python + Pillow + numpy + scipy, todo proced
         │       0_0.webp … 5_5.webp  cuadrícula 6×6 en WebP sin pérdida, con el dibujo base; el visor pide solo los que se ven y los amplía ×2
         │       view.json          tamaño, cuadros, affine mundo→imagen (en px ya ampliados) y `scale`
         │
-        ├─► tiles/motion/          64 cuadros intermedios, cada 5° (los que no son múltiplo de 45)
-        │       m{h}.webp          versión chica (escala 0.5, webp q75), solo con zoom bajo
-        │       m{h}_{r}_{c}.webp  versión nítida 6×6, sin pérdida; con zoom alto se piden solo las partes visibles
-        │       m{h}.json          metadatos del cuadro
-        │
-        ├─► tiles/manifest.json    lista de vistas y cuadros de giro, "start" y "build"
+        ├─► tiles/mesh.bin          malla 3D de alturas (`malla3d.py`, formato `TL3M`) para girar en WebGL 2
+        ├─► tiles/manifest.json    lista de vistas, malla, "start" y "build"
         └─► tiles/scene.json       la escena en metros, para clic, resaltado y animación
                 │
                 ▼
-index.html + visor/*.js  (visor: HTML + CSS + JS vanilla, Canvas 2D, sin dependencias)
+index.html + visor/*.js  (visor: HTML + CSS + JS vanilla, Canvas 2D + WebGL 2 para el giro, sin dependencias)
 ```
 
 ## Zonas
@@ -37,7 +33,7 @@ Al dibujar una zona, `render.py` agrega su entrada al `manifest.json` principal,
 
 ```jsonc
 "zones": [{"slug": "cercado", "nombre": "Breña y Cercado de Lima", "dir": "z/cercado/", "build": 1795..., "start": [x, y],
-           "views": [ /* como las de Miraflores */ ], "motion": [ /* idem */ ]}]
+           "views": [ /* como las de Miraflores */ ], "mesh": "z/cercado/mesh.bin"}]
 ```
 
 El visor pide y dibuja los cuadros de cada zona junto con el de Miraflores del mismo rumbo, pero solo los que caen en pantalla. En el buscador, cada zona aparece como lugar («Zona del mapa»). Un manifiesto sin `zones` se ve como antes.
@@ -94,14 +90,14 @@ Ejemplo:
 
 ```jsonc
 {"build": 1763..., "views": [ /* el view.json completo de cada vista */ ],
- "motion": [ /* el m{h}.json de cada cuadro de giro */ ], "start": /* start_world de la vista 0 */}
+ "mesh": "mesh.bin", "start": /* start_world de la vista 0 */}
 ```
 
 Si está dibujada la [maqueta de fondo](visor.md#maqueta-de-fondo), lleva además `"maqueta": {"file": "maqueta/maqueta.json", "build": …}` (lo pone `maqueta.colgar()`) y `"contornos": {"file": "contornos.json", "build": …}` (lo pone `contornos.py`). Los dos los vuelve a poner `render.py --all` al rehacer el manifiesto. Al publicar, `maqueta` pasa a `"root": "m/<build>/"` y `contornos` a `"blob": "c/<sha256>.json"`.
 
 `build` es un timestamp. En `tiles/` el visor lo agrega a las URL como `?b=<build>`: al regenerar, el navegador baja todo de nuevo en vez de usar lo que tiene en caché.
 
-Al publicar, `publish.py` agrega un campo `"blob": "c/<sha256>.webp"` a cada imagen del manifiesto, y el visor la pide así desde la raíz del bucket, sin `?b=`, porque su nombre es su contenido. Ver [operacion.md](operacion.md#publicación-por-contenido).
+Al publicar, `publish.py` agrega un campo `"blob": "c/<sha256>.webp"` a cada imagen del manifiesto (y `"mesh_blob": "c/<sha256>.bin"` para cada `mesh.bin`), y el visor los pide así desde la raíz del bucket, sin `?b=`, porque su nombre es su contenido. Ver [operacion.md](operacion.md#publicación-por-contenido).
 
 ### `tiles/scene.json`
 
@@ -116,6 +112,6 @@ Tiene el HTML, el CSS y el núcleo del JS (unas 1340 líneas: carga, cámara, pi
 
 Los detalles están en [visor.md](visor.md).
 
-## Por qué no se usa un motor 3D
+## Por qué no se usa un motor 3D tradicional
 
-El resultado final son imágenes pre-dibujadas, como en Tiny Las Vegas. Así el navegador solo pinta bitmaps: anda rápido en cualquier equipo y el estilo pixel art queda exacto. Lo interactivo (clic y animación) se calcula con la misma proyección sobre `scene.json`, sin necesidad de WebGL.
+El resultado final son imágenes pre-dibujadas en pixel art, como en Tiny Las Vegas. En las 8 vistas fijas el navegador solo pinta bitmaps en Canvas 2D: anda rápido en cualquier equipo y el estilo queda exacto. Para girar entre vistas sin pre-renderizar 64 cuadros intermedios, `visor/giro3d.js` usa WebGL 2 con una malla 3D de alturas (`mesh.bin`, generada por `malla3d.py`) que proyecta y mezcla las dos vistas vecinas en la GPU (con respaldo en Canvas 2D si no hay WebGL 2). Lo interactivo (clic y animación) se calcula con la misma proyección sobre `scene.json`.
