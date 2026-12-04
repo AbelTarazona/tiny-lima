@@ -7,7 +7,7 @@ llama por nombre (est.X) en cada punto donde hace falta, y todo es un no-op si e
 import functools
 import math
 
-import motor
+import engine as motor
 
 
 # ---- el Estadio Nacional (zona cercado, ver zonas.py) ----

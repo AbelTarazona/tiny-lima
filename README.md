@@ -6,14 +6,14 @@ Se puede girar en 8 vistas, tiene efecto maqueta (tilt-shift), y al hacer clic e
 
 Está inspirado en [tinylasvegas.com](https://tinylasvegas.com), pero se hace con otro método. Allí una IA redibuja cada cuadro a partir del modelo 3D de Google. Aquí todo se **dibuja por código** a partir de datos de **OpenStreetMap**. Las alturas de los edificios que OSM no trae se tomaron de **[GEM-15](https://developers.google.com/earth-engine/datasets/catalog/projects_climate-and-sustainability_assets_gem-15_v1)**, un modelo de elevación de Google (ver [docs/datos-osm.md](docs/datos-osm.md#gem-15)). No cuesta nada, sale igual cada vez que se genera y los cuadros calzan perfecto entre sí.
 
-![Miraflores, de la Huaca Pucllana a la Costa Verde](docs/muestras/full.png)
+![Miraflores, de la Huaca Pucllana a la Costa Verde](docs/samples/full.png)
 
 ## Cómo verlo
 
 Hace falta Python 3.11 o más reciente. Desde la carpeta del proyecto:
 
 ```bash
-python scripts/servidor.py 8642
+python scripts/server.py 8642
 ```
 
 Luego abre http://127.0.0.1:8642. `servidor.py` es `python -m http.server` más la ruta `/api/aviones` de los aviones en vivo; con `python -m http.server 8642 --bind 127.0.0.1` el mapa se ve igual, sin aviones. La carpeta `tiles/` no viene en el repositorio: en un clon nuevo, genera el mapa primero (ver abajo) o abre http://127.0.0.1:8642/?publicado para leer las imágenes publicadas. El visor necesita un servidor, porque abriendo `index.html` directamente el navegador bloquea la carga de las imágenes y los JSON.
@@ -55,33 +55,33 @@ Este comando genera las 8 vistas, la malla 3D de giro (`tiles/mesh.bin`), `tiles
 
 Las alturas de los edificios que no tienen altura en OSM salen de `data/miraflores/gem15_heights.json`, que ya está incluido. Solo hace falta regenerarlo con `python scripts/gem15.py` (necesita `pip install rasterio`) si cambian los edificios o el recuadro del mapa. Lo mismo con `data/miraflores/overture_buildings.json`, las construcciones que OSM no tiene: se rehace con `python scripts/overture.py` (necesita `pip install duckdb shapely`) antes de `scripts/gem15.py`. Si quieres bajar datos nuevos de OpenStreetMap, revisa [docs/datos-osm.md](docs/datos-osm.md).
 
-La marca (iconos, logotipo, portada para redes y los bloques `marca:…` de `index.html`) se rehace con `python scripts/marca.py`, que parte de `docs/muestras/full.png`. Con `pip install fonttools brotli` además dibuja el logotipo y la portada con las fuentes de `marca/fonts/`; sin ellos avisa y hace lo demás. Ver [docs/design-system.md](docs/design-system.md).
+La marca (iconos, logotipo, portada para redes y los bloques `marca:…` de `index.html`) se rehace con `python scripts/brand.py`, que parte de `docs/samples/full.png`. Con `pip install fonttools brotli` además dibuja el logotipo y la portada con las fuentes de `brand/fonts/`; sin ellos avisa y hace lo demás. Ver [docs/design-system.md](docs/design-system.md).
 
 ## Estructura
 
 ```
 tiny-lima/
 ├── index.html          el visor: HTML, CSS y el núcleo del JS (sin dependencias ni compilación)
-├── visor/              módulos JS que carga index.html: proyección, giro 3D (WebGL 2), estado compartido, escena viva, ficha, lugares y buscador, mar, piletas, partido, caminar, día y noche y muestras
+├── viewer/             módulos JS que carga index.html: proyección, giro 3D (WebGL 2), estado compartido, escena viva, ficha, lugares y buscador, mar, piletas, partido, caminar, día y noche y muestras
 ├── render.py           genera todas las imágenes y la escena a partir de OSM (la entrada; reparte las vistas en procesos)
-├── zonas.py            las zonas del mapa: recuadro, carpetas, costa y datos propios de cada una
-├── nucleo/             el motor de dibujo y geometría (lo importa render.py)
-│   ├── motor.py        el motor: dibuja una vista de la zona elegida
-│   ├── opciones.py     los argumentos de render.py: zona, carpeta de salida y rumbos
-│   ├── malla3d.py      genera la malla 3D de alturas (`mesh.bin`) para girar entre vistas en WebGL 2
-│   ├── contornos.py    calcula los contornos de cada zona para combinarlas con la maqueta
+├── zones.py            las zonas del mapa: recuadro, carpetas, costa y datos propios de cada una
+├── core/               el motor de dibujo y geometría (lo importa render.py)
+│   ├── engine.py       el motor: dibuja una vista de la zona elegida
+│   ├── options.py      los argumentos de render.py: zona, carpeta de salida y rumbos
+│   ├── mesh3d.py       genera la malla 3D de alturas (`mesh.bin`) para girar entre vistas en WebGL 2
+│   ├── contours.py     calcula los contornos de cada zona para combinarlas con la maqueta
 │   ├── osm_rel.py      arma los edificios que OSM guarda como relación (contorno + patios)
-│   └── maqueta.py      genera la maqueta de fondo de Lima Metropolitana
+│   └── basemap.py      genera la maqueta de fondo de Lima Metropolitana
 ├── scripts/            herramientas auxiliares de datos, operación y marca
 │   ├── overture.py     baja una vez las huellas de Overture que OSM no tiene
 │   ├── gem15.py        calcula una vez las alturas de GEM-15 (Google) por edificio
-│   ├── maqueta_datos.py baja los datos gruesos de la maqueta de fondo
-│   ├── lineas.py       el trazo y las estaciones del Metropolitano (escribe visor/lineas.json)
-│   ├── lote.py         prepara y genera varias zonas seguidas
-│   ├── servidor.py     servidor local del visor más `/api/aviones`
+│   ├── basemap_data.py baja los datos gruesos de la maqueta de fondo
+│   ├── lines.py        el trazo y las estaciones del Metropolitano (escribe viewer/lineas.json)
+│   ├── batch.py        prepara y genera varias zonas seguidas
+│   ├── server.py       servidor local del visor más `/api/aviones`
 │   ├── publish.py      sube las imágenes nuevas de tiles/ a un bucket de R2 y escribe publish.json
-│   └── marca.py        saca la marca de cada ciudad y la escribe en index.html
-├── lugares/            los edificios dibujados a mano, un módulo por lugar (ver docs/arquitectura.md)
+│   └── brand.py        saca la marca de cada ciudad y la escribe en index.html
+├── places/             los edificios dibujados a mano, un módulo por lugar (ver docs/arquitectura.md)
 ├── data/
 │   └── miraflores/     datos de OpenStreetMap, Overture y GEM-15 de Miraflores (y una carpeta por cada zona)
 ├── publish.json        qué build publicado lee el visor y desde qué dirección del bucket
@@ -90,12 +90,13 @@ tiny-lima/
 │   ├── scene.json         edificios, parques, calles, senderos y árboles en metros
 │   ├── mesh.bin           malla 3D de alturas (`TL3M`) para girar en WebGL 2
 │   └── h0 … h315/         una carpeta por vista: 6×6 WebP sin pérdida + view.json
-├── marca/              la marca «Testigo» (ver docs/design-system.md)
-│   ├── ciudades.json      cota, dominio y datos de cada ciudad
+├── brand/              la marca «Testigo» (ver docs/design-system.md)
+│   ├── cities.json        cota, dominio y datos de cada ciudad
 │   ├── fonts/             las cuatro fuentes (OFL) en woff2, reducidas a lo que usa el visor (~86 KB)
-│   ├── lima/              lo que escribe scripts/marca.py: favicons, iconos, simbolo.png, logotipo.svg, portada.png (og:image), app.webmanifest y marca.json
+│   ├── lima/              lo que escribe scripts/brand.py: favicons, iconos, simbolo.png, logotipo.svg, portada.png (og:image), app.webmanifest y marca.json
 │   └── testigo.html       la lámina con la que se aprobó la marca
-├── docs/               documentación para tener a mano (incluye docs/muestras/ con las imágenes del README)
+├── tests/              pruebas automáticas del visor y revisión de PR (`tests/run.py`, `tests/check_pr.py`)
+├── docs/               documentación para tener a mano (incluye docs/samples/ con las imágenes del README)
 └── .claude/launch.json configuración del servidor local para el app de Claude
 ```
 

@@ -1,7 +1,7 @@
 """La Huaca Pucllana (Miraflores): la piramide escalonada de adobitos, armada a mano sobre el sitio de OSM."""
 import math
 
-import motor
+import engine as motor
 
 
 HUACA_ADOBE = (176, 138, 98)   # los muros de adobitos de la piramide

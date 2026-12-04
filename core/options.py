@@ -1,7 +1,7 @@
 """Los argumentos de render.py y lo que sale de ellos: la zona, su carpeta y los rumbos."""
 import argparse
 
-import zonas
+import zones as zonas
 
 ap = argparse.ArgumentParser()
 ap.add_argument("src", nargs="?", default="data/miraflores/osm.json")

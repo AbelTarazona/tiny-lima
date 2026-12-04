@@ -21,7 +21,7 @@ La guía paso a paso está en CONTRIBUTING.md.
 
 ### Datos
 
-- [ ] Edité solo la entrada de mi zona en `zonas.py`, y `python -c "import zonas"` no da error (el recuadro no pisa a otra zona).
+- [ ] Edité solo la entrada de mi zona en `zones.py`, y `python -c "import zones"` no da error (el recuadro no pisa a otra zona).
 - [ ] `data/<zona>/` tiene los cinco archivos: `osm.json`, `osm_parts.json`, `osm_relations.json`, `overture_buildings.json` y `gem15_heights.json`.
 - [ ] Corrí `scripts/overture.py` y después `scripts/gem15.py` con los datos que subo, en ese orden.
 - [ ] No agregué datos de otras fuentes que no sean OSM, Overture o GEM-15.
@@ -31,8 +31,8 @@ La guía paso a paso está en CONTRIBUTING.md.
 - [ ] Generé la zona con `python render.py data/<zona>/osm.json --all` sin errores.
 - [ ] La revisé en el visor en las 8 vistas: no hay edificios flotando, hundidos ni con alturas absurdas.
 - [ ] Al hacer clic en edificios y parques sale su tarjeta, y con la animación (`A`) los autos y la gente van por las calles.
-- [ ] `python pruebas/correr.py` pasa entero.
-- [ ] `python pruebas/revisar_pr.py --base main --zona <zona>` dice **Pasa** (es la misma revisión que corre GitHub en el PR).
+- [ ] `python tests/run.py` pasa entero.
+- [ ] `python tests/check_pr.py --base main --zona <zona>` dice **Pasa** (es la misma revisión que corre GitHub en el PR).
 
 ### Documentación
 
@@ -43,7 +43,7 @@ La guía paso a paso está en CONTRIBUTING.md.
 ### Lo que no va
 
 - [ ] El PR **no** lleva `tiles/`, `out/`, `publish.json` ni ningún `.env`.
-- [ ] Si dibujé un lugar a mano en `lugares/`, anoté de dónde salen las medidas y no tiene logos ni marcas.
+- [ ] Si dibujé un lugar a mano en `places/`, anoté de dónde salen las medidas y no tiene logos ni marcas.
 
 ## Lo que no quedó bien
 

@@ -1,5 +1,5 @@
 """El AC Hotel Lima, en el Malecon de la Reserva: losa de vidrio oscuro con una cara en mosaico y un remate claro."""
-import motor
+import engine as motor
 
 
 # OSM: 17 pisos, height 60 (GEM-15 da 50.5). El lobby de vidrio claro, la losa y el remate de piedra clara.

@@ -24,14 +24,14 @@ import sys
 import time
 
 _RAIZ = os.path.dirname(os.path.abspath(__file__))
-for _sub in ("nucleo", "scripts"):
+for _sub in ("core", "scripts"):
     _p = os.path.join(_RAIZ, _sub)
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-import zonas
-import malla3d
-from opciones import ARGS, HEADINGS, OUT, SRC
+import zones as zonas
+import mesh3d as malla3d
+from options import ARGS, HEADINGS, OUT, SRC
 
 
 def _colgar_zonas():
@@ -108,21 +108,21 @@ if ARGS.all:
     print(f"{len(views)} vistas listas")
     # la lista de todos los distritos del minimapa (va en el repo, no en tiles/): por si cambio un recuadro
     if zonas.escribir_distritos():
-        print("visor/distritos.json actualizado: va en el commit")
+        print("viewer/distritos.json actualizado: va en el commit")
     # el manifiesto principal (tiles/) lleva ademas las otras zonas ya dibujadas, para que el visor las ponga
     # en su lugar. Se rehace al terminar cualquier zona: asi da igual en que orden se dibujen
     mm = _colgar_zonas()
     if mm is not None:
         print(f"manifiesto principal: {len(mm['zones'])} zona(s) mas: {[z['slug'] for z in mm['zones']]}")
-        # la maqueta de fondo: el puntero a maqueta.py y los contornos de cada zona (contornos.py), que no salen
+        # la maqueta de fondo: el puntero a basemap.py y los contornos de cada zona (contours.py), que no salen
         # de este manifiesto y se perderian al rehacerlo. Una zona nueva necesita ademas rehacer la maqueta
-        import contornos
-        import maqueta
+        import contours as contornos
+        import basemap as maqueta
         maqueta.colgar(zonas.ZONAS["miraflores"]["out"])
         contornos.main(zonas.ZONAS["miraflores"]["out"])
     sys.exit(0)
 
-import motor  # noqa: E402,F401  una sola vista: todo el dibujo esta en motor.py
+import engine  # noqa: E402,F401  una sola vista: todo el dibujo esta en core/engine.py
 if ARGS.mesh:
     mpath = os.path.join(OUT, "manifest.json")
     mm_meta = malla3d.mesh_meta(OUT)

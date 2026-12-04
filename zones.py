@@ -504,7 +504,7 @@ def distritos():
     return out
 
 
-DISTRITOS_JSON = os.path.join(os.path.dirname(os.path.abspath(__file__)), "visor", "distritos.json")
+DISTRITOS_JSON = os.path.join(os.path.dirname(os.path.abspath(__file__)), "viewer", "distritos.json")
 
 
 def escribir_distritos(ruta=DISTRITOS_JSON):
@@ -523,4 +523,4 @@ def escribir_distritos(ruta=DISTRITOS_JSON):
 
 
 if __name__ == "__main__":
-    print("visor/distritos.json:", "actualizado" if escribir_distritos() else "sin cambios", f"({len(ZONAS)} zonas)")
+    print("viewer/distritos.json:", "actualizado" if escribir_distritos() else "sin cambios", f"({len(ZONAS)} zonas)")

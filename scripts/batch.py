@@ -35,7 +35,7 @@ AQUI = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if AQUI not in sys.path:
     sys.path.insert(0, AQUI)
 
-import zonas
+import zones as zonas
 
 LOGS = os.path.join("out", "lote")
 SERVIDORES = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"]

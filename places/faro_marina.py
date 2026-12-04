@@ -7,7 +7,7 @@ que la Huaca de su recinto, y la torre se para en su centro.
 """
 import math
 
-import motor
+import engine as motor
 
 
 FARO_ID = 67701616  # el anillo de la plazuela (highway=footway); el camino se sigue dibujando como siempre

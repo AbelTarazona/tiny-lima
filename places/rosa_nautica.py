@@ -1,7 +1,7 @@
 """La Rosa Nautica (Costa Verde de Miraflores): la casona victoriana sobre el muelle."""
 import math
 
-import motor
+import engine as motor
 
 
 ROSA_ID = 384435929

@@ -56,7 +56,7 @@ def main():
     import time
 
     _raiz = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    for _p in (_raiz, os.path.join(_raiz, "nucleo")):
+    for _p in (_raiz, os.path.join(_raiz, "core")):
         if _p not in sys.path:
             sys.path.insert(0, _p)
 
@@ -66,7 +66,7 @@ def main():
     from shapely.strtree import STRtree
 
     import osm_rel
-    import zonas
+    import zones as zonas
 
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("src", nargs="?", default="data/miraflores/osm.json")

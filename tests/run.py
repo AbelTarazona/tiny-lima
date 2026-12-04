@@ -60,17 +60,17 @@ def main():
     a = ap.parse_args()
     # la lista de distritos del minimapa va en el repo: que siga igual a zonas.py
     sys.path.insert(0, str(RAIZ))
-    import zonas
+    import zones as zonas
     with open(zonas.DISTRITOS_JSON, encoding="utf-8") as f:
         if json.load(f) != zonas.distritos():
-            print("visor/distritos.json no coincide con zonas.py: corre python zonas.py (y va en el commit)")
+            print("viewer/distritos.json no coincide con zones.py: corre python zones.py (y va en el commit)")
             return 1
     if not (RAIZ / "tiles" / "scene.json").exists():
         print("Falta tiles/scene.json: el visor lee los cuadros locales (python render.py --all)")
         return 2
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Callado, directory=str(RAIZ)))
     threading.Thread(target=srv.serve_forever, daemon=True).start()
-    url = f"http://127.0.0.1:{srv.server_address[1]}/pruebas/" + (f"?solo={a.solo}" if a.solo else "")
+    url = f"http://127.0.0.1:{srv.server_address[1]}/tests/" + (f"?solo={a.solo}" if a.solo else "")
     with tempfile.TemporaryDirectory(prefix="tiny-lima-pruebas-") as perfil:
         try:
             out = subprocess.run(

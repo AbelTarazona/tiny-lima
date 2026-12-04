@@ -454,12 +454,15 @@ function getTileTex(gl, img) {
   return rec;
 }
 
-export function warmTileTex(v) {
+// sube a la GPU las texturas de los cuadros ya bajados de v, a lo mas `max` (cada una cuesta 4-24 ms en el
+// hilo principal); devuelve cuantas subio. Con max 0 solo pide la malla de la zona, que es barato
+export function warmTileTex(v, max = Infinity) {
   if (!webglDisponible() || !v || !v.imgs) return 0;
   const ze = st.zoneMap.get(v);
   if (ze) ensureZoneMesh(ze);
   let n = 0;
   for (const e of v.imgs) {
+    if (n >= max) break;
     if (e.ready !== false && e.img && e.img.complete && e.img.naturalWidth) {
       if (!st.texMap.has(e.img)) { getTileTex(st.gl, e.img); n++; }
     }

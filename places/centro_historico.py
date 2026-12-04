@@ -12,7 +12,7 @@ pixeles de 15 m mezclan las torres con la nave), pero en las fotos las torres do
 (GEM-15: 18 m) y las casonas si siguen a OSM y GEM-15."""
 import math
 
-import motor
+import engine as motor
 
 
 CATEDRAL, PALACIO, MUNICIPALIDAD = "r8531715", "r8052132", "r6024025"

@@ -31,4 +31,4 @@ jobs:
       - name: Revisar
         env:
           BASE_REF: ${{ github.base_ref }}
-        run: python pruebas/revisar_pr.py --base "origin/$BASE_REF"
+        run: python tests/check_pr.py --base "origin/$BASE_REF"

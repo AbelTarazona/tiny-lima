@@ -1,7 +1,7 @@
 """La Iglesia Matriz Virgen Milagrosa, frente al Parque Kennedy: nave de teja y campanario."""
 import math
 
-import motor
+import engine as motor
 
 
 CHURCH_ID = 245447349  # Iglesia Matriz Virgen Milagrosa

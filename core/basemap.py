@@ -36,8 +36,8 @@ import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage as ndi
 
-import zonas
-from maqueta_datos import DIR, LIMA_BBOX
+import zones as zonas
+from basemap_data import DIR, LIMA_BBOX
 
 # ---- proyeccion: la de motor.py ----------------------------------------------------------
 LAT0 = (zonas.ORIGEN_BBOX[0] + zonas.ORIGEN_BBOX[2]) / 2

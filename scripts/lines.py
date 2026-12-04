@@ -23,11 +23,11 @@ RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if RAIZ not in sys.path:
     sys.path.insert(0, RAIZ)
 
-from zonas import a_metros
+from zones import a_metros
 
 API = "https://api.openstreetmap.org/api/0.6"
 DATOS = os.path.join(RAIZ, "data", "lineas")
-SALIDA = os.path.join(RAIZ, "visor", "lineas.json")
+SALIDA = os.path.join(RAIZ, "viewer", "lineas.json")
 
 LINEAS = [
     {"slug": "metropolitano", "nombre": "Metropolitano", "ruta": "Regular C", "color": [34, 78, 150],

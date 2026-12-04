@@ -1,7 +1,7 @@
 """El Hilton Lima Miraflores (Av. La Paz y Manco Capac): muro cortina azul, marco claro y azotea verde."""
 import math
 
-import motor
+import engine as motor
 
 
 # OSM: height 34 (GEM-15 da 45, con la azotea y lo que tiene al lado); ~10 pisos sobre el lobby.

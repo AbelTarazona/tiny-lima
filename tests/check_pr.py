@@ -26,7 +26,7 @@ import sys
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, RAIZ)
-for _sub in ("nucleo", "scripts"):
+for _sub in ("core", "scripts"):
     sys.path.insert(0, os.path.join(RAIZ, _sub))
 os.chdir(RAIZ)
 if hasattr(sys.stdout, "reconfigure"):
@@ -36,8 +36,8 @@ DATOS = ("osm_parts.json", "osm_relations.json", "overture_buildings.json", "gem
 MARGEN = 0.001  # el mismo que usa gem15.py (MARGIN / 2) para elegir los edificios del borde
 MIN_GEM15 = 0.90  # fraccion minima con altura de GEM-15; las zonas que hay dan 99-100 % (ver docs/operacion.md)
 NO_VAN = ("tiles/", "out/", "publish.json")
-DEL_MANTENEDOR = {"docs/muestras/full.png", "docs/muestras/crop_kennedy.png"}  # las del README; solo las cambia quien publica
-A_MANO = (".github/", "pruebas/revisar_pr.py", "scripts/publish.py")  # si cambian, que los mire una persona
+DEL_MANTENEDOR = {"docs/samples/full.png", "docs/samples/crop_kennedy.png"}  # las del README; solo las cambia quien publica
+A_MANO = (".github/", "tests/check_pr.py", "scripts/publish.py")  # si cambian, que los mire una persona
 CLAVES = [
     (re.compile(r"AIza[0-9A-Za-z_\-]{35}"), "clave de Google"),
     (re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"), "clave privada"),
@@ -119,15 +119,18 @@ def revisar_archivos(ch):
 
 def revisar_zonas(mb, ch, pedidas):
     try:
-        import zonas
+        import zones as zonas
     except AssertionError as e:
-        errores.append(f"`zonas.py`: {e} (los recuadros no pueden pisarse)")
+        errores.append(f"`zones.py`: {e} (los recuadros no pueden pisarse)")
         return
     except Exception as e:  # noqa: BLE001
-        errores.append(f"`zonas.py` no se puede importar: {type(e).__name__}: {e}")
+        errores.append(f"`zones.py` no se puede importar: {type(e).__name__}: {e}")
         return
     try:
-        base = zonas_de(git("show", f"{mb}:zonas.py"))
+        try:
+            base = zonas_de(git("show", f"{mb}:zones.py"))
+        except subprocess.CalledProcessError:
+            base = zonas_de(git("show", f"{mb}:zonas.py"))
     except (subprocess.CalledProcessError, AssertionError):
         base = {"ZONAS": {}, "ORIGEN_BBOX": zonas.ORIGEN_BBOX}
     if tuple(base["ORIGEN_BBOX"]) != tuple(zonas.ORIGEN_BBOX):
@@ -285,7 +288,7 @@ def main():
     revisar_archivos(ch)
     pedidas = list(a.zona)
     if a.todas:
-        import zonas
+        import zones as zonas
         pedidas += [s for s, z in zonas.ZONAS.items() if os.path.exists(z["src"])]
     revisadas = revisar_zonas(mb, ch, pedidas) or []
 

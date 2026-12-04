@@ -522,7 +522,7 @@ prueba("fondo", "La maqueta de fondo tapa el negro entre zonas", async () => {
 });
 
 prueba("minimapa", "La lista del minimapa trae todos los distritos y lleva a uno sin dibujar", async () => {
-  const ds = await fetch("../visor/distritos.json", { cache: "no-store" }).then(r => r.json());
+  const ds = await fetch("../viewer/distritos.json", { cache: "no-store" }).then(r => r.json());
   const sel = await hasta(() => { const s = W.document.querySelector("#minizonas select"); return s && s.options.length === ds.length && s; }, 10000);
   if (!sel) falla(`la lista no tiene los ${ds.length} distritos de visor/distritos.json (tiene ${W.document.querySelector("#minizonas select")?.options.length ?? 0})`);
   const nombres = [...sel.options].map(o => o.text);
@@ -549,8 +549,8 @@ prueba("minimapa", "La lista del minimapa trae todos los distritos y lleva a uno
 // viajar en el Metropolitano de Miraflores al Centro (visor/viaje.js): con el reloj del viaje a mano, step()
 // lo mueve; la camara sigue al bus, el bus baja a la maqueta entre zonas y la vista termina en la estacion
 prueba("viaje", "El Metropolitano lleva de Domingo Orué (Miraflores) a México (Centro)", async () => {
-  const ls = await fetch("../visor/lineas.json", { cache: "no-store" }).then(r => r.json()).catch(() => null);
-  if (!ls?.length) noCorre("no hay visor/lineas.json (python lineas.py)");
+  const ls = await fetch("../viewer/lineas.json", { cache: "no-store" }).then(r => r.json()).catch(() => null);
+  if (!ls?.length) noCorre("no hay viewer/lineas.json (python scripts/lines.py)");
   if (!await hasta(() => TL.viaje.lineas().length, 10000)) falla("el visor no cargó las líneas de visor/lineas.json");
   const est = n => ls[0].estaciones.find(e => e.nombre === n);
   const A = est("Domingo Orué"), B = est("México");

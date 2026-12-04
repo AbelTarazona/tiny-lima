@@ -12,19 +12,19 @@ addEventListener("unhandledrejection", e => __errores.push("promesa: " + (e.reas
 <meta name="description" content="Lima, distrito por distrito, en un mapa isométrico de pixel art dibujado por código desde OpenStreetMap. Ciudades enteras, tamaño muestra.">
 <link rel="canonical" href="https://www.tinylima.com/">
 <meta name="theme-color" content="#0e0d13">
-<link rel="icon" type="image/png" sizes="32x32" href="marca/lima/favicon-32.png">
-<link rel="icon" type="image/png" sizes="16x16" href="marca/lima/favicon-16.png">
-<link rel="apple-touch-icon" href="marca/lima/icono-180.png">
-<link rel="manifest" href="marca/lima/app.webmanifest">
-<link rel="preload" as="font" type="font/woff2" crossorigin href="marca/fonts/anybody.woff2?v=43ffe76f">
-<link rel="preload" as="font" type="font/woff2" crossorigin href="marca/fonts/tiny5.woff2?v=f18570f0">
+<link rel="icon" type="image/png" sizes="32x32" href="brand/lima/favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="brand/lima/favicon-16.png">
+<link rel="apple-touch-icon" href="brand/lima/icono-180.png">
+<link rel="manifest" href="brand/lima/app.webmanifest">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="brand/fonts/anybody.woff2?v=43ffe76f">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="brand/fonts/tiny5.woff2?v=f18570f0">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Tiny Lima">
 <meta property="og:locale" content="es_PE">
 <meta property="og:title" content="Tiny Lima · Lima en pixel art isométrico">
 <meta property="og:description" content="Lima, distrito por distrito, en un mapa isométrico de pixel art dibujado por código desde OpenStreetMap. Ciudades enteras, tamaño muestra.">
 <meta property="og:url" content="https://www.tinylima.com/">
-<meta property="og:image" content="https://www.tinylima.com/marca/lima/portada.png">
+<meta property="og:image" content="https://www.tinylima.com/brand/lima/portada.png">
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -32,7 +32,7 @@ addEventListener("unhandledrejection", e => __errores.push("promesa: " + (e.reas
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Tiny Lima · Lima en pixel art isométrico">
 <meta name="twitter:description" content="Lima, distrito por distrito, en un mapa isométrico de pixel art dibujado por código desde OpenStreetMap. Ciudades enteras, tamaño muestra.">
-<meta name="twitter:image" content="https://www.tinylima.com/marca/lima/portada.png">
+<meta name="twitter:image" content="https://www.tinylima.com/brand/lima/portada.png">
 <meta name="twitter:image:alt" content="Tiny Lima: Lima en pixel art isométrico. Ciudades enteras, tamaño muestra.">
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebSite", "name": "Tiny Lima", "url": "https://www.tinylima.com/", "description": "Lima, distrito por distrito, en un mapa isométrico de pixel art dibujado por código desde OpenStreetMap. Ciudades enteras, tamaño muestra.", "inLanguage": "es"}</script>
 <!-- /marca:head -->
@@ -41,10 +41,10 @@ addEventListener("unhandledrejection", e => __errores.push("promesa: " + (e.reas
      Lo que cambia de una ciudad a otra (acento, ancho y cuerpo del nombre, símbolo, textos) lo escribe
      marca.py entre las marcas «marca:…»; lo demás es igual en todas. */
   /* marca:fuentes */
-  @font-face { font-family: "Anybody"; src: url(marca/fonts/anybody.woff2?v=43ffe76f) format("woff2"); font-weight: 800; font-stretch: 50% 150%; font-display: swap; }
-  @font-face { font-family: "Tiny5"; src: url(marca/fonts/tiny5.woff2?v=f18570f0) format("woff2"); font-weight: 400; font-display: swap; }
-  @font-face { font-family: "Martian Mono"; src: url(marca/fonts/martian-mono.woff2?v=4deef4d2) format("woff2"); font-weight: 400 800; font-display: swap; }
-  @font-face { font-family: "Geist"; src: url(marca/fonts/geist.woff2?v=54603ce4) format("woff2"); font-weight: 400 700; font-display: swap; }
+  @font-face { font-family: "Anybody"; src: url(brand/fonts/anybody.woff2?v=43ffe76f) format("woff2"); font-weight: 800; font-stretch: 50% 150%; font-display: swap; }
+  @font-face { font-family: "Tiny5"; src: url(brand/fonts/tiny5.woff2?v=f18570f0) format("woff2"); font-weight: 400; font-display: swap; }
+  @font-face { font-family: "Martian Mono"; src: url(brand/fonts/martian-mono.woff2?v=4deef4d2) format("woff2"); font-weight: 400 800; font-display: swap; }
+  @font-face { font-family: "Geist"; src: url(brand/fonts/geist.woff2?v=54603ce4) format("woff2"); font-weight: 400 700; font-display: swap; }
   /* /marca:fuentes */
   :root {
     --bg: #0e0d13;  /* el mismo negro que traen pintado los cuadros del mapa (lo fija render.py) */
@@ -586,38 +586,38 @@ addEventListener("unhandledrejection", e => __errores.push("promesa: " + (e.reas
   <p class="tag" id="bn" aria-live="polite"></p>
 </dialog>
 <script type="module">
-import { idioma, EN, T } from "./visor/idioma.js";
-import { linDe, mul, invL, app, fwd, det, rad } from "./visor/proyeccion.js";
-import { rgb } from "./visor/util.js";
-import { $, cv, ctx, fx, fctx } from "./visor/lienzos.js";
+import { idioma, EN, T } from "./viewer/idioma.js";
+import { linDe, mul, invL, app, fwd, det, rad } from "./viewer/proyeccion.js";
+import { rgb } from "./viewer/util.js";
+import { $, cv, ctx, fx, fctx } from "./viewer/lienzos.js";
 import { dpr, setDpr, ISO_S, ISO_SZ, LOW_Z, TINY_PPM, setTinyPpm, animOn, setAnimOn, sel, TACTIL, LIVE_MS,
-  anim, setAnimGiro, vuelo, setVuelo, lastLive, setLastLive, shown, setShown, scene, cur, setCur, postalModo } from "./visor/estado.js";
-import { fountains } from "./visor/piletas.js";
-import { jugadores, partido, publico } from "./visor/partido.js";
-import { seaT, seaData, surfers, drawSea } from "./visor/mar.js";
-import { parapentes, enElAire } from "./visor/parapentes.js";
-import { aviones, cargarAviones, drawAviones, iniciarAviones } from "./visor/aviones.js";
-import { drawAeropuerto, forzarLlegada, forzarSalida, iniciarAeropuerto, simAeropuerto, simulados } from "./visor/aeropuerto.js";
-import { conectarCaminar, yo, teclas, sueltaTeclas, andando, setCaminar, setModo, pasear, caminar, guia, setCorre, setPalanca, setMandoFijo } from "./visor/caminar.js";
+  anim, setAnimGiro, vuelo, setVuelo, lastLive, setLastLive, shown, setShown, scene, cur, setCur, postalModo } from "./viewer/estado.js";
+import { fountains } from "./viewer/piletas.js";
+import { jugadores, partido, publico } from "./viewer/partido.js";
+import { seaT, seaData, surfers, drawSea } from "./viewer/mar.js";
+import { parapentes, enElAire } from "./viewer/parapentes.js";
+import { aviones, cargarAviones, drawAviones, iniciarAviones } from "./viewer/aviones.js";
+import { drawAeropuerto, forzarLlegada, forzarSalida, iniciarAeropuerto, simAeropuerto, simulados } from "./viewer/aeropuerto.js";
+import { conectarCaminar, yo, teclas, sueltaTeclas, andando, setCaminar, setModo, pasear, caminar, guia, setCorre, setPalanca, setMandoFijo } from "./viewer/caminar.js";
 import { conectarNoche, iniciarNoche, NIGHT_FIX, nightMode, hour, fijarHora, setNightMode,
-  setHour, lightAt, fmtHour, drawNight, nightOver, lamps, gk } from "./visor/noche.js";
-import { conectarClima, iniciarClima, CLIMA_MODOS, climaModo, setClimaModo, clima, cielo, cieloVisto, simular, actualizarClima } from "./visor/clima.js";
-import { drawGarua, cieloOver } from "./visor/garua.js";
-import { forzarFecha, fechaForzada, ahora } from "./visor/fechas.js";
-import { setupFiestas, drawFiestas, fiestas, pasoFiestas } from "./visor/fiestas.js";
-import { conectarMuestra, iniciarMuestras, muestra, muestras, muestrab, abrirMuestras, sacarMuestra, pasoMuestra, grabando, pararClip } from "./visor/muestra.js";
-import { conectarTransito, cars, walkers, cats, bbIn, BBS, viva, refrescarVivas, setupScene, simulate, trafico, semaforos, postes, luz, rutas } from "./visor/transito.js";
-import { drawMovers } from "./visor/moviles.js";
-import { conectarViaje, iniciarViaje, seguirViaje, pasoViaje, viajando, rutaViaje, marcaViaje, estadoViaje, viajarPorNombre, lineasViaje, relojViaje, parar as pararViaje } from "./visor/viaje.js";
-import { conectarMinimapa, iniciarMinimapa, pintarMinimapa, vivoMinimapa } from "./visor/minimapa.js";
-import { conectarFicha, conectarCamara, drawRutaCombi, drawSelection, pickAt, hover, seguirFicha, seguirCamara, pasoCamara, siguiendo, seguir, setHoverOn, select } from "./visor/ficha.js";
-import { lugares, sinLugares, setSinLugares, deItem, indexar, lugarDe, buscar } from "./visor/lugares.js";
-import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./visor/buscador.js";
-import { conectarFondo, iniciarFondo, fondoListo, drawFondo, recorte, ordenarFondo, fondoEstado, fondoCompleto } from "./visor/fondo.js";
-import { abrirEditorEn, codificarNota, conectarPostal, crearPostal, decodificarNota, iniciarPostal, modoMarcar, puntoEn, techoLugar } from "./visor/postal.js";
-import { conectarSonido, iniciarSonido, actualizarSonido, setSonido, setVolumen, sonidoEstado } from "./visor/sonido.js";
-import { XRAY_CAPAS, abrirRadiografia, conectarRadiografia, drawRadiografia, iniciarRadiografia, setGemOnly, setRadiografia, xrayCapa, xrayOn } from "./visor/radiografia.js";
-import { iniciarGiro3d, setWebGLActivado, webglDisponible, giro3dListo, setGiro3dSize, warmTileTex, dropTileTex, render3d, estadoGiro3d } from "./visor/giro3d.js";
+  setHour, lightAt, fmtHour, drawNight, nightOver, lamps, gk } from "./viewer/noche.js";
+import { conectarClima, iniciarClima, CLIMA_MODOS, climaModo, setClimaModo, clima, cielo, cieloVisto, simular, actualizarClima } from "./viewer/clima.js";
+import { drawGarua, cieloOver } from "./viewer/garua.js";
+import { forzarFecha, fechaForzada, ahora } from "./viewer/fechas.js";
+import { setupFiestas, drawFiestas, fiestas, pasoFiestas } from "./viewer/fiestas.js";
+import { conectarMuestra, iniciarMuestras, muestra, muestras, muestrab, abrirMuestras, sacarMuestra, pasoMuestra, grabando, pararClip } from "./viewer/muestra.js";
+import { conectarTransito, cars, walkers, cats, bbIn, BBS, viva, refrescarVivas, setupScene, simulate, trafico, semaforos, postes, luz, rutas } from "./viewer/transito.js";
+import { drawMovers } from "./viewer/moviles.js";
+import { conectarViaje, iniciarViaje, seguirViaje, pasoViaje, viajando, rutaViaje, marcaViaje, estadoViaje, viajarPorNombre, lineasViaje, relojViaje, parar as pararViaje } from "./viewer/viaje.js";
+import { conectarMinimapa, iniciarMinimapa, pintarMinimapa, vivoMinimapa } from "./viewer/minimapa.js";
+import { conectarFicha, conectarCamara, drawRutaCombi, drawSelection, pickAt, hover, seguirFicha, seguirCamara, pasoCamara, siguiendo, seguir, setHoverOn, select } from "./viewer/ficha.js";
+import { lugares, sinLugares, setSinLugares, deItem, indexar, lugarDe, buscar } from "./viewer/lugares.js";
+import { conectarBuscador, iniciarBuscador, busca, listar, abrirBusca } from "./viewer/buscador.js";
+import { conectarFondo, iniciarFondo, fondoListo, drawFondo, recorte, ordenarFondo, fondoEstado, fondoCompleto } from "./viewer/fondo.js";
+import { abrirEditorEn, codificarNota, conectarPostal, crearPostal, decodificarNota, iniciarPostal, modoMarcar, puntoEn, techoLugar } from "./viewer/postal.js";
+import { conectarSonido, iniciarSonido, actualizarSonido, setSonido, setVolumen, sonidoEstado } from "./viewer/sonido.js";
+import { XRAY_CAPAS, abrirRadiografia, conectarRadiografia, drawRadiografia, iniciarRadiografia, setGemOnly, setRadiografia, xrayCapa, xrayOn } from "./viewer/radiografia.js";
+import { iniciarGiro3d, setWebGLActivado, webglDisponible, giro3dListo, setGiro3dSize, warmTileTex, dropTileTex, render3d, estadoGiro3d } from "./viewer/giro3d.js";
 (async () => {
   // ---- idioma: el HTML va en castellano (es lo que escribe marca.py y lo que leen los buscadores) y en
   // ingles se reemplaza al abrir, antes del primer cuadro. Se elige con ?lang=es|en (se guarda y se quita de
@@ -1156,7 +1156,9 @@ import { iniciarGiro3d, setWebGLActivado, webglDisponible, giro3dListo, setGiro3
       g.drawImage(t.img, x0, y0, x1 - x0, y1 - y0);
     }
     if (rec) g.restore();
-    if (g === ctx) warmTileTex(v);
+    // aqui solo la malla del giro 3D: subir las texturas en pleno arrastre trababa el cuadro (4-24 ms cada una,
+    // una por imagen que entraba en pantalla). Se suben de a pocas con la vista quieta, ver calentar()
+    if (g === ctx) warmTileTex(v, 0);
   }
 
   // cuadro deformado al rumbo h: el suelo queda donde estaria si el mapa girara de verdad
@@ -1603,21 +1605,39 @@ import { iniciarGiro3d, setWebGLActivado, webglDisponible, giro3dListo, setGiro3
     for (const e of lv.imgs) if (!keep.has(e.file)) { lv.got.delete(e.file); drop(e); }
     lv.imgs = lv.imgs.filter(e => keep.has(e.file));
   }
+  // sube a la GPU las texturas que el giro 3D va a usar, de a pocas (CALOR ms por tanda) para no trabar los
+  // autos y la gente que siguen moviendose; si la vista se mueve, para: tidy() vuelve a llamar al quedarse quieta.
+  // Si se gira antes de que termine, render3d sube lo que falte (como antes con las vistas vecinas)
+  const CALOR = 8;
+  let calorT = 0;
+  function calentar(vs) {
+    clearTimeout(calorT);
+    const tanda = () => {
+      if (anim || vuelo || pointers.size || inercia || zoomAnim) return;
+      const t0 = performance.now();
+      for (const v of vs) {
+        while (warmTileTex(v, 1)) if (performance.now() - t0 > CALOR) { calorT = setTimeout(tanda, 16); return; }
+      }
+    };
+    tanda();
+  }
   function tidy(adelantar = true) {  // caminando solo se suelta: adelantar vistas en cada tramo del paseo seria bajar de mas
     if (anim || vuelo || pointers.size || inercia || zoomAnim) return;  // en pleno vuelo o deslizamiento no se suelta nada: al aterrizar se vuelve a llamar
     const pre = adelantar && !saveData && viewReady(cur);
+    const tibias = [cur], vecinas = [];  // las texturas del giro 3D: primero las de este rumbo y sus zonas
     views.forEach((v, i) => {
       const d = Math.min((i - vi + N) % N, (vi - i + N) % N);
       if (d > 1) { if (v.imgs) { v.imgs.forEach(drop); v.imgs = null; v.readyAt = 0; } }
-      else { trim(v, v.heading); if (d && pre) { loadView(v); warmTileTex(v); } }
+      else { trim(v, v.heading); if (d && pre) { loadView(v); vecinas.push(v); } }
     });
     for (const z of zonas) {
       for (const v of z.zv.values()) {
         const i = views.indexOf(v.main), d = Math.min((i - vi + N) % N, (vi - i + N) % N);
         if (i < 0 || d > 1) { if (v.imgs) { v.imgs.forEach(drop); v.imgs = null; v.readyAt = 0; } }
-        else trim(v, v.heading);
+        else { trim(v, v.heading); if (!d) tibias.push(v); }
       }
     }
+    calentar([...tibias, ...vecinas]);
     ordenarFondo(hAim, KEEP_PAD, pre);  // la maqueta de fondo: igual, la vista de este rumbo y sus dos vecinas
   }
 

@@ -15,7 +15,7 @@ y revisas que se vea bien                 (código y datos,           y publica 
 ```
 
 - **Tú** bajas los datos, generas el mapa en tu máquina y lo revisas.
-- **El pull request** lleva solo código y datos: la entrada en `zonas.py`, la carpeta `data/<zona>/` y, si hace falta, un módulo en `lugares/`. Si moviste el `bbox`, también `visor/distritos.json` (la lista del minimapa: la reescribe `render.py`). **No** lleva imágenes: `tiles/` y `out/` están en `.gitignore`.
+- **El pull request** lleva solo código y datos: la entrada en `zones.py`, la carpeta `data/<zona>/` y, si hace falta, un módulo en `places/`. Si moviste el `bbox`, también `viewer/distritos.json` (la lista del minimapa: la reescribe `render.py`). **No** lleva imágenes: `tiles/` y `out/` están en `.gitignore`.
 - **El mantenedor** revisa, hace merge, vuelve a generar el mapa y lo sube al bucket de imágenes (con `scripts/publish.py`). No necesitas acceso a Cloudflare ni ninguna clave.
 
 ## Antes de empezar
@@ -57,7 +57,7 @@ En los ejemplos el distrito es `lince`. Cambia el nombre por el de tu zona, tal 
 Para ver que el recuadro sigue sin chocar:
 
 ```bash
-python -c "import zonas"
+python -c "import zones"
 ```
 
 ### 2. Baja los datos de OpenStreetMap
@@ -155,7 +155,7 @@ Si un edificio sale con una altura rara, lo mejor es arreglarlo en OSM (ver [Mej
 ### 7. Corre las pruebas
 
 ```bash
-python pruebas/correr.py
+python tests/run.py
 ```
 
 Necesita Chrome o Edge y tarda ~20 s. Tiene que terminar con todo en verde.
@@ -163,7 +163,7 @@ Necesita Chrome o Edge y tarda ~20 s. Tiene que terminar con todo en verde.
 Después corre la misma revisión que GitHub le hace a cada PR:
 
 ```bash
-python pruebas/revisar_pr.py --base main --zona lince
+python tests/check_pr.py --base main --zona lince
 ```
 
 Compara tu carpeta con `main`, incluido lo que todavía no commiteaste (`--zona` revisa los datos de tu zona aunque ya estén en `main`). Revisa varias cosas:
@@ -191,10 +191,10 @@ Al abrirlo también corre la revisión automática (**Revisar PR**, el mismo `pr
 
 Debe llevar:
 
-- `zonas.py`, solo la entrada de tu zona;
+- `zones.py`, solo la entrada de tu zona;
 - `data/lince/` con los cinco archivos (`osm.json`, `osm_parts.json`, `osm_relations.json`, `overture_buildings.json`, `gem15_heights.json`);
 - los cambios en `docs/`;
-- si dibujaste un lugar a mano, su módulo en `lugares/`.
+- si dibujaste un lugar a mano, su módulo en `places/`.
 
 **No** debe llevar `tiles/`, `out/`, `publish.json` ni ningún `.env`.
 

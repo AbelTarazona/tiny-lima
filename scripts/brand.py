@@ -30,7 +30,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 RAIZ = Path(__file__).resolve().parent.parent
-MARCA = RAIZ / "marca"
+MARCA = RAIZ / "brand"
 NOCHE = (14, 13, 19)  # = BG de render.py: el negro que traen pintado los cuadros
 LEMA = "Ciudades enteras, tamaño muestra."
 
@@ -423,7 +423,7 @@ def bloques(c, m, img):
     # mientras Anybody no llegue, una letra del sistema que se parezca: ancha en la costa, angosta en la sierra
     reserva = '"Arial Black", "Segoe UI Black"' if m["t"] < 0.34 else '"Arial Narrow", "Roboto Condensed"'
     titulo = f"Tiny {m['nombre']}"
-    base = f"marca/{m['slug']}/"
+    base = f"brand/{m['slug']}/"
     url = sitio_de(c)
     # el título largo es el de la pestaña y el de la vista previa; el corto queda para el nombre del sitio
     titulo_largo = f"{titulo} · {c['nombre']} en pixel art isométrico"
@@ -522,7 +522,7 @@ def hay(arch):
 
 def url_fuente(arch):
     """La dirección lleva un resumen del contenido: si el archivo cambia, el navegador no usa el que guardó."""
-    return f"marca/fonts/{arch}?v={hashlib.sha1((MARCA / 'fonts' / arch).read_bytes()).hexdigest()[:8]}"
+    return f"brand/fonts/{arch}?v={hashlib.sha1((MARCA / 'fonts' / arch).read_bytes()).hexdigest()[:8]}"
 
 
 def fuentes():
@@ -594,7 +594,7 @@ def main():
     if arg.fuentes:
         convertir(arg.fuentes)
 
-    fichas = json.loads((MARCA / "ciudades.json").read_text(encoding="utf-8"))
+    fichas = json.loads((MARCA / "cities.json").read_text(encoding="utf-8"))
     idx = RAIZ / "index.html"
     html = viejo = idx.read_bytes().decode("utf-8")
     nl = "\r\n" if "\r\n" in html else "\n"
@@ -619,7 +619,7 @@ def main():
     if html == viejo:
         print("index.html ya estaba al día")
     elif arg.check:
-        sys.exit("index.html no está al día con marca/ciudades.json: corre python marca.py")
+        sys.exit("index.html no está al día con brand/cities.json: corre python scripts/brand.py")
     else:
         idx.write_bytes(html.encode("utf-8"))
         print("index.html: bloques de marca actualizados")

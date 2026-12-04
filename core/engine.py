@@ -12,12 +12,12 @@ import time
 import numpy as np
 from PIL import Image, ImageChops, ImageColor, ImageDraw
 
-import lugares
-from lugares import estadio_nacional as est
+import places as lugares
+from places import estadio_nacional as est
 import osm_rel
 import overture
-import zonas
-from opciones import ARGS, HEADINGS, OUT, SRC, Z, ZONA
+import zones as zonas
+from options import ARGS, HEADINGS, OUT, SRC, Z, ZONA
 
 # ---- area y proyeccion -------------------------------------------------------------------
 BBOX = Z["bbox"]  # sur, oeste, norte, este (ver zonas.py)
@@ -3282,6 +3282,6 @@ if HEADING == 0:
         scene["aero"] = aero_scene()
     with open(f"{OUT}/scene.json", "w", encoding="utf-8") as f:
         json.dump(scene, f, ensure_ascii=False, separators=(",", ":"))
-    import malla3d
+    import mesh3d as malla3d
     malla3d.exportar(sys.modules[__name__])
 print(f"{len(buildings)} edificios, {len(trees)} arboles; mapa {BW}x{BH}, cuadros {TW}x{TH}")

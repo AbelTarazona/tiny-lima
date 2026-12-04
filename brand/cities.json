@@ -40,7 +40,7 @@
       },
       "posicion": "12°07′ S · 77°02′ O",
       "descripcion": "Lima, distrito por distrito, en un mapa isométrico de pixel art dibujado por código desde OpenStreetMap. Ciudades enteras, tamaño muestra.",
-      "render": "docs/muestras/full.png"
+      "render": "docs/samples/full.png"
     }
   }
 }

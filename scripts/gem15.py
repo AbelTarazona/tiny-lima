@@ -28,7 +28,7 @@ import os
 import sys
 
 _RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-for _p in (_RAIZ, os.path.join(_RAIZ, "nucleo"), os.path.join(_RAIZ, "scripts")):
+for _p in (_RAIZ, os.path.join(_RAIZ, "core"), os.path.join(_RAIZ, "scripts")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
@@ -41,7 +41,7 @@ from rasterio.windows import Window, from_bounds  # noqa: E402
 from scipy.ndimage import map_coordinates  # noqa: E402
 
 import osm_rel  # noqa: E402
-import zonas  # noqa: E402
+import zones as zonas  # noqa: E402
 import overture  # noqa: E402
 
 SRC = sys.argv[1] if len(sys.argv) > 1 else "data/miraflores/osm.json"
