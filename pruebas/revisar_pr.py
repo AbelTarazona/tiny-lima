@@ -26,6 +26,8 @@ import sys
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, RAIZ)
+for _sub in ("nucleo", "scripts"):
+    sys.path.insert(0, os.path.join(RAIZ, _sub))
 os.chdir(RAIZ)
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")  # la consola de Windows usa cp1252 y rompe las tildes
@@ -34,8 +36,8 @@ DATOS = ("osm_parts.json", "osm_relations.json", "overture_buildings.json", "gem
 MARGEN = 0.001  # el mismo que usa gem15.py (MARGIN / 2) para elegir los edificios del borde
 MIN_GEM15 = 0.90  # fraccion minima con altura de GEM-15; las zonas que hay dan 99-100 % (ver docs/operacion.md)
 NO_VAN = ("tiles/", "out/", "publish.json")
-DEL_MANTENEDOR = {"out/full.png", "out/crop_kennedy.png"}  # las del README; solo las cambia quien publica
-A_MANO = (".github/", "pruebas/revisar_pr.py", "publish.py")  # si cambian, que los mire una persona
+DEL_MANTENEDOR = {"docs/muestras/full.png", "docs/muestras/crop_kennedy.png"}  # las del README; solo las cambia quien publica
+A_MANO = (".github/", "pruebas/revisar_pr.py", "scripts/publish.py")  # si cambian, que los mire una persona
 CLAVES = [
     (re.compile(r"AIza[0-9A-Za-z_\-]{35}"), "clave de Google"),
     (re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"), "clave privada"),
@@ -209,11 +211,11 @@ def revisar_zona(slug, z, z_base, mb, ch, entrada_cambio):
     bbox_cambio = z_base is not None and tuple(z_base.get("bbox", ())) != tuple(z["bbox"])
     if (bbox_cambio or src in ch) and not nueva:
         por = "cambio el recuadro" if bbox_cambio else f"cambio `{src}`"
-        for r, script in ((ov, "overture.py"), (gm, "gem15.py")):
+        for r, script in ((ov, "scripts/overture.py"), (gm, "scripts/gem15.py")):
             if r not in ch:
                 errores.append(f"{pre} {por} pero `{r}` no: vuelve a correr `python {script} {src}`")
     elif ov in ch and gm not in ch and not nueva:
-        errores.append(f"{pre} cambio `{ov}` pero `{gm}` no: corre `python gem15.py {src}` despues de overture.py")
+        errores.append(f"{pre} cambio `{ov}` pero `{gm}` no: corre `python scripts/gem15.py {src}` despues de overture.py")
     for r in (ov, gm):
         j = otros.get(r)
         if j and norm(j.get("osm", "")) != src:
@@ -256,7 +258,7 @@ def revisar_zona(slug, z, z_base, mb, ch, entrada_cambio):
                          + (" — zona nueva" if nueva else ""))
             if frac < MIN_GEM15:
                 errores.append(f"{pre} solo {frac:.0%} de los edificios tiene altura de GEM-15 (mínimo {MIN_GEM15:.0%}): "
-                               f"¿se corrió `python gem15.py {src}` con estos datos?")
+                               f"¿se corrió `python scripts/gem15.py {src}` con estos datos?")
         else:
             errores.append(f"{pre} no hay edificios dentro del recuadro")
 

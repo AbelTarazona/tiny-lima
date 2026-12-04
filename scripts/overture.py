@@ -52,7 +52,13 @@ def main():
     import argparse
     import datetime
     import math
+    import sys
     import time
+
+    _raiz = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    for _p in (_raiz, os.path.join(_raiz, "nucleo")):
+        if _p not in sys.path:
+            sys.path.insert(0, _p)
 
     import duckdb
     from shapely import wkt
@@ -63,7 +69,7 @@ def main():
     import zonas
 
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("src", nargs="?", default="data/osm_miraflores.json")
+    ap.add_argument("src", nargs="?", default="data/miraflores/osm.json")
     ap.add_argument("--release", default=RELEASE)
     args = ap.parse_args()
     out_path = os.path.join(os.path.dirname(args.src), "overture_buildings.json")

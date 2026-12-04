@@ -23,7 +23,7 @@ La guía paso a paso está en CONTRIBUTING.md.
 
 - [ ] Edité solo la entrada de mi zona en `zonas.py`, y `python -c "import zonas"` no da error (el recuadro no pisa a otra zona).
 - [ ] `data/<zona>/` tiene los cinco archivos: `osm.json`, `osm_parts.json`, `osm_relations.json`, `overture_buildings.json` y `gem15_heights.json`.
-- [ ] Corrí `overture.py` y después `gem15.py` con los datos que subo, en ese orden.
+- [ ] Corrí `scripts/overture.py` y después `scripts/gem15.py` con los datos que subo, en ese orden.
 - [ ] No agregué datos de otras fuentes que no sean OSM, Overture o GEM-15.
 
 ### Mapa

@@ -31,9 +31,12 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+AQUI = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if AQUI not in sys.path:
+    sys.path.insert(0, AQUI)
+
 import zonas
 
-AQUI = os.path.dirname(os.path.abspath(__file__))
 LOGS = os.path.join("out", "lote")
 SERVIDORES = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"]
 # fraccion minima con altura de GEM-15 o de OSM, como pruebas/revisar_pr.py; las zonas que hay dan 99-100 %
@@ -256,9 +259,9 @@ def main():
                     if paso == "bajar":
                         bajar(s, z, log)
                     elif paso == "overture":
-                        correr(["overture.py", z["src"]], log_f)
+                        correr(["scripts/overture.py", z["src"]], log_f)
                     elif paso == "gem15":
-                        correr(["gem15.py", z["src"]], log_f)
+                        correr(["scripts/gem15.py", z["src"]], log_f)
                     elif paso == "render":
                         correr(["render.py", z["src"], "--all"] + (["--par", str(a.par)] if a.par else []), log_f)
                     log(f"  {paso} listo en {time.time() - t:.0f} s")

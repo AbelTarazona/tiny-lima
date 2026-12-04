@@ -16,7 +16,7 @@ y revisas que se vea bien                 (código y datos,           y publica 
 
 - **Tú** bajas los datos, generas el mapa en tu máquina y lo revisas.
 - **El pull request** lleva solo código y datos: la entrada en `zonas.py`, la carpeta `data/<zona>/` y, si hace falta, un módulo en `lugares/`. Si moviste el `bbox`, también `visor/distritos.json` (la lista del minimapa: la reescribe `render.py`). **No** lleva imágenes: `tiles/` y `out/` están en `.gitignore`.
-- **El mantenedor** revisa, hace merge, vuelve a generar el mapa y lo sube al bucket de imágenes. No necesitas acceso a Cloudflare ni ninguna clave.
+- **El mantenedor** revisa, hace merge, vuelve a generar el mapa y lo sube al bucket de imágenes (con `scripts/publish.py`). No necesitas acceso a Cloudflare ni ninguna clave.
 
 ## Antes de empezar
 
@@ -100,12 +100,12 @@ Más detalles sobre qué etiquetas se usan y por qué, en [docs/datos-osm.md](do
 En este orden, porque cada script usa lo que dejó el anterior:
 
 ```bash
-python overture.py data/lince/osm.json
-python gem15.py data/lince/osm.json
+python scripts/overture.py data/lince/osm.json
+python scripts/gem15.py data/lince/osm.json
 ```
 
-- **`overture.py`** (~1 min) suma las construcciones que OSM no tiene, desde [Overture Maps](https://overturemaps.org), y deja `data/lince/overture_buildings.json`.
-- **`gem15.py`** (~10 s) calcula la altura de cada edificio desde [GEM-15](https://developers.google.com/earth-engine/datasets/catalog/projects_climate-and-sustainability_assets_gem-15_v1), un modelo de elevación de Google, y deja `data/lince/gem15_heights.json`. La primera línea que imprime dice qué celdas de GEM-15 usó. Si tu zona cruza el paralelo −12 o el meridiano −77, usa dos, y está bien.
+- **`scripts/overture.py`** (~1 min) suma las construcciones que OSM no tiene, desde [Overture Maps](https://overturemaps.org), y deja `data/lince/overture_buildings.json`.
+- **`scripts/gem15.py`** (~10 s) calcula la altura de cada edificio desde [GEM-15](https://developers.google.com/earth-engine/datasets/catalog/projects_climate-and-sustainability_assets_gem-15_v1), un modelo de elevación de Google, y deja `data/lince/gem15_heights.json`. La primera línea que imprime dice qué celdas de GEM-15 usó. Si tu zona cruza el paralelo −12 o el meridiano −77, usa dos, y está bien.
 
 Ninguno de los dos necesita cuenta ni clave.
 

@@ -18,7 +18,7 @@ import threading
 import time
 from pathlib import Path
 
-RAIZ = Path(__file__).resolve().parent
+RAIZ = Path(__file__).resolve().parent.parent
 _spec = importlib.util.spec_from_file_location("api_aviones", RAIZ / "api" / "aviones.py")
 aviones = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(aviones)

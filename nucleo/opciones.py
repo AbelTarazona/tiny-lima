@@ -4,7 +4,7 @@ import argparse
 import zonas
 
 ap = argparse.ArgumentParser()
-ap.add_argument("src", nargs="?", default="data/osm_miraflores.json")
+ap.add_argument("src", nargs="?", default="data/miraflores/osm.json")
 ap.add_argument("--heading", type=int, default=0, help="rumbo en grados; al subirlo el mapa gira en sentido antihorario en pantalla")
 ap.add_argument("--all", action="store_true", help="renderiza las 8 vistas y el manifiesto comun")
 ap.add_argument("--par", type=int, metavar="N", help="con --all: vistas a la vez (cada una usa ~1.5 GB de RAM); "

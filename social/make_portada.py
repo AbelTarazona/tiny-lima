@@ -29,7 +29,7 @@ def font(name, size):
 
 
 # --- el mapa, recortado sobre su fondo ---
-full = Image.open(ROOT / "out/full.png").convert("RGB")
+full = Image.open(ROOT / "docs/muestras/full.png").convert("RGB")
 MAP_W = 2060
 scale = MAP_W / full.width
 MAP_H = round(full.height * scale)

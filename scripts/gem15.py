@@ -27,6 +27,11 @@ import math
 import os
 import sys
 
+_RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+for _p in (_RAIZ, os.path.join(_RAIZ, "nucleo"), os.path.join(_RAIZ, "scripts")):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
 import numpy as np
 
 os.environ.setdefault("GDAL_DISABLE_READDIR_ON_OPEN", "EMPTY_DIR")  # no listar el bucket al abrir
@@ -39,7 +44,7 @@ import osm_rel  # noqa: E402
 import zonas  # noqa: E402
 import overture  # noqa: E402
 
-SRC = sys.argv[1] if len(sys.argv) > 1 else "data/osm_miraflores.json"
+SRC = sys.argv[1] if len(sys.argv) > 1 else "data/miraflores/osm.json"
 OUT = os.path.join(os.path.dirname(SRC), "gem15_heights.json")  # render.py lo busca junto a los datos de OSM
 ROOT = "https://storage.googleapis.com/climate-and-sustainability/gem-15"
 MARGIN = 0.002  # grados (~200 m) alrededor del mapa, para los edificios del borde

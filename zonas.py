@@ -4,8 +4,8 @@ Todas comparten el mismo origen de coordenadas (el centro del recuadro de Mirafl
 del mundo cae en los mismos metros en todas y el visor puede ponerlas juntas sin costuras. Lo que hay entre
 una zona y otra no se dibuja: queda en negro hasta que se agregue.
 
-Cada zona tiene su carpeta de datos (los mismos archivos que data/: OSM, partes, relaciones, Overture y
-GEM-15) y su carpeta de salida. Miraflores sigue en data/ y tiles/, como antes.
+Cada zona tiene su carpeta de datos (OSM, partes, relaciones, Overture y GEM-15) y su carpeta de salida.
+Miraflores sigue en tiles/, como antes.
 
 render.py, gem15.py y overture.py eligen la zona por el archivo de datos que reciben.
 """
@@ -27,7 +27,7 @@ ZONAS = {
         # Angamos llegan hasta el borde). Topa al norte con San Isidro y al este con Surquillo, que se recortaron para
         # eso (no tenian datos)
         "bbox": (-12.1409, -77.0450, -12.1028, -77.0150),
-        "src": "data/osm_miraflores.json",
+        "src": "data/miraflores/osm.json",
         "out": "tiles",
         "costa": {  # acantilado, Costa Verde y mar; una zona sin costa lleva False
             # natural=cliff, de NO a SE. En la Quebrada de Armendariz OSM corta la punta de la meseta donde

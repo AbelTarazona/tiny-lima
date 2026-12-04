@@ -1,8 +1,6 @@
 __pycache__/
-# out/ se regenera con render.py; solo se versiona lo que usan el README y social/
-out/*
-!out/full.png
-!out/crop_kennedy.png
+# out/ se regenera con render.py
+out/
 social/tiny_lima.mp4
 .env
 tiles/

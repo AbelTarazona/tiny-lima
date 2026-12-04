@@ -1,14 +1,14 @@
 """Tiny Lima: dibuja Miraflores como pixel art isometrico a partir de OpenStreetMap.
 
-Uso:  python render.py [data/osm_miraflores.json] --all        (las 8 vistas + manifiesto)
-      python render.py [data/osm_miraflores.json] --heading 90 (una sola vista)
+Uso:  python render.py [data/miraflores/osm.json] --all        (las 8 vistas + manifiesto)
+      python render.py [data/miraflores/osm.json] --heading 90 (una sola vista)
       python render.py --preview 384435929 [--heading 90]   (solo un recorte alrededor de ese way, en out/)
 Sale: tiles/h<rumbo>/<fila>_<col>.webp + view.json por vista, tiles/mesh.bin (malla 3D),
       tiles/manifest.json con todas,
       out/full.png (la vista de rumbo 0 entera, a media escala) y out/preview_h<rumbo>.png (chica)
 
 Todo es procedural: cada edificio es un prisma con su planta real, la altura sale de
-OSM (height / building:levels), si no de GEM-15 (data/gem15_heights.json, ver gem15.py)
+OSM (height / building:levels), si no de GEM-15 (data/miraflores/gem15_heights.json, ver scripts/gem15.py)
 y si tampoco esta ahi se estima de forma deterministica a partir de su id.
 El relieve tambien: la meseta a z = 0, el acantilado de la Costa Verde (natural=cliff de OSM)
 y abajo la playa y el mar a z = LOW_Z.
@@ -22,6 +22,12 @@ import os
 import subprocess
 import sys
 import time
+
+_RAIZ = os.path.dirname(os.path.abspath(__file__))
+for _sub in ("nucleo", "scripts"):
+    _p = os.path.join(_RAIZ, _sub)
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
 import zonas
 import malla3d

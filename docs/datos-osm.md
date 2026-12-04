@@ -19,10 +19,10 @@ Son dos pasos: bajar un área algo más grande que el bbox y después recortarla
 ```bash
 B='-12.1470,-77.0500,-12.1028,-77.0150'
 Q="[out:json][timeout:180];(way[\"building\"]($B);way[\"highway\"]($B);way[\"leisure\"]($B);way[\"landuse\"]($B);way[\"amenity\"]($B);way[\"natural\"]($B);way[\"man_made\"]($B);way[\"historic\"]($B);node[\"natural\"=\"tree\"]($B););out geom tags;"
-curl -sS -A "tiny-lima-prototype" --data-urlencode "data=$Q" https://overpass-api.de/api/interpreter -o data/osm_malecon_raw.json
+curl -sS -A "tiny-lima-prototype" --data-urlencode "data=$Q" https://overpass-api.de/api/interpreter -o data/miraflores/osm_malecon_raw.json
 ```
 
-**2. Recorte.** El resultado se guarda en `data/osm_miraflores.json`, que es lo que lee `render.py` (el motor, `motor.py`). Se conservan:
+**2. Recorte.** El resultado se guarda en `data/miraflores/osm.json`, que es lo que lee `render.py` (el motor, `nucleo/motor.py`). Se conservan:
 
 - los nodos (árboles) que caen dentro del `BBOX`;
 - los ways cuya caja envolvente se cruza con el `BBOX`;
@@ -33,8 +33,8 @@ Notas:
 - `out geom` trae las coordenadas dentro de cada way, así que no hace falta resolver nodos aparte.
 - Overpass a veces responde 429, 502 o 504 cuando está saturado. Hay que reintentar con espera (se usó un bucle que alterna `overpass-api.de` y `overpass.kumi.systems`).
 - Hay que mirar `osm3s.timestamp_osm_base` en la respuesta: el 1 de diciembre de 2026 `overpass.kumi.systems` devolvió datos de junio de 2026, sin 75 ways que ya estaban en la descarga anterior. Se descartó y se volvió a bajar de `overpass-api.de`.
-- Pesos: `osm_malecon_raw.json` ~11 MB (22 279 elementos), `osm_miraflores.json` ~7.4 MB (19 121 elementos, 9761 edificios), bajados el 1 de diciembre de 2026. Antes de ampliar al noreste eran ~6.1 MB y ~4.2 MB (10 850 elementos). El recorte anterior, solo Kennedy, sigue en `data/osm_kennedy.json`.
-- Después de bajar datos nuevos corre, en orden, `python overture.py` (ver [Huellas de Overture](#huellas-de-overture)), `python gem15.py` y `python render.py --all`.
+- Pesos: `osm_malecon_raw.json` ~11 MB (22 279 elementos), `data/miraflores/osm.json` ~7.4 MB (19 121 elementos, 9761 edificios), bajados el 1 de diciembre de 2026. Antes de ampliar al noreste eran ~6.1 MB y ~4.2 MB (10 850 elementos). El recorte anterior, solo Kennedy, sigue en `data/miraflores/osm_kennedy.json`.
+- Después de bajar datos nuevos corre, en orden, `python scripts/overture.py` (ver [Huellas de Overture](#huellas-de-overture)), `python scripts/gem15.py` y `python render.py --all`.
 
 ## El terreno: qué ways lo definen
 

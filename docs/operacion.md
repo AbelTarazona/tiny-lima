@@ -24,10 +24,10 @@ Esto es lo que se usó para generar el mapa:
 | `python render.py --preview 384435929 [--heading 90] [--radius 100]` | dibuja solo un recorte alrededor de ese way (radio en metros) en `out/preview_<id>_h<rumbo>.png`; no toca `tiles/`. Sirve para probar cambios en un edificio | ~10 s |
 | `python render.py --all --par N` | igual que `--all`, con `N` procesos a la vez en vez de núcleos − 2 (tope 8). Cada uno ocupa ~1–1.5 GB (hasta 2.2 GB en zonas grandes) | según `N` y la máquina |
 | `python render.py otra.json --all` | usa otro archivo de datos OSM (busca `gem15_heights.json` en la misma carpeta) | depende del área |
-| `python overture.py` | rehace `data/overture_buildings.json` con las huellas de Overture que OSM no tiene; después hay que correr `gem15.py` | ~1 min (consulta el parquet público de Overture en S3, sin cuenta) |
-| `python gem15.py` | rehace `data/gem15_heights.json` con las alturas de GEM-15; después hay que correr `render.py --all` | ~10 s (baja ~1 MB) |
+| `python scripts/overture.py` | rehace `data/miraflores/overture_buildings.json` con las huellas de Overture que OSM no tiene; después hay que correr `scripts/gem15.py` | ~1 min (consulta el parquet público de Overture en S3, sin cuenta) |
+| `python scripts/gem15.py` | rehace `data/miraflores/gem15_heights.json` con las alturas de GEM-15; después hay que correr `render.py --all` | ~10 s (baja ~1 MB) |
 
-| `python render.py data/cercado/osm.json --all` | dibuja la zona de Breña y Cercado de Lima (con el Estadio Nacional) en `tiles/z/cercado/` y la suma a `"zones"` del manifiesto principal (ver [arquitectura.md](arquitectura.md#zonas)). Antes van `python overture.py data/cercado/osm.json` y `python gem15.py data/cercado/osm.json`. Una vista sola tarda ~82 s y llega a 2.2 GB (14 784 edificios, 1.7 veces el recuadro de Miraflores): `render.py` corre `os.cpu_count() - 2` vistas a la vez (hasta 8), y en un equipo con 10 GB libres no alcanzaban, así que se corrió con 4, parcheando `os.cpu_count` a 6 sin tocar `render.py` (hoy se hace con `--par 4`) | ~27 min |
+| `python render.py data/cercado/osm.json --all` | dibuja la zona de Breña y Cercado de Lima (con el Estadio Nacional) en `tiles/z/cercado/` y la suma a `"zones"` del manifiesto principal (ver [arquitectura.md](arquitectura.md#zonas)). Antes van `python scripts/overture.py data/cercado/osm.json` y `python scripts/gem15.py data/cercado/osm.json`. Una vista sola tarda ~82 s y llega a 2.2 GB (14 784 edificios, 1.7 veces el recuadro de Miraflores): `render.py` corre `os.cpu_count() - 2` vistas a la vez (hasta 8), y en un equipo con 10 GB libres no alcanzaban, así que se corrió con 4, parcheando `os.cpu_count` a 6 sin tocar `render.py` (hoy se hace con `--par 4`) | ~27 min |
 
 Si regeneras sin `--all`, el `build` del manifiesto no cambia y el navegador puede seguir mostrando lo que tiene en caché. En ese caso recarga con Ctrl+F5 o corre `--all`.
 
@@ -61,12 +61,12 @@ En el app de Claude, `.claude/launch.json` tiene la configuración `tiny-lima` q
 | `tiles/mesh.bin` | malla 3D de alturas (`malla3d.py`, formato `TL3M`) usada por WebGL 2 al girar |
 | una vista fija (`tiles/h0`) | 4.3 a 5.1 MB en WebP sin pérdida con el dibujo base; las 8 suman ~38 MB (con 812 ha eran 2.3 a 3.0 MB y ~22 MB) (en PNG ya ampliado eran 5.3 a 6.9 MB y ~49 MB). El visor solo baja los cuadros en pantalla |
 | `tiles/scene.json` | ~3.2 MB |
-| `data/osm_miraflores.json` | ~7.4 MB |
-| `data/gem15_heights.json` | ~300 KB |
-| `data/osm_parts.json` | ~75 KB (partes de edificio, ver [datos-osm.md](datos-osm.md#partes-de-edificio)) |
-| `data/osm_relations.json` | ~110 KB (edificios mapeados como relación, ver [datos-osm.md](datos-osm.md#edificios-mapeados-como-relación)) |
-| `data/overture_buildings.json` | ~1.1 MB (huellas de Overture, ver [datos-osm.md](datos-osm.md#huellas-de-overture)) |
-| `data/osm_malecon_raw.json` | ~11 MB (descarga cruda, antes del recorte) |
+| `data/miraflores/osm.json` | ~7.4 MB |
+| `data/miraflores/gem15_heights.json` | ~300 KB |
+| `data/miraflores/osm_parts.json` | ~75 KB (partes de edificio, ver [datos-osm.md](datos-osm.md#partes-de-edificio)) |
+| `data/miraflores/osm_relations.json` | ~110 KB (edificios mapeados como relación, ver [datos-osm.md](datos-osm.md#edificios-mapeados-como-relación)) |
+| `data/miraflores/overture_buildings.json` | ~1.1 MB (huellas de Overture, ver [datos-osm.md](datos-osm.md#huellas-de-overture)) |
+| `data/miraflores/osm_malecon_raw.json` | ~11 MB (descarga cruda, antes del recorte) |
 
 El usuario no baja todo esto: solo lo que ve. Al abrir baja los cuadros en pantalla, la escena y el manifiesto (~2.2 MB en una ventana de 1024 × 768, de los que 0.7 MB son 6 cuadros, que en PNG pesaban 2.3 MB, y el resto `scene.json` y el manifiesto), y cada giro de 45° con el zoom inicial suma ~2.3 MB (ver [visor.md](visor.md#giro-fluido)). En reposo, desde que abre, el visor adelanta los dos giros vecinos y las dos vistas vecinas (~8.4 MB al abrir, 2 a 3 MB tras cada giro; nada con ahorro de datos) y suelta de memoria lo que queda lejos (ver [visor.md](visor.md#memoria-y-precarga-en-reposo)).
 

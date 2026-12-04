@@ -19,10 +19,13 @@ import time
 import urllib.request
 import xml.etree.ElementTree as ET
 
+RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if RAIZ not in sys.path:
+    sys.path.insert(0, RAIZ)
+
 from zonas import a_metros
 
 API = "https://api.openstreetmap.org/api/0.6"
-RAIZ = os.path.dirname(os.path.abspath(__file__))
 DATOS = os.path.join(RAIZ, "data", "lineas")
 SALIDA = os.path.join(RAIZ, "visor", "lineas.json")
 

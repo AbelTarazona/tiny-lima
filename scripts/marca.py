@@ -29,7 +29,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-RAIZ = Path(__file__).resolve().parent
+RAIZ = Path(__file__).resolve().parent.parent
 MARCA = RAIZ / "marca"
 NOCHE = (14, 13, 19)  # = BG de render.py: el negro que traen pintado los cuadros
 LEMA = "Ciudades enteras, tamaño muestra."
