@@ -77,8 +77,8 @@ function ponerContornos(cs) {
       if (f.hi && f.hi.width) f.hi.cont = camino(c.motion[f.heading], f.hi.width / f.width);
     }
   };
-  una(cs.miraflores, m.build, views, [...motion.values()]);
-  for (const z of zonas) una(cs[z.slug], z.build, [...z.zv.values()], [...z.zm.values()]);
+  una(cs.miraflores, m.build, views, motion ? [...motion.values()] : []);
+  for (const z of zonas) una(cs[z.slug], z.build, [...z.zv.values()], z.zm ? [...z.zm.values()] : []);
   conts = true;
 }
 

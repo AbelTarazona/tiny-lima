@@ -23,8 +23,7 @@ export function conectarMinimapa(h) { H = h; }
 const caja = $("mini"), cv = $("minic"), g = cv.getContext("2d"), zonasEl = $("minizonas"), plegar = $("miniplegar");
 const base = document.createElement("canvas"), bg = base.getContext("2d");
 let ZS = [];          // las zonas con recuadro: { slug, nombre, start, bbox, dibujada, c: centro, k: escala con el rumbo de ahora }
-let capas = null;     // Path2D en metros: edificios, parques, meseta, huecos
-let calles = [];      // [ancho en px css, lista de calles] de mas finas a mas gruesas
+let scRef = null;      // referencia a scene.json para armar capas por zona bajo demanda (evita bloquear al abrir)
 let clave = "", W = 0, Hh = 0, zi = 0, listo = false;
 let faltan = -1;      // cuadros de la maqueta que el dibujo de fondo todavia espera (-1: sin maqueta)
 let lista = null;     // el <select> de zonas
@@ -43,22 +42,11 @@ const DISTRITOS = fetch("visor/distritos.json").then(r => r.ok ? r.json() : []).
 // lo llama index.html cuando llega scene.json (ya unido con las zonas)
 export function iniciarMinimapa(sc, zonas) {
   if (!sc || !sc.bbox) return;
+  scRef = sc;
   const bbs = sc.bboxes || [sc.bbox];
   // cada zona con el recuadro que contiene su punto de inicio (si la escena de una zona no llego, no aparece)
   ZS = zonas.map(z => ({ ...z, dibujada: true, bbox: bbs.find(b => dentro(b, z.start[0], z.start[1])) })).filter(z => z.bbox);
   if (!ZS.length) return;
-  const edif = new Path2D(), parq = new Path2D(), mes = new Path2D(), hue = new Path2D();
-  for (const b of sc.buildings || []) ring(edif, b.p);
-  for (const p of sc.parks || []) ring(parq, p.p);
-  for (const t of sc.terrains || [sc.terrain]) {
-    if (!t) continue;
-    if (t.plateau) ring(mes, t.plateau);
-    for (const h of t.holes || []) ring(hue, h);
-  }
-  capas = { edif, parq, mes, hue };
-  const fina = [], media = [], mayor = [];
-  for (const r of sc.roads || []) (MAYOR.has(r.hw) ? mayor : MEDIA.has(r.hw) ? media : fina).push(r.p);
-  calles = [[0.6, fina, "rgba(190, 182, 164, .55)"], [1.1, media, "#d8d0bb"], [1.7, mayor, "#ece6cc"]];
   armarLista();
   // despues, los distritos que faltan (sin dibujar): se suman a la lista cuando llega visor/distritos.json
   DISTRITOS.then(ds => {
@@ -150,6 +138,33 @@ const matriz = (z, h) => H.lin(h).map(a => a * z.k);
 function aMini(z, M, x, y) { const [px, py] = app(M, x - z.c[0], y - z.c[1]); return [W / 2 + px, Hh / 2 + py]; }
 function aMundo(z, M, px, py) { const [x, y] = app(invL(M), px - W / 2, py - Hh / 2); return [z.c[0] + x, z.c[1] + y]; }
 
+function capasDe(z) {
+  if (z._capas) return z._capas;
+  const [x0, y0, x1, y1] = z.bbox, pad = 250;
+  const en = p => p && p.length >= 2 && p[0] >= x0 - pad && p[0] <= x1 + pad && p[1] >= y0 - pad && p[1] <= y1 + pad;
+  const edif = new Path2D(), parq = new Path2D(), mes = new Path2D(), hue = new Path2D();
+  for (const b of scRef.buildings || []) if (en(b.p)) ring(edif, b.p);
+  for (const p of scRef.parks || []) if (en(p.p)) ring(parq, p.p);
+  const bbs = scRef.bboxes || [scRef.bbox], ts = scRef.terrains || [scRef.terrain];
+  for (let i = 0; i < ts.length; i++) {
+    const t = ts[i], tb = bbs[i];
+    if (!t || (tb && (tb[2] < x0 || tb[0] > x1 || tb[3] < y0 || tb[1] > y1))) continue;
+    if (t.plateau) ring(mes, t.plateau);
+    for (const h of t.holes || []) ring(hue, h);
+  }
+  const fina = [], media = [], mayor = [];
+  for (const r of scRef.roads || []) {
+    const p = r.p;
+    if (!p || p.length < 4) continue;
+    if (!(en(p) || (p[p.length - 2] >= x0 - pad && p[p.length - 2] <= x1 + pad && p[p.length - 1] >= y0 - pad && p[p.length - 1] <= y1 + pad))) continue;
+    (MAYOR.has(r.hw) ? mayor : MEDIA.has(r.hw) ? media : fina).push(p);
+  }
+  return z._capas = {
+    edif, parq, mes, hue,
+    calles: [[0.6, fina, "rgba(190, 182, 164, .55)"], [1.1, media, "#d8d0bb"], [1.7, mayor, "#ece6cc"]],
+  };
+}
+
 function dibujarBase(z, M, h) {
   base.width = cv.width; base.height = cv.height;
   const [a, b, c, d] = M, [ex, ey] = aMini(z, M, 0, 0);
@@ -167,18 +182,17 @@ function dibujarBase(z, M, h) {
     bg.setLineDash([4, 3]); bg.lineWidth = 1.2; bg.strokeStyle = "#ece6cc"; bg.stroke(); bg.setLineDash([]);
     return;
   }
-  // el recuadro de la zona: lo que queda bajo la meseta (playa y mar) va de mar. Todo se recorta a el: las
-  // capas traen todas las zonas, y lo de una vecina (o un parque que sale del recuadro) no es de esta
-  const [x0, y0, x1, y1] = z.bbox;
+  // el recuadro de la zona: lo que queda bajo la meseta (playa y mar) va de mar.
+  const [x0, y0, x1, y1] = z.bbox, C = capasDe(z);
   bg.save();
   bg.beginPath(); bg.rect(x0, y0, x1 - x0, y1 - y0); bg.clip();
   bg.fillStyle = "#24506a"; bg.fillRect(x0, y0, x1 - x0, y1 - y0);
-  bg.fillStyle = "#5a554d"; bg.fill(capas.mes);
-  bg.fillStyle = "#24506a"; bg.fill(capas.hue, "evenodd");
-  bg.fillStyle = "#5f8a4a"; bg.fill(capas.parq);
-  bg.fillStyle = "#8a8070"; bg.fill(capas.edif);
+  bg.fillStyle = "#5a554d"; bg.fill(C.mes);
+  bg.fillStyle = "#24506a"; bg.fill(C.hue, "evenodd");
+  bg.fillStyle = "#5f8a4a"; bg.fill(C.parq);
+  bg.fillStyle = "#8a8070"; bg.fill(C.edif);
   // las calles: el trazo se arma en metros y se pinta en px, asi el grosor no se deforma con la isometria
-  for (const [w, lista, color] of calles) {
+  for (const [w, lista, color] of C.calles) {
     enMetros();
     bg.beginPath();
     for (const p of lista) { bg.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) bg.lineTo(p[i], p[i + 1]); }
