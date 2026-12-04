@@ -370,56 +370,69 @@ async function fetchMesh(url) {
   return { ox, oy, payload, chunks };
 }
 
-function uploadZoneMesh(gl, zone, parsed) {
+function uploadZoneMeshAsync(gl, zone, parsed, onDone) {
   const { ox, oy, payload, chunks } = parsed;
   const viewsList = zone.viewsList;
-  for (const ch of chunks) {
-    const vao = gl.createVertexArray();
-    gl.bindVertexArray(vao);
-    const vbo = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
-    gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(payload, ch.vOff, ch.vCnt * 20), gl.STATIC_DRAW);
-    gl.enableVertexAttribArray(0);
-    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 20, 0);
-    gl.enableVertexAttribArray(1);
-    gl.vertexAttribPointer(1, 4, gl.BYTE, true, 20, 12);
-    gl.enableVertexAttribArray(2);
-    gl.vertexAttribPointer(2, 4, gl.UNSIGNED_BYTE, true, 20, 16);
+  let idx = 0;
 
-    const ibo = gl.createBuffer();
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
-    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(payload, ch.iOff, ch.iCnt), gl.STATIC_DRAW);
-    gl.bindVertexArray(null);
+  function step() {
+    if (!st || st.lost) return;
+    const t0 = performance.now();
+    while (idx < chunks.length) {
+      const ch = chunks[idx++];
+      const vao = gl.createVertexArray();
+      gl.bindVertexArray(vao);
+      const vbo = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+      gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(payload, ch.vOff, ch.vCnt * 20), gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 20, 0);
+      gl.enableVertexAttribArray(1);
+      gl.vertexAttribPointer(1, 4, gl.BYTE, true, 20, 12);
+      gl.enableVertexAttribArray(2);
+      gl.vertexAttribPointer(2, 4, gl.UNSIGNED_BYTE, true, 20, 16);
 
-    ch.vao = vao;
-    ch.vbo = vbo;
-    ch.ibo = ibo;
-    // precalcular ventana de tiles [col0, row0, nCols, nRows] para cada una de las 8 vistas de esta zona
-    ch.winByHeading = new Map();
-    const [x0, y0, z0, x1, y1, z1] = ch.bbox;
-    for (const v of viewsList) {
-      const [a, b, c, d, e, f] = v.affine, sz = v.scale * ISO_SZ;
-      let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
-      for (const x of [x0, x1]) for (const y of [y0, y1]) {
-        const up = a * x + c * y + e;
-        if (up < u0) u0 = up; if (up > u1) u1 = up;
-        for (const z of [z0, z1]) {
-          const vp = b * x + d * y + f - sz * z;
-          if (vp < v0) v0 = vp; if (vp > v1) v1 = vp;
+      const ibo = gl.createBuffer();
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(payload, ch.iOff, ch.iCnt), gl.STATIC_DRAW);
+      gl.bindVertexArray(null);
+
+      ch.vao = vao;
+      ch.vbo = vbo;
+      ch.ibo = ibo;
+      // precalcular ventana de tiles [col0, row0, nCols, nRows] para cada una de las 8 vistas de esta zona
+      ch.winByHeading = new Map();
+      const [x0, y0, z0, x1, y1, z1] = ch.bbox;
+      for (const v of viewsList) {
+        const [a, b, c, d, e, f] = v.affine, sz = v.scale * ISO_SZ;
+        let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
+        for (const x of [x0, x1]) for (const y of [y0, y1]) {
+          const up = a * x + c * y + e;
+          if (up < u0) u0 = up; if (up > u1) u1 = up;
+          for (const z of [z0, z1]) {
+            const vp = b * x + d * y + f - sz * z;
+            if (vp < v0) v0 = vp; if (vp > v1) v1 = vp;
+          }
         }
+        const tw = v.tile_w, th = v.tile_h, g = v.grid;
+        const c0 = Math.max(0, Math.min(g - 1, Math.floor(u0 / tw)));
+        const c1 = Math.max(0, Math.min(g - 1, Math.floor(u1 / tw)));
+        const r0 = Math.max(0, Math.min(g - 1, Math.floor(v0 / th)));
+        const r1 = Math.max(0, Math.min(g - 1, Math.floor(v1 / th)));
+        ch.winByHeading.set(v.heading, [c0, r0, c1 - c0 + 1, r1 - r0 + 1]);
       }
-      const tw = v.tile_w, th = v.tile_h, g = v.grid;
-      const c0 = Math.max(0, Math.min(g - 1, Math.floor(u0 / tw)));
-      const c1 = Math.max(0, Math.min(g - 1, Math.floor(u1 / tw)));
-      const r0 = Math.max(0, Math.min(g - 1, Math.floor(v0 / th)));
-      const r1 = Math.max(0, Math.min(g - 1, Math.floor(v1 / th)));
-      ch.winByHeading.set(v.heading, [c0, r0, c1 - c0 + 1, r1 - r0 + 1]);
+      if (idx < chunks.length && performance.now() - t0 >= 4) {
+        setTimeout(step, 0);
+        return;
+      }
     }
+    zone.ox = ox;
+    zone.oy = oy;
+    zone.chunks = chunks;
+    zone.ready = true;
+    onDone?.(zone.slug);
   }
-  zone.ox = ox;
-  zone.oy = oy;
-  zone.chunks = chunks;
-  zone.ready = true;
+  step();
 }
 
 function getTileTex(gl, img) {
@@ -443,6 +456,8 @@ function getTileTex(gl, img) {
 
 export function warmTileTex(v) {
   if (!webglDisponible() || !v || !v.imgs) return 0;
+  const ze = st.zoneMap.get(v);
+  if (ze) ensureZoneMesh(ze);
   let n = 0;
   for (const e of v.imgs) {
     if (e.ready !== false && e.img && e.img.complete && e.img.naturalWidth) {
@@ -618,7 +633,7 @@ export function iniciarGiro3d({ m, BASE, BUCKET, lin, views, zonas, onLoad, onLo
     const entry = {
       slug, dir, build, meta, viewsList,
       byHeading: new Map(viewsList.map(v => [v.heading, v])),
-      ready: false, failed: false, chunks: [], ox: 0, oy: 0,
+      ready: false, loading: false, failed: false, chunks: [], ox: 0, oy: 0,
       worldBox: null,
     };
     if (zBbox) {
@@ -636,7 +651,7 @@ export function iniciarGiro3d({ m, BASE, BUCKET, lin, views, zonas, onLoad, onLo
   }
 
   st = {
-    canvas, gl, lin, views,
+    canvas, gl, lin, views, BASE, BUCKET, onLoad,
     progDepth, prog3d, progQuad,
     locDepth, loc3d, locQuad,
     depthA, depthB, smpLinear, smpNearest, quadVao, dummyTex,
@@ -652,20 +667,23 @@ export function iniciarGiro3d({ m, BASE, BUCKET, lin, views, zonas, onLoad, onLo
     onLost?.();
   });
 
-  // carga asincrona de mesh.bin para cada zona (sin frenar la pantalla de arranque)
-  for (const ze of zoneEntries) {
-    const url = ze.meta.blob ? BUCKET + ze.meta.blob : `${BASE}${ze.dir}${ze.meta.file}?b=${ze.meta.build}`;
-    fetchMesh(url).then(parsed => {
-      if (st.lost) return;
-      uploadZoneMesh(gl, ze, parsed);
-      onLoad?.(ze.slug);
-    }).catch(err => {
-      console.error("malla 3D " + ze.slug, err);
-      ze.failed = true;
-    });
-  }
+  // Precargar solo la zona principal tras el primer pintado; las demas zonas se cargan bajo demanda al acercarse.
+  if (zoneEntries[0]) setTimeout(() => ensureZoneMesh(zoneEntries[0]), 120);
 
   return true;
+}
+
+function ensureZoneMesh(ze) {
+  if (!st || st.lost || !ze || ze.ready || ze.loading || ze.failed) return;
+  ze.loading = true;
+  const url = ze.meta.blob ? st.BUCKET + ze.meta.blob : `${st.BASE}${ze.dir}${ze.meta.file}?b=${ze.meta.build}`;
+  fetchMesh(url).then(parsed => {
+    if (!st || st.lost) return;
+    uploadZoneMeshAsync(st.gl, ze, parsed, slug => st?.onLoad?.(slug));
+  }).catch(err => {
+    console.error("malla 3D " + ze.slug, err);
+    ze.failed = true;
+  });
 }
 
 export function setWebGLActivado(on) {
@@ -684,7 +702,8 @@ export function giro3dListo(v, zonasVis = []) {
   for (const vo of check) {
     if (!vo) continue;
     const ze = st.zoneMap.get(vo);
-    if (!ze || !ze.ready) return false;
+    if (!ze) return false;
+    if (!ze.ready) { ensureZoneMesh(ze); return false; }
     any = true;
   }
   return any;
