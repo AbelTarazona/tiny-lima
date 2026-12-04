@@ -58,7 +58,7 @@ ROOT = Path(__file__).resolve().parent
 TILES = ROOT / "tiles"
 NEED = ("R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKET", "R2_PUBLIC_URL")
 CACHE = "public, max-age=31536000, immutable"  # ni c/<sha> ni la carpeta de un build cambian nunca
-TYPES = {".webp": "image/webp", ".json": "application/json", ".png": "image/png"}
+TYPES = {".webp": "image/webp", ".json": "application/json", ".png": "image/png", ".bin": "application/octet-stream"}
 
 
 def env():
@@ -161,13 +161,18 @@ def check_local():
     for v in m["views"]:
         s, b = v.get("scale", 1), v.get("bleed", 0)
         grid(TILES / v["dir"], v["tiles"], round(v["tile_w"] / s), round(v["tile_h"] / s), 2 * b + 6)
-    for mo in m["motion"]:
+    for mo in m.get("motion", []):
         jobs.append((TILES / "motion" / mo["file"], mo["width"], mo["height"], 2))
         if mo.get("hi"):
             grid(TILES / "motion", mo["hi"]["tiles"], mo["hi"]["tile_w"], mo["hi"]["tile_h"], 8)
 
     missing = [j for j in jobs if not j[0].is_file()]
     bad += [f"falta {j[0].relative_to(TILES).as_posix()}" for j in missing]
+    for z in [m] + m.get("zones", []):
+        if z.get("mesh"):
+            mp = TILES / z.get("dir", "") / z["mesh"]["file"]
+            if not mp.is_file() or mp.stat().st_size < 16 or mp.read_bytes()[:4] != b"TL3M":
+                bad.append(f"malla invalida o faltante: {mp.relative_to(TILES).as_posix()}")
     bad += check_fondo(m)
     jobs = [j for j in jobs if j not in missing]
     res = {}
@@ -189,7 +194,8 @@ def check_local():
     for j in jobs:
         if res[j] and res[j] != LISO:
             bad.append(f"{j[0].relative_to(TILES).as_posix()}: {res[j]}")
-    print(f"revisadas {len(jobs)} imagenes de {len(m['views'])} vistas y {len(m['motion'])} cuadros de giro")
+    print(f"revisadas {len(jobs)} imagenes de {len(m['views'])} vistas"
+          + (f" y {len(m['motion'])} cuadros de giro" if m.get("motion") else ""))
     return bad
 
 
@@ -283,20 +289,24 @@ def by_content(m, tiles=None):
     for v in m["views"]:
         for t in v["tiles"]:
             tag(tiles / v["dir"], t)
-    for mo in m["motion"]:
+    for mo in m.get("motion", []):
         tag(tiles / "motion", mo)
         for t in (mo.get("hi") or {}).get("tiles", []):
             tag(tiles / "motion", t)
+    if m.get("mesh"):
+        tag(tiles, m["mesh"])
     # las otras zonas (ver zonas.py): sus imagenes van al mismo c/ y el visor las pide por blob
     for z in m.get("zones", []):
         zd = tiles / z["dir"]
         for v in z["views"]:
             for t in v["tiles"]:
                 tag(zd / v["dir"], t)
-        for mo in z["motion"]:
+        for mo in z.get("motion", []):
             tag(zd / "motion", mo)
             for t in (mo.get("hi") or {}).get("tiles", []):
                 tag(zd / "motion", t)
+        if z.get("mesh"):
+            tag(zd, z["mesh"])
         # su scene.json tambien va por contenido (c/<sha256>.json): el visor la junta con la de Miraflores
         if (zd / "scene.json").exists():
             z["scene"] = {"file": "scene.json"}
@@ -322,6 +332,8 @@ def refs(m):
             items += [mo] + list((mo.get("hi") or {}).get("tiles", []))
         if z.get("scene"):
             items.append(z["scene"])
+        if z.get("mesh"):
+            items.append(z["mesh"])
     if m.get("contornos"):
         items.append(m["contornos"])
     return {t["blob"] for t in items if str(t.get("blob", "")).startswith("c/")}
