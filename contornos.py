@@ -134,7 +134,7 @@ def main(tiles=TILES, quiet=False):
             out[slug] = old[slug]
             continue
         t1 = time.time()
-        out[slug] = {"build": z["build"], **zona(root, z["views"], z["motion"])}
+        out[slug] = {"build": z["build"], **zona(root, z["views"], z.get("motion", []))}
         if not quiet:
             n = sum(len(p) for fr in (out[slug]["views"], out[slug]["motion"]) for ps in fr.values() for p in ps) // 2
             print(f"contorno {slug}: {n} puntos, {time.time() - t1:.0f} s")
