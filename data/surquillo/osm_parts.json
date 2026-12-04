@@ -1,0 +1,344 @@
+{
+  "version": 0.6,
+  "generator": "Overpass API 0.7.62.11 87bfad18",
+  "osm3s": {
+    "timestamp_osm_base": "2026-12-03T22:57:51Z",
+    "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL."
+  },
+  "elements": [
+
+{
+  "type": "way",
+  "id": 436928205,
+  "bounds": {
+    "minlat": -12.1123079,
+    "minlon": -77.0115388,
+    "maxlat": -12.1120489,
+    "maxlon": -77.0108697
+  },
+  "geometry": [
+    { "lat": -12.1123079, "lon": -77.0115299 },
+    { "lat": -12.1121738, "lon": -77.0115388 },
+    { "lat": -12.1121689, "lon": -77.0114631 },
+    { "lat": -12.1120863, "lon": -77.0114686 },
+    { "lat": -12.1120489, "lon": -77.0108842 },
+    { "lat": -12.1122657, "lon": -77.0108697 },
+    { "lat": -12.1123079, "lon": -77.0115299 }
+  ],
+  "tags": {
+    "building:levels": "11",
+    "building:part": "yes",
+    "height": "30",
+    "name": "Oficinas Falabella",
+    "office": "yes",
+    "operator": "Tottus",
+    "source": "Actualizaciones en Peru. Reconocimiento cartográfico por KG 2016",
+    "wheelchair:description": "No pude averiguar baño"
+  }
+},
+{
+  "type": "way",
+  "id": 583388356,
+  "bounds": {
+    "minlat": -12.1114387,
+    "minlon": -77.0122543,
+    "maxlat": -12.1109560,
+    "maxlon": -77.0116543
+  },
+  "geometry": [
+    { "lat": -12.1109964, "lon": -77.0122543 },
+    { "lat": -12.1109560, "lon": -77.0116872 },
+    { "lat": -12.1113983, "lon": -77.0116543 },
+    { "lat": -12.1114387, "lon": -77.0122213 },
+    { "lat": -12.1109964, "lon": -77.0122543 }
+  ],
+  "tags": {
+    "building:levels": "6",
+    "building:part": "yes",
+    "height": "22"
+  }
+},
+{
+  "type": "way",
+  "id": 602289095,
+  "bounds": {
+    "minlat": -12.1115171,
+    "minlon": -77.0126601,
+    "maxlat": -12.1112604,
+    "maxlon": -77.0123982
+  },
+  "geometry": [
+    { "lat": -12.1113920, "lon": -77.0123982 },
+    { "lat": -12.1113521, "lon": -77.0124037 },
+    { "lat": -12.1113158, "lon": -77.0124215 },
+    { "lat": -12.1112866, "lon": -77.0124499 },
+    { "lat": -12.1112675, "lon": -77.0124862 },
+    { "lat": -12.1112604, "lon": -77.0125267 },
+    { "lat": -12.1112658, "lon": -77.0125675 },
+    { "lat": -12.1112859, "lon": -77.0126082 },
+    { "lat": -12.1113183, "lon": -77.0126394 },
+    { "lat": -12.1113592, "lon": -77.0126574 },
+    { "lat": -12.1114037, "lon": -77.0126601 },
+    { "lat": -12.1114464, "lon": -77.0126471 },
+    { "lat": -12.1114821, "lon": -77.0126199 },
+    { "lat": -12.1115067, "lon": -77.0125819 },
+    { "lat": -12.1115171, "lon": -77.0125376 },
+    { "lat": -12.1115120, "lon": -77.0124923 },
+    { "lat": -12.1114947, "lon": -77.0124551 },
+    { "lat": -12.1114670, "lon": -77.0124253 },
+    { "lat": -12.1114316, "lon": -77.0124056 },
+    { "lat": -12.1113920, "lon": -77.0123982 }
+  ],
+  "tags": {
+    "building:part": "yes",
+    "height": "24"
+  }
+},
+{
+  "type": "way",
+  "id": 602289096,
+  "bounds": {
+    "minlat": -12.1117523,
+    "minlon": -77.0125112,
+    "maxlat": -12.1115342,
+    "maxlon": -77.0122888
+  },
+  "geometry": [
+    { "lat": -12.1116207, "lon": -77.0122903 },
+    { "lat": -12.1115865, "lon": -77.0123042 },
+    { "lat": -12.1115588, "lon": -77.0123289 },
+    { "lat": -12.1115407, "lon": -77.0123617 },
+    { "lat": -12.1115342, "lon": -77.0123987 },
+    { "lat": -12.1115401, "lon": -77.0124358 },
+    { "lat": -12.1115566, "lon": -77.0124674 },
+    { "lat": -12.1115821, "lon": -77.0124921 },
+    { "lat": -12.1116139, "lon": -77.0125072 },
+    { "lat": -12.1116488, "lon": -77.0125112 },
+    { "lat": -12.1116830, "lon": -77.0125037 },
+    { "lat": -12.1117133, "lon": -77.0124856 },
+    { "lat": -12.1117363, "lon": -77.0124585 },
+    { "lat": -12.1117498, "lon": -77.0124254 },
+    { "lat": -12.1117523, "lon": -77.0123896 },
+    { "lat": -12.1117429, "lon": -77.0123533 },
+    { "lat": -12.1117222, "lon": -77.0123222 },
+    { "lat": -12.1116926, "lon": -77.0122998 },
+    { "lat": -12.1116575, "lon": -77.0122888 },
+    { "lat": -12.1116207, "lon": -77.0122903 }
+  ],
+  "tags": {
+    "building:part": "yes",
+    "height": "24"
+  }
+},
+{
+  "type": "way",
+  "id": 809726630,
+  "bounds": {
+    "minlat": -12.1123240,
+    "minlon": -77.0122377,
+    "maxlat": -12.1120858,
+    "maxlon": -77.0119902
+  },
+  "geometry": [
+    { "lat": -12.1120858, "lon": -77.0121666 },
+    { "lat": -12.1120904, "lon": -77.0121250 },
+    { "lat": -12.1121088, "lon": -77.0120868 },
+    { "lat": -12.1121448, "lon": -77.0120392 },
+    { "lat": -12.1121809, "lon": -77.0120151 },
+    { "lat": -12.1122143, "lon": -77.0119976 },
+    { "lat": -12.1122615, "lon": -77.0119902 },
+    { "lat": -12.1122937, "lon": -77.0119983 },
+    { "lat": -12.1123238, "lon": -77.0120305 },
+    { "lat": -12.1123240, "lon": -77.0120751 },
+    { "lat": -12.1123112, "lon": -77.0121143 },
+    { "lat": -12.1122923, "lon": -77.0121537 },
+    { "lat": -12.1122681, "lon": -77.0121815 },
+    { "lat": -12.1122373, "lon": -77.0122072 },
+    { "lat": -12.1121897, "lon": -77.0122303 },
+    { "lat": -12.1121597, "lon": -77.0122377 },
+    { "lat": -12.1121253, "lon": -77.0122343 },
+    { "lat": -12.1121094, "lon": -77.0122224 },
+    { "lat": -12.1120950, "lon": -77.0122042 },
+    { "lat": -12.1120873, "lon": -77.0121824 },
+    { "lat": -12.1120858, "lon": -77.0121666 }
+  ],
+  "tags": {
+    "building:part": "yes",
+    "height": "27"
+  }
+},
+{
+  "type": "relation",
+  "id": 6484468,
+  "bounds": {
+    "minlat": -12.1128643,
+    "minlon": -77.0129130,
+    "maxlat": -12.1127309,
+    "maxlon": -77.0127514
+  },
+  "tags": {
+    "addr:street": "Avenida Angamos Este",
+    "amenity": "fuel",
+    "brand": "Gazel",
+    "brand:wikidata": "Q62529885",
+    "building": "roof",
+    "name": "Gazel",
+    "type": "multipolygon"
+  }
+},
+{
+  "type": "relation",
+  "id": 6484469,
+  "bounds": {
+    "minlat": -12.1129760,
+    "minlon": -77.0123903,
+    "maxlat": -12.1126905,
+    "maxlon": -77.0121106
+  },
+  "tags": {
+    "addr:street": "Avenida Angamos Este",
+    "amenity": "fuel",
+    "brand": "Primax",
+    "brand:wikidata": "Q62332638",
+    "building": "roof",
+    "layer": "1",
+    "name": "Primax",
+    "type": "multipolygon"
+  }
+},
+{
+  "type": "relation",
+  "id": 8244767,
+  "bounds": {
+    "minlat": -12.1123385,
+    "minlon": -77.0129195,
+    "maxlat": -12.1108203,
+    "maxlon": -77.0108697
+  },
+  "tags": {
+    "addr:city": "Surquillo",
+    "addr:housenumber": "1805",
+    "addr:postcode": "15036",
+    "addr:street": "Avenida Angamos Este",
+    "building": "yes",
+    "building:levels": "4",
+    "email": "comercial_op@openplaza.com.pe",
+    "name": "Mallplaza Angamos",
+    "opening_hours": "Mo-Su 09:00-22:00",
+    "operator": "Grupo Falabella",
+    "phone": "+51 1 6161000",
+    "shop": "mall",
+    "type": "multipolygon",
+    "website": "https://openplaza.com.pe/opplapepr/Angamos/Home/1",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "relation",
+  "id": 8274004,
+  "bounds": {
+    "minlat": -12.1074312,
+    "minlon": -77.0071756,
+    "maxlat": -12.1070248,
+    "maxlon": -77.0065732
+  },
+  "tags": {
+    "building": "yes",
+    "type": "multipolygon"
+  }
+},
+{
+  "type": "relation",
+  "id": 8515657,
+  "bounds": {
+    "minlat": -12.1134390,
+    "minlon": -76.9952490,
+    "maxlat": -12.1132466,
+    "maxlon": -76.9949837
+  },
+  "tags": {
+    "building": "yes",
+    "type": "multipolygon"
+  }
+},
+{
+  "type": "relation",
+  "id": 18376156,
+  "bounds": {
+    "minlat": -12.1056495,
+    "minlon": -77.0062218,
+    "maxlat": -12.1054384,
+    "maxlon": -77.0060479
+  },
+  "tags": {
+    "building": "apartments",
+    "roof:shape": "flat",
+    "type": "multipolygon"
+  }
+},
+{
+  "type": "relation",
+  "id": 18376157,
+  "bounds": {
+    "minlat": -12.1056510,
+    "minlon": -77.0060405,
+    "maxlat": -12.1054400,
+    "maxlon": -77.0058666
+  },
+  "tags": {
+    "building": "apartments",
+    "roof:shape": "flat",
+    "type": "multipolygon"
+  }
+},
+{
+  "type": "relation",
+  "id": 18376158,
+  "bounds": {
+    "minlat": -12.1056487,
+    "minlon": -77.0058549,
+    "maxlat": -12.1054385,
+    "maxlon": -77.0056715
+  },
+  "tags": {
+    "building": "apartments",
+    "roof:shape": "flat",
+    "type": "multipolygon"
+  }
+},
+{
+  "type": "relation",
+  "id": 20290426,
+  "bounds": {
+    "minlat": -12.1164980,
+    "minlon": -77.0095281,
+    "maxlat": -12.1159809,
+    "maxlon": -77.0090844
+  },
+  "tags": {
+    "addr:city": "Surquillo",
+    "addr:street": "Avenida Tomás Marsano",
+    "building": "apartments",
+    "building:colour": "#6c9255",
+    "building:levels": "4",
+    "name": "Residencial San Francisco",
+    "type": "multipolygon"
+  }
+},
+{
+  "type": "relation",
+  "id": 21099324,
+  "bounds": {
+    "minlat": -12.1192252,
+    "minlon": -77.0020630,
+    "maxlat": -12.1190078,
+    "maxlon": -77.0018235
+  },
+  "tags": {
+    "building": "school",
+    "type": "multipolygon"
+  }
+}
+
+  ]
+}

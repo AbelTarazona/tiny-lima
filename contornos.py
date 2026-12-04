@@ -66,11 +66,13 @@ def _envelope(mask, block, scale):
     return unary_union(parts) if parts else None
 
 
-def _flat(geom, tol, W, H):
+def _flat(geom, tol, W, H, pad=0.5):
     """El poligono agrandado `tol` y simplificado (queda por fuera del original), recortado al cuadro,
     como listas planas de enteros [x0, y0, x1, y1, ...]."""
     g = geom.buffer(tol, join_style=2, mitre_limit=2).simplify(tol * 0.9, preserve_topology=True)
-    g = g.buffer(0.5, join_style=2, mitre_limit=2).intersection(box(0, 0, W, H))
+    if pad:
+        g = g.buffer(pad, join_style=2, mitre_limit=2)
+    g = g.intersection(box(0, 0, W, H))
     polys = list(g.geoms) if isinstance(g, MultiPolygon) else [g]
     out = []
     for p in polys:
@@ -93,8 +95,8 @@ def vista(dirpath, v):
         y0, x0 = t["row"] * th, t["col"] * tw
         hh, ww = min(m.shape[0], H - y0), min(m.shape[1], W - x0)
         mask[y0:y0 + hh, x0:x0 + ww] |= m[:hh, :ww]
-    env = _envelope(mask, 2, U)
-    return _flat(env, 2 * U, v["width"], v["height"]) if env is not None else []
+    env = _envelope(mask, 1, U)
+    return _flat(env, U, v["width"], v["height"], pad=0) if env is not None else []
 
 
 def giro(dirpath, f):

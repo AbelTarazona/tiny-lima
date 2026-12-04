@@ -444,6 +444,24 @@ export function showCard(s) {
   // solo los edificios y los parques salen de OSM (un surfista o un avión no tienen id ahí), y una huella de
   // Overture tampoco: no hay nada que abrir
   $("cardl").hidden = !(s.kind === "b" || s.kind === "p") || !!s.item.ov || s.item.id == null;
+  const mej = $("cardmej");
+  mej.hidden = s.kind !== "b";
+  if (!mej.hidden) {
+    const b = s.item, tipoOsm = b.rel ? "relation" : "way";
+    const osmId = !b.ov && b.id != null ? `${tipoOsm}/${b.id}` : T("huella de Overture (sin ID en OSM)", "Overture footprint (no OSM ID)");
+    const osmEdit = !b.ov && b.id != null ? `\n- **${T("Editar en OpenStreetMap", "Edit on OpenStreetMap")}:** https://www.openstreetmap.org/edit?${tipoOsm}=${b.id}` : "";
+    const issueTitle = T(`Mejorar edificio: ${title}`, `Improve building: ${title}`);
+    const issueBody = [
+      `- **${T("Elemento", "Element")}:** ${title}${kind ? ` (${kind})` : ""}`,
+      `- **ID:** ${osmId}${osmEdit}`,
+      b.h ? `- **${T("Altura actual", "Current height")}:** ${Math.round(b.h)} m (${b.src || "osm"})` : "",
+      `- **${T("Coordenadas (mundo)", "World coordinates")}:** (${Math.round(b.cx)}, ${Math.round(b.cy)})`,
+      `- **${T("Enlace", "Link")}:** ${location.href}`,
+      "",
+      T("¿Qué te gustaría mejorar? (altura, pisos, nombre o modelado a mano en `lugares/`):", "What would you like to improve? (height, levels, name, or hand-crafted model in `lugares/`):")
+    ].filter(Boolean).join("\n");
+    mej.href = `https://github.com/AbelTarazona/tiny-lima/issues/new?title=${encodeURIComponent(issueTitle)}&body=${encodeURIComponent(issueBody)}`;
+  }
   const vuelo = $("carda");  // un avión: su vuelo en el mapa de adsb.lol
   vuelo.hidden = !avion?.enlace;
   if (avion?.enlace) vuelo.href = avion.enlace;

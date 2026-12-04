@@ -117,6 +117,16 @@ Se usó **GEM-15 v1** (celda `m20_m80/wm78sm13`; la última vez, el 1 de diciemb
 
 **Zona de Ate** (`data/ate/`): la celda `m20_m80/wm77sm13`, el 19 de noviembre de 2026. `gem15.py` guardó 1761 alturas (3 relaciones y 1376 huellas de Overture). En `tiles/z/ate/scene.json` hay 1740 edificios dibujados: 1735 llevan `"src": "gem15"` (100 %) y 5 tienen altura en OSM. Ninguno queda con la tabla.
 
+**Zona de San Isidro** (`data/san_isidro/`): la celda `m20_m80/wm78sm13`, el 3 de diciembre de 2026. `gem15.py` guardó 1723 alturas (511 huellas de Overture). En `tiles/z/san_isidro/scene.json` hay 1687 edificios dibujados: 1531 llevan `"src": "gem15"` (90.8 %), 153 tienen altura en OSM y 3 quedan con la tabla.
+
+**Zona de Surquillo** (`data/surquillo/`): las celdas `m20_m80/wm78sm13` y `m20_m80/wm77sm13`, el 3 de diciembre de 2026. `gem15.py` guardó 4005 alturas (1853 huellas de Overture). En `tiles/z/surquillo/scene.json` hay 3973 edificios dibujados: 3328 llevan `"src": "gem15"` (83.8 %) y 645 tienen altura en OSM. Ninguno queda con la tabla.
+
+**Zona de Lince** (`data/lince/`): la celda `m20_m80/wm78sm13`, el 3 de diciembre de 2026. `gem15.py` guardó 3079 alturas (1335 huellas de Overture). En `tiles/z/lince/scene.json` hay 3034 edificios dibujados: 2972 llevan `"src": "gem15"` (98.0 %) y 62 tienen altura en OSM. Ninguno queda con la tabla.
+
+**Zona de San Borja** (`data/san_borja/`): las celdas `m20_m80/wm78sm13` y `m20_m80/wm77sm13`, el 3 de diciembre de 2026. `gem15.py` guardó 3508 alturas (2001 huellas de Overture). En `tiles/z/san_borja/scene.json` hay 3495 edificios dibujados: 3415 llevan `"src": "gem15"` (97.7 %) y 80 tienen altura en OSM. Ninguno queda con la tabla.
+
+**Zona de Santiago de Surco** (`data/surco/`): la celda `m20_m80/wm77sm13`, el 3 de diciembre de 2026. `gem15.py` guardó 2294 alturas (813 huellas de Overture). En `tiles/z/surco/scene.json` hay 2256 edificios dibujados: 1995 llevan `"src": "gem15"` (88.4 %), 259 tienen altura en OSM y 2 quedan con la tabla.
+
 `gem15.py` se corre una sola vez, y de nuevo cuando cambian los edificios de OSM o el recuadro `BBOX` (si el mapa se amplía, los edificios nuevos quedan fuera del archivo y vuelven a la tabla). Escribe `data/gem15_heights.json` con una altura por id de edificio:
 
 ```bash

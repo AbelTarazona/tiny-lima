@@ -526,7 +526,7 @@ addEventListener("unhandledrejection", e => __errores.push("promesa: " + (e.reas
   </div>
   <select id="cardv" aria-label="Viajar en el Metropolitano desde esta estación" hidden></select>
   <button type="button" class="seguir" id="cards" aria-pressed="false" hidden>Seguir</button>
-  <a id="cardw" target="_blank" rel="noopener" hidden>Sitio web</a><a id="cardl" target="_blank" rel="noopener">Ver en OpenStreetMap</a><a id="carda" target="_blank" rel="noopener" hidden>Ver el vuelo en adsb.lol</a><button type="button" class="enl" id="cardc" hidden>Copiar enlace</button><button type="button" class="enl" id="cardp" hidden>Dejar postal</button><button type="button" class="enl" id="carde" hidden>Editar nota</button>
+  <a id="cardw" target="_blank" rel="noopener" hidden>Sitio web</a><a id="cardl" target="_blank" rel="noopener">Ver en OpenStreetMap</a><a id="cardmej" target="_blank" rel="noopener" hidden>Mejorar este edificio</a><a id="carda" target="_blank" rel="noopener" hidden>Ver el vuelo en adsb.lol</a><button type="button" class="enl" id="cardc" hidden>Copiar enlace</button><button type="button" class="enl" id="cardp" hidden>Dejar postal</button><button type="button" class="enl" id="carde" hidden>Editar nota</button>
 </div>
 <div class="ui panel aviso" id="aviso" role="alert" hidden></div>
 <div class="ui panel viaje" id="viaje" role="status" hidden><span id="viajet"></span><button type="button" class="btn ico" id="viajex" aria-label="Bajarse" title="Bajarse (Esc)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
@@ -699,7 +699,7 @@ import { XRAY_CAPAS, abrirRadiografia, conectarRadiografia, drawRadiografia, ini
       ["#cardx", "aria-label", "Close"], ["#cardx", "title", "Close (Esc)"],
       ["#cardv", "aria-label", "Ride the Metropolitano from this station"],
       ["#viajex", "aria-label", "Get off"], ["#viajex", "title", "Get off (Esc)"],
-      ["#cardw", "text", "Website"], ["#cardl", "text", "View on OpenStreetMap"], ["#carda", "text", "View the flight on adsb.lol"], ["#cardc", "text", "Copy link"], ["#cardp", "text", "Drop postcard"], ["#carde", "text", "Edit note"], ["#cardn", "text", "Cancel"], ["#cardg", "text", "Copy link"], ["#cardta", "aria-label", "Postcard note"], ["#cardta", "placeholder", "Write a short note…"], ["#cards", "text", "Follow"],
+      ["#cardw", "text", "Website"], ["#cardl", "text", "View on OpenStreetMap"], ["#cardmej", "text", "Improve this building"], ["#carda", "text", "View the flight on adsb.lol"], ["#cardc", "text", "Copy link"], ["#cardp", "text", "Drop postcard"], ["#carde", "text", "Edit note"], ["#cardn", "text", "Cancel"], ["#cardg", "text", "Copy link"], ["#cardta", "aria-label", "Postcard note"], ["#cardta", "placeholder", "Write a short note…"], ["#cards", "text", "Follow"],
       ['.credit a[href^="about"]', "text", "Credits"],
       ['.credit a[href^="about"]', "title", "OpenStreetMap, GEM-15 (Google), Overture Maps Foundation, Open-Meteo, OpenSky and adsb.lol"],
       ["#ayudax", "aria-label", "Close"], ["#ayudax", "title", "Close (Esc)"],

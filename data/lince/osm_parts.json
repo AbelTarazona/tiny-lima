@@ -1,0 +1,134 @@
+{
+  "version": 0.6,
+  "generator": "Overpass API 0.7.62.11 87bfad18",
+  "osm3s": {
+    "timestamp_osm_base": "2026-12-03T23:06:51Z",
+    "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL."
+  },
+  "elements": [
+
+{
+  "type": "relation",
+  "id": 6482703,
+  "bounds": {
+    "minlat": -12.0834947,
+    "minlon": -77.0349993,
+    "maxlat": -12.0833074,
+    "maxlon": -77.0348023
+  },
+  "tags": {
+    "addr:street": "Avenida Arequipa",
+    "amenity": "fuel",
+    "brand": "Primax",
+    "brand:wikidata": "Q62332638",
+    "building": "roof",
+    "name": "Primax",
+    "type": "multipolygon"
+  }
+},
+{
+  "type": "relation",
+  "id": 6484583,
+  "bounds": {
+    "minlat": -12.0818229,
+    "minlon": -77.0362680,
+    "maxlat": -12.0816459,
+    "maxlon": -77.0361238
+  },
+  "tags": {
+    "amenity": "fuel",
+    "brand": "PetroPerú",
+    "brand:wikidata": "Q2506390",
+    "building": "roof",
+    "name": "PetroPerú",
+    "source": "Reconocimiento cartográfico de campo 2016 por KG",
+    "type": "multipolygon"
+  }
+},
+{
+  "type": "relation",
+  "id": 6484629,
+  "bounds": {
+    "minlat": -12.0861721,
+    "minlon": -77.0358276,
+    "maxlat": -12.0859872,
+    "maxlon": -77.0354913
+  },
+  "tags": {
+    "amenity": "fuel",
+    "brand": "Primax",
+    "brand:wikidata": "Q62332638",
+    "building": "roof",
+    "name": "Primax",
+    "source": "Reconocimiento cartográfico de campo 2016 por KG",
+    "type": "multipolygon"
+  }
+},
+{
+  "type": "relation",
+  "id": 6801511,
+  "bounds": {
+    "minlat": -12.0852373,
+    "minlon": -77.0318842,
+    "maxlat": -12.0848889,
+    "maxlon": -77.0313712
+  },
+  "tags": {
+    "building": "yes",
+    "type": "multipolygon"
+  }
+},
+{
+  "type": "relation",
+  "id": 7293627,
+  "bounds": {
+    "minlat": -12.0809762,
+    "minlon": -77.0465874,
+    "maxlat": -12.0805407,
+    "maxlon": -77.0460614
+  },
+  "tags": {
+    "building": "yes",
+    "type": "multipolygon"
+  }
+},
+{
+  "type": "relation",
+  "id": 11838374,
+  "bounds": {
+    "minlat": -12.0910395,
+    "minlon": -77.0410821,
+    "maxlat": -12.0905904,
+    "maxlon": -77.0407365
+  },
+  "tags": {
+    "addr:city": "Lince",
+    "addr:housenumber": "2720",
+    "addr:street": "Calle Cápac Yupanqui",
+    "building": "yes",
+    "building:levels": "7",
+    "name": "Edificio Bellagio",
+    "type": "multipolygon"
+  }
+},
+{
+  "type": "relation",
+  "id": 16392738,
+  "bounds": {
+    "minlat": -12.0896863,
+    "minlon": -77.0388074,
+    "maxlat": -12.0893187,
+    "maxlon": -77.0383213
+  },
+  "tags": {
+    "amenity": "parking",
+    "building": "commercial",
+    "building:levels": "1",
+    "parking": "multi-storey",
+    "source": "Reconocimiento cartográfico de campo 2016 por KG",
+    "type": "multipolygon"
+  }
+}
+
+  ]
+}
