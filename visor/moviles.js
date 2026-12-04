@@ -134,7 +134,7 @@ function drawPosteChico(g, P, o) {
   g.fillStyle = rgb(LUZ[luz(o.sm, o.g)]); g.fillRect(hx, yb, hw, Math.max(1, r(by - 2.85 * hz) - yb));
 }
 export function drawWalker(g, P, w) {
-  const big = w.big || 1.4, G = P.G, wz = w.z || 0;  // figuritas un poco mas grandes que la escala, como en una maqueta (la que se maneja, mas)
+  const big = w.big || 1.4, G = P.G, wz = w.z || 0;  // figuritas un poco mas grandes que la escala, como en una maqueta
   const bx = G[0] * w.x + G[2] * w.y + P.ex + P.hx * wz;
   const by = G[1] * w.x + G[3] * w.y + P.ey + P.hy * wz;
   const u = P.unit, hz = -P.hy * big;  // px por metro de altura

@@ -339,7 +339,7 @@ const PASEO = (() => {
   return { name: "corredor+ (punto libre en capsulas, sintesis)", build, spawn, step };
 })();
 export const yo = { persona: true, walker: true, modo: "pie", on: false, st: null, M: null, Mbici: null,
-             x: 0, y: 0, z: 0, zp: 0.9, len: 0.5, big: 2.3, rBox: 3.4, topBox: 5.2, guiaOff: 1.8 * 2.3,
+             x: 0, y: 0, z: 0, zp: 0.9, len: 0.5, big: 1.4, rBox: 2.2, topBox: 2.8, guiaOff: 1.8 * 1.4,
              ang: 0, bank: 0, phase: 0, wait: 1, shirt: [226, 64, 60], pants: [34, 40, 66], skin: [226, 176, 136],
              _vis: false, _bb: null, _occ: null };
 export const teclas = new Set();  // las flechas que estan apretadas
@@ -391,7 +391,7 @@ const turnAng = (a, obj, lim) => {
 const PASEO_Z = 2.2;  // el zoom para caminar: desde mas lejos la persona no se distingue
 const MODOS = {
   pie: {
-    zoom: PASEO_Z, zp: 0.9, rBox: 3.4, topBox: 5.2, guiaOff: 1.8 * 2.3,
+    zoom: PASEO_Z, zp: 0.9, rBox: 2.2, topBox: 2.8, guiaOff: 1.8 * 1.4,
     sinLugar: () => T("No hay calles por aquí para caminar.", "There are no streets to walk around here."),
     ayudaTactil: () => T("Mueve la palanca para caminar.", "Move the stick to walk."),
     ayudaTeclas: () => T("<kbd>←</kbd> <kbd>↑</kbd> <kbd>→</kbd> <kbd>↓</kbd> para caminar · <kbd>Mayús</kbd> para correr · <kbd>P</kbd> para salir",
