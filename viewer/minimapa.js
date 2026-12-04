@@ -4,7 +4,7 @@
 // de la pantalla es siempre un rectangulo derecho. El dibujo de fondo se guarda y solo se rehace si cambia
 // el rumbo, la zona o el tamano; en cada cuadro se pega y encima va el recuadro. Debajo de la zona va la maqueta
 // de fondo (fondo.js), como en el mapa grande: el recuadro girado no llena el minimapa y sus esquinas no quedan negras.
-// La lista trae todos los distritos de zonas.py (visor/distritos.json): los que todavia no se dibujaron se
+// La lista trae todos los distritos de zonas.py (viewer/distritos.json): los que todavia no se dibujaron se
 // ven solo en la maqueta, con su recuadro marcado.
 // En Navidad, un punto rojo marca a Papa Noel; si va por otra zona, una flecha roja en el borde apunta hacia el.
 // Como se mueve, live() llama a vivoMinimapa en cada cuadro y se repinta solo si el punto cambio de lugar.
@@ -37,7 +37,7 @@ const dentro = (b, x, y) => x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3];
 
 // todos los distritos de zonas.py, en metros (los escribe zonas.py; va en el repo y no en tiles/, asi el sitio
 // los tiene sin volver a publicar). Si no llega, la lista queda con las zonas dibujadas, como antes
-const DISTRITOS = fetch("visor/distritos.json").then(r => r.ok ? r.json() : []).catch(() => []);
+const DISTRITOS = fetch("viewer/distritos.json").then(r => r.ok ? r.json() : []).catch(() => []);
 
 // lo llama index.html cuando llega scene.json (ya unido con las zonas)
 export function iniciarMinimapa(sc, zonas) {
@@ -48,7 +48,7 @@ export function iniciarMinimapa(sc, zonas) {
   ZS = zonas.map(z => ({ ...z, dibujada: true, bbox: bbs.find(b => dentro(b, z.start[0], z.start[1])) })).filter(z => z.bbox);
   if (!ZS.length) return;
   armarLista();
-  // despues, los distritos que faltan (sin dibujar): se suman a la lista cuando llega visor/distritos.json
+  // despues, los distritos que faltan (sin dibujar): se suman a la lista cuando llega viewer/distritos.json
   DISTRITOS.then(ds => {
     const hay = new Set(ZS.map(z => z.slug));
     const mas = (Array.isArray(ds) ? ds : []).filter(d => d && !hay.has(d.slug) && d.bbox && d.start)
@@ -258,7 +258,7 @@ function encima(z, M) {
   g.lineWidth = 1.3; g.strokeStyle = `rgb(${NEON})`; g.strokeRect(cx - rw / 2, cy - rh / 2, rw, rh);
   // si el recuadro es muy chico (mapa muy acercado), una cruz para encontrarlo
   if (rw < 14) { g.beginPath(); g.moveTo(cx - 7, cy); g.lineTo(cx + 7, cy); g.moveTo(cx, cy - 7); g.lineTo(cx, cy + 7); g.stroke(); }
-  // el viaje en el Metropolitano: lo que falta del recorrido, el destino y el bus (visor/viaje.js); con la vista
+  // el viaje en el Metropolitano: lo que falta del recorrido, el destino y el bus (viewer/viaje.js); con la vista
   // siguiendo al bus el fondo se repinta en cada paso, y esto con el
   const vj = viajeEnMini();
   cv.dataset.viaje = vj ? "si" : "";

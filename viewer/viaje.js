@@ -1,5 +1,5 @@
 // El viaje en el Metropolitano: se elige una estacion (en el minimapa o en la ficha de una estacion) y un articulado
-// sale de la estacion mas cercana a lo que se mira, recorre el trazo de verdad (visor/lineas.json, de lineas.py) y la
+// sale de la estacion mas cercana a lo que se mira, recorre el trazo de verdad (viewer/lineas.json, de lineas.py) y la
 // camara lo sigue hasta la otra. Asi se pasa de una zona a otra: de Miraflores al Centro por la Via Expresa.
 // El tiempo va comprimido: el bus sale y llega despacio, cerca de las estaciones, y en el medio acelera tanto como
 // haga falta para que el viaje dure unos segundos (6 entre vecinas, 11 de punta a punta). La camara se aleja segun
@@ -41,7 +41,7 @@ function chico(g, P, o) {  // de lejos, como los articulados del transito (movil
   drawBox(g, P, boxPts(o.x, o.y, Math.cos(o.ang), Math.sin(o.ang), ART.front, o.wid), 0, 3.2, METRO_TOP, METRO_SIDE);
 }
 
-const LINEAS = fetch("visor/lineas.json").then(r => r.ok ? r.json() : []).catch(() => []);
+const LINEAS = fetch("viewer/lineas.json").then(r => r.ok ? r.json() : []).catch(() => []);
 
 // lo llama index.html cuando llega scene.json (ya unido con las zonas): la altura del trazo sale de sus calles
 export async function iniciarViaje(sc) {

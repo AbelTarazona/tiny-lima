@@ -284,19 +284,21 @@ prueba("fechas", "Navidad y Año Nuevo aparecen solo en sus fechas", async () =>
     // el minimapa lo marca: un punto mientras cruza la zona que se mira (si el minimapa no esta plegado)
     const mini = W.document.getElementById("minic"), miniVe = !W.document.getElementById("mini").classList.contains("plegado");
     if (miniVe && mini.dataset.papaNoel !== "punto") falla(`el minimapa no marca a Papá Noel con un punto (${mini.dataset.papaNoel || "nada"})`);
-    // recorre todo el mapa: con dos zonas o mas, en unos minutos cruza otra ademas de la que se mira
+    // recorre todo el mapa: con dos zonas o mas, en unos minutos cruza otra ademas de la que se mira. La flecha
+    // sale cuando queda fuera del minimapa, no cuando cambia de zona: el minimapa abarca varias zonas, y en
+    // una vecina se lo ve como punto
     const nz = (TL.scene.bboxes || [TL.scene.bbox]).length;
     if (nz > 1) {
       const vistas = new Set();
       let flecha = false;
-      for (let i = 0; i < 60 && vistas.size < 2; i++) {
+      for (let i = 0; i < 60 && (vistas.size < 2 || (miniVe && !flecha)); i++) {
         TL.step(5);
         const z = F().navidad.papaNoel?.zona;
         if (z >= 0) vistas.add(z);
-        if (z > 0 && mini.dataset.papaNoel === "flecha") flecha = true;
+        if (mini.dataset.papaNoel === "flecha") flecha = true;
       }
       if (vistas.size < 2) falla(`en 5 minutos Papá Noel no salió de la zona ${[...vistas]}: ${JSON.stringify(F().navidad.papaNoel)}`);
-      if (miniVe && !flecha) falla("con Papá Noel en otra zona, el minimapa no muestra la flecha hacia él");
+      if (miniVe && !flecha) falla("en 5 minutos Papá Noel no salió del minimapa, o salió y no se marcó con la flecha");
       det.push(`Papá Noel cruzó las zonas ${[...vistas].join(" y ")} (vuelta ${F().navidad.vuelta.join("-")})${miniVe ? ", con su punto y su flecha en el minimapa" : ""}`);
     }
     TL.setNight("noche");
