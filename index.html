@@ -767,13 +767,14 @@ import { XRAY_CAPAS, abrirRadiografia, conectarRadiografia, drawRadiografia, ini
   const avisoEl = document.getElementById("aviso");
   // pantalla de arranque: se va cuando la primera vista esta completa (frame) o si hay un aviso grave.
   // Sin tiempo minimo: con cache dura lo que tarde el primer cuadro y se funde mas rapido.
+  const sinMovimiento = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
   const arranque = document.getElementById("arranque");
   let arranqueOn = !!arranque;
   function quitarArranque(ya) {
     if (!arranqueOn) return;
     arranqueOn = false;
     // con movimiento reducido no hay transicion (ni transitionend): se quita de una vez
-    if (ya || matchMedia("(prefers-reduced-motion: reduce)").matches) { arranque.remove(); return; }
+    if (ya || sinMovimiento()) { arranque.remove(); return; }
     const pronto = performance.now() < 700;
     arranque.classList.toggle("pronto", pronto);
     arranque.classList.add("fuera");  // desde aqui ya no recibe toques
@@ -1076,10 +1077,63 @@ import { XRAY_CAPAS, abrirRadiografia, conectarRadiografia, drawRadiografia, ini
   }
 
   // el mapa de fondo solo se repinta si algo cambio; la capa viva, en cada cuadro mientras haya animacion
-  let pending = 0, baseDirty = true;
+  let pending = 0, baseDirty = true, enTick = false;
   let quieto = false;  // al abrir con la direccion de un lugar: no se pinta ni se piden cuadros hasta saber donde queda
   function schedule() { if (!pending && !quieto) pending = requestAnimationFrame(tick); }
   function redraw() { baseDirty = true; schedule(); }
+  // inercia al arrastrar y zoom suavizado: constantes de tiempo en ms (exponencial, independiente de la tasa de refresco)
+  const INERCIA_TAU = 325, INERCIA_HIST = 90, INERCIA_MIN = 0.15, INERCIA_MAX = 3.5, INERCIA_FIN = 0.02;
+  const ZOOM_TAU = 80;
+  let inercia = null;   // { vx, vy, t } en px css/ms
+  let zoomAnim = null;  // { z, sx, sy, wx, wy, vx, vy, t }
+  const cortaInercia = () => { inercia = null; };
+  const cortaZoom = () => { zoomAnim = null; };
+  const corta = (conZoom = true) => { setVuelo(null); cortaInercia(); if (conZoom) cortaZoom(); };  // un gesto de la persona manda sobre el vuelo y la inercia
+  function pasoInercia(now) {
+    if (!inercia) return false;
+    if (sinMovimiento() || pointers.size || vuelo || andando()) { inercia = null; return false; }
+    const dt = Math.min(100, Math.max(0, now - inercia.t));
+    if (!dt) return true;
+    inercia.t = now;
+    const dec = Math.exp(-dt / INERCIA_TAU), k = INERCIA_TAU * (1 - dec);
+    const [dx, dy] = screenToWorld(inercia.vx * k, inercia.vy * k);
+    const nx = limV(view.wx - dx), ny = limV(view.wy - dy);
+    const hit = nx === view.wx && ny === view.wy && (dx !== 0 || dy !== 0);
+    view.wx = nx; view.wy = ny;
+    inercia.vx *= dec; inercia.vy *= dec;
+    if (hit || Math.hypot(inercia.vx, inercia.vy) < INERCIA_FIN) {
+      inercia = null;
+      idleSoon(); anotar();
+    }
+    return true;
+  }
+  function pasoZoom(now) {
+    if (!zoomAnim) return false;
+    if (view.wx !== zoomAnim.vx || view.wy !== zoomAnim.vy) {
+      zoomAnim.wx += view.wx - zoomAnim.vx;
+      zoomAnim.wy += view.wy - zoomAnim.vy;
+    }
+    const dt = sinMovimiento() ? Infinity : Math.min(100, Math.max(0, now - zoomAnim.t));
+    if (!dt) return true;
+    zoomAnim.t = now;
+    const logCur = Math.log(view.z), logObj = Math.log(zoomAnim.z), diff = logObj - logCur;
+    const done = !Number.isFinite(dt) || Math.abs(diff) < 1e-3;
+    const nz = done ? zoomAnim.z : Math.min(ZMAX, Math.max(ZMIN, Math.exp(logCur + diff * (1 - Math.exp(-dt / ZOOM_TAU)))));
+    view.z = nz;
+    const [ox, oy] = screenToWorld(zoomAnim.sx - innerWidth / 2, zoomAnim.sy - innerHeight / 2);
+    view.wx = zoomAnim.wx - ox;
+    view.wy = zoomAnim.wy - oy;
+    zoomAnim.vx = view.wx;
+    zoomAnim.vy = view.wy;
+    zoomEnds();
+    if (done) { zoomAnim = null; idleSoon(); anotar(); }
+    return true;
+  }
+  function pasoVista(now) {
+    const m1 = pasoInercia(now), m2 = pasoZoom(now);
+    if ((m1 || m2) && (inercia || zoomAnim)) schedule();
+    return m1 || m2;
+  }
   // vuelo: la camara va sola hasta un lugar (buscador, direccion del enlace); cualquier gesto lo corta.
   // Tiene que verse como un viaje: antes cruzaba un kilometro en un tercio de segundo y parecia un salto.
   // Ahora dura segun cuantas pantallas hay que recorrer, y si son varias se aleja a mitad de camino (k)
@@ -1093,6 +1147,7 @@ import { XRAY_CAPAS, abrirRadiografia, conectarRadiografia, drawRadiografia, ini
     return [f.x0 + (f.x1 - f.x0) * u, f.y0 + (f.y1 - f.y0) * u, vueloZ(f, e)];
   }
   function despegar(x, y, z) {
+    corta();
     const [ax, ay] = screenToWorld(innerWidth, 0), [bx, by] = screenToWorld(0, innerHeight);
     const d = Math.hypot(x - view.wx, y - view.wy), pant = Math.max(Math.hypot(ax, ay), Math.hypot(bx, by));
     const s = d / pant, oct = Math.abs(Math.log2(z / view.z));  // el viaje, en pantallas y en octavas de zoom
@@ -1124,19 +1179,25 @@ import { XRAY_CAPAS, abrirRadiografia, conectarRadiografia, drawRadiografia, ini
   function tick(now) {
     pending = 0;
     if (quieto) return;
-    caminar(now);  // antes del cuadro: si la persona camina, la camara que la sigue ensucia el fondo
-    seguirCamara(now);  // lo mismo con un avion elegido (visor/ficha.js)
-    seguirViaje(now);  // y con el Metropolitano en un viaje entre zonas (visor/viaje.js)
-    const base = baseDirty;
-    if (baseDirty) { baseDirty = false; frame(now); }
-    // En celular la capa viva va a 30 por segundo cuando es lo unico que se mueve (autos, mar, luces): repintarla
-    // entera 60 o 120 veces por segundo, sin pausa, calentaba el telefono. Con el fondo cambiando (arrastre,
-    // giro, zoom, vuelo) va con el, a todo lo que da la pantalla. El margen de 4 ms es para no perder un cuadro
-    // por redondeo: a 60 Hz sale uno de cada dos, a 120 Hz uno de cada cuatro.
-    const didLive = base || !TACTIL || now - lastLive >= LIVE_MS - 4;
-    if (didLive) { setLastLive(now); live(now); }
-    if (base || didLive) pasoMuestra(now);
-    if (scene && (animOn || andando() || viajando() || siguiendo() || grabando())) schedule();
+    enTick = true;
+    try {
+      if (pasoVista(now)) baseDirty = true;
+      caminar(now);  // antes del cuadro: si la persona camina, la camara que la sigue ensucia el fondo
+      seguirCamara(now);  // lo mismo con un avion elegido (visor/ficha.js)
+      seguirViaje(now);  // y con el Metropolitano en un viaje entre zonas (visor/viaje.js)
+      const base = baseDirty;
+      if (baseDirty) { baseDirty = false; frame(now); }
+      // En celular la capa viva va a 30 por segundo cuando es lo unico que se mueve (autos, mar, luces): repintarla
+      // entera 60 o 120 veces por segundo, sin pausa, calentaba el telefono. Con el fondo cambiando (arrastre,
+      // giro, zoom, vuelo) va con el, a todo lo que da la pantalla. El margen de 4 ms es para no perder un cuadro
+      // por redondeo: a 60 Hz sale uno de cada dos, a 120 Hz uno de cada cuatro.
+      const didLive = base || !TACTIL || now - lastLive >= LIVE_MS - 4;
+      if (didLive) { setLastLive(now); live(now); }
+      if (base || didLive) pasoMuestra(now);
+      if (scene && (animOn || andando() || viajando() || siguiendo() || grabando())) schedule();
+    } finally {
+      enTick = false;
+    }
   }
 
   // vista quieta: cada cuadro en pixeles enteros, nitido, sin rayas entre vecinos
@@ -1260,6 +1321,7 @@ import { XRAY_CAPAS, abrirRadiografia, conectarRadiografia, drawRadiografia, ini
   }
 
   function frame(now) {
+    if (!enTick) pasoVista(now);
     if (vuelo) volar(now);
     rotulo();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -1386,12 +1448,11 @@ import { XRAY_CAPAS, abrirRadiografia, conectarRadiografia, drawRadiografia, ini
     const [dx, dy] = app(invL(lin(hAim)), 0, oy / z + Math.sqrt(det(L0)) / ISO_S * ISO_SZ * l.z);
     return [l.x - dx, l.y - dy, z];
   }
-  const corta = () => { setVuelo(null); };  // un gesto de la persona manda sobre el vuelo
   function irA(l, suave = true) {
     const [x, y, z] = encuadre(l);
     // siempre se vuela, este cerca o lejos; con prefers-reduced-motion se salta, que el viaje es puro movimiento
-    if (!(suave && !matchMedia("(prefers-reduced-motion: reduce)").matches && despegar(x, y, z))) {
-      setVuelo(null); view.wx = x; view.wy = y; view.z = z; zoomEnds(); idleSoon();
+    if (!(suave && !sinMovimiento() && despegar(x, y, z))) {
+      corta(); view.wx = x; view.wy = y; view.z = z; zoomEnds(); idleSoon();
     }
     redraw();
     select(l.item ? { kind: l.k, item: l.item } : null, true);
@@ -1477,6 +1538,7 @@ import { XRAY_CAPAS, abrirRadiografia, conectarRadiografia, drawRadiografia, ini
   // (la esquina mas lejana es la de Pucusana, a unos 41 km; Ancon empieza a 38 km al norte)
   const VLIM = 60000, limV = n => Math.min(VLIM, Math.max(-VLIM, n));
   function ponerVista(v) {
+    corta();
     view.wx = limV(v[0]); view.wy = limV(v[1]); view.z = Math.min(ZMAX, Math.max(ZMIN, v[2]));
     zoomEnds(); redraw();
   }
@@ -1500,7 +1562,7 @@ import { XRAY_CAPAS, abrirRadiografia, conectarRadiografia, drawRadiografia, ini
     else if (d.pin && d.nota) {
       const [px, py, pz] = d.pin;
       const vx = d.v ? d.v[0] : px, vy = d.v ? d.v[1] : py, vz = d.v ? d.v[2] : 1;
-      if (matchMedia("(prefers-reduced-motion: reduce)").matches || !despegar(vx, vy, vz)) ponerVista([vx, vy, vz]);
+      if (sinMovimiento() || !despegar(vx, vy, vz)) ponerVista([vx, vy, vz]);
       select({ kind: "m", item: crearPostal({ x: px, y: py, z: pz, text: d.nota }) }, true);
     }
     else { if (sel) select(null); if (d.v) ponerVista(d.v); anotar(); }  // anotar: lo que no se entendio se va de la direccion
@@ -1610,7 +1672,7 @@ import { XRAY_CAPAS, abrirRadiografia, conectarRadiografia, drawRadiografia, ini
     // si ya iba girando sigue sin pausa; si estaba quieto espera a tener los cuadros del tramo
     setAnimGiro({ h0, h1: hAim, t0: moving ? now : null, dur, born: now, arc, sig: saveData ? 0 : step });
     lastArc = arc;
-    corta(); anotar();
+    corta(false); anotar();
     redraw();
   }
 
@@ -1644,7 +1706,7 @@ import { XRAY_CAPAS, abrirRadiografia, conectarRadiografia, drawRadiografia, ini
     }
   }
   function tidy(adelantar = true) {  // caminando solo se suelta: adelantar giros en cada tramo del paseo seria bajar de mas
-    if (anim || vuelo || pointers.size) return;  // en pleno vuelo no se suelta nada: al aterrizar se vuelve a llamar
+    if (anim || vuelo || pointers.size || inercia || zoomAnim) return;  // en pleno vuelo o deslizamiento no se suelta nada: al aterrizar se vuelve a llamar
     // adelantar cuesta datos (~8 MB al abrir), pero sin eso el primer giro en cada lugar sale en frio: espera,
     // se detiene y acaba fundiendo a la vista final en vez de girar. Se adelanta desde el arranque, despues de lo
     // que se esta viendo; solo se lo salta quien pide ahorro de datos
@@ -1683,13 +1745,26 @@ import { XRAY_CAPAS, abrirRadiografia, conectarRadiografia, drawRadiografia, ini
   // pasa un desplazamiento de pantalla (px css) a metros del suelo con el rumbo actual
   const screenToWorld = (dx, dy) => app(invL(lin(heading())), dx / view.z, dy / view.z);
 
-  function zoomAt(f, sx, sy) {
-    const nz = Math.min(ZMAX, Math.max(ZMIN, view.z * f));
-    const k = view.z / nz;  // mantiene fijo el punto bajo el cursor
-    const [dx, dy] = screenToWorld((sx - innerWidth / 2) * (1 - k), (sy - innerHeight / 2) * (1 - k));
-    view.wx += dx; view.wy += dy;
-    view.z = nz;
-    corta(); anotar();
+  function zoomAt(f, sx, sy, inmediato = false) {
+    if (!(f > 0) || !Number.isFinite(f)) return;
+    const baseZ = zoomAnim ? zoomAnim.z : view.z;
+    const nz = Math.min(ZMAX, Math.max(ZMIN, baseZ * f));
+    if (inmediato || sinMovimiento()) {
+      corta();
+      const nzi = Math.min(ZMAX, Math.max(ZMIN, view.z * f));
+      const k = view.z / nzi;  // mantiene fijo el punto bajo el cursor
+      const [dx, dy] = screenToWorld((sx - innerWidth / 2) * (1 - k), (sy - innerHeight / 2) * (1 - k));
+      view.wx += dx; view.wy += dy;
+      view.z = nzi;
+      anotar();
+      zoomEnds();
+      redraw();
+      return;
+    }
+    corta(false);
+    if (Math.abs(nz - view.z) < 1e-6 && !zoomAnim) { zoomEnds(); return; }
+    const [ox, oy] = screenToWorld(sx - innerWidth / 2, sy - innerHeight / 2);
+    zoomAnim = { z: nz, sx, sy, wx: view.wx + ox, wy: view.wy + oy, vx: view.wx, vy: view.wy, t: performance.now() };
     zoomEnds();
     redraw();
   }
@@ -1708,9 +1783,14 @@ import { XRAY_CAPAS, abrirRadiografia, conectarRadiografia, drawRadiografia, ini
   // dos dedos solo acercan, alejan y mueven el mapa: girar es con los botones o con Q y E
   let pinch = 0;
   let press = null;  // un clic es soltar sin haber arrastrado ni pellizcado
+  let dragHist = [];  // historial breve (~90 ms) de un solo puntero para inercia al soltar
+  let wasPinch = false;
   cv.addEventListener("pointerdown", e => {
     try { cv.setPointerCapture(e.pointerId); } catch (err) { /* puntero que ya no existe: se sigue sin captura */ }
-    press = pointers.size ? null : { x: e.clientX, y: e.clientY };
+    const first = !pointers.size;
+    press = first ? { x: e.clientX, y: e.clientY } : null;
+    if (first) { wasPinch = false; dragHist = [{ x: e.clientX, y: e.clientY, t: performance.now() }]; }
+    else { wasPinch = true; dragHist = []; }
     corta();
     cv.style.cursor = ""; setHoverOn(false);
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -1721,6 +1801,7 @@ import { XRAY_CAPAS, abrirRadiografia, conectarRadiografia, drawRadiografia, ini
     if (!p) { if (!postalModo && e.pointerType === "mouse") hover(e.clientX, e.clientY); return; }
     if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 5) press = null;
     if (pointers.size === 2) {
+      dragHist = []; wasPinch = true; cortaInercia();
       const [a, b] = [...pointers.values()];
       const before = Math.hypot(a.x - b.x, a.y - b.y);
       const mx0 = (a.x + b.x) / 2, my0 = (a.y + b.y) / 2;
@@ -1731,37 +1812,79 @@ import { XRAY_CAPAS, abrirRadiografia, conectarRadiografia, drawRadiografia, ini
         // el suelo va pegado al centro de los dos dedos: si un dedo hace de pivote, el mapa no se le escapa
         const [dx, dy] = screenToWorld(mx - mx0, my - my0);
         view.wx -= dx; view.wy -= dy;
-        zoomAt(after / before, mx, my);
+        if (before > 0) zoomAt(after / before, mx, my, true);
       }
       pinch = 1;
       return;
+    }
+    if (pointers.size === 1 && !pinch && !wasPinch && !sinMovimiento()) {
+      const now = performance.now();
+      dragHist.push({ x: e.clientX, y: e.clientY, t: now });
+      while (dragHist.length > 2 && now - dragHist[0].t > INERCIA_HIST) dragHist.shift();
+    } else if (pointers.size !== 1) {
+      dragHist = [];
     }
     const [dx, dy] = screenToWorld(e.clientX - p.x, e.clientY - p.y);
     view.wx -= dx; view.wy -= dy;
     p.x = e.clientX; p.y = e.clientY;
     redraw();
   });
-  const up = e => {
+  const up = (e, conAnotar = true) => {
     pointers.delete(e.pointerId); pinch = 0;
-    if (!pointers.size) { cv.classList.remove("drag"); idleSoon(); anotar(); }
+    if (!pointers.size) { wasPinch = false; cv.classList.remove("drag"); idleSoon(); if (conAnotar) anotar(); }
   };
   cv.addEventListener("pointerup", e => {
-    const click = press && pointers.size === 1;
+    const single = pointers.size === 1 && pointers.has(e.pointerId);
+    const click = press && single;
     press = null;
-    up(e);
+    let flick = null;
+    if (single && !click && !pinch && !wasPinch && !sinMovimiento() && !andando() && dragHist.length >= 2) {
+      const now = performance.now(), b = dragHist[dragHist.length - 1];
+      while (dragHist.length > 2 && b.t - dragHist[0].t > INERCIA_HIST) dragHist.shift();
+      const a = dragHist[0], span = b.t - a.t;
+      if (now - b.t <= 100 && span <= 160 && Math.hypot(b.x - a.x, b.y - a.y) >= 8) {
+        const dt = Math.max(16, now - a.t);
+        const vx = (b.x - a.x) / dt, vy = (b.y - a.y) / dt;
+        const spd = Math.hypot(vx, vy);
+        if (spd >= INERCIA_MIN) {
+          const cap = spd > INERCIA_MAX ? INERCIA_MAX / spd : 1;
+          flick = { vx: vx * cap, vy: vy * cap, t: now };
+        }
+      }
+    }
+    dragHist = [];
+    up(e, !flick);
+    if (flick) { inercia = flick; schedule(); }
     if (click) {
       if (postalModo) abrirEditorEn(puntoEn(e.clientX * dpr, e.clientY * dpr));
       else select(pickAt(e.clientX * dpr, e.clientY * dpr));
     }
   });
-  cv.addEventListener("pointercancel", e => { press = null; up(e); });
-  cv.addEventListener("wheel", e => { e.preventDefault(); zoomAt(Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
+  cv.addEventListener("pointercancel", e => { press = null; dragHist = []; up(e); });
+  cv.addEventListener("wheel", e => {
+    e.preventDefault();
+    cortaInercia();
+    let dy = e.deltaY;
+    if (e.deltaMode === 1) dy *= 32;
+    else if (e.deltaMode === 2) dy *= innerHeight;
+    if (!dy) return;
+    const step = e.ctrlKey
+      ? Math.max(-0.4, Math.min(0.4, -dy * 0.01))
+      : Math.max(-0.8, Math.min(0.8, -dy * 0.0015));
+    zoomAt(Math.exp(step), e.clientX, e.clientY);
+  }, { passive: false });
   // subir el rumbo gira el mundo en sentido antihorario en la pantalla
   $("rotl").onclick = () => rotate(1);
   $("rotr").onclick = () => rotate(-1);
   $("zin").onclick = () => zoomAt(1.5, innerWidth / 2, innerHeight / 2);
   $("zout").onclick = () => zoomAt(1 / 1.5, innerWidth / 2, innerHeight / 2);
-  $("home").onclick = () => { corta(); [view.wx, view.wy] = m.start; view.z = 0.75; zoomEnds(); redraw(); idleSoon(); anotar(); };
+  $("home").onclick = () => {
+    corta();
+    if (sinMovimiento() || !despegar(m.start[0], m.start[1], 0.75)) {
+      [view.wx, view.wy] = m.start; view.z = 0.75; zoomEnds(); idleSoon(); anotar();
+    }
+    redraw();
+  };
   // la brujula lleva a la vista con el norte mas arriba, por el camino corto
   $("norte").onclick = () => {
     const off = i => Math.abs(Math.atan2(lin(views[i].heading)[2], -lin(views[i].heading)[3]));
@@ -1951,7 +2074,7 @@ import { XRAY_CAPAS, abrirRadiografia, conectarRadiografia, drawRadiografia, ini
     // para las pruebas (pruebas/): lo que fallo desde que abrio la pagina; si la vista esta quieta y completa;
     // cuantos parapentes estan en el aire; si un movil esta en una zona que se simula (las que no se ven, no)
     get errores() { return window.__errores || []; },
-    listo: () => !!scene && !anim && !vuelo && !viajando() && !!cur.readyAt && viewShown(cur) && shown?.v === cur && fondoCompleto(hAim),
+    listo: () => !!scene && !anim && !vuelo && !inercia && !zoomAnim && !viajando() && !!cur.readyAt && viewShown(cur) && shown?.v === cur && fondoCompleto(hAim),
     get volando() { return parapentes.filter(enElAire).length; },
     viva: o => { refrescarVivas(); return !!viva(o); },
     // el transito (visor/transito.js): las cuentas (trabados, salidas, enRojo), los semaforos, sus postes y la luz de cada grupo,
