@@ -31,8 +31,6 @@ S = 1.5      # px por metro en el dibujo base (antes de agrandar)
 SZ = 1.25    # px por metro de altura
 UPSCALE = 2  # cada pixel del dibujo base se ve como 2x2: el look de pixel art
 GRID = 6     # 6x6 cuadros
-MOTION_Q = 75  # calidad webp de los cuadros de giro
-MOTION_K = 0.5  # escala de los cuadros de giro respecto al dibujo base
 
 # relieve: la Costa Verde esta unos 55 m mas abajo que Miraflores
 LOW_Z = -55.0     # altura de la playa y el mar
@@ -1999,10 +1997,13 @@ def _misordered(cars):
     return bad
 
 
-_cars = _parked_cars()
-_bad = _misordered(_cars)
-PARKED_W = [c for i, c in enumerate(_cars) if i not in _bad]  # (x, y, ux, uy, color) en el mundo sin girar
-print(f"autos estacionados: {len(PARKED_W)} (sin {len(_bad)} que quedarian mal ordenados)", file=sys.stderr)
+if ARGS.mesh:
+    PARKED_W = []
+else:
+    _cars = _parked_cars()
+    _bad = _misordered(_cars)
+    PARKED_W = [c for i, c in enumerate(_cars) if i not in _bad]  # (x, y, ux, uy, color) en el mundo sin girar
+    print(f"autos estacionados: {len(PARKED_W)} (sin {len(_bad)} que quedarian mal ordenados)", file=sys.stderr)
 
 
 def rgb_key(a):
@@ -2357,17 +2358,18 @@ def slab_sides():
                 d.line([P(*sp[i], LOW_Z), P(*sp[i + 1], LOW_Z)], fill=SEA_FOAM2)
 
 
-slab_sides()
-ground_L = paint_ground("L")
-ground_U = paint_ground("U")
-mask_L = Image.new("L", (W, H), 0)
-if len(LOWPOLY) >= 3:  # una zona sin costa no tiene parte baja
-    ImageDraw.Draw(mask_L).polygon([P(*rot(x, y), LOW_Z) for x, y in LOWPOLY], fill=255)
-mask_U = Image.new("L", (W, H), 0)
-_md = ImageDraw.Draw(mask_U)
-_md.polygon([P(*rot(x, y)) for x, y in PLAT], fill=255)
-for _q in qcell_px(0.0).reshape(-1, 8).tolist():  # la quebrada queda abierta: por ahi se ve el fondo
-    _md.polygon(_q, fill=0)
+if not ARGS.mesh:
+    slab_sides()
+    ground_L = paint_ground("L")
+    ground_U = paint_ground("U")
+    mask_L = Image.new("L", (W, H), 0)
+    if len(LOWPOLY) >= 3:  # una zona sin costa no tiene parte baja
+        ImageDraw.Draw(mask_L).polygon([P(*rot(x, y), LOW_Z) for x, y in LOWPOLY], fill=255)
+    mask_U = Image.new("L", (W, H), 0)
+    _md = ImageDraw.Draw(mask_U)
+    _md.polygon([P(*rot(x, y)) for x, y in PLAT], fill=255)
+    for _q in qcell_px(0.0).reshape(-1, 8).tolist():  # la quebrada queda abierta: por ahi se ve el fondo
+        _md.polygon(_q, fill=0)
 
 
 def bridge_quads(b):
@@ -2383,15 +2385,16 @@ def bridge_quads(b):
     return out
 
 
-for _b in BRIDGES:  # ...menos donde pasa un puente: ahi sigue el suelo de arriba, que es su tablero
-    for _q in bridge_quads(_b):
-        _md.polygon([P(*rot(x, y)) for x, y in _q], fill=255)
-    _r = bridge_half(_b) * S
-    for x, y in _b["pts"][1:-1]:
-        _cx, _cy = P(*rot(x, y))
-        _md.ellipse([_cx - _r, _cy - _r / 2, _cx + _r, _cy + _r / 2], fill=255)
-img.paste(ground_L, (0, 0), mask_L)
-del ground_L, mask_L
+if not ARGS.mesh:
+    for _b in BRIDGES:  # ...menos donde pasa un puente: ahi sigue el suelo de arriba, que es su tablero
+        for _q in bridge_quads(_b):
+            _md.polygon([P(*rot(x, y)) for x, y in _q], fill=255)
+        _r = bridge_half(_b) * S
+        for x, y in _b["pts"][1:-1]:
+            _cx, _cy = P(*rot(x, y))
+            _md.ellipse([_cx - _r, _cy - _r / 2, _cx + _r, _cy + _r / 2], fill=255)
+    img.paste(ground_L, (0, 0), mask_L)
+    del ground_L, mask_L
 
 
 # ---- edificios y arboles, de atras hacia adelante ---------------------------------------
@@ -2904,80 +2907,81 @@ def draw_bridges():
             d.line([P(*a, 1.0), P(*c, 1.0)], fill=RAIL)
 
 
-# 1) abajo: la cara del acantilado, las bajadas y lo que hay en la Costa Verde, de atras hacia adelante
-low = []
-if QCELLS:  # solo las celdas que miran a la camara; el fondo de la zanja va primero: nunca tapa sus muros
-    _qp = qcell_px()
-    _qn = np.roll(_qp, -1, axis=1)
-    _front = ((_qp[..., 0] * _qn[..., 1] - _qn[..., 0] * _qp[..., 1]).sum(-1) < 0).tolist()
-    for ((cx, cy), _, col, _, _, zj), pts, ok in zip(QCELLS, _qp.reshape(-1, 8).tolist(), _front):
-        if ok:
-            low.append((rdepth(cx, cy) + (1e7 if zj else 0.0), "q", (pts, col)))
-for (mx, my), *wall in QWALLS:
-    low.append((rdepth(mx, my), "w", wall))
-for x, y, g in PIERS:
-    low.append((rdepth(x, y), "p", (x, y, g)))
-for q, k, i, nrm in CLIFF_QUADS:
-    low.append((rdepth(sum(p[0] for p in q) / len(q), sum(p[1] for p in q) / len(q)), "c", (q, k, i, nrm)))
-for w, run, hw in RAMP_SEGS:
-    for a, b in zip(run, run[1:]):
-        n = max(1, int(math.ceil(math.hypot(b[0] - a[0], b[1] - a[1]) / 4.0)))  # en trozos cortos: se ordenan mejor
-        for k in range(n):
-            a2 = tuple(a[j] + (b[j] - a[j]) * k / n for j in range(3))
-            b2 = tuple(a[j] + (b[j] - a[j]) * (k + 1) / n for j in range(3))
-            mx, my, mz = (a2[0] + b2[0]) / 2, (a2[1] + b2[1]) / 2, (a2[2] + b2[2]) / 2
-            dark = mz < -1.0 and under_bridge(mx, my, mz)
-            low.append((rdepth(mx, my) - 8, "r", (a2, b2, w, hw, dark)))
-low += [(cx + cy, "b", (e, pts, h)) for e, pts, h, cx, cy, lvl in buildings if lvl == "L" or e["id"] in BLD_Z]
-low += [(x + y, "t", (x, y, tid, TREE_Z.get(tid, LOW_Z))) for x, y, tid, lvl in trees if lvl == "L" or tid in TREE_Z]
-for _, kind, data in sorted(low, key=lambda o: -o[0]):
-    if kind == "c":
-        draw_cliff(*data)
-    elif kind == "r":
-        draw_ramp(*data)
-    elif kind == "q":
-        draw_qcell(*data)
-    elif kind == "w":
-        draw_qwall(*data)
-    elif kind == "p":
-        draw_pier(*data)
-    elif kind == "b":
-        ZOFF = BLD_Z.get(data[0]["id"], LOW_Z)
-        draw_any(*data)
-        ZOFF = 0.0
-    else:
-        ZOFF = data[3]
-        draw_tree(*data[:3])
-        ZOFF = 0.0
+if not ARGS.mesh:
+    # 1) abajo: la cara del acantilado, las bajadas y lo que hay en la Costa Verde, de atras hacia adelante
+    low = []
+    if QCELLS:  # solo las celdas que miran a la camara; el fondo de la zanja va primero: nunca tapa sus muros
+        _qp = qcell_px()
+        _qn = np.roll(_qp, -1, axis=1)
+        _front = ((_qp[..., 0] * _qn[..., 1] - _qn[..., 0] * _qp[..., 1]).sum(-1) < 0).tolist()
+        for ((cx, cy), _, col, _, _, zj), pts, ok in zip(QCELLS, _qp.reshape(-1, 8).tolist(), _front):
+            if ok:
+                low.append((rdepth(cx, cy) + (1e7 if zj else 0.0), "q", (pts, col)))
+    for (mx, my), *wall in QWALLS:
+        low.append((rdepth(mx, my), "w", wall))
+    for x, y, g in PIERS:
+        low.append((rdepth(x, y), "p", (x, y, g)))
+    for q, k, i, nrm in CLIFF_QUADS:
+        low.append((rdepth(sum(p[0] for p in q) / len(q), sum(p[1] for p in q) / len(q)), "c", (q, k, i, nrm)))
+    for w, run, hw in RAMP_SEGS:
+        for a, b in zip(run, run[1:]):
+            n = max(1, int(math.ceil(math.hypot(b[0] - a[0], b[1] - a[1]) / 4.0)))  # en trozos cortos: se ordenan mejor
+            for k in range(n):
+                a2 = tuple(a[j] + (b[j] - a[j]) * k / n for j in range(3))
+                b2 = tuple(a[j] + (b[j] - a[j]) * (k + 1) / n for j in range(3))
+                mx, my, mz = (a2[0] + b2[0]) / 2, (a2[1] + b2[1]) / 2, (a2[2] + b2[2]) / 2
+                dark = mz < -1.0 and under_bridge(mx, my, mz)
+                low.append((rdepth(mx, my) - 8, "r", (a2, b2, w, hw, dark)))
+    low += [(cx + cy, "b", (e, pts, h)) for e, pts, h, cx, cy, lvl in buildings if lvl == "L" or e["id"] in BLD_Z]
+    low += [(x + y, "t", (x, y, tid, TREE_Z.get(tid, LOW_Z))) for x, y, tid, lvl in trees if lvl == "L" or tid in TREE_Z]
+    for _, kind, data in sorted(low, key=lambda o: -o[0]):
+        if kind == "c":
+            draw_cliff(*data)
+        elif kind == "r":
+            draw_ramp(*data)
+        elif kind == "q":
+            draw_qcell(*data)
+        elif kind == "w":
+            draw_qwall(*data)
+        elif kind == "p":
+            draw_pier(*data)
+        elif kind == "b":
+            ZOFF = BLD_Z.get(data[0]["id"], LOW_Z)
+            draw_any(*data)
+            ZOFF = 0.0
+        else:
+            ZOFF = data[3]
+            draw_tree(*data[:3])
+            ZOFF = 0.0
 
-# 2) arriba: el suelo de la meseta tapa todo lo de abajo que quede detras del borde
-img.paste(ground_U, (0, 0), mask_U)
-del ground_U, mask_U
-d = ImageDraw.Draw(img)
-for (x1, y1), (x2, y2) in zip(CHAIN, CHAIN[1:]):  # la baranda del malecon (no cruza la boca de la quebrada)
-    if inb(x1, y1) and inb(x2, y2) and min(quebrada_z(x1, y1), quebrada_z(x2, y2)) > -1.0:
-        a, b = rot(x1, y1), rot(x2, y2)
-        d.line([P(*a, 0.0), P(*b, 0.0)], fill=shade(RAIL, 0.8))
-        d.line([P(*a, 1.0), P(*b, 1.0)], fill=RAIL)
+    # 2) arriba: el suelo de la meseta tapa todo lo de abajo que quede detras del borde
+    img.paste(ground_U, (0, 0), mask_U)
+    del ground_U, mask_U
+    d = ImageDraw.Draw(img)
+    for (x1, y1), (x2, y2) in zip(CHAIN, CHAIN[1:]):  # la baranda del malecon (no cruza la boca de la quebrada)
+        if inb(x1, y1) and inb(x2, y2) and min(quebrada_z(x1, y1), quebrada_z(x2, y2)) > -1.0:
+            a, b = rot(x1, y1), rot(x2, y2)
+            d.line([P(*a, 0.0), P(*b, 0.0)], fill=shade(RAIL, 0.8))
+            d.line([P(*a, 1.0), P(*b, 1.0)], fill=RAIL)
 
-draw_bridges()
+    draw_bridges()
 
-objects = [(cx + cy, "b", (e, pts, h)) for e, pts, h, cx, cy, lvl in buildings if lvl == "U" and e["id"] not in BLD_Z]
-objects += [(x + y, "t", (x, y, tid)) for x, y, tid, lvl in trees if lvl == "U" and tid not in TREE_Z]
-for px, py, ux, uy, col in PARKED_W:
-    (x, y), (vx, vy) = rot(px, py), rot(ux, uy)
-    objects.append((x + y, "c", (x, y, vx, vy, col)))
-if EST:  # lo que esta sobre las tribunas va justo despues del estadio; arboles y autos dentro del anillo, fuera
-    objects = est.estadio_ordenar(objects)
-for _, kind, data in sorted(objects, key=lambda o: -o[0]):
-    if kind == "b":
-        draw_any(*data)
-    elif kind == "top":  # lo de una torre del estadio que asoma sobre el techo, que se dibujo despues que ella
-        est.estadio_top(*data)
-    elif kind == "c":
-        draw_parked(*data)
-    else:
-        draw_tree(*data)
+    objects = [(cx + cy, "b", (e, pts, h)) for e, pts, h, cx, cy, lvl in buildings if lvl == "U" and e["id"] not in BLD_Z]
+    objects += [(x + y, "t", (x, y, tid)) for x, y, tid, lvl in trees if lvl == "U" and tid not in TREE_Z]
+    for px, py, ux, uy, col in PARKED_W:
+        (x, y), (vx, vy) = rot(px, py), rot(ux, uy)
+        objects.append((x + y, "c", (x, y, vx, vy, col)))
+    if EST:  # lo que esta sobre las tribunas va justo despues del estadio; arboles y autos dentro del anillo, fuera
+        objects = est.estadio_ordenar(objects)
+    for _, kind, data in sorted(objects, key=lambda o: -o[0]):
+        if kind == "b":
+            draw_any(*data)
+        elif kind == "top":  # lo de una torre del estadio que asoma sobre el techo, que se dibujo despues que ella
+            est.estadio_top(*data)
+        elif kind == "c":
+            draw_parked(*data)
+        else:
+            draw_tree(*data)
 
 # ---- salida ------------------------------------------------------------------------------
 VDIR = f"{OUT}/h{HEADING}"
@@ -2988,67 +2992,42 @@ if ARGS.preview:
     save(img.resize((W * UPSCALE, H * UPSCALE), Image.NEAREST), name, compress_level=1)
     print(f"{name} ({W * UPSCALE}x{H * UPSCALE}; en la vista entera empieza en {FX0 * UPSCALE},{FY0 * UPSCALE})")
     sys.exit(0)
-if ARGS.motion:
-    # cuadro intermedio para el giro: una imagen chica con perdida (alejado o mientras baja la nitida)
-    os.makedirs(f"{OUT}/motion", exist_ok=True)
-    name = f"m{HEADING}.webp"
-    K = MOTION_K
-    small = img.convert("RGB").resize((round(W * K), round(H * K)), Image.LANCZOS)
-    save(small, f"{OUT}/motion/{name}", quality=MOTION_Q, method=6)
-    affine = [K * S * (CO - SI), K * -S / 2 * (CO + SI), K * S * (-SI - CO), K * -S / 2 * (CO - SI),
-              K * OX, K * OY]
-    # version nitida: el dibujo base sin perdida (webp lossless pesa poco en pixel art), en cuadros
-    # para que el visor baje solo los que se ven cuando esta acercado
-    full = img.convert("RGB")
-    tw, th = math.ceil(W / GRID), math.ceil(H / GRID)
-    hi = {"affine": [S * (CO - SI), -S / 2 * (CO + SI), S * (-SI - CO), -S / 2 * (CO - SI), OX, OY],
-          "width": W, "height": H, "tile_w": tw, "tile_h": th, "tiles": []}
-    for r in range(GRID):
-        for c in range(GRID):
-            tname = f"m{HEADING}_{r}_{c}.webp"
-            save(full.crop((c * tw, r * th, min((c + 1) * tw + 2, W), min((r + 1) * th + 2, H))),
-                 f"{OUT}/motion/{tname}", lossless=True, quality=50, method=1)  # sin perdida igual; ~6x mas rapido que method=4 y pesa lo mismo
-            hi["tiles"].append({"row": r, "col": c, "file": tname})
-    with open(f"{OUT}/motion/m{HEADING}.json", "w") as f:
-        json.dump({"heading": HEADING, "file": name, "width": small.width, "height": small.height,
-                   "affine": affine, "hi": hi}, f)
-    print(f"{len(buildings)} edificios, {len(trees)} arboles; giro {small.width}x{small.height}")
-    sys.exit(0)
-os.makedirs(ODIR, exist_ok=True)
-os.makedirs(VDIR, exist_ok=True)
-if HEADING == 0:
-    save(img.resize((W // 2, H // 2), Image.LANCZOS), f"{ODIR}/full.png", optimize=True)
-save(img.resize((1600, round(1600 * H / W)), Image.LANCZOS), f"{ODIR}/preview_h{HEADING}.png")
 U = UPSCALE
 # Los cuadros se guardan con el dibujo base (webp sin perdida) y el visor los amplia x UPSCALE sin
 # suavizar: se ve igual que guardarlos ya ampliados, pesa ~1/3 y ocupa 1/4 de memoria al decodificar.
 # Las medidas de view.json (width, tile_w, affine, bleed, start) siguen en px ya ampliados.
 tw, th = math.ceil(W / GRID), math.ceil(H / GRID)
 BW, BH, TW, TH = W * U, H * U, tw * U, th * U
-BLEED = 2
-# de metros del mundo (sin girar, z=0) a px de esta vista: px = a*x + c*y + e, py = b*x + d*y + f
-affine = [U * S * (CO - SI), U * -S / 2 * (CO + SI),
-          U * S * (-SI - CO), U * -S / 2 * (CO - SI),
-          U * OX, U * OY]
-view = {"heading": HEADING, "dir": f"h{HEADING}", "grid": GRID, "tile_w": TW, "tile_h": TH,
-        "width": BW, "height": BH, "scale": U, "bbox": BBOX, "affine": affine, "bleed": BLEED, "tiles": []}
-for name in os.listdir(VDIR):  # cuadros de la version anterior (png ya ampliados)
-    if name.endswith(".png"):
-        os.remove(os.path.join(VDIR, name))
-for r in range(GRID):
-    for c in range(GRID):
-        name = f"{r}_{c}.webp"
-        # cada cuadro trae BLEED px extra (ya ampliados) a la derecha y abajo: al girar el visor los
-        # dibuja deformados y ese borde de mas tapa la raya que aparece entre vecinos
-        save(img.crop((c * tw, r * th, min((c + 1) * tw + BLEED // U, W), min((r + 1) * th + BLEED // U, H))),
-             f"{VDIR}/{name}", lossless=True, quality=50, method=4)
-        view["tiles"].append({"row": r, "col": c, "file": name})
-# donde cae el Parque Kennedy (el centro de su poligono en OSM), para que el visor abra ahi
-kx, ky = P(*START_C)
-view["start"] = [kx * U, ky * U]
-view["start_world"] = list(unrot(*START_C))
-with open(f"{VDIR}/view.json", "w") as f:
-    json.dump(view, f, indent=1)
+if not ARGS.mesh:
+    os.makedirs(ODIR, exist_ok=True)
+    os.makedirs(VDIR, exist_ok=True)
+    if HEADING == 0:
+        save(img.resize((W // 2, H // 2), Image.LANCZOS), f"{ODIR}/full.png", optimize=True)
+    save(img.resize((1600, round(1600 * H / W)), Image.LANCZOS), f"{ODIR}/preview_h{HEADING}.png")
+    BLEED = 2
+    # de metros del mundo (sin girar, z=0) a px de esta vista: px = a*x + c*y + e, py = b*x + d*y + f
+    affine = [U * S * (CO - SI), U * -S / 2 * (CO + SI),
+              U * S * (-SI - CO), U * -S / 2 * (CO - SI),
+              U * OX, U * OY]
+    view = {"heading": HEADING, "dir": f"h{HEADING}", "grid": GRID, "tile_w": TW, "tile_h": TH,
+            "width": BW, "height": BH, "scale": U, "bbox": BBOX, "affine": affine, "bleed": BLEED, "tiles": []}
+    for name in os.listdir(VDIR):  # cuadros de la version anterior (png ya ampliados)
+        if name.endswith(".png"):
+            os.remove(os.path.join(VDIR, name))
+    for r in range(GRID):
+        for c in range(GRID):
+            name = f"{r}_{c}.webp"
+            # cada cuadro trae BLEED px extra (ya ampliados) a la derecha y abajo: al girar el visor los
+            # dibuja deformados y ese borde de mas tapa la raya que aparece entre vecinos
+            save(img.crop((c * tw, r * th, min((c + 1) * tw + BLEED // U, W), min((r + 1) * th + BLEED // U, H))),
+                 f"{VDIR}/{name}", lossless=True, quality=50, method=4)
+            view["tiles"].append({"row": r, "col": c, "file": name})
+    # donde cae el Parque Kennedy (el centro de su poligono en OSM), para que el visor abra ahi
+    kx, ky = P(*START_C)
+    view["start"] = [kx * U, ky * U]
+    view["start_world"] = list(unrot(*START_C))
+    with open(f"{VDIR}/view.json", "w") as f:
+        json.dump(view, f, indent=1)
 
 def sea_live():
     """El mar para la capa viva del visor (olas que llegan a la orilla, brillos y surfistas).
@@ -3303,4 +3282,6 @@ if HEADING == 0:
         scene["aero"] = aero_scene()
     with open(f"{OUT}/scene.json", "w", encoding="utf-8") as f:
         json.dump(scene, f, ensure_ascii=False, separators=(",", ":"))
+    import malla3d
+    malla3d.exportar(sys.modules[__name__])
 print(f"{len(buildings)} edificios, {len(trees)} arboles; mapa {BW}x{BH}, cuadros {TW}x{TH}")

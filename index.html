@@ -587,7 +587,7 @@ addEventListener("unhandledrejection", e => __errores.push("promesa: " + (e.reas
 </dialog>
 <script type="module">
 import { idioma, EN, T } from "./visor/idioma.js";
-import { linDe, mul, invL, app, fwd, det } from "./visor/proyeccion.js";
+import { linDe, mul, invL, app, fwd, det, rad } from "./visor/proyeccion.js";
 import { rgb } from "./visor/util.js";
 import { $, cv, ctx, fx, fctx } from "./visor/lienzos.js";
 import { dpr, setDpr, ISO_S, ISO_SZ, LOW_Z, TINY_PPM, setTinyPpm, animOn, setAnimOn, sel, TACTIL, LIVE_MS,
@@ -617,6 +617,7 @@ import { conectarFondo, iniciarFondo, fondoListo, drawFondo, recorte, ordenarFon
 import { abrirEditorEn, codificarNota, conectarPostal, crearPostal, decodificarNota, iniciarPostal, modoMarcar, puntoEn, techoLugar } from "./visor/postal.js";
 import { conectarSonido, iniciarSonido, actualizarSonido, setSonido, setVolumen, sonidoEstado } from "./visor/sonido.js";
 import { XRAY_CAPAS, abrirRadiografia, conectarRadiografia, drawRadiografia, iniciarRadiografia, setGemOnly, setRadiografia, xrayCapa, xrayOn } from "./visor/radiografia.js";
+import { iniciarGiro3d, setWebGLActivado, webglDisponible, giro3dListo, setGiro3dSize, warmTileTex, dropTileTex, render3d, estadoGiro3d } from "./visor/giro3d.js";
 (async () => {
   // ---- idioma: el HTML va en castellano (es lo que escribe marca.py y lo que leen los buscadores) y en
   // ingles se reemplaza al abrir, antes del primer cuadro. Se elige con ?lang=es|en (se guarda y se quita de
@@ -868,71 +869,26 @@ import { XRAY_CAPAS, abrirRadiografia, conectarRadiografia, drawRadiografia, ini
     return img;
   }
   const views = m.views, N = views.length, STEP = 360 / N;
-  // cuadros de giro: una imagen chica cada 5 grados entre vista y vista
-  // (chica y con perdida para alejado; nitida y por zonas para acercado)
-  const motion = new Map((m.motion || []).map(f =>
-    [f.heading, { ...f, tile_w: 0, tile_h: 0, motion: true, hi: { ...f.hi, imgs: [], got: new Set() } }]));
-  const frames = [...views, ...motion.values()];
-  // Las otras zonas (zonas.py, p. ej. el Estadio Nacional): cada una trae sus vistas y cuadros de giro, con el
-  // mismo origen de metros que Miraflores, asi que caen en su lugar real. Cada cuadro de Miraflores lleva en .zs
-  // los de las zonas con su mismo rumbo, que se piden y se dibujan con el (debajo), solo si caen en pantalla.
-  // Lo que hay entre zona y zona no esta dibujado: queda el fondo negro. Sin "zones" (builds de antes) no hay nada.
+  const motion = new Map();
+  const frames = [...views];
+  // Las otras zonas (zonas.py, p. ej. San Isidro): cada una trae sus 8 vistas principales con el
+  // mismo origen de metros que Miraflores, asi que caen en su lugar real.
   const zonas = (m.zones || []).map(z => ({
     ...z,
     zv: new Map(z.views.map(v => [v.heading, { ...v, dir: z.dir + v.dir, build: z.build }])),
-    zm: new Map(z.motion.map(f => [f.heading, { ...f, tile_w: 0, tile_h: 0, motion: true, mdir: z.dir + "motion",
-      build: z.build, hi: { ...f.hi, imgs: [], got: new Set() } }])),
   }));
   for (const f of frames) f.zs = [];
   for (const z of zonas) {
     for (const v of views) { const c = z.zv.get(v.heading); if (c) { c.main = v; v.zs.push(c); } }
-    for (const f of motion.values()) { const c = z.zm.get(f.heading); if (c) { c.main = f; f.zs.push(c); } }
   }
-  // los cuadros de zona de f que caen en pantalla con rumbo h (un cuadro de giro se mide por su version nitida)
-  const zonasDe = (f, h) => (f.zs || []).filter(z => visibleTiles(z.motion ? z.hi : z, h, VIEW_PAD).length > 0);
+  const zonasDe = (f, h) => (f.zs || []).filter(z => visibleTiles(z, h, VIEW_PAD).length > 0);
   let vi = 0; setCur(views[0]);
-  let relleno = null;  // cuadro de giro chico que tapa un cuadro fallado de la vista quieta (drawSteady)
 
   // nada se baja hasta que hace falta: la vista inicial al abrir, el resto al girar hacia alla
-  function load(v) {
-    if (!v.motion) return loadView(v);
-    loadOne(v);
-    for (const z of zonasDe(v, v.heading)) loadOne(z);
-  }
-  function loadOne(v) {
-    if (v.imgs) return;
-    // se decodifica antes de usarla, asi el primer cuadro en que aparece no se traba
-    // si entretanto se libero (tidy), esta respuesta ya no cuenta
-    const ready = () => { if (v.imgs !== imgs) return; v.readyAt = performance.now(); redraw(); };
-    const imgs = [{ row: 0, col: 0, file: v.file, img: getImg(imgUrl(v.mdir || "motion", v, v.build), ready) }];
-    v.imgs = imgs;
-  }
-
-  // version nitida de un cuadro de giro: baja solo las zonas que caen en pantalla con rumbo h
-  function loadHi(f, h) {
-    loadHiOne(f, h);
-    for (const z of zonasDe(f, h)) loadHiOne(z, h);
-  }
-  function loadHiOne(f, h) {
-    const lv = f.hi;
-    for (const t of visibleTiles(lv, h)) {
-      if (lv.got.has(t.file)) continue;
-      lv.got.add(t.file);
-      const e = { ...t, ready: false };
-      e.img = getImg(imgUrl(f.mdir || "motion", t, f.build), () => { e.ready = true; redraw(); });
-      lv.imgs.push(e);
-    }
-  }
-  // `ready` dice que el primer intento ya se resolvio (para no esperar de mas); `drawable`, que se puede dibujar
+  const load = v => loadView(v);
   const drawable = e => e.ready && e.img.complete && e.img.naturalWidth > 0;
-  const hiOne = (f, h) => visibleTiles(f.hi, h).every(t => f.hi.imgs.some(e => e.file === t.file && drawable(e)));
-  // un cuadro y sus zonas en pantalla: lo que se pregunte del cuadro tiene que valer tambien para ellas
+  // una vista y sus zonas en pantalla: lo que se pregunte tiene que valer tambien para ellas
   const conZonas = one => (f, h) => one(f, h) && zonasDe(f, h ?? f.heading).every(z => one(z, h));
-  const hiReady = conZonas(hiOne);
-  // ¿se puede dibujar este cuadro con rumbo h sin dejar huecos? Un cuadro de giro sirve si tiene su
-  // version chica o si ya llegaron sus partes nitidas en pantalla (con zoom alto no se pide la chica)
-  const frameOk = conZonas((f, h) => f.motion ? !!f.readyAt || (f.hi.imgs.length > 0 && hiOne(f, h))
-                                              : !!f.readyAt && viewReadyOne(f));
 
   // vista fija: tambien baja solo sus cuadros en pantalla, con un margen mas ancho (VIEW_PAD) para que
   // al arrastrar ya esten los vecinos. readyAt = cuando quedo completo lo que se ve; se borra si falta algo.
@@ -952,15 +908,27 @@ import { XRAY_CAPAS, abrirRadiografia, conectarRadiografia, drawRadiografia, ini
     arrN.textContent = Math.round(COTA * f).toLocaleString(T("es-PE", "en-US")).replace(/[.,]/g, " ");
     arrB.style.transform = `scaleX(${f})`;
   }
-  function loadView(v) {
-    let added = viewOne(v);
-    for (const z of zonasDe(v, v.heading)) added = viewOne(z) || added;
+  function ensureTile(v, row, col) {
+    const t = v.tiles && v.tiles.find(o => o.row === row && o.col === col);
+    if (!t) return;
+    if (!v.imgs) { v.imgs = []; v.got = new Set(); }
+    if (v.got.has(t.file)) return;
+    v.got.add(t.file);
+    const e = { ...t, ready: false };
+    const ok = () => { e.ready = true; if (!v.readyAt && viewReady(v)) v.readyAt = performance.now(); redraw(); };
+    e.img = getImg(imgUrl(v.dir, t, v.build), ok);
+    v.imgs.push(e);
+    if (!v.readyAt) v.readyAt = 0;
+  }
+  function loadView(v, h = v.heading) {
+    let added = viewOne(v, h);
+    for (const z of zonasDe(v, h)) added = viewOne(z, h) || added;
     if (added && !viewReady(v)) v.readyAt = 0;
   }
-  function viewOne(v) {
+  function viewOne(v, h = v.heading) {
     if (!v.imgs) { v.imgs = []; v.got = new Set(); }
     let added = false;
-    for (const t of visibleTiles(v, v.heading, VIEW_PAD)) {
+    for (const t of visibleTiles(v, h, VIEW_PAD)) {
       if (v.got.has(t.file)) continue;
       v.got.add(t.file);
       added = true;
@@ -977,10 +945,7 @@ import { XRAY_CAPAS, abrirRadiografia, conectarRadiografia, drawRadiografia, ini
   // parte lineal de metros del mundo -> px de imagen para cualquier rumbo h (en grados): la de la vista 0
   // por una rotacion del mundo (visor/proyeccion.js). Con h continuo el mapa gira sin saltos.
   const L0 = views[0].affine.slice(0, 4), lin = h => linDe(L0, h);
-  const first = motion.values().next().value;
-  // px de pantalla por px de la imagen chica; si pasa de 1.5 se ve borrosa y conviene la nitida
-  const LO_PER_KEY = first ? Math.sqrt(det(first.affine) / det(L0)) : 1;
-  const wantHi = () => !!first && view.z * dpr / LO_PER_KEY > 1.5;
+  const wantHi = () => false;
   // zonas de una imagen que caen en la pantalla al dibujarla con rumbo h (el giro es lineal en px de imagen)
   function visibleTiles(lv, h, pad = 0.1) {
     const Li = invL(lin(h)).map(x => x / (view.z * dpr)), w2 = cv.width / 2, h2 = cv.height / 2;
@@ -996,6 +961,16 @@ import { XRAY_CAPAS, abrirRadiografia, conectarRadiografia, drawRadiografia, ini
   for (const v of [...views, ...zonas.flatMap(z => [...z.zv.values()])]) {
     const L = lin(v.heading);
     if (L.some((x, i) => Math.abs(x - v.affine[i]) > 1e-6)) console.error("rumbo no cuadra", v.heading, L, v.affine);
+  }
+  iniciarGiro3d({
+    m, BASE, BUCKET, lin, views, zonas,
+    onLoad: () => redraw(),
+    onLost: () => { console.warn("WebGL 2 perdido, usando Canvas 2D"); redraw(); },
+  });
+  function pairViews(h) {
+    const w = ((h % 360) + 360) % 360;
+    const i0 = Math.floor(w / STEP) % N, i1 = (i0 + 1) % N;
+    return [views[i0], views[i1], (w - i0 * STEP) / STEP];
   }
 
   // estado: el punto del suelo (metros) que queda al centro de la pantalla, la escala y el rumbo
@@ -1016,10 +991,6 @@ import { XRAY_CAPAS, abrirRadiografia, conectarRadiografia, drawRadiografia, ini
     rotZ = z; rotEl.textContent = ROT[z]; letrero();  // otro ancho: puede que ahora no quepa, o que vuelva a caber
   }
   const ZMIN = 0.15, ZMAX = 8, DUR = 520, WAIT = 400, FADE = 180;
-  // un cuadro deformado mas de MAXW grados ya se ve estirado (los edificios se inclinan): el giro no avanza
-  // a donde no hay un cuadro listo asi de cerca. Si tras SKIP ms siguen sin llegar y la vista final ya esta,
-  // se funde directo a ella (red lenta: el giro no tarda mas que antes); a los STUCK ms sigue como sea
-  const MAXW = 5, SKIP = 250, STUCK = 8000;
   let hAim = 0;      // rumbo al que se va, sin envolver (puede pasar de 360)
   // celular o tableta (el puntero principal es el dedo): ahi se cuida la bateria y el calor, ver resize() y tick()
   let drawnOff = 0;  // a cuantos grados del rumbo quedo el cuadro del ultimo pintado (0 con la vista quieta)
@@ -1029,50 +1000,13 @@ import { XRAY_CAPAS, abrirRadiografia, conectarRadiografia, drawRadiografia, ini
   const progress = now => anim.t0 === null ? 0 : Math.min(1, (now - anim.t0) / anim.dur);
   const heading = (now = performance.now()) => anim ? anim.h0 + (anim.h1 - anim.h0) * ease(progress(now)) : hAim;
   const angDist = (a, b) => Math.abs(((a - b) % 360 + 540) % 360 - 180);
-  // el cuadro listo mas cercano al rumbo: a lo mas 2.5 grados de distancia, casi no se nota la deformacion
-  function nearest(h) {
-    let best = null, bd = Infinity;
-    for (const f of frames) {
-      if (!frameOk(f, h)) continue;
-      const d = angDist(f.heading, h) - (f.motion ? 0 : 1e-6);  // a igual distancia, la vista nitida
-      if (d < bd) { bd = d; best = f; }
-    }
-    return best;
-  }
-  // a cuantos grados del rumbo h queda el cuadro listo mas cercano
-  const off = h => { const f = nearest(h); return f ? angDist(f.heading, h) : Infinity; };
-  // el cuadro que se dibuja con rumbo h. Si no hay ninguno completo a menos de MAXW (se giro justo tras
-  // arrastrar), el mas cercano que tenga algo que mostrar: mejor un hueco en el borde que un cuadro estirado
-  const someOne = f => (f.imgs || []).concat(f.motion ? f.hi.imgs : [])
-    .some(e => e.ready !== false && e.img.complete && e.img.naturalWidth);
-  const some = f => someOne(f) || (f.zs || []).some(someOne);
-  let good = null;   // el ultimo cuadro que se dibujo a menos de MAXW del rumbo (o la vista quieta)
-  function pickBase(h) {
-    let best = nearest(h), bd = best ? angDist(best.heading, h) : Infinity;
-    // si al rumbo en que se espera ya no hay cuadro completo (otra zona en pantalla, o la vista se quedo
-    // a medias), sigue el que se estaba viendo: con el reloj detenido esta igual de cerca que antes
-    if (bd > MAXW && good && some(good) && angDist(good.heading, h) <= MAXW) return good;
-    if (bd > MAXW) for (const f of frames) {
-      const d = angDist(f.heading, h);
-      if (d < bd && some(f)) { bd = d; best = f; }
-    }
-    return best || views[((Math.round(h / STEP) % N) + N) % N];
-  }
-  // los cuadros de giro que hay entre dos rumbos
-  function arcFrames(h0, h1) {
-    const lo = Math.min(h0, h1), hi = Math.max(h0, h1), out = [];
-    for (let x = Math.ceil(lo / 5) * 5; x <= hi; x += 5) {
-      const f = motion.get(((x % 360) + 360) % 360);
-      if (f) out.push(f);
-    }
-    return out;
-  }
 
   function resize() {
     // a lo mas 2: evita lienzos 4K innecesarios en #fx/#beam (y en celular, con dpr 3, ~3 millones de pixeles por lienzo)
     setDpr(Math.min(window.devicePixelRatio || 1, 2));
     cv.width = layer.width = fx.width = innerWidth * dpr;
     cv.height = layer.height = fx.height = innerHeight * dpr;
+    setGiro3dSize(cv.width, cv.height);
     redraw();
   }
 
@@ -1206,20 +1140,6 @@ import { XRAY_CAPAS, abrirRadiografia, conectarRadiografia, drawRadiografia, ini
     steadyOne(g, v, false);
   }
   function steadyOne(g, v, zona) {
-    // si aun falta algun cuadro en pantalla (recien se arrastro), debajo va el cuadro de giro listo mas
-    // cercano, deformado a este rumbo: se ve un poco menos nitido unos instantes en vez de un hueco negro
-    if (!zona && !viewShown(v)) {
-      let fb = null, bd = Infinity, nf = null, nd = Infinity;
-      for (const f of motion.values()) {
-        const d = angDist(f.heading, v.heading);
-        if (d < bd && frameOk(f, v.heading)) { bd = d; fb = f; }
-        if (d < nd) { nd = d; nf = f; }
-      }
-      if (fb && bd <= MAXW) { warpedOne(g, fb, v.heading); warpedOne(g, fb.hi, v.heading); }
-      // un cuadro que ya fallo (y se sigue reintentando) no deja negro: se pide el cuadro de giro chico mas
-      // cercano para dibujarlo debajo. Sin esto, de noche quedaba una franja negra con solo las luces encima
-      else if (nf && nd <= MAXW && viewReady(v)) { load(nf); relleno = nf; }
-    }
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.imageSmoothingEnabled = view.z < 0.5;
     // los cuadros traen el dibujo base y aqui se amplian x v.scale sin suavizar: el look de pixel art
@@ -1236,6 +1156,7 @@ import { XRAY_CAPAS, abrirRadiografia, conectarRadiografia, drawRadiografia, ini
       g.drawImage(t.img, x0, y0, x1 - x0, y1 - y0);
     }
     if (rec) g.restore();
+    if (g === ctx) warmTileTex(v);
   }
 
   // cuadro deformado al rumbo h: el suelo queda donde estaria si el mapa girara de verdad
@@ -1257,22 +1178,6 @@ import { XRAY_CAPAS, abrirRadiografia, conectarRadiografia, drawRadiografia, ini
         g.drawImage(t.img, t.col * v.tile_w, t.row * v.tile_h, t.img.naturalWidth * k, t.img.naturalHeight * k);
     }
     if (rec) g.restore();
-  }
-
-  // un cuadro de giro: con zoom alto solo sus zonas nitidas en pantalla (la chica no se pide);
-  // si no, la imagen chica. Lo que ya se tenga de la otra version se usa de relleno.
-  function drawFrame(g, f, h) {
-    if (!f.motion) return drawWarped(g, f, h);
-    for (const z of zonasDe(f, h)) frameOne(g, z, h);
-    frameOne(g, f, h);
-  }
-  function frameOne(g, f, h) {
-    const hi = wantHi();
-    if (hi) loadHiOne(f, h); else loadOne(f);
-    // si una zona nitida fallo, se pide la chica para que no quede un hueco mientras se reintenta
-    if (hi && f.hi.imgs.some(e => e.ready && !drawable(e))) loadOne(f);
-    if (!(hi && hiOne(f, h))) warpedOne(g, f, h);  // la chica, si ya se tenia
-    if (hi || !f.readyAt) warpedOne(g, f.hi, h);
   }
 
   // ======== malla gris sobre lo que aun no esta dibujado ========
@@ -1332,61 +1237,51 @@ import { XRAY_CAPAS, abrirRadiografia, conectarRadiografia, drawRadiografia, ini
     // readyAt solo lo reponia la llegada de un cuadro; si lo que faltaba se pidio para otro punto (el
     // trayecto de un vuelo) y aqui ya esta todo, nadie lo reponia y el giro siguiente esperaba de mas
     if (!cur.readyAt && viewReady(cur)) cur.readyAt = now;
-    // el giro arranca cuando sus cuadros ya estan (o tras una espera corta, para no colgarse)
-    if (anim && anim.t0 === null && (anim.arc.every(f => wantHi() ? hiReady(f, f.heading) : f.readyAt) ||
-                                     now - anim.born > WAIT)) anim.t0 = now;
-    // el tramo que sigue hacia el mismo lado, por si se aprieta otra vez antes de quedar quieto (tidy() solo
-    // adelanta en reposo). Recien cuando el tramo de ahora ya esta completo: pedido a la vez le quita las
-    // conexiones al que se va a ver primero (medido: las imagenes ya bajadas esperaban ~0.5 s detras)
-    if (anim && anim.sig && anim.arc.every(f => wantHi() ? hiReady(f, f.heading) : f.readyAt)) {
-      const s = anim.sig; anim.sig = 0;
-      for (const f of s > 0 ? arcFrames(anim.h1, anim.h1 + STEP) : arcFrames(anim.h1 - STEP, anim.h1).reverse()) {
-        if (wantHi()) loadHi(f, f.heading); else warm(f);
-      }
+    // en modo 3D arranca ya; en respaldo 2D espera brevemente a la vista inicial o arranca
+    if (anim && anim.t0 === null && (anim.modo3d || viewReady(cur) || now - anim.born > WAIT)) anim.t0 = now;
+    let h = heading(now);
+    const [vA, vB, tRaw] = pairViews(h);
+    const aEnd = tRaw > 1 - 1e-4;
+    const v0 = aEnd ? vB : vA, v1 = (aEnd || tRaw <= 1e-4) ? v0 : vB, tb = (aEnd || tRaw <= 1e-4) ? 0 : tRaw;
+    const zVis0 = zonasDe(v0, h), zVis1 = v1 === v0 ? zVis0 : zonasDe(v1, h);
+    const en3d = !!(anim && anim.modo3d && giro3dListo(v0, zVis0) && (v1 === v0 || giro3dListo(v1, zVis1)));
+    if (anim) {
+      loadView(v0, h);
+      if (v1 !== v0) loadView(v1, h);
     }
-    // el giro no pasa a un rumbo sin cuadro listo cerca: se queda en el ultimo bueno hasta que llegue
-    // (antes seguia con un cuadro lejano deformado, y los edificios se veian estirados en diagonal)
-    if (anim && anim.t0 !== null) {
-      if (anim.cut) anim.t0 = now - anim.el;
-      // si ya espero y paso el tiempo que tomaba el giro entero, no lo alarga: la vista final, fundida
-      else if (anim.held && now - anim.born > WAIT + anim.dur && viewReady(cur)) { anim.cut = now; anim.t0 = now - anim.el; }
-      else if (off(heading(now)) <= MAXW) anim.stuck = 0;
-      else {
-        anim.stuck = anim.stuck || now;
-        anim.held = true;
-        if (now - anim.stuck < STUCK) anim.t0 = now - (anim.el || 0);
-        if (now - anim.stuck > SKIP && viewReady(cur)) anim.cut = now;
-      }
-      anim.el = now - anim.t0;
-    }
-    let h = heading(now), base = anim && pickBase(h);
-    // los cuadros vecinos al rumbo, con las zonas que se ven a este rumbo (pudo cambiar el zoom o moverse el mapa)
-    if (anim) for (const f of anim.arc) if (angDist(f.heading, h) <= 7.5) { if (wantHi()) loadHi(f, h); else load(f); }
-    if (anim && progress(now) >= 1 && base === cur) setAnimGiro(null);  // llego: termina en la vista quieta
-    drawnOff = base ? angDist(base.heading, h) : 0;
-    good = !base ? cur : drawnOff <= MAXW ? base : good;
+    if (anim && progress(now) >= 1 && (viewReady(cur) || now - anim.born > WAIT + anim.dur + FADE)) setAnimGiro(null);  // llego: termina en la vista quieta
+    drawnOff = !anim ? 0 : en3d ? 0 : Math.min(angDist(v0.heading, h), angDist(v1.heading, h));
     // la maqueta de fondo (visor/fondo.js), si ya esta: debajo de todo (la malla queda solo fuera de Lima) y las zonas
     // recortadas por sus contornos. Mientras no, como siempre: la malla despues, sobre el negro
     const conFondo = fondoListo();
     if (conFondo) { malla(ctx, h); drawFondo(ctx, h); }
     if (!anim) drawSteady(ctx, cur);
-    else {
-      drawFrame(ctx, base, h);
-      // si la vista final llego tarde, aparece fundida sobre el ultimo cuadro de giro; y si los cuadros
-      // de giro no llegaron (anim.cut), sobre el cuadro en que se quedo esperando
-      if (anim.cut || (progress(now) >= 1 && cur.readyAt)) {
-        const a = smooth(0, FADE, now - (anim.cut || Math.max(cur.readyAt, anim.t0 + anim.dur)));
+    else if (en3d) {
+      const glCanv = render3d(view, h, dpr, v0, v1, tb, zVis0, zVis1, ensureTile);
+      if (glCanv) {
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.drawImage(glCanv, 0, 0);
+        const L = lin(h), M = mul(L, invL(v0.affine)).map(x => x * (view.z * dpr));
+        const [px, py] = fwd(v0, view.wx, view.wy), [qx, qy] = app(M, px, py);
+        setShown({ v: v0, T: [M[0], M[1], M[2], M[3], cv.width / 2 - qx, cv.height / 2 - qy],
+                   h3d: h, wx: view.wx, wy: view.wy, z: view.z, cw: cv.width, ch: cv.height, d: dpr });
+      } else {
+        drawWarped(ctx, tb >= 0.5 ? v1 : v0, h);
+      }
+      redraw();
+    } else {
+      // respaldo Canvas 2D sin motion/: mezcla suave entre las dos vistas principales vecinas
+      drawWarped(ctx, v0, h);
+      if (v1 !== v0 && tb > 1e-4 && viewReady(v1)) {
         lctx.setTransform(1, 0, 0, 1, 0, 0);
         lctx.clearRect(0, 0, layer.width, layer.height);
-        if (anim.cut) drawSteady(lctx, cur); else drawWarped(lctx, cur, h);
+        drawWarped(lctx, v1, h);
         ctx.setTransform(1, 0, 0, 1, 0, 0);
-        ctx.globalAlpha = a;
+        ctx.globalAlpha = tb;
         ctx.drawImage(layer, 0, 0);
         ctx.globalAlpha = 1;
-        if (a >= 1) setAnimGiro(null);
       }
-      if (anim) redraw();
-      else drawSteady(ctx, cur);
+      redraw();
     }
     if (!conFondo) malla(ctx, h);
     setNeedle(h);
@@ -1405,6 +1300,23 @@ import { XRAY_CAPAS, abrirRadiografia, conectarRadiografia, drawRadiografia, ini
   // proyeccion mundo (m, z en m) -> px del lienzo, con la imagen y la transformacion que se pintaron
   function projector() {
     if (!shown) return null;
+    if (shown.h3d !== undefined) {
+      const s = shown.z * shown.d, L = lin(shown.h3d);
+      const G = L.map(x => x * s);
+      const ex = shown.cw / 2 - (G[0] * shown.wx + G[2] * shown.wy);
+      const ey = shown.ch / 2 - (G[1] * shown.wx + G[3] * shown.wy);
+      const hx = 0, hy = -(Math.sqrt(det(L0)) / ISO_S * ISO_SZ) * s;
+      const R = mul(invL(L0), L), nr = Math.hypot(R[0], R[1]);
+      const C = R[0] / nr, Sn = R[1] / nr;
+      return {
+        G, ex, ey, hx, hy, unit: Math.sqrt(det(G)) / ISO_S,
+        p: (x, y, z = 0) => [G[0] * x + G[2] * y + ex + hx * z, G[1] * x + G[3] * y + ey + hy * z],
+        depth: (x, y) => (C + Sn) * x + (C - Sn) * y,
+        dir: [-(C + Sn), Sn - C],
+        facing: (nx, ny) => (C + Sn) * nx + (C - Sn) * ny < 0,
+        side: (nx, ny) => (C * nx - Sn * ny) < (Sn * nx + C * ny),
+      };
+    }
     const { v, T } = shown, A = v.affine;
     const k = Math.sqrt(det(A)) / ISO_S;
     const G = mul(T, A);
@@ -1664,75 +1576,42 @@ import { XRAY_CAPAS, abrirRadiografia, conectarRadiografia, drawRadiografia, ini
     vi = (vi + step + N) % N;
     setCur(views[vi]);
     load(cur);
-    const arc = arcFrames(h0, hAim);
-    if (hAim < h0) arc.reverse();  // se piden en el orden en que se van a ver
-    // con zoom alto bastan las zonas nitidas en pantalla; el cuadro chico completo solo con zoom bajo
-    for (const f of arc) { if (wantHi()) loadHi(f, f.heading); else load(f); }
+    const [vA0, vB0] = pairViews(h0);
+    const zonas0 = [...zonasDe(vA0, h0), ...zonasDe(vB0, h0), ...zonasDe(cur, hAim)];
+    const modo3d = giro3dListo(cur, zonas0) && giro3dListo(vA0);
+    const lo = Math.min(h0, hAim), hi = Math.max(h0, hAim);
+    for (let deg = Math.floor(lo / STEP) * STEP; deg <= Math.ceil(hi / STEP) * STEP; deg += STEP) {
+      const v = views[((Math.round(deg / STEP) % N) + N) % N];
+      loadView(v, deg);
+    }
+    loadView(cur, hAim);
     const dur = DUR * Math.min(2, Math.max(0.5, Math.abs(hAim - h0) / STEP));
-    // si ya iba girando sigue sin pausa; si estaba quieto espera a tener los cuadros del tramo
-    setAnimGiro({ h0, h1: hAim, t0: moving ? now : null, dur, born: now, arc, sig: saveData ? 0 : step });
-    lastArc = arc;
+    setAnimGiro({ h0, h1: hAim, t0: moving ? now : null, dur, born: now, modo3d });
     corta(false); anotar();
     redraw();
   }
 
-  // ---- en reposo: se suelta lo que ya no hace falta y se adelantan los dos giros vecinos ----
-  // Sin esto cada vista y cada cuadro de giro visitado se quedaba en memoria para siempre. Quedan: la
-  // vista actual y sus dos vecinas (solo los cuadros cerca de la pantalla), las partes nitidas de los
-  // dos giros vecinos y las imagenes chicas del ultimo giro hecho. Lo soltado vuelve de la cache HTTP.
+  // ---- en reposo: se suelta lo que ya no hace falta y se adelantan las dos vistas vecinas ----
   const KEEP_PAD = 0.6, IDLE = 400;
   const saveData = !!(navigator.connection && navigator.connection.saveData);  // con ahorro de datos no se adelanta
-  let idleTimer = 0, lastArc = [];
+  let idleTimer = 0;
   function idleSoon() { clearTimeout(idleTimer); idleTimer = setTimeout(tidy, IDLE); }
-  const drop = e => { e.img.gone = true; e.img.src = ""; };  // corta la descarga si seguia en curso (y sus reintentos)
+  const drop = e => { e.img.gone = true; e.img.src = ""; dropTileTex(e.img); };  // corta la descarga si seguia en curso (y sus reintentos)
   function trim(lv, h) {
     if (!lv.imgs || !lv.imgs.length) return;
     const keep = new Set(visibleTiles(lv, h, KEEP_PAD).map(t => t.file));
     for (const e of lv.imgs) if (!keep.has(e.file)) { lv.got.delete(e.file); drop(e); }
     lv.imgs = lv.imgs.filter(e => keep.has(e.file));
   }
-  // Con el mapa alejado el giro usa las imagenes chicas, una entera por rumbo. Tenerlas decodificadas son ~30 MB
-  // cada una (16 entre los dos giros vecinos), asi que solo se dejan en la cache HTTP: al girar ya no hay que
-  // bajarlas, solo decodificarlas. No dependen del lugar: cada una se baja una vez por sesion.
-  const tibios = new Set();
-  function warm(f) {
-    for (const g of [f, ...zonasDe(f, f.heading)]) {
-      if (g.imgs) continue;  // ya esta pedida de verdad
-      const url = imgUrl(g.mdir || "motion", g, g.build);
-      if (tibios.has(url)) continue;
-      tibios.add(url);
-      // igual que la pide <img> (con CORS si viene del bucket), para que caiga en la misma entrada de la cache
-      fetch(url).then(r => { if (!r.ok) throw 0; return r.blob(); }).catch(() => tibios.delete(url));
-    }
-  }
-  function tidy(adelantar = true) {  // caminando solo se suelta: adelantar giros en cada tramo del paseo seria bajar de mas
+  function tidy(adelantar = true) {  // caminando solo se suelta: adelantar vistas en cada tramo del paseo seria bajar de mas
     if (anim || vuelo || pointers.size || inercia || zoomAnim) return;  // en pleno vuelo o deslizamiento no se suelta nada: al aterrizar se vuelve a llamar
-    // adelantar cuesta datos (~8 MB al abrir), pero sin eso el primer giro en cada lugar sale en frio: espera,
-    // se detiene y acaba fundiendo a la vista final en vez de girar. Se adelanta desde el arranque, despues de lo
-    // que se esta viendo; solo se lo salta quien pide ahorro de datos
     const pre = adelantar && !saveData && viewReady(cur);
-    const hi = wantHi(), last = new Set(lastArc);
-    const near = new Set([...arcFrames(hAim - STEP, hAim), ...arcFrames(hAim, hAim + STEP)]);
-    for (const f of motion.values()) {
-      if (f.imgs && !last.has(f) && !(f === relleno && !viewShown(cur))) { f.imgs.forEach(drop); f.imgs = null; f.readyAt = 0; }
-      if (near.has(f)) {
-        trim(f.hi, f.heading);
-        // las chicas (0.7 MB y ~30 MB en memoria cada una) no se guardan decodificadas: solo se bajan (warm)
-        if (pre) { if (hi) loadHi(f, f.heading); else warm(f); }
-      } else if (f.hi.imgs.length) { f.hi.imgs.forEach(drop); f.hi.imgs = []; f.hi.got.clear(); }
-    }
     views.forEach((v, i) => {
       const d = Math.min((i - vi + N) % N, (vi - i + N) % N);
       if (d > 1) { if (v.imgs) { v.imgs.forEach(drop); v.imgs = null; v.readyAt = 0; } }
-      else { trim(v, v.heading); if (d && pre) loadView(v); }
+      else { trim(v, v.heading); if (d && pre) { loadView(v); warmTileTex(v); } }
     });
-    // las zonas, igual que su cuadro de Miraflores (lo que se adelanta ya lo pidieron loadHi y loadView)
     for (const z of zonas) {
-      for (const f of z.zm.values()) {
-        if (f.imgs && !last.has(f.main)) { f.imgs.forEach(drop); f.imgs = null; f.readyAt = 0; }
-        if (near.has(f.main)) trim(f.hi, f.heading);
-        else if (f.hi.imgs.length) { f.hi.imgs.forEach(drop); f.hi.imgs = []; f.hi.got.clear(); }
-      }
       for (const v of z.zv.values()) {
         const i = views.indexOf(v.main), d = Math.min((i - vi + N) % N, (vi - i + N) % N);
         if (i < 0 || d > 1) { if (v.imgs) { v.imgs.forEach(drop); v.imgs = null; v.readyAt = 0; } }
@@ -2059,6 +1938,8 @@ import { XRAY_CAPAS, abrirRadiografia, conectarRadiografia, drawRadiografia, ini
     get persona() { return yo.on ? yo : null; }, caminar: setCaminar, setModo,
     mando(dx = 0, dy = 0, run = false) { setMandoFijo(dx || dy ? [dx, dy, !!run] : null); schedule(); },
     paint, setAnim, select, seguir, proj: () => projector(),
+    get webgl() { return estadoGiro3d(); },
+    setWebGL(on) { setWebGLActivado(on); paint(); return estadoGiro3d(); },
     // lugares: el indice, la busqueda, ir a uno por su direccion y la direccion de lo que se ve
     get lugares() { return lugares; }, buscar, encuadre, dir: () => dirAhora(),
     ir(dir) { const l = lugarDe(dir); if (l) { irA(l, false); paint(); } return l && l.slug; },

@@ -3,7 +3,7 @@
 Uso:  python render.py [data/osm_miraflores.json] --all        (las 8 vistas + manifiesto)
       python render.py [data/osm_miraflores.json] --heading 90 (una sola vista)
       python render.py --preview 384435929 [--heading 90]   (solo un recorte alrededor de ese way, en out/)
-Sale: tiles/h<rumbo>/<fila>_<col>.webp + view.json por vista, tiles/motion/m<rumbo>.webp (giro cada 5°),
+Sale: tiles/h<rumbo>/<fila>_<col>.webp + view.json por vista, tiles/mesh.bin (malla 3D),
       tiles/manifest.json con todas,
       out/full.png (la vista de rumbo 0 entera, a media escala) y out/preview_h<rumbo>.png (chica)
 
@@ -24,36 +24,60 @@ import sys
 import time
 
 import zonas
-from opciones import ARGS, HEADINGS, MOTION_HEADINGS, OUT, SRC
+import malla3d
+from opciones import ARGS, HEADINGS, OUT, SRC
+
+
+def _colgar_zonas():
+    """Actualiza el manifiesto principal (tiles/manifest.json) con las zonas ya dibujadas."""
+    main = os.path.join(zonas.ZONAS["miraflores"]["out"], "manifest.json")
+    if not os.path.exists(main):
+        return None
+    with open(main) as f:
+        mm = json.load(f)
+    mm["zones"] = []
+    for slug, z in zonas.ZONAS.items():
+        zm = os.path.join(z["out"], "manifest.json")
+        if slug == "miraflores" or not os.path.exists(zm):
+            continue
+        with open(zm) as f:
+            zd = json.load(f)
+        rel = os.path.relpath(z["out"], zonas.ZONAS["miraflores"]["out"]).replace(os.sep, "/") + "/"
+        entry = {"slug": slug, "nombre": z["nombre"], "dir": rel, "build": zd["build"], "start": zd["start"],
+                 "views": zd["views"]}
+        if "mesh" in zd:
+            entry["mesh"] = zd["mesh"]
+        mm["zones"].append(entry)
+    with open(main, "w") as f:
+        json.dump(mm, f, indent=1)
+    return mm
 
 if ARGS.all:
-    # cada vista en su propio proceso, varias a la vez; luego los cuadros de giro cada 5 grados
-    jobs = [(hd, []) for hd in HEADINGS] + [(hd, ["--motion"]) for hd in MOTION_HEADINGS]
+    # cada vista en su propio proceso, varias a la vez
+    jobs = list(HEADINGS)
     results, running = {}, []
     # cada vista usa ~1.5 GB de memoria; en una maquina con muchos nucleos y RAM, subirlo con --par
     PAR = ARGS.par or max(2, min(8, (os.cpu_count() or 4) - 2))
     print(f"{len(jobs)} procesos, {PAR} a la vez", flush=True)
     while jobs or running:
         while jobs and len(running) < PAR:
-            hd, extra = jobs.pop(0)
-            running.append((hd, extra, subprocess.Popen([sys.executable, __file__, SRC, "--heading", str(hd), *extra],
-                                                        stdout=subprocess.PIPE, text=True)))
+            hd = jobs.pop(0)
+            running.append((hd, subprocess.Popen([sys.executable, __file__, SRC, "--heading", str(hd)],
+                                                 stdout=subprocess.PIPE, text=True)))
         # el primero que termine, no el mas viejo: asi ningun lugar queda libre esperando a uno lento
-        done = next((r for r in running if r[2].poll() is not None), None)
+        done = next((r for r in running if r[1].poll() is not None), None)
         if done is None:
             time.sleep(0.1)
             continue
         running.remove(done)
-        hd, extra, p = done
+        hd, p = done
         out, _ = p.communicate()
         if p.returncode:
-            for _, _, q in running:
+            for _, q in running:
                 q.kill()
             sys.exit(f"fallo la vista {hd}")
-        if not extra:
-            print(f"rumbo {hd:3d}: {out.strip()}", flush=True)
-        results[(hd, bool(extra))] = out.strip().split(";")[0]
-    print(f"{len(MOTION_HEADINGS)} cuadros de giro")
+        print(f"rumbo {hd:3d}: {out.strip()}", flush=True)
+        results[hd] = out.strip().split(";")[0]
     if len(set(results.values())) != 1:
         sys.exit("las vistas no tienen los mismos objetos: " + repr(results))
     views = []
@@ -68,35 +92,21 @@ if ARGS.all:
     for name in os.listdir(OUT):  # cuadros sueltos de la version sin rotacion
         if name.endswith(".png"):
             os.remove(os.path.join(OUT, name))
-    motion = []
-    for hd in MOTION_HEADINGS:
-        with open(f"{OUT}/motion/m{hd}.json") as f:
-            motion.append(json.load(f))
     with open(f"{OUT}/manifest.json", "w") as f:
-        json.dump({"build": int(time.time()), "views": views, "motion": motion,
-                   "start": views[0]["start_world"]}, f, indent=1)
+        manifest = {"build": int(time.time()), "views": views,
+                    "start": views[0]["start_world"]}
+        mm_meta = malla3d.mesh_meta(OUT)
+        if mm_meta:
+            manifest["mesh"] = mm_meta
+        json.dump(manifest, f, indent=1)
     print(f"{len(views)} vistas listas")
     # la lista de todos los distritos del minimapa (va en el repo, no en tiles/): por si cambio un recuadro
     if zonas.escribir_distritos():
         print("visor/distritos.json actualizado: va en el commit")
     # el manifiesto principal (tiles/) lleva ademas las otras zonas ya dibujadas, para que el visor las ponga
     # en su lugar. Se rehace al terminar cualquier zona: asi da igual en que orden se dibujen
-    main = os.path.join(zonas.ZONAS["miraflores"]["out"], "manifest.json")
-    if os.path.exists(main):
-        with open(main) as f:
-            mm = json.load(f)
-        mm["zones"] = []
-        for slug, z in zonas.ZONAS.items():
-            zm = os.path.join(z["out"], "manifest.json")
-            if slug == "miraflores" or not os.path.exists(zm):
-                continue
-            with open(zm) as f:
-                zd = json.load(f)
-            rel = os.path.relpath(z["out"], zonas.ZONAS["miraflores"]["out"]).replace(os.sep, "/") + "/"
-            mm["zones"].append({"slug": slug, "nombre": z["nombre"], "dir": rel, "build": zd["build"], "start": zd["start"],
-                                "views": zd["views"], "motion": zd["motion"]})
-        with open(main, "w") as f:
-            json.dump(mm, f, indent=1)
+    mm = _colgar_zonas()
+    if mm is not None:
         print(f"manifiesto principal: {len(mm['zones'])} zona(s) mas: {[z['slug'] for z in mm['zones']]}")
         # la maqueta de fondo: el puntero a maqueta.py y los contornos de cada zona (contornos.py), que no salen
         # de este manifiesto y se perderian al rehacerlo. Una zona nueva necesita ademas rehacer la maqueta
@@ -107,3 +117,13 @@ if ARGS.all:
     sys.exit(0)
 
 import motor  # noqa: E402,F401  una sola vista: todo el dibujo esta en motor.py
+if ARGS.mesh:
+    mpath = os.path.join(OUT, "manifest.json")
+    mm_meta = malla3d.mesh_meta(OUT)
+    if mm_meta and os.path.exists(mpath):
+        with open(mpath) as f:
+            zm = json.load(f)
+        zm["mesh"] = mm_meta
+        with open(mpath, "w") as f:
+            json.dump(zm, f, indent=1)
+        _colgar_zonas()
