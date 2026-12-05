@@ -2090,7 +2090,7 @@ import { iniciarGiro3d, setWebGLActivado, webglDisponible, giro3dListo, setGiro3
     // para las pruebas (pruebas/): lo que fallo desde que abrio la pagina; si la vista esta quieta y completa;
     // cuantos parapentes estan en el aire; si un movil esta en una zona que se simula (las que no se ven, no)
     get errores() { return window.__errores || []; },
-    listo: () => !!scene && !anim && !vuelo && !inercia && !zoomAnim && !viajando() && !!cur.readyAt && viewShown(cur) && shown?.v === cur && fondoCompleto(hAim),
+    listo: () => !!scene && integrada && !anim && !vuelo && !inercia && !zoomAnim && !viajando() && !!cur.readyAt && viewShown(cur) && shown?.v === cur && fondoCompleto(hAim),
     get volando() { return parapentes.filter(enElAire).length; },
     viva: o => { refrescarVivas(); return !!viva(o); },
     // el transito (visor/transito.js): las cuentas (trabados, salidas, enRojo), los semaforos, sus postes y la luz de cada grupo,
@@ -2147,6 +2147,7 @@ import { iniciarGiro3d, setWebGLActivado, webglDisponible, giro3dListo, setGiro3
   });
 
   // la escena (edificios, calles, senderos) llega despues del primer cuadro: no retrasa el mapa
+  let integrada = false;  // la ultima tanda de la integracion ya corrio (lo mira tinyLima.listo)
   const sceneUrl = `${BASE}scene.json?b=${m.build}`;
   const escenaMira = getJSON(sceneUrl).catch(() => new Promise(r => setTimeout(r, 2000)).then(() => getJSON(sceneUrl)));
   // la de cada zona (publicada por contenido en c/, o en tiles/z/<zona>/): si no llega, la zona se ve igual, sin fichas
@@ -2191,15 +2192,32 @@ import { iniciarGiro3d, setWebGLActivado, webglDisponible, giro3dListo, setGiro3
     select({ kind: "m", item: crearPostal({ x: dir0.pin[0], y: dir0.pin[1], z: dir0.pin[2], text: dir0.nota }) }, true);
   }
   anotar();  // la direccion queda como el visor la entendio (sin lo que sobraba)
-  escena.then(sc => {
+  // Integrar la escena es lo mas caro del arranque (el indice de lugares, y sobre todo setupScene). Va en tandas,
+  // cediendo entre una y otra, y recien con el primer mapa pintado: si las escenas llegan antes que los cuadros,
+  // no lo retrasan. Entre tandas hay estados a medias que ya existian (lugares sin escena, como al abrir con un lugar)
+  // o que se toleran: el minimapa no pinta hasta iniciarMinimapa, y listo() espera a la ultima tanda.
+  const ceder = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
+  // un cuadro presentado; con la pestana oculta no hay rAF: no se espera mas de `ms`
+  const cuadro = (ms = 250) => new Promise(r => { const t = setTimeout(r, ms); requestAnimationFrame(() => { clearTimeout(t); ceder().then(r); }); });
+  async function primerMapa() {
+    const tope = performance.now() + 3000;
+    while (arranqueOn && !document.hidden && performance.now() < tope) await cuadro();
+    if (!document.hidden) await cuadro();  // que el mapa llegue a la pantalla
+  }
+  escena.then(async sc => {
+    await primerMapa();
     try { indexar(sc, zonas); } catch (e) { setSinLugares(true); console.error("lugares", e); }  // sin indice no hay buscador, pero si autos y fichas
+    await ceder();
     setupScene(sc); setupFiestas(sc); lastNow = performance.now(); schedule();
     try { iniciarAeropuerto(sc); } catch (e) { console.error("aeropuerto", e); }  // los aviones simulados (sin scene.aero, nada)
-    try { iniciarMinimapa(sc, [{ slug: "miraflores", nombre: "Miraflores", start: m.start }, ...zonas.map(z => ({ slug: z.slug, nombre: z.nombre, start: z.start }))]); }
-    catch (e) { console.error("minimapa", e); }
     iniciarViaje(sc).catch(e => console.error("viaje", e));  // necesita las calles: la altura del carril sale de ahi
     irPendiente(false);
     if (busca.open) listar();
+    // el minimapa arma su base (todos los edificios de la zona) en su primer pintado: despues del primer cuadro con moviles
+    await cuadro();
+    try { iniciarMinimapa(sc, [{ slug: "miraflores", nombre: "Miraflores", start: m.start }, ...zonas.map(z => ({ slug: z.slug, nombre: z.nombre, start: z.start }))]); }
+    catch (e) { console.error("minimapa", e); }
+    integrada = true;
   }).catch(e => {
     pendiente = ""; setSinLugares(!lugares);
     if (busca.open) listar();
