@@ -1,15 +1,17 @@
 // El minimapa: la zona entera en chico, en una esquina, con el recuadro de lo que se ve. Un clic o un
 // arrastre ahi lleva la vista a ese punto; la lista de arriba salta (volando) de una zona a otra.
 // Se dibuja con la misma proyeccion que el mapa (lin(h), sin alturas), asi que gira con el y el recuadro
-// de la pantalla es siempre un rectangulo derecho. El dibujo de fondo se guarda y solo se rehace si cambia
-// el rumbo, la zona o el tamano; en cada cuadro se pega y encima va el recuadro. Debajo de la zona va la maqueta
+// de la pantalla es siempre un rectangulo derecho. El dibujo de fondo (la base) se guarda por zona y por rumbo
+// quieto: volver a un rumbo ya visto es pegar su base, y encima va el recuadro. Mientras el mapa gira no se
+// redibuja la zona en cada rumbo: se pega la base guardada del rumbo mas cercano, llevada al rumbo de ahora con
+// una transformacion (ver girada()); al llegar va la base exacta. Debajo de la zona va la maqueta
 // de fondo (fondo.js), como en el mapa grande: el recuadro girado no llena el minimapa y sus esquinas no quedan negras.
 // La lista trae todos los distritos de zonas.py (viewer/distritos.json): los que todavia no se dibujaron se
 // ven solo en la maqueta, con su recuadro marcado.
 // En Navidad, un punto rojo marca a Papa Noel; si va por otra zona, una flecha roja en el borde apunta hacia el.
 // Como se mueve, live() llama a vivoMinimapa en cada cuadro y se repinta solo si el punto cambio de lugar.
 import { T } from "./idioma.js";
-import { invL, app } from "./proyeccion.js";
+import { invL, app, mul } from "./proyeccion.js";
 import { dpr } from "./estado.js";
 import { $, NEON } from "./lienzos.js";
 import { fondoListo, fondoEnMini, miniFaltan } from "./fondo.js";
@@ -21,18 +23,27 @@ let H = null;
 export function conectarMinimapa(h) { H = h; }
 
 const caja = $("mini"), cv = $("minic"), g = cv.getContext("2d"), zonasEl = $("minizonas"), plegar = $("miniplegar");
-const base = document.createElement("canvas"), bg = base.getContext("2d");
+// las bases guardadas: "zona|rumbo" -> { cv, M, h, zi, faltan }. cv es el dibujo exacto de ese rumbo, M la matriz
+// con que se hizo y faltan los cuadros de la maqueta que no habian llegado al dibujarla (0: completa; -1: sin maqueta)
+const bases = new Map(), MAX_BASES = 24;
+const suelto = document.createElement("canvas");  // la base de un rumbo de paso (girando): no se guarda
+let actual = suelto;  // lo que pega encima(): la base del rumbo quieto, o `suelto`
+let hechas = "";      // el tamano y la maqueta con que se hicieron las bases guardadas
+let fondoDe = "";     // de que base es la lista de cuadros de la maqueta que lleva fondo.js (la de su ultima llamada)
+let sucio = true;     // algo cambio (tamano, plegado, la lista): las bases guardadas ya no sirven
 let ZS = [];          // las zonas con recuadro: { slug, nombre, start, bbox, dibujada, c: centro, k: escala con el rumbo de ahora }
 let scRef = null;      // referencia a scene.json para armar capas por zona bajo demanda (evita bloquear al abrir)
-let clave = "", W = 0, Hh = 0, zi = 0, listo = false;
-let faltan = -1;      // cuadros de la maqueta que el dibujo de fondo todavia espera (-1: sin maqueta)
+let W = 0, Hh = 0, zi = 0, listo = false;
 let lista = null;     // el <select> de zonas
 let arrastre = null;  // el puntero que esta moviendo la vista desde el minimapa
 let ultH = null, marca = "";  // el rumbo del ultimo pintado y donde quedo la marca de Papa Noel (para no repintar de mas)
 
 const MAYOR = new Set(["motorway", "trunk", "primary", "busway"]), MEDIA = new Set(["secondary", "tertiary", "motorway_link", "primary_link"]);
 
-const ring = (P, p) => { P.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) P.lineTo(p[i], p[i + 1]); P.closePath(); };
+// un contorno, sin closePath: estos trazos solo se rellenan y fill() cierra cada tramo por su cuenta (salen los
+// mismos pixeles). Con closePath, armar un Path2D de miles de tramos crece al cuadrado en Chrome: los 14 mil
+// edificios de una zona tardaban ~750 ms en el primer pintado, y asi ~3 ms
+const ring = (P, p) => { P.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) P.lineTo(p[i], p[i + 1]); };
 const dentro = (b, x, y) => x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3];
 
 // todos los distritos de zonas.py, en metros (los escribe zonas.py; va en el repo y no en tiles/, asi el sitio
@@ -57,7 +68,7 @@ export function iniciarMinimapa(sc, zonas) {
     const z = ZS[zi];
     ZS.push(...mas);
     zi = ZS.indexOf(z);
-    armarLista(); clave = ""; H.redraw();
+    armarLista(); sucio = true; H.redraw();
   }).catch(e => console.error("minimapa: distritos", e));
   listo = true;
   let plegado = matchMedia("(max-width: 600px)").matches;
@@ -96,7 +107,7 @@ function ponerPlegado(on, guardar = true) {
   const t = on ? T("Mostrar el minimapa", "Show the minimap") : T("Ocultar el minimapa", "Hide the minimap");
   plegar.setAttribute("aria-label", t); plegar.title = t;
   if (guardar) try { localStorage.setItem("tinyLima.minimapa", on ? "0" : "1"); } catch {}
-  clave = ""; medir(); H.redraw();
+  sucio = true; medir(); H.redraw();
 }
 plegar.onclick = () => ponerPlegado(!caja.classList.contains("plegado"));
 
@@ -165,13 +176,15 @@ function capasDe(z) {
   };
 }
 
-function dibujarBase(z, M, h) {
+// la base exacta de un rumbo, en el lienzo `base`. Devuelve cuantos cuadros de la maqueta faltaban (-1: sin maqueta)
+function dibujarBase(base, z, M, h) {
   base.width = cv.width; base.height = cv.height;
+  const bg = base.getContext("2d");
   const [a, b, c, d] = M, [ex, ey] = aMini(z, M, 0, 0);
   bg.setTransform(1, 0, 0, 1, 0, 0);
   bg.fillStyle = "#0e0d13"; bg.fillRect(0, 0, base.width, base.height);
   // alrededor del recuadro, la maqueta (mientras no llega, o con ?sinfondo, queda el negro)
-  faltan = fondoEnMini(bg, M, z.c, [W / 2, Hh / 2], h, dpr, z.dibujada ? z.bbox : null);
+  const faltan = fondoEnMini(bg, M, z.c, [W / 2, Hh / 2], h, dpr, z.dibujada ? z.bbox : null);
   const enMetros = () => bg.setTransform(dpr * a, dpr * b, dpr * c, dpr * d, dpr * ex, dpr * ey);
   enMetros();
   if (!z.dibujada) {  // sin dibujar: la maqueta y el recuadro que se dibujara, en linea punteada
@@ -180,7 +193,7 @@ function dibujarBase(z, M, h) {
     bg.setTransform(dpr, 0, 0, dpr, 0, 0);
     bg.lineWidth = 3; bg.strokeStyle = "rgba(14, 13, 19, .75)"; bg.stroke();
     bg.setLineDash([4, 3]); bg.lineWidth = 1.2; bg.strokeStyle = "#ece6cc"; bg.stroke(); bg.setLineDash([]);
-    return;
+    return faltan;
   }
   // el recuadro de la zona: lo que queda bajo la meseta (playa y mar) va de mar.
   const [x0, y0, x1, y1] = z.bbox, C = capasDe(z);
@@ -200,6 +213,56 @@ function dibujarBase(z, M, h) {
     bg.lineWidth = w; bg.lineCap = bg.lineJoin = "round"; bg.strokeStyle = color; bg.stroke();
   }
   bg.restore();
+  return faltan;
+}
+
+// la base de un rumbo quieto: se dibuja una vez y se guarda. Si la maqueta no habia llegado entera se rehace
+// cuando llegan mas cuadros (o si la lista de fondo.js ya es de otra base y no se sabe)
+// La clave lleva el rumbo tal cual (360 no es 0): el redondeo de los senos corre el dibujo un pixel entre uno y otro
+const claveDe = (i, h) => `${i}|${h.toFixed(2)}`;
+function guardada(z, M, h) {
+  const k = claveDe(zi, h);
+  let e = bases.get(k);
+  if (!e || (e.faltan > 0 && (fondoDe !== k || miniFaltan() < e.faltan))) {
+    e = e || { cv: document.createElement("canvas") };
+    e.M = M; e.h = ((h % 360) + 360) % 360; e.zi = zi;
+    e.faltan = dibujarBase(e.cv, z, M, h);
+    fondoDe = k;
+  }
+  bases.delete(k); bases.set(k, e);  // la ultima usada, al final: se sueltan las mas viejas
+  for (const v of bases.keys()) { if (bases.size <= MAX_BASES) break; bases.delete(v); }
+  return e;
+}
+
+// la base de un rumbo de paso (girando), sin redibujar la zona: la maqueta va exacta, como siempre, y dentro del
+// recuadro de la zona se pega la base guardada `e` (la de un rumbo quieto cercano), llevada de su matriz a la de
+// ahora. Las dos tienen el centro de la zona en el centro del minimapa, asi que es una transformacion lineal
+// alrededor de ese punto. No es el dibujo exacto (las calles se deforman un poco): dura lo que dura el giro
+function girada(z, M, h, e) {
+  if (suelto.width !== cv.width || suelto.height !== cv.height) { suelto.width = cv.width; suelto.height = cv.height; }
+  const g2 = suelto.getContext("2d");
+  g2.setTransform(1, 0, 0, 1, 0, 0);
+  g2.fillStyle = "#0e0d13"; g2.fillRect(0, 0, suelto.width, suelto.height);
+  fondoEnMini(g2, M, z.c, [W / 2, Hh / 2], h, dpr, z.bbox); fondoDe = "";
+  const [a, b, c, d] = M, [ex, ey] = aMini(z, M, 0, 0), [x0, y0, x1, y1] = z.bbox;
+  g2.save();
+  g2.setTransform(dpr * a, dpr * b, dpr * c, dpr * d, dpr * ex, dpr * ey);
+  g2.beginPath(); g2.rect(x0, y0, x1 - x0, y1 - y0); g2.clip();
+  const A = mul(M, invL(e.M)), cx = dpr * W / 2, cy = dpr * Hh / 2;
+  g2.setTransform(A[0], A[1], A[2], A[3], cx - A[0] * cx - A[2] * cy, cy - A[1] * cx - A[3] * cy);
+  g2.imageSmoothingEnabled = true;
+  g2.drawImage(e.cv, 0, 0);
+  g2.restore();
+}
+// la base guardada de esta zona con el rumbo mas cercano a h
+function cercana(h) {
+  let mejor = null, md = Infinity;
+  for (const e of bases.values()) {
+    if (e.zi !== zi) continue;
+    const dd = Math.abs((((e.h - h) % 360) + 540) % 360 - 180);
+    if (dd < md) { md = dd; mejor = e; }
+  }
+  return mejor;
 }
 
 // lo llama frame() en cada pintado del fondo, con el rumbo que se dibujo
@@ -208,22 +271,33 @@ export function pintarMinimapa(h) {
   const w = cv.clientWidth, hh = cv.clientHeight;
   if (!w || !hh) return;
   if (w !== W || hh !== Hh || cv.width !== Math.round(w * dpr)) {
-    W = w; Hh = hh; cv.width = Math.round(w * dpr); cv.height = Math.round(hh * dpr); clave = "";
+    W = w; Hh = hh; cv.width = Math.round(w * dpr); cv.height = Math.round(hh * dpr); sucio = true;
   }
+  // las bases guardadas valen para un tamano y una maqueta (cuando llega la maqueta se rehacen)
+  const con = `${cv.width}x${cv.height}|${fondoListo()}`;
+  if (sucio || con !== hechas) { bases.clear(); hechas = con; sucio = false; }
   if (!arrastre) zi = zonaVista();  // arrastrando no se cambia de zona bajo el dedo
   const z = ZS[zi];
+  // el rumbo en que termina el giro: heading() con una hora muy lejana (sin giro, el de ahora). Girando, la zona no
+  // se redibuja en cada rumbo de paso: se dibuja una vez la base del rumbo de llegada (que al llegar ya esta lista)
+  // y se pega girada la guardada mas cercana. Una zona sin dibujar es solo maqueta: va exacta siempre
+  const hFin = H.heading(1e15), quieto = !(Math.abs(hFin - h) > 1e-6);
+  if (!quieto && z.dibujada && !bases.has(claveDe(zi, hFin))) { escala(z, hFin); guardada(z, matriz(z, hFin), hFin); }
   escala(z, h);
   const M = matriz(z, h);
-  // se rehace tambien cuando llega la maqueta o alguno de sus cuadros que faltaban
-  const k = `${zi}|${h.toFixed(2)}|${cv.width}x${cv.height}|${fondoListo()}`;
-  if (k !== clave || (faltan > 0 && miniFaltan() < faltan)) { clave = k; dibujarBase(z, M, h); }
+  if (quieto) actual = guardada(z, M, h).cv;
+  else {
+    const e = z.dibujada && cercana(h);
+    if (e) girada(z, M, h, e); else { dibujarBase(suelto, z, M, h); fondoDe = ""; }
+    actual = suelto;
+  }
   if (lista && lista.value !== String(zi)) lista.value = zi;
   ultH = h;
   encima(z, M);
 }
 
 // lo llama live() en cada cuadro: si Papa Noel se movio (o aparecio, o se fue) en el minimapa, se repinta
-// lo de encima con el rumbo del ultimo pintado (el fondo guardado no cambia)
+// lo de encima con el rumbo del ultimo pintado (la base no cambia)
 export function vivoMinimapa() {
   if (!listo || ultH === null || caja.classList.contains("plegado") || !W) return;
   const z = ZS[zi];
@@ -248,7 +322,7 @@ function dondePapaNoel(z, M) {
 
 function encima(z, M) {
   g.setTransform(1, 0, 0, 1, 0, 0);
-  g.drawImage(base, 0, 0);
+  g.drawImage(actual, 0, 0);
   // el recuadro de la pantalla: en el minimapa mide la pantalla por k / zoom (la misma lin, otra escala)
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   const [cx, cy] = aMini(z, M, H.view.wx, H.view.wy), f = z.k / H.view.z;
