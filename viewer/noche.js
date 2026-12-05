@@ -514,7 +514,8 @@ function drawBeams(P, now, level) {
   for (const o of cars) {
     if (!viva(o)) continue;
     const z = o.z || 0, [sx, sy] = P.p(o.x, o.y, z);
-    if (sx < -m || sx > W + m || sy < -m || sy > H + m || hiddenTiny(P, o, P.depth(o.x, o.y))) continue;
+    // de lejos drawMovers ya lo probo en este cuadro (mismo proyector, mismo punto): se usa su respuesta
+    if (sx < -m || sx > W + m || sy < -m || sy > H + m || (o._hP === P ? o._h : hiddenTiny(P, o, P.depth(o.x, o.y)))) continue;
     const lz = z + (o.luz || (o.bus ? 0.9 : 0.65)), hw = o.wid / 2 - 0.3, [v0, v1] = o.ven || [1.8, 2.7];
     // cada cuerpo: [x, y, angulo, largo, lleva faros, lleva luces traseras]; el articulado tiene dos
     const parts = o.metro ? [[o.head.x, o.head.y, o.ang, ART.front, true, false], [o.rx, o.ry, o.rang, ART.rear, false, true]]

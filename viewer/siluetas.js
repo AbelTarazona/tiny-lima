@@ -35,14 +35,82 @@ export function armarRejilla(x0, y0, x1, y1) {
   GX0 = x0 - 150; GY0 = y0 - 150;
   GNX = Math.ceil((x1 - x0 + 300) / CELL); GNY = Math.ceil((y1 - y0 + 300) / CELL);
   grid = Array.from({ length: GNX * GNY }, () => []);
+  topB = new Float64Array(GNX * GNY).fill(-Infinity); topT = new Float64Array(GNX * GNY).fill(-Infinity);
+  gOver = gRad = gSuelto = 0; gExacto = true;
 }
+// Lo que gridRay necesita saber de lo registrado. Por celda: hasta donde llega el edificio mas alto (topB) y la copa
+// mas alta (topT). En toda la rejilla: cuanto se sale un prisma de la caja con que se registro su edificio (gOver:
+// los prismas extra a veces vuelan fuera del contorno), el radio del arbol mas ancho (gRad) y lo mas lejos que
+// queda el centro de un arbol del borde de su caja (gSuelto). Si algo no se deja medir, gridRay recorre todo
+let topB = new Float64Array(1).fill(-Infinity), topT = new Float64Array(1).fill(-Infinity);
+let gOver = 0, gRad = 0, gSuelto = 0, gExacto = true;
 export function gridAdd(o, x0, y0, x1, y1) {
-  for (let j = gcy(y0); j <= gcy(y1); j++) for (let i = gcx(x0); i <= gcx(x1); i++) grid[j * GNX + i].push(o);
+  const arbol = o.kind === "t";
+  let top = NaN;
+  if (arbol) {
+    top = o.z + o.h;
+    gRad = Math.max(gRad, o.r); gSuelto = Math.max(gSuelto, o.x - x0, x1 - o.x, o.y - y0, y1 - o.y);
+  } else if (o.prisms) {
+    top = o.top;
+    for (const pr of o.prisms) {
+      if (!(pr.z1 <= top)) top = pr.z1;
+      const p = pr.p;
+      for (let i = 0; i < p.length; i += 2) gOver = Math.max(gOver, x0 - p[i], p[i] - x1, y0 - p[i + 1], p[i + 1] - y1);
+    }
+  }
+  if (!(top > -Infinity && top < Infinity && gOver + gRad + gSuelto < Infinity)) gExacto = false;
+  const tops = arbol ? topT : topB;
+  for (let j = gcy(y0); j <= gcy(y1); j++) for (let i = gcx(x0); i <= gcx(x1); i++) {
+    const k = j * GNX + i;
+    grid[k].push(o);
+    if (top > tops[k]) tops[k] = top;
+  }
 }
 export function gridQuery(x0, y0, x1, y1, fn) {
   stamp++;
   for (let j = gcy(y0); j <= gcy(y1); j++) for (let i = gcx(x0); i <= gcx(x1); i++)
     for (const o of grid[j * GNX + i]) if (o._s !== stamp) { o._s = stamp; fn(o); }
+}
+// el menor t en que la recta (px, py) + t·(dx, dy) esta dentro de la caja, o Infinity si no pasa por ella
+function tEntra(px, py, dx, dy, xa, ya, xb, yb) {
+  let t0 = -Infinity, t1 = Infinity;
+  if (dx > 1e-12 || dx < -1e-12) {
+    const u = (xa - px) / dx, v = (xb - px) / dx;
+    if (u < v) { t0 = u; t1 = v; } else { t0 = v; t1 = u; }
+  } else if (px < xa || px > xb) return Infinity;
+  if (dy > 1e-12 || dy < -1e-12) {
+    const u = (ya - py) / dy, v = (yb - py) / dy, lo = u < v ? u : v, hi = u < v ? v : u;
+    if (lo > t0) t0 = lo;
+    if (hi < t1) t1 = hi;
+  } else if (py < ya || py > yb) return Infinity;
+  return t0 <= t1 ? t0 : Infinity;
+}
+// Como gridQuery sobre la misma caja, pero para lo que puede tapar a un punto: el rayo de vista sale de (px, py) a
+// la altura zp y avanza (dx, dy) por cada 1.2 m que sube. Solo entra a las celdas donde puede haber algo que lo
+// tape, y fn corta el recorrido devolviendo true. De las celdas de la caja se salta, sin cambiar el resultado:
+// - edificios: un prisma solo toca al rayo en un punto del rayo que cae dentro de su contorno, o sea a no mas de
+//   gOver de la caja registrada del edificio, y ahi el rayo va por debajo de su tope. Si el rayo pasa a mas de
+//   gOver de la celda, o llega a esa distancia ya mas alto que todo edificio de la celda, ninguno de ahi lo toca.
+// - arboles: la copa se prueba en pantalla contra el punto, que es donde se proyecta todo el rayo; el punto del
+//   rayo a la altura de la copa queda a menos de ka·radio + kb del arbol (ka y kb: metros por px de la elipse y de
+//   su medio pixel de holgura, los da quien llama; Infinity si no los sabe). Misma cuenta, con topT.
+// Empieza por el lado del punto, que es donde casi siempre esta lo que lo tapa
+export function gridRay(x0, y0, x1, y1, px, py, zp, dx, dy, ka, kb, fn) {
+  stamp++;
+  const i0 = gcx(x0), i1 = gcx(x1), j0 = gcy(y0), j1 = gcy(y1);
+  const wb = gExacto ? gOver + 1e-3 : Infinity, wt = gExacto && ka < Infinity ? ka * gRad + kb + gSuelto + 1e-3 : Infinity;
+  for (let a = j1 - j0; a >= 0; a--) {
+    const j = dy < 0 ? j0 + a : j1 - a;
+    const ya = j === 0 ? -Infinity : GY0 + j * CELL, yb = j === GNY - 1 ? Infinity : GY0 + (j + 1) * CELL;
+    for (let b = i1 - i0; b >= 0; b--) {
+      const i = dx < 0 ? i0 + b : i1 - b, k = j * GNX + i, cel = grid[k];
+      if (!cel.length) continue;
+      const xa = i === 0 ? -Infinity : GX0 + i * CELL, xb = i === GNX - 1 ? Infinity : GX0 + (i + 1) * CELL;
+      if (!(zp + 1.2 * tEntra(px, py, dx, dy, xa - wb, ya - wb, xb + wb, yb + wb) <= topB[k] + 1e-6)
+        && !(zp + 1.2 * tEntra(px, py, dx, dy, xa - wt, ya - wt, xb + wt, yb + wt) <= topT[k] + 1e-6)) continue;
+      for (let q = 0; q < cel.length; q++) { const o = cel[q]; if (o._s !== stamp) { o._s = stamp; if (fn(o)) return; } }
+    }
+  }
 }
 
 // ---- siluetas (para borrar lo que tapan) ----

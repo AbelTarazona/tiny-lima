@@ -5,7 +5,7 @@ import { ISO_S, PLAT, TINY_PPM, animOn, dpr } from "./estado.js";
 import { PLATO, maxTop, onGround, onPlat } from "./terreno.js";
 import { clamp01, lift, rgb } from "./util.js";
 import { drawFountain, drawFountainTiny, fountainBox, fountains } from "./piletas.js";
-import { drawOccluded, gridQuery, overlap, rayPrism, treeBox } from "./siluetas.js";
+import { drawOccluded, gridQuery, gridRay, overlap, rayPrism, treeBox } from "./siluetas.js";
 import { drawSurferTiny, surfers, drawSurfer } from "./mar.js";
 import { drawParapente, drawParapenteTiny, enElAire, parapentes } from "./parapentes.js";
 import { drawYo, yo } from "./caminar.js";
@@ -345,18 +345,26 @@ export function hiddenTiny(P, o, d) {
   if (low && PLAT) { const t = -zp / 1.2; if (onPlat(o.x + dx * t, o.y + dy * t)) return true; }
   const T = Math.max(0, (maxTop - zp) / 1.2), ex = o.x + dx * T, ey = o.y + dy * T;
   const [sx, sy] = P.p(o.x, o.y, zp);
+  // cuantos metros puede alejarse del rayo un arbol cuya copa tape al punto: lo que mide en el mundo un px de
+  // pantalla en la peor direccion (1 / el menor valor singular de G). Vale si todo el rayo se proyecta en un punto
+  let ka = Infinity, kb = Infinity;
+  const G = P.G;
+  if (G && Math.abs(G[0] * dx + G[2] * dy + 1.2 * P.hx) + Math.abs(G[1] * dx + G[3] * dy + 1.2 * P.hy) < 1e-7) {
+    const f = G[0] * G[0] + G[1] * G[1] + G[2] * G[2] + G[3] * G[3], det = Math.abs(G[0] * G[3] - G[1] * G[2]);
+    const inv = Math.sqrt((f + Math.sqrt(Math.max(0, f * f - 4 * det * det))) / 2) / det;
+    if (inv < 1e9) { ka = ISO_S * P.unit * inv; kb = 0.5 * inv; }
+  }
   let hit = false;
-  gridQuery(Math.min(o.x, ex) - 5, Math.min(o.y, ey) - 5, Math.max(o.x, ex) + 5, Math.max(o.y, ey) + 5, b => {
-    if (hit) return;
+  gridRay(Math.min(o.x, ex) - 5, Math.min(o.y, ey) - 5, Math.max(o.x, ex) + 5, Math.max(o.y, ey) + 5, ox, oy, zp, dx, dy, ka, kb, b => {
     if (b.kind === "t") {
-      if (!(low || b.z > -1) || P.depth(b.x, b.y) >= d) return;
+      if (!(low || b.z > -1) || P.depth(b.x, b.y) >= d) return false;
       const [cx, cy] = P.p(b.x, b.y, b.z + b.h), rx = b.r * ISO_S * P.unit + 0.5, ry = rx * 0.85;
-      if (((sx - cx) / rx) ** 2 + ((sy - cy) / ry) ** 2 < 1) hit = true;
-      return;
+      return hit = ((sx - cx) / rx) ** 2 + ((sy - cy) / ry) ** 2 < 1;
     }
-    if (b.top <= zp || (!low && b.z0 < -1) || (o.est && b.id === EST.id)) return;
+    if (b.top <= zp || (!low && b.z0 < -1) || (o.est && b.id === EST.id)) return false;
     const ps = b.prisms;
-    for (let i = 0; i < ps.length; i++) if (rayHits(ox, oy, zp, ps[i], dx, dy)) { hit = true; return; }
+    for (let i = 0; i < ps.length; i++) if (rayHits(ox, oy, zp, ps[i], dx, dy)) return hit = true;
+    return false;
   });
   return hit;
 }
@@ -490,7 +498,10 @@ export function drawMovers(P) {
   if (tiny) {
     for (let i = 0; i < visList.length; i++) {
       const { o, d } = visList[i];
-      if (!(o.est && estTapa(P, o)) && !hiddenTiny(P, o, d)) drawTiny(fctx, lift(P, o.z || 0), o);
+      if (o.est && estTapa(P, o)) continue;
+      const h = hiddenTiny(P, o, d);
+      if (o.car) { o._hP = P; o._h = h; }  // de noche drawBeams pregunta lo mismo, con este mismo proyector
+      if (!h) drawTiny(fctx, lift(P, o.z || 0), o);
     }
     return;
   }
