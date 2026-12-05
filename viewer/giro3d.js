@@ -435,15 +435,60 @@ function uploadZoneMeshAsync(gl, zone, parsed, onDone) {
   step();
 }
 
-function getTileTex(gl, img) {
+// Subir un cuadro desde su <img> cuesta 7-30 ms en el hilo principal: ahi mismo se vuelve a decodificar y se
+// convierte. Desde un ImageBitmap ya decodificado son 2-4 ms. Asi que el cuadro se pide primero como bitmap
+// (st.bmp: "pend" mientras llega, el bitmap cuando esta, "fail" si no se pudo) y se sube cuando esta listo.
+// El bitmap sale del archivo (un Blob, que el navegador ya tiene en cache), no del <img>: createImageBitmap(img)
+// hace todo el trabajo en el hilo principal (12 ms por cuadro, medido) y con un Blob decodifica fuera de el.
+// Con premultiplyAlpha "none" da los mismos pixeles que la subida directa con UNPACK_PREMULTIPLY_ALPHA_WEBGL en
+// false. A lo mas BMP_MAX a la vez: cada uno pesa ~3.7 MB. Si falla, "fail": getTileTex sube desde el <img>
+const BMP_OK = typeof createImageBitmap === "function" && typeof fetch === "function", BMP_MAX = 12;
+function pedirBitmap(img) {
+  const s = st.bmp.get(img);
+  if (s) return s;
+  // ya hay bastantes en camino: se pide en la vuelta siguiente. Los "fail" no cuentan (no pesan, y se quedan
+  // hasta que el cuadro se sube o se suelta: contados, doce fallos seguidos dejaban de pedir bitmaps)
+  let vivos = 0;
+  for (const b of st.bmp.values()) if (b !== "fail") vivos++;
+  if (vivos >= BMP_MAX) return "pend";
+  st.bmp.set(img, "pend");
+  const url = img.src, vale = () => st && !st.lost && st.bmp.get(img) === "pend" && img.src === url;
+  const falla = () => { if (vale()) st.bmp.set(img, "fail"); };
+  fetch(url, { cache: "force-cache", mode: img.crossOrigin === null ? "same-origin" : "cors",
+               credentials: img.crossOrigin === "use-credentials" ? "include" : "same-origin" })
+    .then(r => r.ok ? r.blob() : Promise.reject(r.status))
+    .then(bl => createImageBitmap(bl, { premultiplyAlpha: "none" }))
+    .then(b => {
+      if (!vale()) { b.close(); return; }  // se solto o ya se subio directo
+      st.bmp.set(img, b);
+    }, falla);
+  return "pend";
+}
+function soltarBitmap(img) {
+  const b = st.bmp.get(img);
+  if (b === undefined) return;
+  st.bmp.delete(img);
+  if (typeof b === "object") b.close();
+}
+
+// La textura de un cuadro. Con `sync` (lo de siempre) se sube ya, desde el bitmap si esta o desde la imagen. Sin
+// `sync` solo se sube si el bitmap ya llego; si no, se pide y devuelve null: el cuadro entra unos cuadros despues
+function getTileTex(gl, img, sync = true) {
   if (!st || !img || !img.complete || !img.naturalWidth) return null;
   let rec = st.texMap.get(img);
   if (rec) return rec;
+  let src = img;
+  if (BMP_OK) {
+    const b = sync ? st.bmp.get(img) : pedirBitmap(img);
+    if (b && typeof b === "object") src = b;
+    else if (!sync && b !== "fail") return null;
+  }
   const tex = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, tex);
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, img);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, src);
+  soltarBitmap(img);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
@@ -454,24 +499,49 @@ function getTileTex(gl, img) {
   return rec;
 }
 
-// sube a la GPU las texturas de los cuadros ya bajados de v, a lo mas `max` (cada una cuesta 4-24 ms en el
-// hilo principal); devuelve cuantas subio. Con max 0 solo pide la malla de la zona, que es barato
+// sube a la GPU las texturas de los cuadros ya bajados de v, a lo mas `max` (2-4 ms cada una desde su bitmap);
+// devuelve cuantas subio, o -1 si no subio ninguna pero quedan bitmaps en camino (hay que volver a llamar).
+// Con max 0 solo pide la malla de la zona, que es barato
 export function warmTileTex(v, max = Infinity) {
   if (!webglDisponible() || !v || !v.imgs) return 0;
   const ze = st.zoneMap.get(v);
   if (ze) ensureZoneMesh(ze);
-  let n = 0;
+  let n = 0, pend = 0;
   for (const e of v.imgs) {
     if (n >= max) break;
-    if (e.ready !== false && e.img && e.img.complete && e.img.naturalWidth) {
-      if (!st.texMap.has(e.img)) { getTileTex(st.gl, e.img); n++; }
+    if (e.ready !== false && e.img && e.img.complete && e.img.naturalWidth && !st.texMap.has(e.img)) {
+      if (getTileTex(st.gl, e.img, false)) n++; else pend++;
     }
   }
-  return n;
+  return n || (pend ? -1 : 0);
+}
+
+// Los cuadros de la vista v (principal o de zona) que render3d va a pedir con la camara al rumbo h: los de las
+// ventanas de los trozos de malla a la vista, que se salen de la pantalla (y de lo que baja loadView). Sirve para
+// bajarlos y calentarlos antes de girar, y para que tidy() no los suelte
+export function tilesGiro3d(view, dpr, h, v) {
+  if (!webglDisponible() || !v) return [];
+  const zone = st.zoneMap.get(v), cvW = st.canvas.width, cvH = st.canvas.height;
+  if (!zone || !zone.ready || !cvW || !cvH) return [];
+  const Lcam = st.lin(h), zoom = view.z * dpr, sz = viewsScale() * ISO_SZ;
+  const out = [], visto = new Set(), g = Math.max(16, v.grid || 16);
+  for (const ch of zone.chunks) {
+    const win = ch.winByHeading.get(v.heading);
+    if (!win || !chunkVisibleInCam(ch.bbox, view, Lcam, zoom, cvW * 0.5 + 8, cvH * 0.5 + 8, sz)) continue;
+    const [c0, r0, nc, nr] = win;
+    let idx = 0;
+    for (let r = r0; r < r0 + nr && idx < 6; r++) {
+      for (let c = c0; c < c0 + nc && idx < 6; c++, idx++) {
+        if (!visto.has(r * g + c)) { visto.add(r * g + c); out.push([r, c]); }
+      }
+    }
+  }
+  return out;
 }
 
 export function dropTileTex(img) {
   if (!st || !img) return;
+  soltarBitmap(img);
   const rec = st.texMap.get(img);
   if (!rec) return;
   st.texMap.delete(img);
@@ -659,7 +729,7 @@ export function iniciarGiro3d({ m, BASE, BUCKET, lin, views, zonas, onLoad, onLo
     locDepth, loc3d, locQuad,
     depthA, depthB, smpLinear, smpNearest, quadVao, dummyTex,
     lightDir,
-    texMap: new Map(),
+    texMap: new Map(), bmp: new Map(), tSubir: 0,
     zoneMap, zoneEntries,
     enabled: true, lost: false,
   };
@@ -806,6 +876,7 @@ function renderDepthPass(gl, fboObj, info, zonesChunks, view) {
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 }
 
+const SUBIR_MS = 5;
 function bindTileSlots(gl, viewObj, win, baseUnit, texLocs, sizeLocs, ensureTile) {
   const [c0, r0, nc, nr] = win;
   const g = Math.max(16, viewObj.grid || 16);
@@ -821,7 +892,17 @@ function bindTileSlots(gl, viewObj, win, baseUnit, texLocs, sizeLocs, ensureTile
       if (idx >= 6) break;
       const img = imgByPos.get(r * g + c);
       if (!img && ensureTile) ensureTile(viewObj, r, c);
-      const rec = img ? getTileTex(gl, img) : null;
+      // Las texturas que falten se suben aqui de a pocas (SUBIR_MS por cuadro) y sin decodificar en el hilo
+      // principal: antes subian todas juntas en el cuadro en que hacian falta (10-30 ms cada una) y el giro se
+      // trababa. Mientras llega una, el shader pinta ese pedazo con la otra vista
+      let rec = img ? st.texMap.get(img) : null;
+      if (img && !rec) {
+        if (st.tSubir < SUBIR_MS) {
+          const t0 = performance.now();
+          rec = getTileTex(gl, img, false);
+          if (rec) st.tSubir += performance.now() - t0;
+        } else if (BMP_OK) pedirBitmap(img);
+      }
       gl.activeTexture(gl.TEXTURE0 + baseUnit + idx);
       if (rec) {
         gl.bindTexture(gl.TEXTURE_2D, rec.tex);
@@ -848,6 +929,7 @@ export function render3d(view, h, dpr, vA, vB, tBlend, zonasVisA, zonasVisB, ens
   if (!st || st.lost) return null;
   const gl = st.gl, cvW = st.canvas.width, cvH = st.canvas.height;
   if (!cvW || !cvH) return null;
+  st.tSubir = 0;
 
   // juntar zonas visibles en esta vista
   const activeZones = new Set();

@@ -617,7 +617,7 @@ import { conectarFondo, iniciarFondo, fondoListo, drawFondo, recorte, ordenarFon
 import { abrirEditorEn, codificarNota, conectarPostal, crearPostal, decodificarNota, iniciarPostal, modoMarcar, puntoEn, techoLugar } from "./viewer/postal.js";
 import { conectarSonido, iniciarSonido, actualizarSonido, setSonido, setVolumen, sonidoEstado } from "./viewer/sonido.js";
 import { XRAY_CAPAS, abrirRadiografia, conectarRadiografia, drawRadiografia, iniciarRadiografia, setGemOnly, setRadiografia, xrayCapa, xrayOn } from "./viewer/radiografia.js";
-import { iniciarGiro3d, setWebGLActivado, webglDisponible, giro3dListo, setGiro3dSize, warmTileTex, dropTileTex, render3d, estadoGiro3d } from "./viewer/giro3d.js";
+import { iniciarGiro3d, setWebGLActivado, webglDisponible, giro3dListo, setGiro3dSize, warmTileTex, tilesGiro3d, dropTileTex, render3d, estadoGiro3d } from "./viewer/giro3d.js";
 (async () => {
   // ---- idioma: el HTML va en castellano (es lo que escribe marca.py y lo que leen los buscadores) y en
   // ingles se reemplaza al abrir, antes del primer cuadro. Se elige con ?lang=es|en (se guarda y se quita de
@@ -1139,13 +1139,13 @@ import { iniciarGiro3d, setWebGLActivado, webglDisponible, giro3dListo, setGiro3
     for (const z of zonasDe(v, v.heading)) steadyOne(g, z, true);  // primero: `shown` queda con el de Miraflores
     steadyOne(g, v, false);
   }
-  function steadyOne(g, v, zona) {
+  function steadyOne(g, v, zona, lim) {
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.imageSmoothingEnabled = view.z < 0.5;
     // los cuadros traen el dibujo base y aqui se amplian x v.scale sin suavizar: el look de pixel art
     const z = view.z * dpr, k = v.scale || 1, [px, py] = fwd(v, view.wx, view.wy);
     const ox = cv.width / 2 - px * z, oy = cv.height / 2 - py * z;
-    if (g === ctx) setShown({ v, T: [z, 0, 0, z, ox, oy] });
+    if (g === ctx && !lim) setShown({ v, T: [z, 0, 0, z, ox, oy] });
     // con la maqueta de fondo, solo dentro de su contorno: las esquinas negras del cuadro la taparian
     const rec = recorte(g, v, [z, 0, 0, z, ox, oy]);
     if (rec) g.setTransform(1, 0, 0, 1, 0, 0);
@@ -1153,12 +1153,53 @@ import { iniciarGiro3d, setWebGLActivado, webglDisponible, giro3dListo, setGiro3
       if (!(t.img.complete && t.img.naturalWidth)) continue;
       const x0 = Math.round(ox + t.col * v.tile_w * z), x1 = Math.round(ox + (t.col * v.tile_w + t.img.naturalWidth * k) * z);
       const y0 = Math.round(oy + t.row * v.tile_h * z), y1 = Math.round(oy + (t.row * v.tile_h + t.img.naturalHeight * k) * z);
+      const vis = x1 > 0 && y1 > 0 && x0 < cv.width && y0 < cv.height;
+      // con `lim` (llegada del giro, ver pasoLlegada) solo los que estan en pantalla y aun no se pintaron en 2D
+      // a esta escala, y a lo mas lim.n; los que quedan para otro cuadro se cuentan en lim.falta
+      if (lim) {
+        if (!vis || pint2d.get(t.img) === z) continue;
+        if (lim.n <= 0) { lim.falta++; continue; }
+        lim.n--;
+      }
       g.drawImage(t.img, x0, y0, x1 - x0, y1 - y0);
+      if (g === ctx && vis) pint2d.set(t.img, z);
     }
     if (rec) g.restore();
     // aqui solo la malla del giro 3D: subir las texturas en pleno arrastre trababa el cuadro (4-24 ms cada una,
     // una por imagen que entraba en pantalla). Se suben de a pocas con la vista quieta, ver calentar()
-    if (g === ctx) warmTileTex(v, 0);
+    if (g === ctx && !lim) warmTileTex(v, 0);
+  }
+
+  // ---- llegada del giro 3D ----
+  // La primera vez que un cuadro se pinta en 2D el navegador lo sube a la GPU (10-25 ms cada uno), y al terminar
+  // el giro la vista quieta los pintaba todos juntos: un cuadro de 80-130 ms a zoom 0.3 y de 250-570 ms a 0.15.
+  // Ese costo no se evita, se reparte: el cuadro de llegada es un cuadro 3D mas, ya en el rumbo final, que se
+  // guarda en `layer`; los siguientes pintan LLEGA_K cuadros nuevos en su sitio y los tapan con esa foto, y con
+  // todos pintados sigue la vista quieta de siempre, que ya sale barata. Si en el camino cambia la vista (arrastre,
+  // zoom, otro giro, tamano) se suelta y se pinta la vista quieta de una vez, como antes. Solo con el giro WebGL
+  const pint2d = new WeakMap();  // imagen -> escala a la que ya se pinto en #map
+  const LLEGA_K = 2, LLEGA_MS = 2500;
+  let llegada = null;  // { clave, t0 } mientras dura
+  const claveLlegada = () => [cur.heading, view.wx, view.wy, view.z, cv.width, cv.height, dpr, fondoListo()].join();
+  function calentar2d(n) {
+    const lim = { n, falta: 0 };
+    for (const z of zonasDe(cur, cur.heading)) steadyOne(ctx, z, true, lim);
+    steadyOne(ctx, cur, false, lim);
+    return n - lim.n + lim.falta;  // cuantos faltaban antes de esta pasada
+  }
+  // true si este cuadro ya quedo pintado con la foto de la llegada; false si toca la vista quieta
+  function pasoLlegada(now) {
+    if (!llegada) return false;
+    // termina en un cuadro en que ya no quedaba nada por pintar: asi la vista quieta sale sobre el lienzo limpio,
+    // igual que siempre, y no encima de cuadros recien pintados (el recorte de las zonas suaviza su borde)
+    if (llegada.v !== cur || llegada.clave !== claveLlegada() || now - llegada.t0 > LLEGA_MS || !calentar2d(LLEGA_K)) {
+      llegada = null;
+      return false;
+    }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(layer, 0, 0);
+    redraw();
+    return true;
   }
 
   // cuadro deformado al rumbo h: el suelo queda donde estaria si el mapa girara de verdad
@@ -1227,7 +1268,10 @@ import { iniciarGiro3d, setWebGLActivado, webglDisponible, giro3dListo, setGiro3
     g.globalCompositeOperation = "source-over";
   }
 
+  const MINI_MS = 48;
+  let miniT = 0;
   function frame(now) {
+    const giraba = !!anim;
     if (!enTick) pasoVista(now);
     if (vuelo) volar(now);
     rotulo();
@@ -1257,19 +1301,30 @@ import { iniciarGiro3d, setWebGLActivado, webglDisponible, giro3dListo, setGiro3
     // recortadas por sus contornos. Mientras no, como siempre: la malla despues, sobre el negro
     const conFondo = fondoListo();
     if (conFondo) { malla(ctx, h); drawFondo(ctx, h); }
-    if (!anim) drawSteady(ctx, cur);
-    else if (en3d) {
+    // el cuadro 3D en `ctx`; false si WebGL no pudo
+    const pinta3d = () => {
       const glCanv = render3d(view, h, dpr, v0, v1, tb, zVis0, zVis1, ensureTile);
-      if (glCanv) {
-        ctx.setTransform(1, 0, 0, 1, 0, 0);
-        ctx.drawImage(glCanv, 0, 0);
-        const L = lin(h), M = mul(L, invL(v0.affine)).map(x => x * (view.z * dpr));
-        const [px, py] = fwd(v0, view.wx, view.wy), [qx, qy] = app(M, px, py);
-        setShown({ v: v0, T: [M[0], M[1], M[2], M[3], cv.width / 2 - qx, cv.height / 2 - qy],
-                   h3d: h, wx: view.wx, wy: view.wy, z: view.z, cw: cv.width, ch: cv.height, d: dpr });
-      } else {
-        drawWarped(ctx, tb >= 0.5 ? v1 : v0, h);
-      }
+      if (!glCanv) return false;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.drawImage(glCanv, 0, 0);
+      const L = lin(h), M = mul(L, invL(v0.affine)).map(x => x * (view.z * dpr));
+      const [px, py] = fwd(v0, view.wx, view.wy), [qx, qy] = app(M, px, py);
+      setShown({ v: v0, T: [M[0], M[1], M[2], M[3], cv.width / 2 - qx, cv.height / 2 - qy],
+                 h3d: h, wx: view.wx, wy: view.wy, z: view.z, cw: cv.width, ch: cv.height, d: dpr });
+      return true;
+    };
+    if (anim) llegada = null;
+    if (!anim) {
+      // recien llego un giro 3D y hay varios cuadros sin pintar en 2D: empieza la llegada repartida (pasoLlegada)
+      if (giraba && en3d && v0 === cur && calentar2d(0) > LLEGA_K && pinta3d()) {
+        lctx.setTransform(1, 0, 0, 1, 0, 0);
+        lctx.globalAlpha = 1;
+        lctx.drawImage(cv, 0, 0);
+        llegada = { v: cur, clave: claveLlegada(), t0: now };
+        redraw();
+      } else if (!pasoLlegada(now)) drawSteady(ctx, cur);
+    } else if (en3d) {
+      if (!pinta3d()) drawWarped(ctx, tb >= 0.5 ? v1 : v0, h);
       redraw();
     } else {
       // respaldo Canvas 2D sin motion/: mezcla suave entre las dos vistas principales vecinas
@@ -1287,7 +1342,11 @@ import { iniciarGiro3d, setWebGLActivado, webglDisponible, giro3dListo, setGiro3
     }
     if (!conFondo) malla(ctx, h);
     setNeedle(h);
-    pintarMinimapa(h);
+    // el minimapa rehace su base con cada rumbo (hasta 26 ms): girando va a ~20 por segundo, y el rumbo final se
+    // pinta en el cuadro siguiente al de llegada, que ya carga con el primer pintado de la vista quieta
+    if (anim) { if (now - miniT >= MINI_MS) { miniT = now; pintarMinimapa(h); } }
+    else if (giraba) requestAnimationFrame(() => { if (!anim) pintarMinimapa(heading()); });
+    else pintarMinimapa(h);
     if (!anim) idleSoon();
     if (arranqueOn) avance();
     if (arranqueOn && !anim && viewReady(cur)) quitarArranque();  // ya hay mapa que mostrar
@@ -1570,6 +1629,17 @@ import { iniciarGiro3d, setWebGLActivado, webglDisponible, giro3dListo, setGiro3
     needle.style.transform = `rotate(${Math.atan2(L[2], -L[3])}rad)`;
   }
 
+  // Al terminar el giro, drawSteady pinta por primera vez en 2D los cuadros de la vista de llegada. Se adelanta su
+  // decodificacion durante el giro (decode() trabaja fuera del hilo principal); la subida a la GPU de ese primer
+  // pintado (8-19 ms por cuadro) la sigue pagando el cuadro de llegada: repartirla con toques durante el giro
+  // no dio mejora medible y le quitaba cuadros al giro
+  function prepararLlegada() {
+    for (const v of [cur, ...zonasDe(cur, hAim)]) {
+      if (!v.imgs) continue;
+      const vis = new Set(visibleTiles(v, hAim).map(t => t.file));
+      for (const e of v.imgs) if (vis.has(e.file) && drawable(e) && e.img.decode) e.img.decode().catch(() => {});
+    }
+  }
   function rotate(step) {
     const now = performance.now();
     const moving = anim && anim.t0 !== null;
@@ -1589,6 +1659,7 @@ import { iniciarGiro3d, setWebGLActivado, webglDisponible, giro3dListo, setGiro3
     loadView(cur, hAim);
     const dur = DUR * Math.min(2, Math.max(0.5, Math.abs(hAim - h0) / STEP));
     setAnimGiro({ h0, h1: hAim, t0: moving ? now : null, dur, born: now, modo3d });
+    prepararLlegada();
     corta(false); anotar();
     redraw();
   }
@@ -1599,9 +1670,28 @@ import { iniciarGiro3d, setWebGLActivado, webglDisponible, giro3dListo, setGiro3
   let idleTimer = 0;
   function idleSoon() { clearTimeout(idleTimer); idleTimer = setTimeout(tidy, IDLE); }
   const drop = e => { e.img.gone = true; e.img.src = ""; dropTileTex(e.img); };  // corta la descarga si seguia en curso (y sus reintentos)
+  // Los cuadros que el giro 3D va a usar al girar desde aqui hacia cada lado: las ventanas de los trozos de malla
+  // se salen de la pantalla, asi que loadView no los pide y trim los soltaba; se bajaban y subian a la GPU en pleno
+  // giro (7-30 ms cada uno). Con la vista quieta se anotan (pedirGiro), a varios rumbos del recorrido, para que
+  // trim los respete, y se piden al final de tidy (bajarGiro), despues de loadView: steadyOne pinta en el orden de
+  // v.imgs y, pedidos antes, cambiaban las costuras de 1 px entre cuadros de la vista quieta
+  const giroKeep = new Map(), GIRO_PASOS = [0, 1 / 3, 2 / 3, 1];
+  function pedirGiro(v, lado) {
+    if (!v.tiles) return;
+    let s = giroKeep.get(v);
+    if (!s) giroKeep.set(v, s = new Map());
+    for (const k of GIRO_PASOS) for (const [r, c] of tilesGiro3d(view, dpr, hAim + lado * STEP * k, v)) {
+      const t = v.tiles.find(o => o.row === r && o.col === c);
+      if (t) s.set(t.file, t);
+    }
+  }
+  function bajarGiro() {
+    for (const [v, s] of giroKeep) for (const t of s.values()) ensureTile(v, t.row, t.col);
+  }
   function trim(lv, h) {
     if (!lv.imgs || !lv.imgs.length) return;
     const keep = new Set(visibleTiles(lv, h, KEEP_PAD).map(t => t.file));
+    for (const f of giroKeep.get(lv)?.keys() || []) keep.add(f);
     for (const e of lv.imgs) if (!keep.has(e.file)) { lv.got.delete(e.file); drop(e); }
     lv.imgs = lv.imgs.filter(e => keep.has(e.file));
   }
@@ -1615,16 +1705,39 @@ import { iniciarGiro3d, setWebGLActivado, webglDisponible, giro3dListo, setGiro3
     const tanda = () => {
       if (anim || vuelo || pointers.size || inercia || zoomAnim) return;
       const t0 = performance.now();
+      let falta = false;  // warmTileTex da -1 si el bitmap de algun cuadro aun no llega: se vuelve en la tanda siguiente
       for (const v of vs) {
-        while (warmTileTex(v, 1)) if (performance.now() - t0 > CALOR) { calorT = setTimeout(tanda, 16); return; }
+        for (let n; (n = warmTileTex(v, 1)); ) {
+          if (n < 0) { falta = true; break; }
+          if (performance.now() - t0 > CALOR) { calorT = setTimeout(tanda, 16); return; }
+        }
       }
+      if (falta) calorT = setTimeout(tanda, 16);
     };
     tanda();
   }
   function tidy(adelantar = true) {  // caminando solo se suelta: adelantar vistas en cada tramo del paseo seria bajar de mas
     if (anim || vuelo || pointers.size || inercia || zoomAnim) return;  // en pleno vuelo o deslizamiento no se suelta nada: al aterrizar se vuelve a llamar
     const pre = adelantar && !saveData && viewReady(cur);
-    const tibias = [cur], vecinas = [];  // las texturas del giro 3D: primero las de este rumbo y sus zonas
+    const tibias = [cur], vecinas = [], zVecinas = [];  // las texturas del giro 3D: primero las de este rumbo y sus zonas
+    // d con signo: -1 la vista de la izquierda, 1 la de la derecha (con N vistas, la de enfrente no cuenta)
+    const lado = i => { const d = ((i - vi) % N + N) % N; return d === 1 ? 1 : d === N - 1 ? -1 : 0; };
+    giroKeep.clear();
+    if (pre) {
+      // las mallas 3D de las zonas que entran en pantalla a medio giro (giro3dListo las pide si faltan): si recien
+      // se pedian al girar, ese giro entero caia al respaldo 2D
+      for (const s of [-1, 1]) for (const k of GIRO_PASOS) {
+        const h = hAim + s * STEP * k;
+        for (const z of [...zonasDe(cur, h), ...zonasDe(views[(vi + s + N) % N], h)]) giro3dListo(z);
+      }
+      for (const s of [-1, 1]) pedirGiro(cur, s);
+      views.forEach((v, i) => { if (lado(i)) pedirGiro(v, lado(i)); });
+      for (const z of zonas) for (const v of z.zv.values()) {
+        const i = views.indexOf(v.main);
+        if (i === vi) for (const s of [-1, 1]) pedirGiro(v, s);
+        else if (i >= 0 && lado(i)) pedirGiro(v, lado(i));
+      }
+    }
     views.forEach((v, i) => {
       const d = Math.min((i - vi + N) % N, (vi - i + N) % N);
       if (d > 1) { if (v.imgs) { v.imgs.forEach(drop); v.imgs = null; v.readyAt = 0; } }
@@ -1634,10 +1747,12 @@ import { iniciarGiro3d, setWebGLActivado, webglDisponible, giro3dListo, setGiro3
       for (const v of z.zv.values()) {
         const i = views.indexOf(v.main), d = Math.min((i - vi + N) % N, (vi - i + N) % N);
         if (i < 0 || d > 1) { if (v.imgs) { v.imgs.forEach(drop); v.imgs = null; v.readyAt = 0; } }
-        else { trim(v, v.heading); if (!d) tibias.push(v); }
+        else { trim(v, v.heading); if (!d) tibias.push(v); else if (pre) zVecinas.push(v); }
       }
     }
-    calentar([...tibias, ...vecinas]);
+    bajarGiro();
+    // las zonas de las vistas vecinas tambien: antes nadie las calentaba y el giro subia 20-30 texturas de golpe
+    calentar([...tibias, ...vecinas, ...zVecinas]);
     ordenarFondo(hAim, KEEP_PAD, pre);  // la maqueta de fondo: igual, la vista de este rumbo y sus dos vecinas
   }
 
