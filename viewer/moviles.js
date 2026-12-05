@@ -27,23 +27,29 @@ export function boxPts(x, y, ca, sa, L, W, off = 0) {
 }
 // caja con sus caras visibles iluminadas segun el sol, y tapa; band = franjas pintadas en los costados
 export function drawBox(g, P, p, z0, z1, top, side, bands) {
-  const base = [], up = [];
-  for (let i = 0; i < 8; i += 2) { base.push(P.p(p[i], p[i + 1], z0)); up.push(P.p(p[i], p[i + 1], z1)); }
+  // las mismas llamadas al lienzo y en el mismo orden que siempre, pero sin armar listas ni repartir arreglos en
+  // cada moveTo/lineTo: con el mapa lejos se dibujan cientos de cajas por cuadro
+  const b0 = P.p(p[0], p[1], z0), b1 = P.p(p[2], p[3], z0), b2 = P.p(p[4], p[5], z0), b3 = P.p(p[6], p[7], z0);
+  const u0 = P.p(p[0], p[1], z1), u1 = P.p(p[2], p[3], z1), u2 = P.p(p[4], p[5], z1), u3 = P.p(p[6], p[7], z1);
   for (let i = 0; i < 4; i++) {
     const j = (i + 1) % 4, dx = p[2 * j] - p[2 * i], dy = p[2 * j + 1] - p[2 * i + 1], l = Math.hypot(dx, dy) || 1;
     const nx = dy / l, ny = -dx / l;
     if (!P.facing(nx, ny)) continue;
     const k = 0.7 + 0.22 * clamp01((nx * LIGHT[0] + ny * LIGHT[1]) / 0.45) + (P.side(nx, ny) ? 0.08 : 0);
+    const bi = i === 0 ? b0 : i === 1 ? b1 : i === 2 ? b2 : b3, bj = i === 0 ? b1 : i === 1 ? b2 : i === 2 ? b3 : b0;
+    const ui = i === 0 ? u0 : i === 1 ? u1 : i === 2 ? u2 : u3, uj = i === 0 ? u1 : i === 1 ? u2 : i === 2 ? u3 : u0;
     g.fillStyle = rgb(side, k);
-    g.beginPath(); g.moveTo(...base[i]); g.lineTo(...base[j]); g.lineTo(...up[j]); g.lineTo(...up[i]); g.fill();
-    for (const [za, zb, col, inset] of bands || []) {
-      const q = (t, z) => P.p(p[2 * i] + dx * t, p[2 * i + 1] + dy * t, z), t0 = inset / l, t1 = 1 - inset / l;
-      g.fillStyle = rgb(col, k);
-      g.beginPath(); g.moveTo(...q(t0, za)); g.lineTo(...q(t1, za)); g.lineTo(...q(t1, zb)); g.lineTo(...q(t0, zb)); g.fill();
+    g.beginPath(); g.moveTo(bi[0], bi[1]); g.lineTo(bj[0], bj[1]); g.lineTo(uj[0], uj[1]); g.lineTo(ui[0], ui[1]); g.fill();
+    if (bands) for (let m = 0; m < bands.length; m++) {
+      const bd = bands[m], za = bd[0], zb = bd[1], t0 = bd[3] / l, t1 = 1 - bd[3] / l;
+      const x0 = p[2 * i] + dx * t0, y0 = p[2 * i + 1] + dy * t0, x1 = p[2 * i] + dx * t1, y1 = p[2 * i + 1] + dy * t1;
+      const q0 = P.p(x0, y0, za), q1 = P.p(x1, y1, za), q2 = P.p(x1, y1, zb), q3 = P.p(x0, y0, zb);
+      g.fillStyle = rgb(bd[2], k);
+      g.beginPath(); g.moveTo(q0[0], q0[1]); g.lineTo(q1[0], q1[1]); g.lineTo(q2[0], q2[1]); g.lineTo(q3[0], q3[1]); g.fill();
     }
   }
   g.fillStyle = typeof top === "string" ? top : rgb(top);
-  g.beginPath(); g.moveTo(...up[0]); for (let i = 1; i < 4; i++) g.lineTo(...up[i]); g.fill();
+  g.beginPath(); g.moveTo(u0[0], u0[1]); g.lineTo(u1[0], u1[1]); g.lineTo(u2[0], u2[1]); g.lineTo(u3[0], u3[1]); g.fill();
 }
 function shadow(g, P, p, h) {
   // sombra: la planta y su copia corrida por el sol, unidas (envolvente convexa)
@@ -254,6 +260,32 @@ function samples(o) {
   const ca = Math.cos(o.ang) * o.len * 0.42, sa = Math.sin(o.ang) * o.len * 0.42;
   return [[o.x, o.y], [o.x + ca, o.y + sa], [o.x - ca, o.y - sa]];
 }
+// rayPrism solo puede tocar un prisma si el tramo del rayo entre las alturas del prisma pasa por la caja (en planta)
+// de su contorno: lo demas se descarta con cuatro comparaciones, sin recorrer el contorno. La caja se guarda en el
+// prisma (los contornos no cambian despues de armar la escena). Es un descarte exacto: el tramo es el mismo que arma
+// rayPrism, y EPS cubre de sobra el redondeo. Casi todos los edificios cerca de un rayo son bajos y caen aca
+const EPS = 1e-6;
+function prBox(pr) {
+  const p = pr.p;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (let i = 0; i < p.length; i += 2) {
+    if (p[i] < x0) x0 = p[i]; if (p[i] > x1) x1 = p[i];
+    if (p[i + 1] < y0) y0 = p[i + 1]; if (p[i + 1] > y1) y1 = p[i + 1];
+  }
+  pr._bx0 = x0 - EPS; pr._by0 = y0 - EPS; pr._bx1 = x1 + EPS; pr._by1 = y1 + EPS; pr._bp = p;
+}
+function rayHits(x, y, zp, pr, dx, dy) {
+  const t1 = (pr.z1 - zp) / 1.2;
+  let t0 = (pr.z0 - zp) / 1.2;
+  if (!(t0 > 0)) t0 = 0;
+  if (t1 < t0) return false;
+  if (pr._bp !== pr.p) prBox(pr);
+  const ax = x + dx * t0, bx = x + dx * t1;
+  if (ax < bx ? bx < pr._bx0 || ax > pr._bx1 : ax < pr._bx0 || bx > pr._bx1) return false;
+  const ay = y + dy * t0, by = y + dy * t1;
+  if (ay < by ? by < pr._by0 || ay > pr._by1 : ay < pr._by0 || by > pr._by1) return false;
+  return rayPrism(x, y, zp, pr, dx, dy) >= 0;
+}
 // lo que tapa a un movil: edificios que cruza su rayo de vista y arboles por delante que se le superponen
 // abajo = en la Costa Verde o bajando, fuera de la meseta: ahi tambien lo tapa el borde de la meseta
 export const isLow = (z, x, y) => z < -0.5 && !onGround(x, y);  // bajo un tablero tambien es abajo
@@ -274,10 +306,23 @@ export function occluders(P, o, bb, d) {
     if (b.top <= zp || (!low && b.z0 < -1) || (o.est && b.id === EST.id)) return;  // el estadio: ya lo vio estTapa
     for (const pr of b.prisms) {
       if (pr.z1 < zp) continue;
-      for (const [x, y] of pts) if (rayPrism(x, y, zp, pr, dx, dy) >= 0) { out.push(b); return; }
+      for (let i = 0; i < pts.length; i++) if (rayHits(pts[i][0], pts[i][1], zp, pr, dx, dy)) { out.push(b); return; }
     }
   });
   return out;
+}
+// Recorte previo, sin asignar nada: la proyeccion es afin, asi que la caja de moverBox es el centro proyectado mas o
+// menos lo que aporta el radio y el alto. Con 16 px de holgura (y el margen mas grande que usa moverBox) solo
+// descarta lo que moverBox tambien dejaria fuera de pantalla; lo que pasa se mide despues con moverBox, igual que
+// siempre. Sin esto se armaba la caja (8 puntos) de los ~4500 moviles del mapa en cada cuadro
+function lejos(P, o, W, H) {
+  const G = P.G;
+  if (!G || o.fountain || o.adorno || o.persona) return false;
+  const r = o.parapente ? 7.5 : o.poste ? 0.6 : (o.len || 1) / 2 + 1.2, top = o.parapente ? 8.5 : o.poste ? 3.7 : o.bus ? (o.alto || 3.2) + 0.2 : 2.6;
+  const z0 = o.z || 0, x = o.x, y = o.y;
+  const sx = G[0] * x + G[2] * y + P.ex + P.hx * z0, sy = G[1] * x + G[3] * y + P.ey + P.hy * z0;
+  const rx = (Math.abs(G[0]) + Math.abs(G[2])) * r + Math.abs(P.hx) * top + 16, ry = (Math.abs(G[1]) + Math.abs(G[3])) * r + Math.abs(P.hy) * top + 16;
+  return sx + rx < 0 || sx - rx > W || sy + ry < 0 || sy - ry > H;
 }
 export function moverBox(P, o) {
   if (o.fountain) return fountainBox(P, o);
@@ -296,7 +341,7 @@ export function moverBox(P, o) {
 // por debajo de TINY_PPM pixeles por metro se dibujan simplificados y la oclusion se prueba en un solo punto
 // (su centro) en vez de recortar con siluetas en un lienzo aparte; personas y gatos ocupan al menos 1 px para no perderse
 export function hiddenTiny(P, o, d) {
-  const oz = o.z || 0, low = isLow(oz, o.x, o.y), [dx, dy] = P.dir, zp = o.zp + oz;
+  const oz = o.z || 0, ox = o.x, oy = o.y, low = isLow(oz, ox, oy), dx = P.dir[0], dy = P.dir[1], zp = o.zp + oz;
   if (low && PLAT) { const t = -zp / 1.2; if (onPlat(o.x + dx * t, o.y + dy * t)) return true; }
   const T = Math.max(0, (maxTop - zp) / 1.2), ex = o.x + dx * T, ey = o.y + dy * T;
   const [sx, sy] = P.p(o.x, o.y, zp);
@@ -310,7 +355,8 @@ export function hiddenTiny(P, o, d) {
       return;
     }
     if (b.top <= zp || (!low && b.z0 < -1) || (o.est && b.id === EST.id)) return;
-    for (const pr of b.prisms) if (rayPrism(o.x, o.y, zp, pr, dx, dy) >= 0) { hit = true; return; }
+    const ps = b.prisms;
+    for (let i = 0; i < ps.length; i++) if (rayHits(ox, oy, zp, ps[i], dx, dy)) { hit = true; return; }
   });
   return hit;
 }
@@ -422,12 +468,15 @@ function drawMover(g, P, o) {
 }
 export function drawMovers(P) {
   const W = fx.width, H = fx.height, cssPpm = ISO_S * P.unit / dpr, tiny = cssPpm < TINY_PPM, chico = cssPpm < POSTE_PPM;
+  // el recorte previo vale para el proyector de la vista (afin: p = G·(x, y) + e + h·z); con otro, no se usa
+  const pre = !!P.G && P.ex === P.p(0, 0, 0)[0] && P.ey === P.p(0, 0, 0)[1];
   visList.length = 0;
   for (const f of fountains) f._vis = false;
   refrescarVivas();
   drawPublico(P);  // antes que los jugadores: esta en las gradas, detras de la cancha
   for (const arr of [cars, walkers, ambulantes, cats, surfers, parapentes, fountains, jugadores, tiny ? [] : postes, adornos]) for (const o of arr) {
     if (o.adorno ? !o.adorno.on() : !o.poste && (!viva(o) || o.fuera || (o.parapente && !enElAire(o)))) continue;  // surfistas fuera del agua y parapentes de noche
+    if (pre && lejos(P, o, W, H)) continue;
     const bb = moverBox(P, o);
     if (bb[2] < 0 || bb[0] > W || bb[3] < 0 || bb[1] > H) continue;
     pushVis(o, bb, P.depth(o.x, o.y));
