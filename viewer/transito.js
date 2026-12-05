@@ -60,8 +60,10 @@ function zonasVivas() {
   return out;
 }
 
-function graph(lines, isRoad) {
+// es un generador, como todo lo que arma setupScene (ver pasos()): cada yield es un sitio donde la tanda puede cortarse
+function* graph(lines, isRoad) {
   const nodes = new Map(), out = [];
+  let hechas = 0;
   const node = (x, y, z) => {
     const k = x + "," + y;
     let n = nodes.get(k);
@@ -69,6 +71,7 @@ function graph(lines, isRoad) {
     return n;
   };
   for (const L of lines) {
+    if (!(++hechas & 255)) yield;
     const p = L.p, ow = isRoad ? L.ow : 0, zl = L.z;  // z: altura de cada punto (bajadas y Costa Verde)
     let a = node(p[0], p[1], zl ? zl[0] : 0);
     for (let i = 2; i < p.length; i += 2) {
@@ -105,7 +108,7 @@ export function luz(sm, g) {
   const t1 = g ? t - sm.vA - AMARILLO - TODO_ROJO : t, v = g ? sm.vB : sm.vA;
   return t1 >= 0 && t1 < v ? "v" : t1 >= v && t1 < v + AMARILLO ? "a" : "r";
 }
-function armarCruces(roads) {
+function* armarCruces(roads) {
   semaforos.length = 0; postes.length = 0;
   for (const e of roads) { e.alto = null; (e.b.inc ||= []).push(e); }
   const esAv = e => AVENIDA.has(e.L.hw);
@@ -119,15 +122,20 @@ function armarCruces(roads) {
     }
     return false;
   };
+  yield;
   const cand = nodos.filter(cruce);
+  yield;
   // juntar los nodos cercanos, los pares mas cercanos primero y sin que el cruce se estire (si no, se encadenan
   // por una avenida de calzadas separadas); a distinta altura no se juntan (un puente sobre la Via Expresa)
   const raiz = cand.map((_, i) => i), grupo = cand.map(n => [n]);
   const find = i => raiz[i] === i ? i : (raiz[i] = find(raiz[i]));
   const pares = [];
-  for (let i = 0; i < cand.length; i++) for (let j = i + 1; j < cand.length; j++) {
-    const a = cand[i], b = cand[j], d = Math.hypot(a.x - b.x, a.y - b.y);
-    if (d < JUNTA && Math.abs(a.z - b.z) < 2) pares.push([d, i, j]);
+  for (let i = 0; i < cand.length; i++) {
+    if (!(i & 63)) yield;
+    for (let j = i + 1; j < cand.length; j++) {
+      const a = cand[i], b = cand[j], d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (d < JUNTA && Math.abs(a.z - b.z) < 2) pares.push([d, i, j]);
+    }
   }
   pares.sort((p, q) => p[0] - q[0]);
   const ancho = m => { let w = 0; for (const a of m) for (const b of m) w = Math.max(w, Math.hypot(a.x - b.x, a.y - b.y)); return w; };
@@ -138,18 +146,20 @@ function armarCruces(roads) {
     if (ancho(m) > ANCHO) continue;
     raiz[b] = a; grupo[a] = m;
   }
+  yield;
   const libre = sitioLibre(roads);
   const conSemaforo = new Set();
-  cand.forEach((_, i) => {
-    if (find(i) !== i) return;
+  for (let i = 0; i < cand.length; i++) {
+    if (!(i & 63)) yield;
+    if (find(i) !== i) continue;
     const C = new Set(grupo[i]);
     // solo se para al entrar al cruce: nunca en los tramos de adentro (entre las dos calzadas), o se traba
     const entran = grupo[i].flatMap(n => n.inc.filter(e => !C.has(e.a)));
-    if (!entran.length) return;
+    if (!entran.length) continue;
     // el eje A es el de la avenida mas importante que entra; lo que llega de costado va con el B
     const ref = entran.reduce((r, e) => (RANK[e.L.hw] || 1) > (RANK[r.L.hw] || 1) || ((RANK[e.L.hw] || 1) === (RANK[r.L.hw] || 1) && e.len > r.len) ? e : r);
     const g = e => Math.abs(e.ux * ref.ux + e.uy * ref.uy) >= Math.SQRT1_2 ? 0 : 1;
-    if (!entran.some(e => esAv(e) && g(e) === 0) || !entran.some(e => esAv(e) && g(e) === 1)) return;
+    if (!entran.some(e => esAv(e) && g(e) === 0) || !entran.some(e => esAv(e) && g(e) === 1)) continue;
     const vA = rnd(25, 35), vB = rnd(15, 25), ciclo = vA + vB + 2 * (AMARILLO + TODO_ROJO);
     const sm = { x: 0, y: 0, z: 0, nodos: grupo[i], entradas: entran, vA, vB, ciclo, off: rnd(0, ciclo) };
     for (const n of grupo[i]) { n.sm = sm; sm.x += n.x / C.size; sm.y += n.y / C.size; sm.z += n.z / C.size; conSemaforo.add(n); }
@@ -159,9 +169,12 @@ function armarCruces(roads) {
       if (p && !postes.some(q => q.sm === sm && Math.hypot(q.x - p.x, q.y - p.y) < 4)) postes.push({ poste: true, sm, g: g(e), tramo: e, ...p, zp: 3 });
     }
     semaforos.push(sm);
-  });
+  }
+  yield;
   // pare: una calle chica que llega a una avenida (fuera de los cruces con semaforo) para, mira y sigue
+  let vistos = 0;
   for (const n of nodos) {
+    if (!(++vistos & 1023)) yield;
     if (conSemaforo.has(n)) continue;
     const cruza = n.inc.filter(esAv);
     if (!cruza.length && !n.out.some(e => e.ok && esAv(e))) continue;
@@ -212,7 +225,19 @@ function linea(e) {
   return Math.max(Math.min(1, e.len / 2), Math.min(media + 1, 8, e.len + antes - 1));
 }
 
-export function setupScene(sc) {
+// Armar la escena lleva cerca de un segundo: va por tandas de unos TANDA ms y entre una y otra se cede el hilo con
+// `ceder` (de index.html), para que el mapa siga respondiendo. El cuerpo es pasos(): un generador que avisa con yield
+// donde se puede cortar (`yield true`: cortar ya, porque sigue una llamada larga de otro modulo que no se puede partir).
+// Mientras tanto corren cuadros: lo que se pinta o simula mira `scene`, que recien se pone al final (setScene), asi
+// que nada ve la escena a medias. Sin `ceder` corre todo de una vez.
+const TANDA = 16;
+export async function setupScene(sc, ceder) {
+  let t = performance.now();
+  for (const ya of pasos(sc)) {
+    if (ceder && (ya || performance.now() - t > TANDA)) { await ceder(); t = performance.now(); }
+  }
+}
+function* pasos(sc) {
   setEscala(sc.S, sc.SZ);
   // con zonas, la escena junta varios recuadros (unirZonas): adentro es estar en alguno; la grilla los cubre a todos
   const bbs = sc.bboxes || [sc.bbox], nz = bbs.length;
@@ -220,8 +245,12 @@ export function setupScene(sc) {
   bbIn = (x, y) => bbs.some(([X0, Y0, X1, Y1]) => x > X0 + 3 && x < X1 - 3 && y > Y0 + 3 && y < Y1 - 3);
   const X0 = Math.min(...bbs.map(b => b[0])), Y0 = Math.min(...bbs.map(b => b[1]));
   const X1 = Math.max(...bbs.map(b => b[2])), Y1 = Math.max(...bbs.map(b => b[3]));
+  yield true;
   armarRejilla(X0, Y0, X1, Y1);
+  yield true;
+  let hechos = 0;
   for (const b of sc.buildings) {
+    if (!(++hechos & 255)) yield;
     b.kind = "b";
     const p = b.p, n = p.length / 2;
     let sx = 0, sy = 0, x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -237,38 +266,50 @@ export function setupScene(sc) {
     subeTope(b.top);
     gridAdd(b, x0, y0, x1, y1);
   }
+  yield;
   const ters = (sc.terrains || [sc.terrain]).filter(t => t && t.plateau);
   if (ters.length) {
     ponerTerreno(ters);
   }
-  sc.trees = sc.trees.map(([x, y, r, h, z = 0]) => {
+  yield;
+  const trees = [];
+  for (const [x, y, r, h, z = 0] of sc.trees) {
+    if (!(trees.length & 1023)) yield;
     const t = { kind: "t", x, y, r, h, z };
     gridAdd(t, x - r, y - r, x + r, y + r);
-    return t;
-  });
+    trees.push(t);
+  }
+  sc.trees = trees;
   for (const pk of sc.parks) pk.kind = "p";
   kennedy = sc.parks.find(pk => /Kennedy/.test(pk.name));
 
   // trafico: autos por todas las calles, buses por las avenidas; el carril del Metropolitano es solo de sus articulados
-  redVial = graph(sc.roads, true);
+  yield;
+  redVial = yield* graph(sc.roads, true);
   const roads = redVial.filter(e => e.L.hw !== "busway");
-  armarCruces(roads);
+  yield;
+  yield* armarCruces(roads);
+  yield;
   const total = roads.reduce((s, e) => s + e.len, 0);
   const anyRoad = sampler(roads, e => e.len * (RANK[e.L.hw] || 1));
   const busRoads = roads.filter(e => BUSROAD.has(e.L.hw));
   const anyBus = busRoads.length ? sampler(busRoads, e => e.len) : anyRoad;
   const nCars = Math.round(Math.max(40, Math.min(150 * nz, total / 75)));
   for (let i = 0; i < nCars; i++) {
+    if (!(i & 15)) yield;
     cars.push(spawn({ car: true, len: 4.2, wid: 1.8, zp: 0.6, color: CAR_COLORS[i % CAR_COLORS.length],
                       vf: rnd(0.85, 1.12), pick: anyRoad }));
   }
   for (let i = 0; i < 7 * nz; i++) {
     cars.push(spawn({ car: true, bus: true, len: 12, wid: 2.5, zp: 1.4, vf: rnd(0.9, 1.05), pick: anyBus, laneSign: 1 }));
   }
-  setupRutas(roads, bbs);
+  yield* setupRutas(roads, bbs);
+  yield;
   setupMetro(sc, redVial.filter(e => e.L.hw === "busway"));
+  yield;
   // gente: ~38% en parques, ~45% en ejes comerciales/veredas principales, ~17% en el resto (sin invadir ciclovias)
-  const walks = graph(sc.walks.filter(w => w.hw !== "cycleway"), false);
+  const walks = yield* graph(sc.walks.filter(w => w.hw !== "cycleway"), false);
+  yield;
   const esComercial = e => !e.L.pk && (e.L.n || /^(primary|secondary|tertiary|pedestrian|living_street)$/.test(e.L.hw));
   const inPark = walks.filter(e => e.L.pk);
   const comercial = walks.filter(esComercial);
@@ -282,13 +323,16 @@ export function setupScene(sc) {
     if (r < 0.83 && comW) return comW();
     return (restoW || comW || parkW)();
   };
+  yield;
   if (parkW || comW || restoW) for (let i = 0; i < 260 * nz; i++) {
+    if (!(i & 31)) yield;
     walkers.push(spawn({ walker: true, len: 0.5, zp: 0.9, side: rnd(-0.6, 0.6), vf: rnd(0.75, 1.25), pick: pickWalk,
       shirt: SHIRTS[(Math.random() * SHIRTS.length) | 0], pants: PANTS[(Math.random() * PANTS.length) | 0],
       skin: SKIN[(Math.random() * SKIN.length) | 0], phase: Math.random() * 9 }));
   }
   // ciclistas en ciclovias (o calles tranquilas si una zona no tiene ciclovia)
-  const cycles = graph(sc.walks.filter(w => w.hw === "cycleway"), false);
+  yield;
+  const cycles = yield* graph(sc.walks.filter(w => w.hw === "cycleway"), false);
   const calm = walks.filter(e => /^(living_street|residential|pedestrian|footway)$/.test(e.L.hw));
   const bikeEdges = [...cycles];
   for (const [X0, Y0, X1, Y1] of bbs) {
@@ -296,7 +340,9 @@ export function setupScene(sc) {
     if (!cycles.some(enZona)) bikeEdges.push(...calm.filter(enZona));
   }
   const pickBike = bikeEdges.length ? sampler(bikeEdges, e => e.len) : (walks.length ? sampler(walks, e => e.len) : null);
+  yield;
   if (pickBike) for (let i = 0; i < 24 * nz; i++) {
+    if (!(i & 31)) yield;
     walkers.push(spawn({ walker: true, bike: true, len: 1.6, zp: 0.9, side: rnd(-0.4, 0.4), vf: rnd(1.8, 2.8), pick: pickBike,
       shirt: SHIRTS[(Math.random() * SHIRTS.length) | 0], pants: PANTS[(Math.random() * PANTS.length) | 0],
       skin: SKIN[(Math.random() * SKIN.length) | 0], phase: Math.random() * 9 }));
@@ -310,11 +356,17 @@ export function setupScene(sc) {
     [c.tx, c.ty] = parkPoint(kennedy, c);
     cats.push(c);
   }
+  yield;
   setupSea(sc);
+  yield true;
   setupParapentes(sc);
+  yield true;
   setupFountains(sc);
   setupPartido(sc);
+  yield;
   setupVida(sc, { walkers, cats, cars, parkPoint, bbIn });
+  yield;
+  // lo ultimo, de una vez: la escena queda puesta
   if (yo.on) setCaminar(false);
   yo.M = null; yo.Mbici = null;  // las calles por las que se camina o pedalea se arman de nuevo con la escena
   document.getElementById("caminar").setAttribute("aria-disabled", "false");
@@ -325,17 +377,20 @@ export function setupScene(sc) {
 // van por las avenidas de los buses (o, si la ruta no tiene otra, por una que no sea chica), nunca por calles chicas
 // ni por la Via Expresa. Paran un rato en las esquinas a recoger gente (no hay paraderos fijos). Ver docs/visor.md
 const DE_RUTA = e => !CHICA.has(e.L.hw) && !/busway|motorway/.test(e.L.hw);
-function setupRutas(roads, bbs) {
+function* setupRutas(roads, bbs) {
   rutas.length = 0;
   // cada zona arma las suyas aparte (empiezan en ella, a menos de 130 m de su borde), asi las de una zona no cambian
   // cuando se agrega otra al final; la semilla de cada zona es la primera mas su numero, y la numeracion sigue de una a otra
-  bbs.forEach(([X0, Y0, X1, Y1], k) => {
+  for (let k = 0; k < bbs.length; k++) {
+    const [X0, Y0, X1, Y1] = bbs[k];
+    yield;
     const dentro = (x, y) => x >= X0 && x <= X1 && y >= Y0 && y <= Y1;
     const borde = (x, y) => Math.min(x - X0, X1 - x, y - Y0, Y1 - y);
     rutas.push(...armarRutas(roads.filter(e => dentro(e.a.x, e.a.y)),
       { puede: DE_RUTA, principal: e => BUSROAD.has(e.L.hw), RANK, borde, n: 8, sem: 20251120 + k, id0: rutas.length }));
-  });
+  }
   for (const rt of rutas) {
+    yield;
     const T = TIPOS[rt.tipo], todo = sampler(rt.tramos, e => e.len), inicio = () => rt.tramos[0];
     for (let i = 0; i < rt.flota; i++) {
       const c = spawn({ car: true, bus: true, rt, tipo: T, librea: rt.librea, len: T.len, wid: T.wid, alto: T.alto,

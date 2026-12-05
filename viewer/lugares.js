@@ -22,8 +22,20 @@ export function setSinLugares(v) { sinLugares = v; }
 const porSlug = new Map(), porId = new Map();
 export const deItem = new Map();
 // corre sobre scene.json tal como llega (antes de setupScene), para poder abrir en un lugar desde el primer cuadro; zonas: las del testigo
-export function indexar(sc, zonas) {
+// Son unos 300 ms: con `ceder` (de index.html) va por tandas de unos TANDA ms y devuelve una promesa; sin el, de una vez
+// (asi lo llama quien abre con un lugar en la direccion y no puede esperar). La lista se arma aparte y se publica al
+// final de un tiron, asi que nadie ve el indice a medias, y si mientras tanto otro lo termino, este no pisa nada.
+const TANDA = 16;
+export function indexar(sc, zonas, ceder) {
   if (lugares) return;
+  const pasos = pasosIndexar(sc, zonas);
+  if (!ceder) { for (const _ of pasos); return; }
+  return (async () => {
+    let t = performance.now();
+    for (const _ of pasos) if (performance.now() - t > TANDA) { await ceder(); t = performance.now(); }
+  })();
+}
+function* pasosIndexar(sc, zonas) {
   const caja = (p, c = [Infinity, Infinity, -Infinity, -Infinity]) => {
     for (let i = 0; i < p.length; i += 2) { c[0] = Math.min(c[0], p[i]); c[1] = Math.min(c[1], p[i + 1]); c[2] = Math.max(c[2], p[i]); c[3] = Math.max(c[3], p[i + 1]); }
     return c;
@@ -38,7 +50,10 @@ export function indexar(sc, zonas) {
   // las estaciones cuyos modulos no traen name en OSM: el nombre va en el primer modulo, una sola vez
   const metroNom = new Map((sc.metro || []).filter(st => st.name && !st.mods.some(q =>
     (sc.buildings.find(b => b.id === q[0])?.t || {}).name)).map(st => [st.mods[0][0], `Estación ${st.name}`]));
+  yield;
+  let hechos = 0;
   for (const b of sc.buildings) {
+    if (!(++hechos & 127)) yield;
     const t = b.t || {}, tipo = metroIds.has(b.id) ? "Metropolitano" : TYPE[t.building] || TYPE.yes, uso = useOf(t);
     const calle = [t["addr:street"], t["addr:housenumber"]].filter(Boolean).join(" ");
     const sin = ["amenity", "shop", "tourism", "office", "leisure", "building"].map(k => [SINON, SINON_EN, USE_ES, USE_EN]
@@ -46,12 +61,14 @@ export function indexar(sc, zonas) {
     pon("b", b, t.name || metroNom.get(b.id) || "", uso || (tipo === TYPE.yes ? "" : tipo), calle,
       `${tipo} ${sin} ${t.brand || ""}`, caja(b.p), (b.z || 0) + b.h / 2, b.h);
   }
+  yield;
   for (const pk of sc.parks) {
     const t = pk.t || {}, clave = claveParque(t);
     pon("p", pk, pk.name || t.name || "", tipoParque(t), "", PARQUE[clave].join(" ") + (clave === "playa" ? " costa verde mar sea coast" : ""),
       caja(pk.p), pk.z || 0, 0);
   }
   // una calle son muchos tramos, y a veces el mismo nombre con y sin tilde: van juntos y se apunta al medio
+  yield;
   const vias = new Map();
   for (const r of sc.roads) {
     if (!r.n) continue;
@@ -60,6 +77,7 @@ export function indexar(sc, zonas) {
     const v = vias.get(key);
     v.n.set(r.n, (v.n.get(r.n) || 0) + 1); v.rs.push(r);
   }
+  yield;
   const tilde = s => norm(s) !== s.toLowerCase();
   for (const v of vias.values()) {
     const name = [...v.n].sort((a, b) => tilde(b[0]) - tilde(a[0]) || b[1] - a[1])[0][0];
@@ -75,6 +93,9 @@ export function indexar(sc, zonas) {
   }
   // cada zona como un lugar: queda lejos y entre medio esta negro, asi que se llega buscandola
   for (const z of zonas) if (z.start) pon("z", null, z.nombre, T("Zona del mapa", "Map area"), "", "zona barrio area neighborhood district", [...z.start, ...z.start], 0, 500);
+  yield;
+  if (lugares) return;  // otro lo termino mientras este cedia
+  // de aqui al final va de un tiron: es lo que publica el indice
   // la direccion de cada uno: su nombre; si se repite (siete BBVA), con su numero de OSM; sin nombre, solo el numero
   const veces = new Map();
   for (const l of lista) if (l.base) veces.set(l.base, (veces.get(l.base) || 0) + 1);

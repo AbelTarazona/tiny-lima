@@ -2206,9 +2206,9 @@ import { iniciarGiro3d, setWebGLActivado, webglDisponible, giro3dListo, setGiro3
   }
   escena.then(async sc => {
     await primerMapa();
-    try { indexar(sc, zonas); } catch (e) { setSinLugares(true); console.error("lugares", e); }  // sin indice no hay buscador, pero si autos y fichas
+    try { await indexar(sc, zonas, ceder); } catch (e) { setSinLugares(true); console.error("lugares", e); }  // sin indice no hay buscador, pero si autos y fichas
     await ceder();
-    setupScene(sc); setupFiestas(sc); lastNow = performance.now(); schedule();
+    await setupScene(sc, ceder); setupFiestas(sc); lastNow = performance.now(); schedule();
     try { iniciarAeropuerto(sc); } catch (e) { console.error("aeropuerto", e); }  // los aviones simulados (sin scene.aero, nada)
     iniciarViaje(sc).catch(e => console.error("viaje", e));  // necesita las calles: la altura del carril sale de ahi
     irPendiente(false);
