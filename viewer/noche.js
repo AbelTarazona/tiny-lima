@@ -219,8 +219,11 @@ let settle = 0, sharpen = false;
 // Redibujar #glow de una vez cuesta 30-75 ms y se notaba como un tiron al arrastrar de noche. Por eso, antes
 // de que la vista se salga del margen (o al quedarse quieta tras un zoom, o al cambiar cuantas ventanas hay
 // prendidas), la capa nueva se dibuja por partes en un lienzo aparte, SLICE ms por cuadro, mientras se sigue
-// viendo la vieja corrida con CSS; al terminar se copia a #glow. Solo si la vista se sale del margen antes
-// de que este lista se redibuja de una vez, como antes.
+// viendo la vieja corrida con CSS; al terminar se copia a #glow. Si la vista se sale del margen (o de la
+// escala) antes de que este lista, se sigue con la vieja aunque no llegue a un borde o se vea borrosa, y al
+// terminar se encadena otro trabajo: redibujar de una vez ahi era el cuadro de 40-110 ms que se notaba al
+// arrastrar y con la rueda. De una vez solo la primera vez, al cambiar el tamano, tras un giro o si la vista
+// salta en un solo cuadro (buscador, minimapa), que ahi no hay movimiento que cortar.
 const back = document.createElement("canvas"), backCtx = back.getContext("2d");
 const SLICE = 6, REDO = 0.6;  // ms por cuadro; empezar cuando lo que sobra del margen baja de REDO * M
 let job = null;  // { it: el generador, gk: la vista con que se dibuja, done }
@@ -233,10 +236,13 @@ function renderGlow(P, win) {
   }
   gk = glowGen(P, win, gctx, 0).next().value;
 }
-function startJob(P, win) {
+// S, TX, TY: la vista del trabajo adelantada hacia donde va el arrastre o el zoom (pantalla * S + T)
+function startJob(P, win, S = 1, TX = 0, TY = 0) {
   if (job && !job.done && job.win === win) return;  // ya hay uno en camino: que termine
   const [, , , CW, CH] = glowSize();
   if (back.width !== CW || back.height !== CH) { back.width = CW; back.height = CH; }
+  // glowGen solo mira G, ex, ey, hx, hy, unit, depth y facing; los dos ultimos no dependen de escala ni corrimiento
+  if (S !== 1 || TX || TY) P = { __proto__: P, G: P.G.map(v => v * S), ex: S * P.ex + TX, ey: S * P.ey + TY, hx: S * P.hx, hy: S * P.hy, unit: S * P.unit };
   const j = job = { it: glowGen(P, win, backCtx, SLICE), win, gk: null, done: false };
   const pump = () => {
     if (job !== j) return;
@@ -250,7 +256,13 @@ function startJob(P, win) {
 function adopt(P) {
   const k = job.gk;
   job = null;
-  if (k.W !== fx.width || k.H !== fx.height || !similar(k, P)) return;
+  if (k.W !== fx.width || k.H !== fx.height) return;
+  const t = related(k, P);
+  if (!t) return;
+  if (!covers(k, t)) {  // llego tarde: sirve si lo que hay tampoco alcanza (es mas nuevo), no si alcanza
+    const u = gk && gk.W === k.W && gk.H === k.H && gk.win !== -1 ? related(gk, P) : null;
+    if (u && covers(gk, u)) return;
+  }
   const CW = k.W + 2 * k.M, CH = k.H + 2 * k.M;
   if (glow.width !== CW || glow.height !== CH) {
     glow.width = CW; glow.height = CH; glow.style.width = CW / dpr + "px"; glow.style.height = CH / dpr + "px";
@@ -412,31 +424,68 @@ function* glowGen(P, win, g, slice) {
   g.globalCompositeOperation = "source-over";
   return { G: P.G.slice(), ex: P.ex, ey: P.ey, hx, hy, W, H, M, win, cost: spent + performance.now() - ts, cur: null };
 }
-// la vista nueva es la de #glow escalada y corrida? (zoom y arrastre si; un giro no)
-function similar(k, P) {
+// la vista nueva es la de k escalada y corrida? (zoom y arrastre si; un giro no). Devuelve como poner la
+// capa de k: [escala, x, y]
+function related(k, P) {
   const G = P.G, s = Math.abs(k.G[0]) > Math.abs(k.G[1]) ? G[0] / k.G[0] : G[1] / k.G[1];
   const tol = 1e-5 * (Math.abs(G[0]) + Math.abs(G[1]) + Math.abs(G[2]) + Math.abs(G[3]));
   for (let i = 0; i < 4; i++) if (Math.abs(G[i] - s * k.G[i]) > tol) return null;
-  if (Math.abs(P.hx - s * k.hx) > tol || Math.abs(P.hy - s * k.hy) > tol || s < 0.7 || s > 1.45) return null;
-  const tx = P.ex - s * k.ex, ty = P.ey - s * k.ey, M = k.M;  // pantalla nueva = s * pantalla vieja + t
-  if (tx - s * M > 0 || ty - s * M > 0 || s * (k.W + M) + tx < k.W || s * (k.H + M) + ty < k.H) return null;
-  return [s, tx - s * M, ty - s * M];
+  if (Math.abs(P.hx - s * k.hx) > tol || Math.abs(P.hy - s * k.hy) > tol) return null;
+  const M = k.M;  // pantalla nueva = s * pantalla vieja + t
+  return [s, P.ex - s * k.ex - s * M, P.ey - s * k.ey - s * M];
+}
+// puesta asi, la capa de k tapa toda la pantalla y no queda muy estirada ni muy encogida?
+const covers = (k, [s, tx, ty]) => s >= 0.7 && s <= 1.45 && tx <= 0 && ty <= 0 && s * (k.W + 2 * k.M) + tx >= k.W && s * (k.H + 2 * k.M) + ty >= k.H;
+// la vista del cuadro anterior, para distinguir un movimiento seguido (arrastre, rueda, teclas) de un salto
+// y cuanto cambia por cuadro (pantalla * e^vs + [vx, vy], suavizado), para empezar antes y apuntar adelante.
+// Cuenta desde el segundo cuadro seguido con movimiento: un cambio suelto (un paso de teclado, setView) no
+// es un arrastre y se trata como siempre.
+let pv = null, vs = 0, vx = 0, vy = 0, moved = false;
+function jumped(P) {
+  const k = pv;
+  pv = { G: P.G.slice(), ex: P.ex, ey: P.ey, hx: P.hx, hy: P.hy, M: 0 };
+  const t = k && related(k, P);
+  if (!t) { vs = vx = vy = 0; moved = false; return true; }
+  const [s, tx, ty] = t, W = fx.width, H = fx.height, M = 0.18 * Math.max(W, H);
+  const jump = s < 0.8 || s > 1.25 || Math.abs((s - 1) * W / 2 + tx) > M || Math.abs((s - 1) * H / 2 + ty) > M;
+  if (jump || (s === 1 && !tx && !ty)) { vs = vx = vy = 0; moved = false; }  // quieta: nada que adelantar
+  else if (!moved) moved = true;
+  else { vs = 0.5 * (vs + Math.log(s)); vx = 0.5 * (vx + tx); vy = 0.5 * (vy + ty); }
+  return jump;
+}
+// donde estaria el centro de la pantalla y con que escala tras n cuadros asi: [S, dx, dy]
+function ahead(n, W, H) {
+  if (Math.abs(vs) < 1e-4) return [1, n * vx, n * vy];
+  const S = Math.exp(n * vs), q = (S - 1) / Math.expm1(vs);
+  return [S, (S - 1) * W / 2 + q * vx, (S - 1) * H / 2 + q * vy];
 }
 function updateGlow(P, L) {
   if (job && job.done) adopt(P);
-  const W = fx.width, H = fx.height;
-  let t = gk && gk.W === W && gk.H === H && gk.win !== -1 ? similar(gk, P) : null;
+  const W = fx.width, H = fx.height, jump = jumped(P);
+  let t = gk && gk.W === W && gk.H === H && gk.win !== -1 ? related(gk, P) : null;
+  if (t && jump && !covers(gk, t)) t = null;  // un salto fuera de lo que hay: de una vez, completa en este cuadro
   if (!t) {
     // girando, solo si redibujar es barato; si no, se apaga hasta que termine el giro
     if (anim && gk && gk.cost > 12) { glow.style.visibility = "hidden"; gk.win = -1; job = null; return; }
     renderGlow(P, L.win);
     t = [1, -gk.M, -gk.M];
   } else {
-    // lo que sobra del margen a cada lado, en pixeles de pantalla; con poco, o con otra escala u otras
-    // ventanas, se va dibujando la capa nueva
-    const [s, tx, ty] = t, M = gk.M;
-    const room = Math.min(-tx, -ty, tx + s * (W + 2 * M) - W, ty + s * (H + 2 * M) - H);
-    if (gk.win !== L.win || room < REDO * M || Math.abs(s - 1) > 0.15 || (sharpen && Math.abs(s - 1) > 1e-3)) startJob(P, L.win);
+    // lo que sobra del margen a cada lado, en pixeles de pantalla (negativo: ya no llega a ese borde); con
+    // poco, o con otra escala u otras ventanas, se va dibujando la capa nueva
+    // Arrastrando, lo que tarda el trabajo (n cuadros) cuenta: se empieza con 1.5 veces lo que se va a correr
+    // mientras tanto por delante, y se dibuja adelantado eso mismo (hasta 0.8 M: si se suelta, igual tapa)
+    // Con zoom igual: se empieza si al terminar la escala ya habria cambiado mas de 15 %, y se dibuja con la
+    // escala adelantada (entre 0.75 y 1.3: si se suelta, la capa sigue tapando).
+    const [s, tx, ty] = t, M = gk.M, n = gk.cost / SLICE + 2, R = REDO * M;
+    const [S, ax, ay] = ahead(Math.abs(vs) < 1e-4 ? 1.5 * n : Math.min(1.5 * n, Math.log(vs < 0 ? 0.75 : 1.3) / vs), W, H);
+    const pan = S === 1, px = pan ? ax : 0, py = pan ? ay : 0;
+    const low = -tx < Math.max(R, px) || -ty < Math.max(R, py) || tx + s * (W + 2 * M) - W < Math.max(R, -px) || ty + s * (H + 2 * M) - H < Math.max(R, -py);
+    if (gk.win !== L.win || low || Math.abs(s - 1) > 0.15 || Math.abs(s * Math.exp(n * vs) - 1) > 0.15 || (sharpen && Math.abs(s - 1) > 1e-3)) {
+      const lim = v => Math.max(-0.8 * M, Math.min(0.8 * M, v));
+      // sin zoom, pixeles enteros: la capa queda igual de nitida que dibujada sin adelanto
+      if (pan) startJob(P, L.win, 1, Math.round(lim(ax)), Math.round(lim(ay)));
+      else startJob(P, L.win, S, lim(ax) - (S - 1) * W / 2, lim(ay) - (S - 1) * H / 2);
+    }
     sharpen = false;
   }
   glow.style.visibility = "";
